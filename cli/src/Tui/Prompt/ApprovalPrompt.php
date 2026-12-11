@@ -11,6 +11,7 @@ use Ada\Cli\Tui\TerminalText;
 use Symfony\Component\Tui\Input\Key;
 use Symfony\Component\Tui\Input\KeyParser;
 use Symfony\Component\Tui\Style\Style;
+use Symfony\Component\Tui\Terminal\ProgramStatus\ProgramBlockKind;
 
 final class ApprovalPrompt implements PromptInterface
 {
@@ -86,11 +87,11 @@ final class ApprovalPrompt implements PromptInterface
     }
 
     /**
-     * @return array{title: string, body: string}
+     * @return array{title: string, body: string, kind: ProgramBlockKind}
      */
     public function notification(): array
     {
-        return ['title' => 'Ada — approval needed', 'body' => \sprintf('%s: %s', $this->approval->toolLabel, $this->approval->argumentsSummary)];
+        return ['kind' => ProgramBlockKind::Permission, 'title' => 'Ada — approval needed', 'body' => \sprintf('%s: %s', $this->approval->toolLabel, $this->approval->argumentsSummary)];
     }
 
     public function isCancellable(): bool

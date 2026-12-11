@@ -97,6 +97,7 @@ final class ChatScreen
     /** after a reload mid-turn: the answer still to come belongs to a stream this screen never saw start */
     private bool $adoptNextStream = false;
     private bool $turnInFlight = false;
+    private bool $turnFailed = false;
     private bool $compacting = false;
     private ?float $lastProgressPaintAt = null;
 
@@ -125,6 +126,7 @@ final class ChatScreen
     private const float PROGRESS_PAINT_INTERVAL = 0.1;
 
     private readonly Notifier $notifier;
+    private readonly ProgramStatusReporter $programStatus;
     private readonly ShellPassthroughController $shell;
     private float $turnStartedAt = 0.0;
 
@@ -158,6 +160,7 @@ final class ChatScreen
         $this->statusBar = new StatusBar($this->layout->statusLine, $this->clock, $this->runtime->workspace->base);
         $this->gauge = new ContextGauge(fn (): ?ChatSessionInterface => $this->session);
         $this->notifier = new Notifier($tui->getTerminal(), $this->runtime->settings);
+        $this->programStatus = new ProgramStatusReporter($tui->getTerminal(), $this->runtime->settings);
         $this->loginFlow = new LoginFlowController($this->clock, $this->insecure, $this->say(...), $this->setLoginActivity(...));
         $this->prompts = new PromptController(
             $this->layout,
@@ -437,6 +440,7 @@ final class ChatScreen
 
     public function closeSession(): void
     {
+        $this->programStatus->clear();
         $this->session?->close();
     }
 
@@ -466,6 +470,8 @@ final class ChatScreen
             } catch (\Throwable $e) {
                 $this->surfaceTickError($e);
             }
+
+            $this->reportProgramStatus();
 
             return $this->turnInFlight || $this->compacting || $this->loginFlow->isActive() || ($this->runtime->tasks?->runningCount() ?? 0) > 0;
         });
@@ -605,6 +611,7 @@ final class ChatScreen
         $this->questions->forget();
         $this->plans->forget();
         $this->layout->focusInput();
+        $this->reportProgramStatus();
     }
 
     /**
@@ -993,7 +1000,9 @@ final class ChatScreen
 
         $this->statusBar->startActivity('Generating…');
         $this->turnInFlight = true;
+        $this->turnFailed = false;
         $this->turnStartedAt = $this->clock->now();
+        $this->reportProgramStatus();
 
         try {
             if ($this->conversationStarted) {
@@ -1785,6 +1794,7 @@ final class ChatScreen
             $this->notifyTurnFinished(false);
             $this->statusBar->stopActivity();
             $this->turnInFlight = false;
+            $this->turnFailed = true;
             $this->changes->recap();
             $this->questions->showHeld();
             $this->plans->showHeld();
@@ -1957,6 +1967,7 @@ final class ChatScreen
     {
         $this->completion->close();
         $this->statusBar->stopActivity();
+        $this->reportProgramStatus();
     }
 
     private function onPromptClosed(): void
@@ -1964,6 +1975,16 @@ final class ChatScreen
         if ($this->turnInFlight) {
             $this->statusBar->startActivity('Generating…');
         }
+        $this->reportProgramStatus();
+    }
+
+    /**
+     * Derived from the screen rather than raised at each place a turn can end: a turn ends in a
+     * dozen ways, and a state forgotten in one of them would stay on the terminal for good.
+     */
+    private function reportProgramStatus(): void
+    {
+        $this->programStatus->report($this->turnInFlight, $this->prompts->blockedOn(), $this->turnFailed);
     }
 
     private function renderBanner(): void

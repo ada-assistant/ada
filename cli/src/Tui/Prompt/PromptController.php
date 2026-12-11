@@ -9,6 +9,7 @@ use Ada\Cli\Tui\StatusBar;
 use Symfony\Component\Tui\Event\SelectEvent;
 use Symfony\Component\Tui\Input\KeyParser;
 use Symfony\Component\Tui\Style\Style;
+use Symfony\Component\Tui\Terminal\ProgramStatus\ProgramBlockKind;
 
 /**
  * Owns the prompt widgets and the focus: one prompt at a time, the others wait in a queue. This is the
@@ -45,6 +46,14 @@ final class PromptController
     public function isActive(): bool
     {
         return null !== $this->active;
+    }
+
+    /**
+     * What the open prompt keeps the turn waiting for; null for one the user opened themselves.
+     */
+    public function blockedOn(): ?ProgramBlockKind
+    {
+        return $this->active?->notification()['kind'] ?? null;
     }
 
     public function enqueue(PromptInterface $prompt): void

@@ -8,6 +8,7 @@ use Ada\Cli\Tui\TerminalText;
 use Symfony\Component\Tui\Input\Key;
 use Symfony\Component\Tui\Input\KeyParser;
 use Symfony\Component\Tui\Style\Style;
+use Symfony\Component\Tui\Terminal\ProgramStatus\ProgramBlockKind;
 
 /**
  * One or several clarifying questions. Several render a tab bar above the option list — one segment
@@ -113,11 +114,11 @@ final class QuestionBatchPrompt implements PromptInterface, ReactsToCancel
     }
 
     /**
-     * @return array{title: string, body: string}
+     * @return array{title: string, body: string, kind: ProgramBlockKind}
      */
     public function notification(): array
     {
-        return ['title' => 'Ada — question', 'body' => $this->questions[$this->index]['question']];
+        return ['kind' => ProgramBlockKind::Question, 'title' => 'Ada — question', 'body' => $this->questions[$this->index]['question']];
     }
 
     public function isCancellable(): bool
