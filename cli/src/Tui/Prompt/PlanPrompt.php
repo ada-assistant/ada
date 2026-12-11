@@ -6,6 +6,7 @@ namespace Ada\Cli\Tui\Prompt;
 
 use Symfony\Component\Tui\Input\KeyParser;
 use Symfony\Component\Tui\Style\Style;
+use Symfony\Component\Tui\Terminal\ProgramStatus\ProgramBlockKind;
 
 /**
  * The decision on a proposed plan. Escape means "keep planning": it never approves and never drops
@@ -60,7 +61,7 @@ final class PlanPrompt implements PromptInterface, ReactsToCancel
 
     public function notification(): array
     {
-        return ['title' => 'Ada — plan', 'body' => 'A plan is waiting for your decision'];
+        return ['kind' => ProgramBlockKind::Permission, 'title' => 'Ada — plan', 'body' => 'A plan is waiting for your decision'];
     }
 
     public function isCancellable(): bool

@@ -259,7 +259,7 @@ writes itself.
 | Key | Default | What it does |
 |---|---|---|
 | `default_tier` | the server's | The tier of a new conversation. |
-| `notifications` | `all` | Desktop notifications: `prompts` when an approval or a question waits, `all` also when a long turn ends, `off`. |
+| `notifications` | `all` | Desktop notifications: `prompts` when an approval or a question waits, `all` also when a long turn ends, `off`. Unless `off`, `ada` also tells the terminal whether it is working, waiting for you or done (OSC 7501), for the terminals and multiplexers that show it per tab. |
 | `bell` | `off` | Rings the terminal bell along with a notification. |
 | `audit_log` | `on` | Keeps a trail of every tool call in `~/.local/state/ada/audit.jsonl`: the tool, a hash of its arguments and the outcome, never a content. |
 | `input_lines` | `6` | Visible lines of the message box before it scrolls. |

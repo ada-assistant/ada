@@ -6,6 +6,7 @@ namespace Ada\Cli\Tui\Prompt;
 
 use Symfony\Component\Tui\Input\KeyParser;
 use Symfony\Component\Tui\Style\Style;
+use Symfony\Component\Tui\Terminal\ProgramStatus\ProgramBlockKind;
 
 /**
  * Something the user must answer by picking from a list: what to draw (header, tabs, items) and what
@@ -30,7 +31,9 @@ interface PromptInterface
     public function status(): ?string;
 
     /**
-     * @return array{title: string, body: string}|null
+     * Set by a prompt the turn waits on: `kind` is what it waits for.
+     *
+     * @return array{title: string, body: string, kind: ProgramBlockKind}|null
      */
     public function notification(): ?array;
 
