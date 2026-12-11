@@ -4,11 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import LoginView from './LoginView.vue'
 
-vi.mock('@/api/passkeys', () => ({
-  // the conditional prompt of the autofill never resolves in a test
-  authenticateWithPasskey: vi.fn(() => Promise.reject(new DOMException('aborted', 'AbortError'))),
-  isCeremonyAborted: () => true,
+const passkeys = vi.hoisted(() => ({
+  authenticateWithPasskey: vi.fn(),
+  forgetPasskeySignIn: vi.fn(),
+  lastSignInUsedPasskey: vi.fn(),
 }))
+
+vi.mock('@/api/passkeys', () => ({ ...passkeys, isCeremonyAborted: () => true }))
 
 const user = { id: 1, email: 'ada@example.com', locale: 'en', timezone: 'Europe/Paris' }
 let answers: Record<string, () => Response>
@@ -43,6 +45,10 @@ async function signIn(wrapper: Awaited<ReturnType<typeof render>>['wrapper'], re
 describe('LoginView', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
+    // the conditional prompt of the autofill never resolves in a test
+    passkeys.authenticateWithPasskey.mockReset().mockReturnValue(new Promise(() => {}))
+    passkeys.forgetPasskeySignIn.mockReset()
+    passkeys.lastSignInUsedPasskey.mockReset().mockReturnValue(false)
     calls.length = 0
     answers = {
       '/api/web/login': () => json({ user, two_factor: false }),
@@ -63,6 +69,41 @@ describe('LoginView', () => {
     )
   })
   afterEach(() => vi.unstubAllGlobals())
+
+  it('only arms the autofill when the last sign-in was not a passkey', async () => {
+    await render()
+
+    expect(passkeys.authenticateWithPasskey.mock.calls).toEqual([[true]])
+  })
+
+  it('opens the passkey prompt on arrival after a passkey sign-in, then follows the redirect', async () => {
+    passkeys.lastSignInUsedPasskey.mockReturnValue(true)
+    passkeys.authenticateWithPasskey.mockResolvedValueOnce(undefined)
+
+    const { router } = await render('/login?redirect=/profile')
+
+    expect(passkeys.authenticateWithPasskey.mock.calls).toEqual([[false]])
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('profile'))
+  })
+
+  it('falls back silently to the autofill when the automatic prompt is refused', async () => {
+    passkeys.lastSignInUsedPasskey.mockReturnValue(true)
+    passkeys.authenticateWithPasskey.mockRejectedValueOnce(new DOMException('no gesture', 'NotAllowedError'))
+
+    const { wrapper } = await render()
+
+    expect(passkeys.authenticateWithPasskey.mock.calls).toEqual([[false], [true]])
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('passkey.error')
+  })
+
+  it('forgets the passkey hint after a password sign-in', async () => {
+    const { wrapper } = await render()
+
+    await signIn(wrapper)
+
+    expect(passkeys.forgetPasskeySignIn).toHaveBeenCalledOnce()
+  })
 
   it('signs in with a password and follows the redirect', async () => {
     const { wrapper, router } = await render('/login?redirect=/profile')

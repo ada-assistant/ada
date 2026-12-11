@@ -2,7 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { api, call } from '@/api/client'
-import { authenticateWithPasskey, isCeremonyAborted } from '@/api/passkeys'
+import { authenticateWithPasskey, forgetPasskeySignIn, isCeremonyAborted, lastSignInUsedPasskey } from '@/api/passkeys'
 import ThemeToggle from '@/components/auth/ThemeToggle.vue'
 import AdaLogo from '@/components/ui/AdaLogo.vue'
 import Button from '@/components/ui/Button.vue'
@@ -47,6 +47,7 @@ async function settle(attempt: () => Promise<LoginOutcome>): Promise<void> {
   submitting.value = true
   try {
     const outcome = await attempt()
+    if (outcome.status !== 'error') forgetPasskeySignIn()
     if (outcome.status === 'error') error.value = outcome.message
     else if (outcome.status === 'totp') totp.value = true
     else await router.push(safeRedirect(route.query.redirect) ?? { name: 'new' })
@@ -77,8 +78,21 @@ async function passkey(conditional: boolean): Promise<void> {
   }
 }
 
+// opens the prompt on arrival; Safari refuses it without a gesture and the person may dismiss it:
+// either way fall back to the autofill, silently
+async function autoPasskey(): Promise<void> {
+  try {
+    await authenticateWithPasskey(false)
+  } catch {
+    void passkey(true)
+    return
+  }
+  await done()
+}
+
 // a full navigation, not a fetch: the provider answers with redirects the browser has to follow
 function sso(id: string): void {
+  forgetPasskeySignIn()
   const query = new URLSearchParams()
   const redirect = safeRedirect(route.query.redirect)
   if (typeof redirect === 'string') query.set('redirect', redirect)
@@ -109,7 +123,7 @@ onMounted(() => {
   showSsoError()
   void loadProviders()
   // conditional UI: the browser offers the account's passkeys from the email field's autofill
-  void passkey(true)
+  void (lastSignInUsedPasskey() ? autoPasskey() : passkey(true))
 })
 </script>
 
