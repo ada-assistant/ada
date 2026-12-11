@@ -73,7 +73,7 @@ onBeforeUnmount(() => {
       </span>
     </div>
 
-    <div class="relative h-[30rem] rounded-xl bg-surface p-8 shadow-xs ring-1 ring-line" :style="{ opacity }">
+    <div class="relative h-[26rem] rounded-xl bg-surface p-8 shadow-xs ring-1 ring-line" :style="{ opacity }">
       <div
         v-if="scene.id === 'task' && state.final"
         class="showcase-notify absolute inset-x-6 top-6 z-10 flex items-start gap-4 rounded-lg bg-field p-4 shadow-3"
