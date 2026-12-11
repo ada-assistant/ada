@@ -55,7 +55,7 @@ final class GenerateVapidKeysCommand
         $publicKey = $this->base64UrlEncode($publicKeyBin);
         $privateKey = $this->base64UrlEncode($privateKeyBin);
 
-        $io->success('VAPID key pair generated. Copy the lines below into your .env.local file:');
+        $io->success('VAPID key pair generated. Copy the lines below into your .env file:');
         $io->writeln([
             "VAPID_PUBLIC_KEY={$publicKey}",
             "VAPID_PRIVATE_KEY={$privateKey}",

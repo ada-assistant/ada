@@ -4,7 +4,7 @@ Accounts are managed from the server console: there is no admin page in the web 
 admin role. Every command below runs in the `php` container:
 
 ```bash
-alias ada-console='docker compose -f compose.prod.yaml exec php php bin/console'
+alias ada-console='docker compose exec php php bin/console'
 ```
 
 ## Users

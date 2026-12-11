@@ -12,19 +12,23 @@ PostgreSQL for the data and the message queue, all described by one compose file
 
 ## Get the files
 
-Download the compose file and a starting `config.json`, and write a `.env` next to them:
+In the directory you want Ada to live in, download the compose file and a starting `config.json`,
+and write a `.env` next to them:
 
 ```bash
-mkdir -p /srv/ada && cd /srv/ada
-curl -fsSLO https://raw.githubusercontent.com/ada-assistant/ada/0.1.0/compose.prod.yaml
-curl -fsSL  https://raw.githubusercontent.com/ada-assistant/ada/0.1.0/config.example.json -o config.json
+curl -fsSL https://raw.githubusercontent.com/ada-assistant/ada/0.1.0/compose.prod.yaml -o compose.yaml
+curl -fsSL https://raw.githubusercontent.com/ada-assistant/ada/0.1.0/config.example.json -o config.json
 cat > .env <<EOF
 ADA_VERSION=0.1.0
 ADA_DOMAIN=ada.example.com
-APP_URL_FROM=ada@example.com
+APP_LOCALE=en
 APP_SECRET=$(openssl rand -hex 32)
 MERCURE_JWT_SECRET=$(openssl rand -hex 32)
 DB_PASSWORD=$(openssl rand -hex 24)
+APP_URL_FROM=ada@example.com
+MAILER_DSN=null://null
+VAPID_PUBLIC_KEY=
+VAPID_PRIVATE_KEY=
 EOF
 chmod 600 .env config.json
 ```
@@ -32,21 +36,25 @@ chmod 600 .env config.json
 Nothing else of the repository is needed: the image (`ghcr.io/ada-assistant/ada`) carries the
 application and the built web interface.
 
-Two values in `.env` are yours to set: `ADA_DOMAIN`, the public host name without scheme (passkeys are
-bound to it: changing it later invalidates every registered passkey), and `APP_URL_FROM`, the sender
-address of the e-mails. The three secrets are generated as the file is written. Keep `.env` with your
-backups: `APP_SECRET` also derives the key that encrypts the secrets Ada stores (calendar addresses,
-connector tokens), and a database restored without it cannot be read.
+The three secrets are generated as the file is written. The rest is yours to set:
 
-Compose refuses to start without these. The file also reads these, all optional:
+| Variable | Value |
+|---|---|
+| `ADA_DOMAIN` | Your public host name, without scheme. Passkeys are bound to it: changing it later invalidates every registered passkey. |
+| `APP_LOCALE` | The default language of the interface: `en` or `fr`. |
+| `APP_URL_FROM`, `MAILER_DSN` | The sender address and the [mailer](https://symfony.com/doc/current/mailer.html) that delivers password resets and task results, e.g. `smtp://user:pass@smtp.example.com:587`. `null://null` sends nothing. |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | The key pair of web push notifications. Empty, notifications stay in the interface and e-mail. |
 
-| Variable | Default | What it does |
-|---|---|---|
-| `ADA_PORT` | `8080` | The host port Ada listens on, for the reverse proxy. `127.0.0.1:8080` keeps it off the network. |
-| `MAILER_DSN` | `null://null` | The [mailer](https://symfony.com/doc/current/mailer.html) that delivers password resets and task results. The default sends nothing. |
-| `APP_LOCALE` | `en` | The default language of the interface: `en` or `fr`. |
+The image generates the web push key pair; paste the two lines it prints into `.env`:
 
-The [environment reference](configuration/environment.md) lists the others.
+```bash
+docker compose run --rm --no-deps php php bin/console ada:generate-vapid-keys
+```
+
+Keep `.env` with your backups: `APP_SECRET` also derives the key that encrypts the secrets Ada stores
+(calendar addresses, connector tokens), and a database restored without it cannot be read. Ada
+listens on port 8080; `ADA_PORT` changes it, and the
+[environment reference](configuration/environment.md) lists the other optional variables.
 
 ## Fill in `config.json`
 
@@ -70,11 +78,18 @@ example you downloaded:
 `base_url` is the host root, **without** `/v1`. Every key is described in the
 [`config.json` reference](configuration/config-json.md).
 
+Check the file before starting: the command reports what is wrong, or prints the tiers and models Ada
+understood.
+
+```bash
+docker compose run --rm --no-deps php php bin/console ada:config:validate
+```
+
 ## Start
 
 ```bash
-docker compose -f compose.prod.yaml up -d
-docker compose -f compose.prod.yaml exec php php bin/console ada:user:create you@example.com --first=Your --last=Name --ask-password --no-email
+docker compose up -d
+docker compose exec php php bin/console ada:user:create you@example.com --first=Your --last=Name --ask-password --no-email
 ```
 
 The `php` service applies the database migrations before it serves anything, and the two workers start
@@ -135,14 +150,14 @@ Whatever the proxy:
 - It must not buffer or cut `/.well-known/mercure`, the stream the answers arrive on.
 - Port 8080 is plain HTTP and trusts those headers: keep it off the internet. Close it in the firewall,
   set `ADA_PORT=127.0.0.1:8080` when the proxy runs on the same host, or remove the `ports` block of
-  `compose.prod.yaml` when the proxy shares the Docker network and reaches `php:80`.
+  `compose.yaml` when the proxy shares the Docker network and reaches `php:80`.
 
 ## Day to day
 
 ```bash
-docker compose -f compose.prod.yaml logs -f php worker-chat      # follow the logs
-docker compose -f compose.prod.yaml restart                      # after editing config.json
-docker compose -f compose.prod.yaml exec php php bin/console ada:config:validate
+docker compose logs -f php worker-chat      # follow the logs
+docker compose restart                      # after editing config.json
+docker compose exec php php bin/console ada:config:validate
 ```
 
 `config.json` is read when a container starts: restart after editing it. `ada:config:validate` checks
@@ -151,24 +166,24 @@ the file and prints what Ada understood.
 ## Backup
 
 Four things make an installation: the database, the `media` volume (uploads and generated files),
-`.env` (it holds the encryption key) and `config.json`. From the directory of `compose.prod.yaml`:
+`.env` (it holds the encryption key) and `config.json`. From the directory of `compose.yaml`:
 
 ```bash
 day=$(date +%F)
 
-docker compose -f compose.prod.yaml exec -T database pg_dump -U ada ada | gzip > "ada-db-$day.sql.gz"
-docker compose -f compose.prod.yaml exec -T php tar czf - -C /srv/app/media . > "ada-media-$day.tar.gz"
+docker compose exec -T database pg_dump -U ada ada | gzip > "ada-db-$day.sql.gz"
+docker compose exec -T php tar czf - -C /srv/app/media . > "ada-media-$day.tar.gz"
 cp .env "ada-env-$day" && cp config.json "ada-config-$day.json"
 ```
 
-To restore on a fresh server, put `compose.prod.yaml`, the saved `.env` and `config.json` in place, then:
+To restore on a fresh server, put `compose.yaml`, the saved `.env` and `config.json` in place, then:
 
 ```bash
-docker compose -f compose.prod.yaml up -d --wait database
+docker compose up -d --wait database
 
-gunzip -c ada-db-2026-12-01.sql.gz | docker compose -f compose.prod.yaml exec -T database psql -q -U ada -d ada
-docker compose -f compose.prod.yaml up -d
-docker compose -f compose.prod.yaml exec -T php tar xzf - -C /srv/app/media < ada-media-2026-12-01.tar.gz
+gunzip -c ada-db-2026-12-01.sql.gz | docker compose exec -T database psql -q -U ada -d ada
+docker compose up -d
+docker compose exec -T php tar xzf - -C /srv/app/media < ada-media-2026-12-01.tar.gz
 ```
 
 A backup taken on an older release restores into a newer one, not the other way round.

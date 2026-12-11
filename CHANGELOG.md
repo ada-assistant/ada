@@ -15,7 +15,8 @@ The server, the web interface and the `ada` command-line client are released tog
   (`ADA_PORT`, 8080 by default) for the reverse proxy of your choice, instead of obtaining its own
   certificate on ports 80 and 443. Moving from 0.1.0 means replacing the compose file and putting a
   proxy in front: see [Updating](docs/updating.md#from-010). `.env.prod.example` is gone, the
-  installation guide writes `.env` with its secrets in one command.
+  installation guide writes `.env` with its secrets in one command and saves the compose file as
+  `compose.yaml`, so that no command needs `-f`.
 
 ## [0.1.0] - 2026-12-11
 

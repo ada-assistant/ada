@@ -1,8 +1,8 @@
 # Environment variables
 
-The `.env` next to `compose.prod.yaml` holds the deployment settings; the
+The `.env` next to `compose.yaml` holds the deployment settings; the
 [installation guide](../installation.md#get-the-files) writes the first one. Apply a change with
-`docker compose -f compose.prod.yaml up -d`.
+`docker compose up -d`.
 
 ## Required
 
@@ -31,5 +31,5 @@ The `.env` next to `compose.prod.yaml` holds the deployment settings; the
 Generate the web push keys once, then paste them in `.env`:
 
 ```bash
-docker compose -f compose.prod.yaml exec php php bin/console ada:generate-vapid-keys
+docker compose exec php php bin/console ada:generate-vapid-keys
 ```
