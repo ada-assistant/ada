@@ -1,6 +1,6 @@
-# Production stack: write .env and config.json next to this file, then
-# `docker compose -f compose.prod.yaml up -d`. It serves plain HTTP on ADA_PORT, for a reverse proxy
-# that terminates TLS. See docs/installation.md.
+# Production stack, meant to be saved as compose.yaml next to a .env and a config.json:
+# docs/installation.md writes the three, then `docker compose up -d`. It serves plain HTTP on
+# ADA_PORT, for a reverse proxy that terminates TLS.
 
 x-ada: &ada
     image: ghcr.io/ada-assistant/ada:${ADA_VERSION:-latest}

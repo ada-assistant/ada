@@ -49,20 +49,23 @@ Scaleway, OVHcloud, a local Ollama, …), give it the tools you need, and extend
 On a server with Docker, behind your reverse proxy:
 
 ```bash
-mkdir -p /srv/ada && cd /srv/ada
-curl -fsSLO https://raw.githubusercontent.com/ada-assistant/ada/0.1.0/compose.prod.yaml
-curl -fsSL  https://raw.githubusercontent.com/ada-assistant/ada/0.1.0/config.example.json -o config.json
+curl -fsSL https://raw.githubusercontent.com/ada-assistant/ada/0.1.0/compose.prod.yaml -o compose.yaml
+curl -fsSL https://raw.githubusercontent.com/ada-assistant/ada/0.1.0/config.example.json -o config.json
 cat > .env <<EOF
 ADA_VERSION=0.1.0
 ADA_DOMAIN=ada.example.com
-APP_URL_FROM=ada@example.com
+APP_LOCALE=en
 APP_SECRET=$(openssl rand -hex 32)
 MERCURE_JWT_SECRET=$(openssl rand -hex 32)
 DB_PASSWORD=$(openssl rand -hex 24)
+APP_URL_FROM=ada@example.com
+MAILER_DSN=null://null
+VAPID_PUBLIC_KEY=
+VAPID_PRIVATE_KEY=
 EOF
 # put your model provider in config.json, then
-docker compose -f compose.prod.yaml up -d
-docker compose -f compose.prod.yaml exec php php bin/console ada:user:create you@example.com --ask-password --no-email
+docker compose up -d
+docker compose exec php php bin/console ada:user:create you@example.com --ask-password --no-email
 ```
 
 Ada serves plain HTTP on port 8080: point the proxy that terminates TLS for your host name at it.

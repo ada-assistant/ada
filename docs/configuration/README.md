@@ -1,6 +1,6 @@
 # Configuration
 
-Two files sit next to `compose.prod.yaml`:
+Two files sit next to `compose.yaml`:
 
 | File | Holds | Reference |
 |---|---|---|
@@ -15,13 +15,13 @@ person in the web interface. Accounts and quotas are managed from the
 
 | After editing | Run |
 |---|---|
-| `config.json` | `docker compose -f compose.prod.yaml restart` |
-| `.env` | `docker compose -f compose.prod.yaml up -d` |
+| `config.json` | `docker compose restart` |
+| `.env` | `docker compose up -d` |
 
 Check `config.json` first: a file Ada cannot read stops the `php` service from starting.
 
 ```bash
-docker compose -f compose.prod.yaml exec php php bin/console ada:config:validate
+docker compose exec php php bin/console ada:config:validate
 ```
 
 `ADA_CONFIG_FILE` in `.env` mounts a `config.json` kept somewhere else.

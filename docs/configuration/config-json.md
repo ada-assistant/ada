@@ -1,14 +1,14 @@
 # `config.json` reference
 
-`config.json` sits next to `compose.prod.yaml`. Every section is optional except what a conversation
+`config.json` sits next to `compose.yaml`. Every section is optional except what a conversation
 needs: one platform, one model and one agent tier. An unknown key at the root or under `advanced` is an
 error that names the accepted keys.
 
 Check the file, then restart to apply it:
 
 ```bash
-docker compose -f compose.prod.yaml exec php php bin/console ada:config:validate
-docker compose -f compose.prod.yaml restart
+docker compose exec php php bin/console ada:config:validate
+docker compose restart
 ```
 
 ## Full example
