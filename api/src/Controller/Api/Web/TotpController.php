@@ -22,7 +22,6 @@ use App\Api\Resource\TotpStatusResource;
 use App\Api\ViolationFactory;
 use App\Dto\Web\TotpCodeRequest;
 use App\Entity\User;
-use App\Security\FreshAuthentication;
 use App\Security\Totp\TotpManager;
 use App\Security\WebSessionRegistry;
 use Nelmio\ApiDocBundle\Attribute\Model;
@@ -35,7 +34,9 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Core\Authorization\Voter\AuthenticatedVoter;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 /**
  * The authenticator app asked for after a password (never after a passkey). Every change needs a
@@ -46,7 +47,6 @@ final class TotpController extends AbstractController
 {
     public function __construct(
         private readonly TotpManager $totp,
-        private readonly FreshAuthentication $freshAuthentication,
         private readonly RateLimitGuard $rateLimit,
         private readonly ViolationFactory $violations,
         #[Autowire(service: 'limiter.web_totp')]
@@ -65,9 +65,9 @@ final class TotpController extends AbstractController
     #[OA\Response(response: 200, description: 'A new secret to scan; nothing changes at login until `enable` saw a code from it', content: new OA\JsonContent(ref: new Model(type: TotpSetupResource::class)))]
     #[OA\Response(response: 409, description: '`totp_enabled`: an authenticator app is already set up', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
     #[OA\Response(response: 403, description: '`reauth_required`: the last sign-in with a password or a passkey is too old', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
+    #[IsGranted(AuthenticatedVoter::IS_AUTHENTICATED_VERY_RECENTLY)]
     public function setup(#[CurrentUser] User $user): JsonResponse
     {
-        $this->freshAuthentication->require();
         if ($this->totp->isEnabled($user)) {
             throw new ApiProblemException(Response::HTTP_CONFLICT, 'totp_enabled');
         }
@@ -81,9 +81,9 @@ final class TotpController extends AbstractController
     #[OA\Response(response: 200, description: 'The app is now asked for at login and every other session is closed; the recovery codes are shown this once', content: new OA\JsonContent(ref: new Model(type: TotpRecoveryCodesResource::class)))]
     #[OA\Response(response: 429, description: 'Too many attempts', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
     #[OA\Response(response: 403, description: '`reauth_required`: the last sign-in with a password or a passkey is too old', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
+    #[IsGranted(AuthenticatedVoter::IS_AUTHENTICATED_VERY_RECENTLY)]
     public function enable(#[MapRequestPayload] TotpCodeRequest $payload, Request $request, WebSessionRegistry $sessions, #[CurrentUser] User $user): JsonResponse
     {
-        $this->freshAuthentication->require();
         $this->rateLimit->consume($this->limiter, (string) $user->getId());
 
         $codes = $this->totp->confirmSetup($user, $payload->code);
@@ -100,10 +100,9 @@ final class TotpController extends AbstractController
     #[OA\Response(response: 200, description: 'New recovery codes; the previous ones stop working', content: new OA\JsonContent(ref: new Model(type: TotpRecoveryCodesResource::class)))]
     #[OA\Response(response: 409, description: '`totp_disabled`: no authenticator app is set up', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
     #[OA\Response(response: 403, description: '`reauth_required`: the last sign-in with a password or a passkey is too old', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
+    #[IsGranted(AuthenticatedVoter::IS_AUTHENTICATED_VERY_RECENTLY)]
     public function recoveryCodes(#[CurrentUser] User $user): JsonResponse
     {
-        $this->freshAuthentication->require();
-
         $codes = $this->totp->regenerateRecoveryCodes($user);
         if (null === $codes) {
             throw new ApiProblemException(Response::HTTP_CONFLICT, 'totp_disabled');
@@ -115,10 +114,9 @@ final class TotpController extends AbstractController
     #[Route('', name: 'disable', methods: ['DELETE'])]
     #[OA\Response(response: 204, description: 'The authenticator app is removed: a password is enough again')]
     #[OA\Response(response: 403, description: '`reauth_required`: the last sign-in with a password or a passkey is too old', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
+    #[IsGranted(AuthenticatedVoter::IS_AUTHENTICATED_VERY_RECENTLY)]
     public function disable(#[CurrentUser] User $user): void
     {
-        $this->freshAuthentication->require();
-
         $this->totp->disable($user);
     }
 

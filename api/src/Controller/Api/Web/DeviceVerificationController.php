@@ -26,7 +26,6 @@ use App\Entity\DeviceAuthorizationRequest;
 use App\Entity\User;
 use App\Enum\DeviceAuthorizationStatus;
 use App\Repository\DeviceAuthorizationRequestRepository;
-use App\Security\FreshAuthentication;
 use App\Service\UserCodeGenerator;
 use Doctrine\ORM\EntityManagerInterface;
 use Nelmio\ApiDocBundle\Attribute\Model;
@@ -39,7 +38,9 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Core\Authorization\Voter\AuthenticatedVoter;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 /**
  * The RFC 8628 verification flow for the SPA. Any authenticated user may approve a code they were
@@ -53,7 +54,6 @@ final class DeviceVerificationController extends AbstractController
         private readonly DeviceAuthorizationRequestRepository $requests,
         private readonly UserCodeGenerator $userCodeGenerator,
         private readonly DeviceApprover $approver,
-        private readonly FreshAuthentication $freshAuthentication,
         private readonly SecurityPresenter $presenter,
         private readonly ViolationFactory $violations,
         private readonly RateLimitGuard $rateLimit,
@@ -68,10 +68,9 @@ final class DeviceVerificationController extends AbstractController
     #[OA\Response(response: 403, description: '`reauth_required`: the login is older than 15 minutes', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
     #[OA\Response(response: 422, description: 'No pending request matches this code', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
     #[OA\Response(response: 429, description: 'Too many attempts', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
+    #[IsGranted(AuthenticatedVoter::IS_AUTHENTICATED_VERY_RECENTLY)]
     public function submit(Request $request, #[MapRequestPayload] DeviceVerifyRequest $payload, #[CurrentUser] User $user): JsonResponse
     {
-        $this->freshAuthentication->require();
-
         // user_code is 8 letters over a 20-letter alphabet (~34.6 bits): guessing is bounded per user
         $this->rateLimit->consume($this->verifyLimiter, (string) $user->getUserIdentifier());
 
@@ -97,10 +96,9 @@ final class DeviceVerificationController extends AbstractController
     #[OA\Response(response: 200, description: 'The device that was linked; the CLI collects its token on its next poll', content: new OA\JsonContent(ref: new Model(type: DeviceResource::class)))]
     #[OA\Response(response: 403, description: '`reauth_required`: the login is older than 15 minutes', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
     #[OA\Response(response: 409, description: '`unverified` (the code was not typed in this session) or `not_pending` (already decided, or expired)', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
+    #[IsGranted(AuthenticatedVoter::IS_AUTHENTICATED_VERY_RECENTLY)]
     public function approve(Request $request, DeviceAuthorizationRequest $authorization, #[CurrentUser] User $user): JsonResponse
     {
-        $this->freshAuthentication->require();
-
         if (!$this->approver->wasSubmittedIn($request->getSession(), $authorization)) {
             throw new ApiProblemException(Response::HTTP_CONFLICT, 'unverified');
         }
@@ -119,10 +117,9 @@ final class DeviceVerificationController extends AbstractController
     #[OA\Response(response: 204, description: 'The request is denied (replaying it changes nothing)')]
     #[OA\Response(response: 403, description: '`reauth_required`: the login is older than 15 minutes', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
     #[OA\Response(response: 409, description: '`unverified`: the code was not typed in this session', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
+    #[IsGranted(AuthenticatedVoter::IS_AUTHENTICATED_VERY_RECENTLY)]
     public function deny(Request $request, DeviceAuthorizationRequest $authorization): void
     {
-        $this->freshAuthentication->require();
-
         if (!$this->approver->wasSubmittedIn($request->getSession(), $authorization)) {
             throw new ApiProblemException(Response::HTTP_CONFLICT, 'unverified');
         }
