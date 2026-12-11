@@ -36,6 +36,8 @@ security:
             lazy: true
             provider: app_user_provider
             user_checker: App\Security\UserChecker
+            # an account blocked while it has a session open is signed out on its next request
+            user_checker_on_refresh: true
             # several authenticators on this firewall: the entry point decides between a JSON 401 and
             # a redirect to the SPA login page
             entry_point: App\Security\WebEntryPoint

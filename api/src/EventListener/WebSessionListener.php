@@ -23,6 +23,7 @@ use Symfony\Bundle\SecurityBundle\EventListener\FirewallListener;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Component\Mercure\Authorization;
@@ -32,6 +33,7 @@ use Symfony\Component\Security\Http\AccessMapInterface;
 use Symfony\Component\Security\Http\Authenticator\Debug\TraceableAuthenticator;
 use Symfony\Component\Security\Http\Event\LoginSuccessEvent;
 use Symfony\Component\Security\Http\Event\LogoutEvent;
+use Symfony\Component\Security\Http\Event\TokenDeauthenticatedEvent;
 use Webauthn\Bundle\Security\Http\Authenticator\WebauthnAuthenticator;
 
 /**
@@ -114,10 +116,22 @@ final readonly class WebSessionListener
     #[AsEventListener(dispatcher: 'security.event_dispatcher.main')]
     public function onLogout(LogoutEvent $event): void
     {
-        if (null !== $session = $this->registry->current($event->getRequest())) {
+        $this->forget($event->getRequest());
+    }
+
+    // the firewall dropped the token on its own: the account was blocked while this session was open
+    #[AsEventListener]
+    public function onDeauthenticated(TokenDeauthenticatedEvent $event): void
+    {
+        $this->forget($event->getRequest());
+    }
+
+    private function forget(Request $request): void
+    {
+        if (null !== $session = $this->registry->current($request)) {
             $this->registry->close($session);
         }
         // the subscriber token would otherwise keep this browser on the user's topics until it expires
-        $this->mercureAuthorization->clearCookie($event->getRequest());
+        $this->mercureAuthorization->clearCookie($request);
     }
 }
