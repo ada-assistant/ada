@@ -18,13 +18,12 @@ use App\Message\RunDueScheduledTasks;
 use App\Schedule\Provider\ScheduledTaskSchedule;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Scheduler\Trigger\PeriodicalTrigger;
-use Symfony\Contracts\Cache\CacheInterface;
 
 final class ScheduledTaskScheduleTest extends TestCase
 {
     public function testTheScheduleTicksForDueTasksAndForTheTriggers(): void
     {
-        $schedule = new ScheduledTaskSchedule($this->createStub(CacheInterface::class))->getSchedule();
+        $schedule = new ScheduledTaskSchedule()->getSchedule();
 
         $messages = [];
         foreach ($schedule->getRecurringMessages() as $recurring) {
@@ -37,7 +36,7 @@ final class ScheduledTaskScheduleTest extends TestCase
 
     public function testRecurringMessageUsesPeriodicalTrigger(): void
     {
-        $schedule = new ScheduledTaskSchedule($this->createStub(CacheInterface::class))->getSchedule();
+        $schedule = new ScheduledTaskSchedule()->getSchedule();
 
         $message = $schedule->getRecurringMessages()[0];
 
@@ -46,7 +45,7 @@ final class ScheduledTaskScheduleTest extends TestCase
 
     public function testProviderYieldsRunDueScheduledTasksMessage(): void
     {
-        $schedule = new ScheduledTaskSchedule($this->createStub(CacheInterface::class))->getSchedule();
+        $schedule = new ScheduledTaskSchedule()->getSchedule();
 
         $recurringMessage = $schedule->getRecurringMessages()[0];
 
