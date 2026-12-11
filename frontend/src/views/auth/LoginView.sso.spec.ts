@@ -10,7 +10,9 @@ vi.mock('@/api/passkeys', () => ({
   authenticateWithPasskey: vi.fn(async () => {
     throw new DOMException('abandoned', 'NotAllowedError')
   }),
+  forgetPasskeySignIn: vi.fn(),
   isCeremonyAborted: () => true,
+  lastSignInUsedPasskey: () => false,
 }))
 
 let providers: { id: string; label: string; icon: string }[]
