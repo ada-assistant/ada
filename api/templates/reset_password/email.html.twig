@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="{{ locale|default('en') }}">
+    <head><meta charset="UTF-8"></head>
+    <body>
+        <p>{{ 'email.password_reset.greeting'|trans }}</p>
+        <p>{{ 'email.password_reset.intro'|trans({time: resetToken.expirationMessageKey|trans(resetToken.expirationMessageData, 'ResetPasswordBundle')}) }}</p>
+        <p>
+            <a href="{{ resetUrl }}">
+                {{ 'email.password_reset.button'|trans }}
+            </a>
+        </p>
+        <p>{{ 'email.password_reset.ignore'|trans }}</p>
+    </body>
+</html>

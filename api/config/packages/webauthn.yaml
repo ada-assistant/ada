@@ -1,0 +1,42 @@
+webauthn:
+    credential_repository: 'App\Repository\PasskeyRepository'
+    user_repository: 'App\Security\Webauthn\PublicKeyCredentialUserEntityRepository'
+
+    # left empty on purpose: an empty list falls back to the bundle's default rule (scheme
+    # https + host == rp.id), which is exactly Ada's contract (HTTPS everywhere, dev included
+    # via FrankenPHP). The option is deprecated in the bundle's 5.4 dev branch anyway.
+    allowed_origins: []
+
+    creation_profiles:
+        default:
+            rp:
+                # rp.name is deprecated since 5.3.0 — only the bare rp.id (no scheme, no port) matters
+                id: '%env(RELYING_PARTY_ID)%'
+            authenticator_selection_criteria:
+                # platform + required user verification: forces a biometric authenticator, never a
+                # security key. resident_key required: needed for discoverable (usernameless) login.
+                authenticator_attachment: !php/const Webauthn\AuthenticatorSelectionCriteria::AUTHENTICATOR_ATTACHMENT_PLATFORM
+                resident_key: !php/const Webauthn\AuthenticatorSelectionCriteria::RESIDENT_KEY_REQUIREMENT_REQUIRED
+                require_resident_key: true
+                user_verification: !php/const Webauthn\AuthenticatorSelectionCriteria::USER_VERIFICATION_REQUIREMENT_REQUIRED
+            public_key_credential_parameters:
+                - !php/const Cose\Algorithms::COSE_ALGORITHM_EdDSA
+                - !php/const Cose\Algorithms::COSE_ALGORITHM_ES256
+                - !php/const Cose\Algorithms::COSE_ALGORITHM_RS256
+
+    request_profiles:
+        default:
+            rp_id: '%env(RELYING_PARTY_ID)%'
+            user_verification: !php/const Webauthn\AuthenticatorSelectionCriteria::USER_VERIFICATION_REQUIREMENT_REQUIRED
+
+    # "add a passkey to an existing account" — NOT a sign-up flow. See the firewall's own
+    # `registration: { enabled: false }` in security.yaml: that block is for account creation,
+    # which Ada does not want from WebAuthn at all.
+    controllers:
+        enabled: true
+        creation:
+            add_passkey:
+                options_path: '/api/web/profile/passkeys/register/options'
+                result_path: '/api/web/profile/passkeys/register'
+                user_entity_guesser: 'Webauthn\Bundle\Security\Guesser\CurrentUserEntityGuesser'
+                hide_existing_credentials: false

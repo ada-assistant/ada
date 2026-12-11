@@ -1,0 +1,174 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * This file is part of the Ada application.
+ *
+ * (c) Loïc Sapone <loic@sapone.fr>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+namespace App\Notification;
+
+use App\Entity\Conversation;
+use App\Entity\Notification;
+use App\Entity\User;
+use App\Enum\NotificationEmailPreference;
+use App\Enum\NotificationImportance;
+use App\Enum\NotificationKind;
+use App\Http\AppUrl;
+use App\Http\UrlRedactor;
+use App\Mailer\Mailer;
+use App\Mercure\UserEventPublisher;
+use App\Repository\ConversationRepository;
+use App\Repository\NotificationRepository;
+use App\Repository\UserPushSubscriptionRepository;
+use Doctrine\ORM\EntityManagerInterface;
+use Psr\Log\LoggerInterface;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use WebPush\Notification as PushNotification;
+use WebPush\WebPush;
+
+// runs in a session-free Messenger worker context: no HTTP session, app.user, csrf, or flash.
+readonly class NotificationDispatcher
+{
+    public function __construct(
+        #[Autowire(service: 'web_push.service')]
+        private WebPush $webPush,
+        private UserPushSubscriptionRepository $pushSubscriptionRepository,
+        private LoggerInterface $logger,
+        private AppUrl $appUrl,
+        private ConversationRepository $conversationRepository,
+        private Mailer $mailer,
+        private EntityManagerInterface $entityManager,
+        private NotificationRepository $notificationRepository,
+        private UserEventPublisher $userEventPublisher,
+    ) {
+    }
+
+    /**
+     * The inbox line is written first, so it stays whatever becomes of the push and the e-mail.
+     *
+     * @param string|null       $content       short body used for web push (keep concise)
+     * @param string|null       $url           a path inside the SPA (`/chat/…`), never an absolute URL
+     * @param bool              $emailEligible a scheduled task's outcome, which the owner's e-mail preference may also send by e-mail
+     * @param Conversation|null $conversation  where it happened: reading that conversation reads the notification
+     */
+    public function notify(
+        User $user,
+        string $subject,
+        ?string $content = null,
+        NotificationImportance $importance = NotificationImportance::MEDIUM,
+        ?string $url = null,
+        bool $emailEligible = false,
+        NotificationKind $kind = NotificationKind::AGENT_NOTICE,
+        ?Conversation $conversation = null,
+    ): void {
+        $this->entityManager->persist(new Notification($user, $kind, $subject, $content, $url, $importance, $conversation));
+        $this->entityManager->flush();
+
+        try {
+            $this->userEventPublisher->notification($user);
+        } catch (\Throwable) {
+            // already logged by the publisher; the counter is read again on the next load
+        }
+
+        $pushed = $this->deliverWebPush($user, $subject, $content, $url);
+
+        if ($emailEligible && null !== $url && $this->shouldEmail($user, $pushed)) {
+            $this->mailer->sendScheduledTask($user, $subject, $content, $this->appUrl->absolute($url));
+        }
+    }
+
+    private function shouldEmail(User $user, bool $pushed): bool
+    {
+        if (null === $user->getEmail() || '' === $user->getEmail()) {
+            return false;
+        }
+
+        return match ($user->getNotificationEmail()) {
+            NotificationEmailPreference::NEVER => false,
+            NotificationEmailPreference::FALLBACK => !$pushed,
+            NotificationEmailPreference::ALWAYS => true,
+        };
+    }
+
+    // payload shape must match what frontend/src/sw.ts reads (options.data.url for click-through)
+    // true when at least one subscription accepted the push
+    private function deliverWebPush(User $user, string $subject, ?string $content = null, ?string $url = null): bool
+    {
+        $subscriptions = $this->pushSubscriptionRepository->findByUser($user);
+        if ([] === $subscriptions) {
+            return false;
+        }
+
+        $icon = $this->appUrl->absolute('/icons/pwa-icon-512.png');
+
+        // the icon badge counts both what is unread in the sidebar and in the inbox
+        $unreadCount = $this->conversationRepository->countUnreadByOwner($user) + $this->notificationRepository->countUnreadByOwner($user);
+
+        $payload = json_encode([
+            'title' => $subject,
+            // icon/badge dropped (not sent as null) when the asset can't be resolved
+            'options' => array_filter([
+                'body' => $content,
+                'icon' => $icon,
+                'badge' => $icon,
+                'data' => [
+                    'url' => $url ?? '/',
+                    // read by frontend/src/sw.ts to call navigator.setAppBadge() —
+                    // distinct from options.badge above (the notification-tray icon)
+                    'unreadCount' => $unreadCount,
+                ],
+            ]),
+        ], \JSON_THROW_ON_ERROR);
+
+        $notification = PushNotification::create()
+            ->withPayload($payload)
+            ->highUrgency();
+
+        $delivered = false;
+
+        foreach ($subscriptions as $sub) {
+            try {
+                $report = $this->webPush->send($notification, $sub);
+
+                if ($report->isSubscriptionExpired()) {
+                    $this->logger->info('Purging expired push subscription.', ['endpoint_host' => UrlRedactor::host($sub->getEndpoint()), 'endpoint_id' => UrlRedactor::fingerprint($sub->getEndpoint())]);
+                    $this->pushSubscriptionRepository->removeByEndpoint($sub->getEndpoint());
+
+                    continue;
+                }
+
+                if (!$report->isSuccess()) {
+                    // the bundle's StatusReport (unlike the library's) exposes no status code or message
+                    $this->logger->error('Web push rejected by the push service.', [
+                        'endpoint_host' => UrlRedactor::host($sub->getEndpoint()),
+                        'endpoint_id' => UrlRedactor::fingerprint($sub->getEndpoint()),
+                    ]);
+
+                    continue;
+                }
+
+                $this->logger->info('Web push delivered.', [
+                    'endpoint_id' => UrlRedactor::fingerprint($sub->getEndpoint()),
+                    'unread_count' => $unreadCount,
+                ]);
+                $delivered = true;
+            } catch (\Throwable $e) {
+                // the exception is not attached: its message may quote the endpoint
+                $this->logger->warning('Web push delivery failed.', [
+                    'endpoint_host' => UrlRedactor::host($sub->getEndpoint()),
+                    'endpoint_id' => UrlRedactor::fingerprint($sub->getEndpoint()),
+                    'error_class' => $e::class,
+                    'error' => UrlRedactor::scrub($e->getMessage(), $sub->getEndpoint()),
+                ]);
+            }
+        }
+
+        return $delivered;
+    }
+}

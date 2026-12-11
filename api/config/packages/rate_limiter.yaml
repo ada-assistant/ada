@@ -1,0 +1,173 @@
+framework:
+    rate_limiter:
+        # RFC 8628 §5.1: rate-limit user_code / device_code attempts. Keyed by client IP —
+        # bounds how many device authorization requests one caller can create.
+        device_code_request:
+            policy: sliding_window
+            limit: 10
+            interval: '10 minutes'
+            cache_pool: cache.rate_limiter
+
+        # RFC 8628 §3.5 slow_down: this limiter *is* the mechanism, keyed by sha256(device_code) —
+        # a poll faster than the advertised interval is rejected with slow_down instead of a
+        # separate "last polled at" column on the entity. cache.rate_limiter is filesystem-backed:
+        # its reset() (called by the kernel between requests, see AbstractAdapterTrait::reset())
+        # only flushes deferred writes, never deletes stored windows — so state correctly survives
+        # across the two rapid polls a single "ada login" makes, which an in-memory adapter would not.
+        device_code_poll:
+            policy: sliding_window
+            limit: 1
+            interval: '5 seconds'
+            cache_pool: cache.rate_limiter
+
+        # /device/token is unauthenticated (no user yet): device_code_poll alone gives every
+        # distinct (bogus) device_code its own fresh bucket, so an anonymous caller could still
+        # issue unlimited requests overall. This bounds one IP's total request volume regardless
+        # of how many device_codes it tries — generous enough for several concurrent "ada login"
+        # flows polling every 5s (RFC 8628's own interval).
+        device_token_ip:
+            policy: sliding_window
+            limit: 120
+            interval: '1 minute'
+            cache_pool: cache.rate_limiter
+
+        # a well-behaved CLI heartbeats every ~20s (3/min); generous headroom for clock drift
+        # or a client retrying after a dropped connection, keyed by the ada process (device and X-Ada-Session):
+        # several terminals on one device each get their own bucket.
+        device_heartbeat:
+            policy: sliding_window
+            limit: 10
+            interval: '1 minute'
+            cache_pool: cache.rate_limiter
+
+        # a tool call round-trip is legitimately frequent (every device_rpc_call answer), keyed by
+        # the ada process (device and X-Ada-Session) — bounds a buggy or hostile CLI hammering the
+        # endpoint, not normal traffic.
+        device_rpc:
+            policy: sliding_window
+            limit: 60
+            interval: '1 minute'
+            cache_pool: cache.rate_limiter
+
+        # RFC 8628 §5.2 asks for it explicitly: the user_code alphabet (20 letters, 8 chars,
+        # UserCodeGenerator) is ~34.6 bits, and nothing else stands between a signed-in attacker
+        # and guessing a stranger's pending code before it expires (600s) other than this. Keyed
+        # by the authenticated user, since the route requires ROLE_USER.
+        device_verify:
+            policy: sliding_window
+            limit: 10
+            interval: '10 minutes'
+            cache_pool: cache.rate_limiter
+
+        # bounds the cost of a leaked/stolen device token: without this, /conversations,
+        # /messages and /regenerate carry no volume limit of their own, meaning uncapped LLM
+        # spend and DB writes. Generous for a real chat session — keyed by the authenticated device.
+        device_message:
+            policy: sliding_window
+            limit: 30
+            interval: '1 minute'
+            cache_pool: cache.rate_limiter
+
+        # a well-behaved CLI announces once at startup and re-announces to renew its Mercure JWT
+        # on a long-running TUI session — generous headroom over that, keyed by the authenticated
+        # device, against a buggy or hostile CLI re-announcing in a loop.
+        device_session:
+            policy: sliding_window
+            limit: 20
+            interval: '1 minute'
+            cache_pool: cache.rate_limiter
+
+        # the web twin of device_message: bounds LLM spend and DB writes behind a hijacked or
+        # scripted browser session on /api/web conversations, messages and regenerate. Keyed by
+        # the authenticated user.
+        web_message:
+            policy: sliding_window
+            limit: 30
+            interval: '1 minute'
+            cache_pool: cache.rate_limiter
+
+        # unknown addresses are not throttled by the reset-password bundle (it only counts per known
+        # user), so without this the endpoint is a free mail cannon and an enumeration oracle by
+        # timing. Keyed by IP; once spent the answer stays a 202 with no mail, never a 429 that
+        # would tell a registered address from an unknown one.
+        web_reset_password_request:
+            policy: sliding_window
+            limit: 5
+            interval: '15 minutes'
+            cache_pool: cache.rate_limiter
+
+        # the token is 40 random chars, this only bounds scripted guessing and hasher CPU. By IP.
+        web_reset_password_reset:
+            policy: sliding_window
+            limit: 10
+            interval: '15 minutes'
+            cache_pool: cache.rate_limiter
+
+        # sending the browser to an SSO provider opens a session for an anonymous visitor and may fetch the
+        # provider's discovery document. By IP.
+        web_sso_start:
+            policy: sliding_window
+            limit: 20
+            interval: '1 minute'
+            cache_pool: cache.rate_limiter
+
+        # the current password is checked here, so a hijacked session could brute-force it to
+        # take the account over (the new password outlives the session). Keyed by the user.
+        web_password_change:
+            policy: sliding_window
+            limit: 5
+            interval: '15 minutes'
+            cache_pool: cache.rate_limiter
+
+        # codes of the authenticator app tried for one user, at login and when enabling it, whatever
+        # the address they come from (login_throttling counts per address). Keyed by the user.
+        web_totp:
+            policy: sliding_window
+            limit: 10
+            interval: '15 minutes'
+            cache_pool: cache.rate_limiter
+
+        # every route that makes Ada fetch a user-supplied calendar or feed URL (detail, refresh,
+        # validation): bounds how much outbound traffic one session can trigger. Keyed by the user.
+        web_source_check:
+            policy: sliding_window
+            limit: 20
+            interval: '1 minute'
+            cache_pool: cache.rate_limiter
+
+        # an import writes up to 2 000 rows. Keyed by the user.
+        web_memory_import:
+            policy: sliding_window
+            limit: 5
+            interval: '1 hour'
+            cache_pool: cache.rate_limiter
+
+        # an action over the conversations ticked in the listing, 100 at most per request
+        web_bulk:
+            policy: sliding_window
+            limit: 10
+            interval: '1 minute'
+            cache_pool: cache.rate_limiter
+
+        # the SPA reporting its own warnings and errors: each entry costs one token, so a looping
+        # client is dropped quietly instead of flooding the log and the Sentry quota. Keyed by the user.
+        web_client_log:
+            policy: sliding_window
+            limit: 30
+            interval: '1 minute'
+            cache_pool: cache.rate_limiter
+
+        # a task's webhook: 10 runs an hour per token (the daily ceiling of advanced.triggers is the
+        # other guard), keyed by the token's hash and only for a token that exists
+        webhook_task:
+            policy: sliding_window
+            limit: 10
+            interval: '1 hour'
+            cache_pool: cache.rate_limiter
+
+        # every call to /webhooks, whatever the token: slows down a scan of the token space. Keyed by IP.
+        webhook_ip:
+            policy: sliding_window
+            limit: 60
+            interval: '1 minute'
+            cache_pool: cache.rate_limiter

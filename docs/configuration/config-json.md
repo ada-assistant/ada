@@ -1,0 +1,344 @@
+# `config.json` reference
+
+`config.json` sits next to `compose.prod.yaml`. Every section is optional except what a conversation
+needs: one platform, one model and one agent tier. An unknown key at the root or under `advanced` is an
+error that names the accepted keys.
+
+Check the file, then restart to apply it:
+
+```bash
+docker compose -f compose.prod.yaml exec php php bin/console ada:config:validate
+docker compose -f compose.prod.yaml restart
+```
+
+## Full example
+
+```json
+{
+    "platforms": {
+        "scaleway": { "base_url": "https://api.scaleway.ai", "api_key": "" },
+        "tiny":     { "base_url": "http://tiny:8080" }
+    },
+    "models": {
+        "small":   { "platform": "scaleway", "model": "mistral-small-3.2-24b-instruct-2506" },
+        "qwen":    { "platform": "scaleway", "model": "qwen3.6-35b-a3b", "options": { "temperature": 0.7 } },
+        "thinker": { "platform": "scaleway", "model": "glm-5.2", "options": { "reasoning_effort": "high" } },
+        "qwen4b":  { "platform": "tiny", "model": "qwen3-4b" }
+    },
+    "agents": {
+        "fast":   { "model": "small",   "label": "Fast",   "description": "Quick everyday answers", "quota_multiplier": 1, "default": true },
+        "medium": { "model": "qwen",    "label": "Medium", "description": "Balanced speed and depth", "quota_multiplier": 2 },
+        "expert": { "model": "thinker", "label": "Expert", "description": "Deepest reasoning", "quota_multiplier": 3 }
+    },
+    "web_search": { "api_key": "" },
+    "sso": {
+        "authelia": { "issuer": "https://auth.example.com", "client_id": "ada", "client_secret": "" }
+    },
+    "advanced": {
+        "utility": { "model": "qwen4b" },
+        "max_tool_calls": 10,
+        "context_budget_tokens": 128000
+    }
+}
+```
+
+## `platforms`
+
+Named OpenAI-compatible endpoints. The name is yours; models refer to it.
+
+| Field | Required | |
+|---|---|---|
+| `base_url` | **Yes** | The endpoint's host root, e.g. `https://api.scaleway.ai`, **without** `/v1`: Ada appends `/v1/chat/completions` itself. |
+| `api_key` | No | Sent as a bearer token. Omit it for an endpoint that needs none. |
+
+## `models`
+
+Named models. The name is yours; agent tiers refer to it.
+
+| Field | Required | |
+|---|---|---|
+| `platform` | **Yes** | A key of `platforms`. |
+| `model` | **Yes** | The provider's model name, e.g. `glm-5.2`. |
+| `options` | No | Sent with every request to this model. See [`options`](#options). |
+| `reasoning` | No | The model's reasoning modes. See [`reasoning`](#reasoning). |
+| `privacy` | No | `"public"` (default) or `"private"`. See [`privacy`](#privacy). |
+| `modalities` | No | What the model reads and makes. Text in, text out by default. See [`modalities`](#modalities). |
+| `context_budget_tokens` | No | Overrides `advanced.context_budget_tokens` for this model. `0` turns the guard off for it. |
+| `inline_memory` | No | `false` keeps the user's memory out of the system prompt: the model reads it with a tool instead, and the prompt stays identical from one conversation to the next. For a self-hosted server that caches the prompt. `true` by default. |
+| `path`, `quota_cost`, `quota_multiplier` | No | For a model that generates media only. See [Image, audio and video generation](#image-audio-and-video-generation). |
+
+### `options`
+
+Every key is copied as it is into the body of the request, so anything your endpoint accepts works:
+
+```json
+"thinker": {
+    "platform": "scaleway",
+    "model": "glm-5.2",
+    "options": { "temperature": 0.3, "top_p": 0.9, "reasoning_effort": "high" }
+}
+```
+
+A model's `options` win over Ada's defaults, `max_tokens` included (`advanced.max_output_tokens`).
+Only `stream_options.include_usage` is always on: the token quota is counted from it. An endpoint that
+ignores that option is not counted against the quota.
+
+### `privacy`
+
+`"private"` is a statement of trust: a model you vouch for, wherever it runs. A model left unmarked is
+`"public"`.
+
+```json
+"models": {
+    "home":  { "platform": "ollama", "model": "qwen3-30b", "privacy": "private" },
+    "cloud": { "platform": "scaleway", "model": "mistral-small-3.2-24b-instruct-2506" }
+}
+```
+
+- Every fact in a user's memory is private until its owner publishes it. A tier on a `public` model
+  reads the published facts only; a tier on a `private` model reads all of them.
+- The files and the shell of a machine connected with the [`ada` CLI](../cli.md) go to `private`
+  models only, unless the device's owner allows public ones.
+- The [utility model](#the-utility-model) is not concerned: it reads whole conversations whatever its
+  `privacy`.
+
+### `reasoning`
+
+The reasoning modes a model offers, named as you like. Each carries the options it sends, since the
+parameter differs from one provider to the next:
+
+```json
+"thinker": {
+    "platform": "scaleway",
+    "model": "glm-5.2",
+    "reasoning": {
+        "off":      { "label": "Off",      "options": { "reasoning_effort": "none" } },
+        "balanced": { "label": "Balanced", "default": true, "options": { "reasoning_effort": "medium" } },
+        "deep":     { "label": "Deep", "description": "Slowest, most thorough", "options": { "reasoning_effort": "high" } }
+    }
+}
+```
+
+| Field | Default | |
+|---|---|---|
+| `label` | the mode's key | Shown in the picker. |
+| `description` | none | Shown under the label. |
+| `options` | `{}` | Sent when the mode is selected. They replace the same-named keys of the model's `options` whole. |
+| `default` | the first mode | `true` on the mode that applies until someone picks another. One mode at most. |
+| `internal` | the default mode | `true` on the mode used for titles and memory. One mode at most; make it a cheap one. |
+
+A mode's key is made of lowercase letters, digits and hyphens. The modes are listed in the order
+they are declared. With one mode, no picker is shown and the mode always applies.
+
+| Provider | Typical options |
+|---|---|
+| Scaleway, OVHcloud, most hosted endpoints | `{"reasoning_effort": "none"}`, `"low"`, `"medium"`, `"high"` |
+| Qwen on vLLM or Ollama | `{"chat_template_kwargs": {"enable_thinking": false}}` and `true` |
+
+### `modalities`
+
+```json
+"models": {
+    "large": { "platform": "mistral", "model": "mistral-large-latest",
+               "modalities": { "input": ["text", "image"], "output": ["text"] } },
+    "flux":  { "platform": "pollinations", "model": "flux.2-pro",
+               "modalities": { "output": ["image"] } }
+}
+```
+
+| Key | Values | |
+|---|---|---|
+| `input` | `text`, `image` | Must include `text`. With `image`, the tiers on this model accept image attachments. |
+| `output` | `text`, `image`, `audio`, `video` | One value. A model that outputs anything but text generates media: it cannot back a tier, be the utility model or declare `reasoning`. One model per kind of output at most. |
+
+### The utility model
+
+Conversation titles and the memory pipeline run on the default tier's model, unless
+`advanced.utility.model` names another one:
+
+```json
+"models": {
+    "small":  { "platform": "scaleway", "model": "mistral-small-3.2-24b-instruct-2506" },
+    "qwen4b": { "platform": "tiny", "model": "qwen3-4b" }
+},
+"agents": {
+    "fast": { "model": "small", "label": "Fast", "default": true }
+},
+"advanced": {
+    "utility": { "model": "qwen4b" }
+}
+```
+
+It is never offered as a choice to users and nothing it does counts against a quota. Titles work with
+a small model; long-term memory is better served by a capable one (about 30B parameters) with its
+reasoning switched off.
+
+### Image, audio and video generation
+
+A model whose `modalities.output` is `image`, `audio` or `video` gives the assistant the matching
+tool. Without one, the tool is not offered.
+
+```json
+"flux": { "platform": "pollinations", "model": "flux.2-pro", "modalities": { "output": ["image"] },
+          "options": { "size": "1024x1024" }, "quota_cost": 2000 }
+```
+
+| Field | Default | |
+|---|---|---|
+| `path` | see below | The API path appended to the platform's `base_url`, e.g. `/v1beta/openai/images/generations`. |
+| `options` | `{}` | Sent in the request body: a voice, a duration, a size. |
+| `quota_cost` | `0` | Output tokens billed for one generation when the provider reports no usage. At `0` such a generation is free. |
+| `quota_multiplier` | `1` | Weights the usage a provider does report. |
+
+| `output` | Default path |
+|---|---|
+| `image` | `POST /v1/images/generations` |
+| `audio` | `POST /v1/audio/speech` |
+| `video` | `POST /v1/videos`; Ada waits at most five minutes for a video |
+
+The prompt goes to the provider whatever the `privacy` of the conversation's model.
+[AI providers](ai-providers.md#image-audio-and-video) has examples per provider.
+
+## `agents`
+
+The tiers users choose from: as many as you want, named as you like.
+
+```json
+"agents": {
+    "fast": { "model": "small", "label": "Fast", "description": "Quick everyday answers", "quota_multiplier": 1, "default": true }
+}
+```
+
+| Field | Default | |
+|---|---|---|
+| `model` | required | A key of `models`. Several tiers may share a model. |
+| `label` | the tier's key | Shown in the tier picker. |
+| `description` | none | Shown under the label. |
+| `quota_multiplier` | `1` | Weights the tokens spent on this tier against the user's monthly quota. `0` makes the tier free. |
+| `default` | the first tier | `true` on the tier used when none is selected. One tier at most. |
+
+A tier's key is made of lowercase letters, digits and hyphens.
+
+## `web_search`
+
+```json
+"web_search": { "api_key": "" }
+```
+
+A [Tavily](https://tavily.com) API key. The assistant has no web search until it is set.
+
+## `sso`
+
+Sign-in through OpenID Connect providers (Authelia, Keycloak, Authentik…). Each entry adds a
+"Continue with…" button to the login page.
+
+```json
+"sso": {
+    "authelia": {
+        "issuer": "https://auth.example.com",
+        "client_id": "ada",
+        "client_secret": "…",
+        "label": "Authelia",
+        "link_by_email": true,
+        "auto_create": false,
+        "allow_private_network": false
+    }
+}
+```
+
+The entry's key is the provider's id: lowercase letters, digits and hyphens. It is part of the
+callback URL and stored with every linked account, so **renaming it unlinks the accounts that signed
+in through it**.
+
+| Key | Default | |
+|---|---|---|
+| `issuer` | required | The provider's public address, `https://` only (`http://localhost` aside). |
+| `client_id`, `client_secret` | required | The client declared on the provider. The provider stays hidden until both are set. |
+| `label` | the id, capitalised | The text of the button. |
+| `link_by_email` | `true` | A first sign-in is attached to the Ada account with the same e-mail address, if the provider says the address is verified and the account has no other way to sign in (one created with `--sso-only`). An account with a password or a passkey links the provider from its profile. |
+| `auto_create` | `false` | A first sign-in with no matching account creates one. Turn it on only if everyone the provider knows may use Ada. |
+| `allow_private_network` | `false` | Accepts a provider on a private address (LAN, Docker network). |
+
+On the provider, declare Ada as a confidential client using the authorization code flow with PKCE
+(`S256`), the scopes `openid profile email`, and the redirect URI
+`https://<ADA_DOMAIN>/api/web/login/sso/<id>/callback`. With Authelia:
+
+```yaml
+- client_id: ada
+  client_name: Ada
+  client_secret: '$pbkdf2-sha512$…'          # the digest of the secret you put in config.json
+  public: false
+  authorization_policy: two_factor
+  require_pkce: true
+  pkce_challenge_method: S256
+  redirect_uris:
+    - https://ada.example.com/api/web/login/sso/authelia/callback
+  scopes: [openid, profile, email]
+  response_types: [code]
+  grant_types: [authorization_code]
+  token_endpoint_auth_method: client_secret_basic
+  userinfo_signed_response_alg: none
+```
+
+A user removed from the provider keeps their open Ada session until you
+[block the account](../administration.md#users).
+
+## `advanced`
+
+All optional.
+
+| Key | Default | |
+|---|---|---|
+| `utility.model` | the default tier's model | The model of titles and memory. See [the utility model](#the-utility-model). |
+| `max_tool_calls` | `10` | Tool rounds one turn may make. |
+| `max_output_tokens` | `4096` | Length cap of an answer (`max_tokens`). |
+| `http_timeout` | `90` | Seconds to wait for the model provider. |
+| `streaming_flush_interval` | `0.08` | Seconds between two updates of a streamed answer. |
+| `context_budget_tokens` | `128000` | Size of a request above which the oldest tool results are shortened. Set it to 60-70% of the context window of your **smallest** model, and give a larger model its own value under `models`. `0` disables the guard. |
+| `context_keep_tool_results` | `3` | The most recent tool results that are never shortened. |
+| `attachments.max_file_size_mb` | `10` | Largest file a user can attach. The image accepts 12 MB a file at most. |
+| `attachments.max_per_message` | `5` | Files in one message (10 at most). |
+| `attachments.max_total_mb` | `30` | All the files of one message together (40 MB at most). |
+| `attachments.max_extracted_chars` | `24000` | Characters of text kept from one attached document. |
+| `triggers.max_runs_per_day` | `24` | Runs a feed, calendar or webhook may start for one scheduled task over 24 hours (1 to 1000). Past it the task is switched off and its owner notified. |
+
+### `advanced.subagent`
+
+The assistant can hand a research that needs many reads to a sub-task, which returns one report.
+
+| Key | Default | |
+|---|---|---|
+| `tier` | the default tier | The tier sub-tasks run on. Pick a cheap one: its `quota_multiplier` is what a delegation costs. |
+| `max_delegations` | `3` | Delegations one turn may make (1 to 10). |
+| `max_tool_calls` | `5` | Tool rounds one sub-task gets (1 to 20). |
+| `max_output_tokens` | `4096` | Length cap of a report. |
+| `direct_reads` | `3` | Web pages and feeds a scheduled task may read itself before it has to delegate (0 to 20). |
+| `max_duration` | `600` | Seconds a turn may spend delegating (900 at most). |
+
+### `advanced.memory`
+
+| Key | Default | |
+|---|---|---|
+| `keep_recent` | `5` | Messages of a conversation kept as they are; older ones are folded into a summary. |
+| `buffer_threshold` | `10` | Messages not yet summarized below which nothing is folded. |
+| `buffer_tokens` | `0` | Estimated size of those messages above which they are folded. `0` leaves the count above decide. |
+| `max_chars` | `4000` | Characters of long-term memory put in the system prompt. The rest is read on demand. |
+| `inline_summary_chars` | `300` | Characters of each theme's summary put in the system prompt. `0` puts it whole. |
+| `max_souvenirs` | `40` | Facts put in the system prompt while no theme exists yet. |
+| `max_themes` | `30` | Themes the nightly pass may create. `0` disables the pass. |
+| `min_facts_per_theme` | `2` | Facts on a new topic before it becomes a theme. |
+| `min_facts_per_subject` | `3` | Facts about one precise thing before it gets its own theme. |
+| `min_days_per_subject` | `2` | Distinct days those facts must come from. |
+| `subject_labels_per_pass` | `60` | Facts examined for a subject per pass. |
+| `extractions_per_night` | `5` | Conversations read per user each night. Each one is a model call. |
+| `options` | `{"temperature": 0.1}` | Sampling options of the memory calls. For llama.cpp with a Qwen model, `{"temperature": 0.1, "top_p": 0.8, "top_k": 20}` is a good start. |
+
+### `advanced.device`
+
+Machines connected with the [`ada` CLI](../cli.md).
+
+| Key | Default | |
+|---|---|---|
+| `call_timeout` | `60` | Seconds a machine gets to answer one tool call. |
+| `turn_budget` | `300` | Seconds one turn may spend waiting on a machine's tool calls, all together. |
+| `online_grace` | `45` | Seconds without a sign of life before a machine is treated as offline. |

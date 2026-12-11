@@ -1,0 +1,110 @@
+# Production stack: `cp .env.prod.example .env`, fill it in, create config.json, then
+# `docker compose -f compose.prod.yaml up -d`. See docs/installation.md.
+
+x-ada: &ada
+    image: ghcr.io/ada-assistant/ada:${ADA_VERSION:-latest}
+    build:
+        context: .
+        dockerfile: docker/frankenphp/Dockerfile
+        target: prod
+        args:
+            ADA_VERSION: ${ADA_VERSION:-dev}
+    restart: unless-stopped
+    environment: &ada-env
+        APP_SECRET: ${APP_SECRET:?set APP_SECRET in .env}
+        ADA_ENCRYPTION_KEY: ${ADA_ENCRYPTION_KEY:-}
+        APP_LOCALE: ${APP_LOCALE:-en}
+        APP_URL_FROM: ${APP_URL_FROM:?set APP_URL_FROM in .env}
+        DEFAULT_URI: https://${ADA_DOMAIN:?set ADA_DOMAIN in .env}
+        RELYING_PARTY_ID: ${ADA_DOMAIN}
+        DATABASE_URL: postgresql://ada:${DB_PASSWORD:?set DB_PASSWORD in .env}@database:5432/ada?serverVersion=18&charset=utf8
+        MAILER_DSN: ${MAILER_DSN:-null://null}
+        MERCURE_URL: http://php/.well-known/mercure
+        MERCURE_PUBLIC_URL: https://${ADA_DOMAIN}/.well-known/mercure
+        MERCURE_JWT_SECRET: ${MERCURE_JWT_SECRET:?set MERCURE_JWT_SECRET in .env}
+        VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+        VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+        SENTRY_DSN: ${SENTRY_DSN:-}
+    volumes:
+        - ${ADA_CONFIG_FILE:-./config.json}:/srv/app/config.json:ro
+        # the compiled container, the shared cache pools (stop flag, rate limiters) and the logs
+        - var:/srv/app/api/var
+        # generated media and uploads: back it up with the database
+        - media:/srv/app/media
+
+services:
+    php:
+        <<: *ada
+        depends_on:
+            database:
+                condition: service_healthy
+        environment:
+            <<: *ada-env
+            # the second address is the one the workers publish to, inside the compose network
+            SERVER_NAME: ${ADA_DOMAIN}, php:80
+            MERCURE_PUBLISHER_JWT_KEY: ${MERCURE_JWT_SECRET}
+            MERCURE_SUBSCRIBER_JWT_KEY: ${MERCURE_JWT_SECRET}
+            CADDY_SERVER_EXTRA_DIRECTIVES: header Strict-Transport-Security "max-age=31536000"
+        volumes:
+            - ${ADA_CONFIG_FILE:-./config.json}:/srv/app/config.json:ro
+            - var:/srv/app/api/var
+            - media:/srv/app/media
+            # the TLS certificates Caddy obtains for ADA_DOMAIN
+            - caddy_data:/data
+            - caddy_config:/config
+        ports:
+            - "80:80"
+            - "443:443"
+            - "443:443/udp"
+        healthcheck:
+            test: ["CMD-SHELL", "curl -fsS http://localhost:2019/metrics > /dev/null || exit 1"]
+            interval: 10s
+            timeout: 5s
+            retries: 5
+            # the first start compiles the container and applies the migrations before Caddy listens
+            start_period: 120s
+
+    worker-chat:
+        <<: *ada
+        # the image's check asks Caddy, which only the web server runs
+        healthcheck:
+            disable: true
+        depends_on:
+            php:
+                condition: service_healthy
+        # two turns at a time, in child processes of this worker; the conversation and device
+        # session locks keep two turns of one conversation apart
+        command: php bin/console messenger:consume chat --concurrency=2 --time-limit=3600 --memory-limit=256M
+
+    worker-scheduler:
+        <<: *ada
+        # the image's check asks Caddy, which only the web server runs
+        healthcheck:
+            disable: true
+        depends_on:
+            php:
+                condition: service_healthy
+        command: php bin/console messenger:consume scheduler_memory scheduler_tasks background --time-limit=3600 --memory-limit=256M
+
+    database:
+        image: postgres:18-alpine
+        restart: unless-stopped
+        environment:
+            POSTGRES_DB: ada
+            POSTGRES_USER: ada
+            POSTGRES_PASSWORD: ${DB_PASSWORD}
+        volumes:
+            # the data and the message queue: one dump backs up both
+            - postgres_data:/var/lib/postgresql
+        healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U ada -d ada"]
+            interval: 10s
+            timeout: 5s
+            retries: 10
+
+volumes:
+    var:
+    media:
+    postgres_data:
+    caddy_data:
+    caddy_config:

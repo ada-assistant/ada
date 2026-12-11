@@ -1,0 +1,324 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * This file is part of the Ada application.
+ *
+ * (c) Loïc Sapone <loic@sapone.fr>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+namespace App\Entity;
+
+use App\Entity\Trait\TimestampableTrait;
+use App\Enum\TaskTrigger;
+use App\Repository\ScheduledTaskRepository;
+use Doctrine\DBAL\Types\Types;
+use Doctrine\ORM\Mapping as ORM;
+
+#[ORM\Entity(repositoryClass: ScheduledTaskRepository::class)]
+#[ORM\HasLifecycleCallbacks]
+#[ORM\Index(columns: ['active', 'next_run_at'])]
+#[ORM\Index(columns: ['owner_id'])]
+class ScheduledTask
+{
+    use TimestampableTrait;
+
+    #[ORM\Id]
+    #[ORM\GeneratedValue]
+    #[ORM\Column]
+    private ?int $id = null;
+
+    #[ORM\ManyToOne(targetEntity: User::class)]
+    #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
+    private ?User $owner = null;
+
+    #[ORM\Column(length: 255)]
+    private ?string $title = null;
+
+    #[ORM\Column(type: Types::TEXT)]
+    private ?string $prompt = null;
+
+    #[ORM\Column(length: 255, nullable: true)]
+    private ?string $description = null;
+
+    /** a SCHEDULE task sets exactly one of cronExpression / runAt (recurring vs one-off); any other trigger sets neither */
+    #[ORM\Column(length: 255, nullable: true)]
+    private ?string $cronExpression = null;
+
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $runAt = null;
+
+    /** IANA tz used only to interpret the cron; 'UTC' is a placeholder always overwritten at creation */
+    #[ORM\Column(length: 64)]
+    private string $timezone = 'UTC';
+
+    // the agent tier name (config.json "agents.<name>"); null resolves to the default tier at read time
+    #[ORM\Column(nullable: true)]
+    private ?string $model = null;
+
+    // the selected reasoning mode (config.json "models.<name>.reasoning.<mode>"); null both for a
+    // tier whose model declares none and as "use the default (first) mode"
+    #[ORM\Column(nullable: true)]
+    private ?string $reasoning = null;
+
+    #[ORM\Column]
+    private bool $active = true;
+
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $nextRunAt = null;
+
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $lastRunAt = null;
+
+    #[ORM\Column(enumType: TaskTrigger::class, options: ['default' => 'schedule'])]
+    private TaskTrigger $triggerType = TaskTrigger::SCHEDULE;
+
+    /** @var array<string, mixed>|null */
+    #[ORM\Column(type: Types::JSON, nullable: true)]
+    private ?array $triggerConfig = null;
+
+    /**
+     * what a polled trigger has already seen; null until its first pass.
+     *
+     * @var array<string, mixed>|null
+     */
+    #[ORM\Column(type: Types::JSON, nullable: true)]
+    private ?array $triggerCursor = null;
+
+    #[ORM\Column(length: 64, unique: true, nullable: true)]
+    private ?string $webhookTokenHash = null;
+
+    #[ORM\OneToOne(targetEntity: Conversation::class, cascade: ['remove'])]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+    private ?Conversation $conversation = null;
+
+    public function getId(): ?int
+    {
+        return $this->id;
+    }
+
+    public function getOwner(): ?User
+    {
+        return $this->owner;
+    }
+
+    public function setOwner(User $owner): static
+    {
+        $this->owner = $owner;
+
+        return $this;
+    }
+
+    public function getTitle(): ?string
+    {
+        return $this->title;
+    }
+
+    public function setTitle(string $title): static
+    {
+        $this->title = $title;
+
+        return $this;
+    }
+
+    public function getDescription(): ?string
+    {
+        return $this->description;
+    }
+
+    public function setDescription(?string $description): static
+    {
+        $this->description = $description;
+
+        return $this;
+    }
+
+    public function getPrompt(): ?string
+    {
+        return $this->prompt;
+    }
+
+    public function setPrompt(string $prompt): static
+    {
+        $this->prompt = $prompt;
+
+        return $this;
+    }
+
+    public function getCronExpression(): ?string
+    {
+        return $this->cronExpression;
+    }
+
+    public function setCronExpression(?string $cronExpression): static
+    {
+        $this->cronExpression = $cronExpression;
+
+        return $this;
+    }
+
+    public function getRunAt(): ?\DateTimeImmutable
+    {
+        return $this->runAt;
+    }
+
+    public function setRunAt(?\DateTimeImmutable $runAt): static
+    {
+        $this->runAt = $runAt;
+
+        return $this;
+    }
+
+    public function getTimezone(): string
+    {
+        return $this->timezone;
+    }
+
+    public function setTimezone(string $timezone): static
+    {
+        $this->timezone = $timezone;
+
+        return $this;
+    }
+
+    public function getModel(): ?string
+    {
+        return $this->model;
+    }
+
+    public function setModel(?string $model): static
+    {
+        $this->model = $model;
+
+        return $this;
+    }
+
+    public function getReasoning(): ?string
+    {
+        return $this->reasoning;
+    }
+
+    public function setReasoning(?string $reasoning): static
+    {
+        $this->reasoning = $reasoning;
+
+        return $this;
+    }
+
+    public function isActive(): bool
+    {
+        return $this->active;
+    }
+
+    public function setActive(bool $active): static
+    {
+        $this->active = $active;
+
+        return $this;
+    }
+
+    public function getNextRunAt(): ?\DateTimeImmutable
+    {
+        return $this->nextRunAt;
+    }
+
+    public function setNextRunAt(?\DateTimeImmutable $nextRunAt): static
+    {
+        $this->nextRunAt = $nextRunAt;
+
+        return $this;
+    }
+
+    public function getLastRunAt(): ?\DateTimeImmutable
+    {
+        return $this->lastRunAt;
+    }
+
+    public function setLastRunAt(?\DateTimeImmutable $lastRunAt): static
+    {
+        $this->lastRunAt = $lastRunAt;
+
+        return $this;
+    }
+
+    public function isRecurring(): bool
+    {
+        return null !== $this->cronExpression;
+    }
+
+    public function getConversation(): ?Conversation
+    {
+        return $this->conversation;
+    }
+
+    public function setConversation(?Conversation $conversation): static
+    {
+        $this->conversation = $conversation;
+
+        return $this;
+    }
+
+    public function getTriggerType(): TaskTrigger
+    {
+        return $this->triggerType;
+    }
+
+    public function setTriggerType(TaskTrigger $triggerType): static
+    {
+        $this->triggerType = $triggerType;
+
+        return $this;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function getTriggerConfig(): array
+    {
+        return $this->triggerConfig ?? [];
+    }
+
+    /**
+     * @param array<string, mixed> $triggerConfig
+     */
+    public function setTriggerConfig(array $triggerConfig): static
+    {
+        $this->triggerConfig = [] === $triggerConfig ? null : $triggerConfig;
+
+        return $this;
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public function getTriggerCursor(): ?array
+    {
+        return $this->triggerCursor;
+    }
+
+    /**
+     * @param array<string, mixed>|null $triggerCursor
+     */
+    public function setTriggerCursor(?array $triggerCursor): static
+    {
+        $this->triggerCursor = $triggerCursor;
+
+        return $this;
+    }
+
+    public function getWebhookTokenHash(): ?string
+    {
+        return $this->webhookTokenHash;
+    }
+
+    public function setWebhookTokenHash(?string $webhookTokenHash): static
+    {
+        $this->webhookTokenHash = $webhookTokenHash;
+
+        return $this;
+    }
+}

@@ -1,0 +1,289 @@
+# Ada CLI
+
+`ada` is the command-line client of an Ada server. It connects a machine to your account and lends the
+assistant tools scoped to the directory you run it in: reading and searching files, editing them and
+running shell commands, with your approval. macOS and Linux only.
+
+## Installing
+
+```bash
+curl -fsSL https://github.com/ada-assistant/ada/releases/latest/download/install.sh | sh
+```
+
+The script picks the binary of your OS and architecture, checks it against the release's `SHA256SUMS`
+and puts `ada` in `~/.local/bin`, without `sudo`. No PHP is needed.
+
+| Variable | Default | What it does |
+|---|---|---|
+| `ADA_VERSION` | the release the script came with | Installs another version, e.g. `ADA_VERSION=0.1.0`. |
+| `ADA_INSTALL_DIR` | `~/.local/bin` | The directory `ada` is installed in. |
+
+### By hand
+
+Each [release](https://github.com/ada-assistant/ada/releases) carries these files:
+
+| Asset | For |
+|---|---|
+| `ada-macos-aarch64` | Apple silicon Macs |
+| `ada-macos-x86_64` | Intel Macs |
+| `ada-linux-x86_64` | Linux, x86-64 (static) |
+| `ada-linux-aarch64` | Linux, ARM64 (static) |
+| `ada.phar` | anywhere with PHP ≥ 8.6 and the `sodium` and `fileinfo` extensions |
+| `SHA256SUMS` | the checksums of all of them |
+
+```bash
+sha256sum -c --ignore-missing SHA256SUMS   # shasum -a 256 -c --ignore-missing SHA256SUMS on macOS
+chmod +x ada-linux-x86_64
+mv ada-linux-x86_64 ~/.local/bin/ada
+```
+
+### Platform notes
+
+- **macOS**: a binary downloaded with a browser is quarantined by Gatekeeper
+  (`xattr -d com.apple.quarantine ada-macos-aarch64` lifts it). `curl` and `install.sh` do not quarantine.
+- **Linux**: shell commands run inside [bubblewrap](https://github.com/containers/bubblewrap). Without
+  `bwrap` on the `PATH` the assistant gets no shell tools: `apt install bubblewrap`.
+- **Windows**: not supported; use WSL and the Linux binary.
+
+`ada --doctor` checks that the machine can run `ada` and names the sandbox it found.
+
+### Updating
+
+```bash
+ada --update
+```
+
+It downloads the latest release from GitHub, checks it against `SHA256SUMS` and replaces the binary in
+place; nothing is touched when the checksum differs or the directory is not writable. The CLI is
+released with the server under the same version: update both together.
+
+When the chat opens, `ada` asks GitHub at most once a day whether a newer release exists and says so
+in its banner. `ADA_NO_UPDATE_CHECK=1` or the `update_check` [setting](#settings) turns that off.
+
+### Shell completion
+
+```bash
+eval "$(ada --completion bash)"                               # ~/.bashrc
+eval "$(ada --completion zsh)"                                # ~/.zshrc, after compinit
+ada --completion fish > ~/.config/fish/completions/ada.fish   # fish
+```
+
+## Connecting a device
+
+Run `ada`, then type `/login`:
+
+```
+$ ada
+✗ Not connected · Type /login to connect this device
+> /login
+No server configured. Enter your Ada server URL (e.g. https://ada.example.org):
+> https://ada.example.org
+```
+
+The CLI shows a URL and a code, and opens the URL in your browser. Sign in, check the device name shown
+and approve it. Approving needs a sign-in less than 15 minutes old.
+
+The token the CLI receives opens `/api/cli/*` only, expires after 90 days without use, and is revoked
+from **Profile → Devices** in the web interface or with `/logout` in the chat. It is stored encrypted
+in `~/.config/ada/credentials.json` (`$XDG_CONFIG_HOME/ada/` when set).
+
+`ada` only talks HTTPS, except to `localhost`.
+
+### Without a terminal
+
+A machine with no terminal (CI, a headless server) cannot run the login. Give it the server and a token:
+
+```bash
+export ADA_SERVER=https://ada.example.org
+export ADA_TOKEN=ada_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+ada -p "why do the tests fail?"
+```
+
+`ADA_TOKEN` takes priority over the stored credentials.
+
+| Variable | What it does |
+|---|---|
+| `ADA_SERVER` | The server URL, instead of the one asked by `/login`. |
+| `ADA_TOKEN` | A device token, instead of the stored credentials. |
+| `ADA_NO_UPDATE_CHECK` | `1` skips the daily lookup of a newer release. |
+| `ADA_TLS_INSECURE` | `1` skips the certificate check, with a warning on every run. For a development server with a self-signed certificate only. |
+
+## The `ada` command
+
+There is no sub-command: what follows `ada` is a prompt.
+
+| You run | It does |
+|---|---|
+| `ada` | Opens the chat in the current directory. |
+| `ada "explain this repo"` | Opens the chat and sends that first message. |
+| `ada -p "summarize"` | Prints one answer on stdout and exits (see [Scripting](#scripting)). |
+| `ada -c`, `--continue` | Reopens this device's most recent conversation. |
+| `ada -r <uuid>`, `--resume <uuid>` | Reopens a conversation by its id. |
+| `ada -m <tier>`, `--model <tier>` | Starts the conversation on that tier. |
+| `ada --doctor` | Checks that this machine can run `ada`, then exits. |
+| `ada --update` | Replaces this `ada` with the latest release, then exits. |
+| `ada --completion <shell>` | Prints the completion script for `bash`, `zsh` or `fish`. |
+| `ada --help`, `ada --version` | Usage, version. |
+
+| Option | What it does |
+|---|---|
+| `--root=<path>` | Works in that directory instead of the current one. |
+| `--allow-home` | Accepts `$HOME` as the root. |
+| `--read-only`, `--no-read-only` | A session that can read anywhere on the machine and write nothing, for this run. |
+| `--no-sandbox` | Runs approved shell commands without the OS sandbox, with your full privileges. |
+| `--attach <file>` | Sends a file with the first message (repeatable). |
+| `--tools`, `--allow`, `--allow-edits`, `--allow-moves`, `--allow-network`, `--output`, `--max-turn-seconds` | See [Scripting](#scripting). |
+
+Exit codes: `0` success, `1` failure (not connected, refused, timeout, an error from the assistant),
+`2` invalid usage.
+
+The directory `ada` starts in is the only one the assistant can read, write or run commands in. A
+`.env`, a key or a credential file stays out of reach even there, and shell commands run in an OS
+sandbox (`sandbox-exec` on macOS, `bwrap` on Linux) with no network unless you approve it.
+
+## The chat
+
+Type a message and press **Enter**; **Shift+Enter** adds a line break. A tool that changes a file or
+runs a command shows an approval card first.
+
+| Command | What it does |
+|---|---|
+| `/login [server]`, `/logout` | Connects or disconnects this device. |
+| `/status` | Shows the connection, the tier and the workspace. |
+| `/model` | Switches the tier, and its reasoning mode, for your next message. |
+| `/new`, `/resume [uuid]` | Starts a conversation, or reopens one of this device. |
+| `/attach <path>` | Sends a file with your next message; `/attach clear` drops the waiting files. |
+| `/plan` | Toggles plan mode: the assistant explores and proposes a plan before editing (also **Shift+Tab**). |
+| `/diff [ada] [--staged]` | Shows the uncommitted changes; `ada` keeps only the files `ada` changed. |
+| `/undo` | Reverts the files `ada` changed since your last message. |
+| `/compact` | Folds the older messages into a summary to free room in the context. |
+| `/tasks` | Lists the commands running in the background, reads their output or stops them. |
+| `/permissions` | Reviews and revokes what `ada` may do without asking. |
+| `/config` | Opens the [settings](#settings). |
+| `/doctor` | Runs the checks of `ada --doctor`. |
+| `/clear`, `/help`, `/quit` | Clears the transcript, lists the commands, exits. |
+
+A line starting with `!` runs the rest as a shell command in the sandbox (`!git status`); `!!` lets it
+reach the network.
+
+| Key | Does |
+|---|---|
+| **↑** / **↓** | Recalls the messages you sent before. |
+| **Ctrl+R** | Searches them. |
+| **Esc** | Closes a panel, interrupts a turn, or clears the input. |
+| **Ctrl+C** | Stops a response; twice on an empty input to quit. |
+| **Ctrl+L** | Clears the transcript. |
+| **Tab** | Completes a command name. |
+
+### Instructions and custom commands
+
+| File | What it does |
+|---|---|
+| `AGENTS.md` or `CLAUDE.md` at the project root | The project's instructions, sent when a conversation starts. |
+| `~/.config/ada/AGENTS.md` | Your own instructions, for every project. |
+| `.agents/commands/<name>.md` | A `/name` command for this project. |
+| `~/.config/ada/commands/<name>.md` | A `/name` command for every project. |
+
+A command file is a prompt, with an optional `description` in its front matter; `$ARGUMENTS` stands for
+what follows the command:
+
+```markdown
+---
+description: Review the diff and propose a commit message
+---
+Read the uncommitted changes, then propose a commit message. Focus: $ARGUMENTS
+```
+
+## Scripting
+
+```bash
+ada -p "what does this repository do?"
+git diff | ada -p "review this diff"
+ada -p -c "and the tests?"
+```
+
+`ada -p` runs one turn and prints the answer on stdout. The message is the argument, the piped input,
+or both. No local tool is offered unless a flag allows it:
+
+| Flag | What it allows |
+|---|---|
+| `--tools` | The read-only tools: listing, reading and searching files. |
+| `--allow "<command words>"` | The shell commands starting with those words, e.g. `--allow "composer test"` (repeatable). Needs the OS sandbox. Refused for `rm`, `sudo`, `curl`, an interpreter and the like. |
+| `--allow-network` | Lets the commands given with `--allow` reach the network. |
+| `--allow-edits` | Writing and editing files. |
+| `--allow-moves` | Moving and renaming files, when nothing is overwritten. |
+
+A deletion is never pre-approved. Anything else the assistant asks for is refused, and stderr says
+which flag would allow it. The permissions saved from the chat are ignored.
+
+```bash
+ada -p "run the tests and fix the failing one" --allow "composer test" --allow-edits
+```
+
+`-p` gives up on a turn after 180 seconds; `--max-turn-seconds <n>` (up to 3600) waits longer.
+
+### JSON output
+
+`--output json` prints one object instead of the answer:
+
+```json
+{ "status": "ok", "answer": "…", "error": null,
+  "conversation": { "uuid": "…", "model": "fast" },
+  "steps": [ { "tool": "fs_read", "target": "src/A.php", "ok": true, "summary": "42 lines", "duration_ms": 12 } ],
+  "approvals": [ { "tool": "shell_run", "target": "composer test", "decision": "approved", "reason": "pre-approved by `composer test …`" } ],
+  "usage": { "prompt_tokens": 2500, "completion_tokens": 50, "cached_tokens": 1000, "context_tokens": 1530 } }
+```
+
+`status` is `ok`, `error` or `timeout`. The `uuid` chains runs:
+`ada -p -r "$(… | jq -r .conversation.uuid)" "and now?"`.
+
+`--output stream-json` prints one object per line while the turn runs. Each has a `type` and a `ts`
+(Unix seconds); fields are only ever added.
+
+| `type` | Says | Fields |
+|---|---|---|
+| `init` | The turn was sent. | `conversation {uuid, model}`, `version` |
+| `text` | More of the answer. | `stream_id`, `text`; `replace: true` when `text` is the whole answer again |
+| `tool` | A local tool call. | `phase` (`started`, `ended`), `tool`, `target`, then `ok`, `summary`, `duration_ms` |
+| `step` | What the server did itself. | `stream_id`, `steps[] {tool, label, detail, started_at, ended_at, ok}` |
+| `approval` | A call was approved or refused by the flags. | `tool`, `target`, `decision`, `reason` |
+| `connection` | The event stream dropped or came back. | `state` |
+| `error` | The assistant reported an error. | `message` |
+| `result` | The last line: the object of `--output json`. | |
+
+## Settings
+
+`/config` opens the settings panel. The values live in `~/.config/ada/config.json`, which `ada`
+writes itself.
+
+| Key | Default | What it does |
+|---|---|---|
+| `default_tier` | the server's | The tier of a new conversation. |
+| `notifications` | `all` | Desktop notifications: `prompts` when an approval or a question waits, `all` also when a long turn ends, `off`. |
+| `bell` | `off` | Rings the terminal bell along with a notification. |
+| `audit_log` | `on` | Keeps a trail of every tool call in `~/.local/state/ada/audit.jsonl`: the tool, a hash of its arguments and the outcome, never a content. |
+| `input_lines` | `6` | Visible lines of the message box before it scrolls. |
+| `read_only` | `off` | Makes `--read-only` the default, from the next start. |
+| `block_tools_on_public_tier` | `on` | Refuses every local tool call while the tier is not [private](configuration/config-json.md#privacy). |
+| `update_check` | `on` | The daily lookup of a newer release. |
+
+## Local policy
+
+What `ada` refuses by itself (secret files, `sudo`, `rm -rf /`, a pipe into a shell…) cannot be
+loosened, only extended, in `~/.config/ada/policy.json`:
+
+```json
+{
+  "deny": ["*.secret", "config/database.yml"],
+  "deny_commands": ["terraform destroy", "kubectl delete"],
+  "allow_commands": ["git ", "npm ", "composer "]
+}
+```
+
+| Key | What it does |
+|---|---|
+| `deny` | More paths the assistant can neither read nor write: glob patterns matched against a file's name or its path from the root. |
+| `deny_commands` | More refused commands: any command line containing one of these strings. |
+| `allow_commands` | Once set, only the command lines starting with one of these entries are offered for approval, and a chained command is refused. |
+
+A `policy.json` that is not valid JSON stops `ada` from starting.

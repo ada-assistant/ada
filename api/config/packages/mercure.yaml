@@ -1,0 +1,17 @@
+mercure:
+    hubs:
+        default:
+            url: '%env(default::MERCURE_URL)%'
+            public_url: '%env(default::MERCURE_PUBLIC_URL)%'
+            protocol_version: '1.0'
+            # the hub's own default; the bundle would drop the prefix in debug mode
+            cookie_name: __Secure-mercure_access_token
+            jwt:
+                secret: '%env(MERCURE_JWT_SECRET)%'
+                algorithm: hmac.sha256
+                publish: '*'
+                # the hub trusts this issuer (`issuer ada` in the Caddyfile)
+                claims:
+                    iss: ada
+                    sub: ada
+                    client_id: ada

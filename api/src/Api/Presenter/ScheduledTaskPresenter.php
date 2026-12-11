@@ -1,0 +1,92 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * This file is part of the Ada application.
+ *
+ * (c) Loïc Sapone <loic@sapone.fr>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+namespace App\Api\Presenter;
+
+use App\Api\Resource\ScheduledTaskResource;
+use App\Api\Resource\ScheduledTaskRunResource;
+use App\Api\Resource\SchedulePresetResource;
+use App\Entity\ScheduledTask;
+use App\Entity\ScheduledTaskRun;
+use App\Schedule\ScheduledTaskFormMapper;
+use App\Schedule\SchedulePreset;
+use Symfony\Contracts\Translation\TranslatorInterface;
+
+final readonly class ScheduledTaskPresenter
+{
+    public function __construct(
+        private ScheduledTaskFormMapper $mapper,
+        private TranslatorInterface $translator,
+    ) {
+    }
+
+    public function present(ScheduledTask $task, ?ScheduledTaskRun $latestRun = null): ScheduledTaskResource
+    {
+        $model = $this->mapper->applyToModel($task);
+
+        return new ScheduledTaskResource(
+            $task->getId(),
+            (string) $task->getTitle(),
+            (string) $task->getDescription(),
+            (string) $task->getPrompt(),
+            (string) $model->model,
+            $model->reasoning,
+            (string) $model->frequency?->value,
+            $model->onceAt?->format(\DATE_ATOM),
+            $model->time,
+            $model->weekday,
+            $model->hasAdvancedCron,
+            $task->isActive(),
+            $task->getNextRunAt()?->format(\DATE_ATOM),
+            $task->getLastRunAt()?->format(\DATE_ATOM),
+            $task->getConversation()?->getUuid()->toRfc4122(),
+            ($task->getCreatedAt() ?? new \DateTimeImmutable())->format(\DATE_ATOM),
+            $model->trigger->value,
+            $model->feedId,
+            $model->calendarId,
+            $model->minutesBefore,
+            $model->keywords,
+            null !== $task->getWebhookTokenHash(),
+            null === $latestRun ? null : $this->run($latestRun),
+        );
+    }
+
+    public function run(ScheduledTaskRun $run): ScheduledTaskRunResource
+    {
+        return new ScheduledTaskRunResource(
+            $run->getId(),
+            $run->getStatus()->value,
+            $run->getStartedAt()->format(\DATE_ATOM),
+            $run->getFinishedAt()?->format(\DATE_ATOM),
+            $run->getDurationMs(),
+            $run->getErrorMessage(),
+            $run->getOutput(),
+            $run->getConversation()?->getUuid()->toRfc4122(),
+            $run->getTriggerType()->value ?? 'manual',
+        );
+    }
+
+    public function preset(SchedulePreset $preset): SchedulePresetResource
+    {
+        return new SchedulePresetResource(
+            $preset->id,
+            $preset->icon,
+            $this->translator->trans($preset->titleKey),
+            $this->translator->trans($preset->descriptionKey),
+            $this->translator->trans($preset->promptKey),
+            $preset->frequency->value,
+            $preset->time,
+            $preset->weekday,
+        );
+    }
+}

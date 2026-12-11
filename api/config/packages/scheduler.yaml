@@ -1,0 +1,4 @@
+# a scheduled message goes through its Messenger route (all of ours are on `background`) like any
+# other message, instead of running inline in the scheduler worker; the default in Symfony 9
+scheduler:
+    use_messenger_routing: true

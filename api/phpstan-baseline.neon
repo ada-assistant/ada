@@ -1,0 +1,218 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Method App\\Calendar\\CalendarFeedReader\:\:fetch\(\) return type has no value type specified in iterable type Sabre\\VObject\\Component\\VCalendar\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Calendar/CalendarFeedReader.php
+
+		-
+			message: '#^Method App\\Calendar\\CalendarFeedReader\:\:download\(\) return type has no value type specified in iterable type Sabre\\VObject\\Component\\VCalendar\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Calendar/CalendarFeedReader.php
+
+		-
+			message: '#^Method App\\Calendar\\CalendarFeedReader\:\:formatDate\(\) has parameter \$property with no value type specified in iterable type Sabre\\VObject\\Property\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Calendar/CalendarFeedReader.php
+
+		-
+			message: '#^Method App\\Calendar\\CalendarFeedReader\:\:isAllDay\(\) has parameter \$property with no value type specified in iterable type Sabre\\VObject\\Property\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Calendar/CalendarFeedReader.php
+
+		-
+			message: '#^Method App\\Calendar\\CalendarFeedReader\:\:normalizeEvent\(\) has parameter \$vevent with no value type specified in iterable type Sabre\\VObject\\Component\\VEvent\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Calendar/CalendarFeedReader.php
+
+		-
+			message: '#^Method App\\Calendar\\CalendarFeedReader\:\:overlaps\(\) has parameter \$vevent with no value type specified in iterable type Sabre\\VObject\\Component\\VEvent\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Calendar/CalendarFeedReader.php
+
+		-
+			message: '#^Method App\\Calendar\\CalendarFeedReader\:\:status\(\) has parameter \$vevent with no value type specified in iterable type Sabre\\VObject\\Component\\VEvent\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Calendar/CalendarFeedReader.php
+
+		-
+			message: '#^Method App\\Calendar\\CalendarFeedReader\:\:isHidden\(\) has parameter \$vevent with no value type specified in iterable type Sabre\\VObject\\Component\\VEvent\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Calendar/CalendarFeedReader.php
+
+		-
+			message: '#^Method App\\Calendar\\CalendarFeedReader\:\:isDeclinedBy\(\) has parameter \$vevent with no value type specified in iterable type Sabre\\VObject\\Component\\VEvent\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Calendar/CalendarFeedReader.php
+
+		-
+			message: '#^Method App\\Calendar\\CalendarFeedReader\:\:ownerAddresses\(\) has parameter \$vcalendar with no value type specified in iterable type Sabre\\VObject\\Component\\VCalendar\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Calendar/CalendarFeedReader.php
+
+		-
+			message: '#^Property App\\Entity\\Calendar\:\:\$id \(int\|null\) is never assigned int so it can be removed from the property type\.$#'
+			identifier: property.unusedType
+			count: 1
+			path: src/Entity/Calendar.php
+
+		-
+			message: '#^Property App\\Entity\\ChatMessage\:\:\$id \(int\|null\) is never assigned int so it can be removed from the property type\.$#'
+			identifier: property.unusedType
+			count: 1
+			path: src/Entity/ChatMessage.php
+
+		-
+			message: '#^Property App\\Entity\\Conversation\:\:\$id \(int\|null\) is never assigned int so it can be removed from the property type\.$#'
+			identifier: property.unusedType
+			count: 1
+			path: src/Entity/Conversation.php
+
+		-
+			message: '#^Property App\\Entity\\DeviceAuthorizationRequest\:\:\$id \(int\|null\) is never assigned int so it can be removed from the property type\.$#'
+			identifier: property.unusedType
+			count: 1
+			path: src/Entity/DeviceAuthorizationRequest.php
+
+		-
+			message: '#^Property App\\Entity\\DeviceRpcCall\:\:\$id \(int\|null\) is never assigned int so it can be removed from the property type\.$#'
+			identifier: property.unusedType
+			count: 1
+			path: src/Entity/DeviceRpcCall.php
+
+		-
+			message: '#^Property App\\Entity\\DeviceSession\:\:\$id \(int\|null\) is never assigned int so it can be removed from the property type\.$#'
+			identifier: property.unusedType
+			count: 1
+			path: src/Entity/DeviceSession.php
+
+		-
+			message: '#^Property App\\Entity\\Feed\:\:\$id \(int\|null\) is never assigned int so it can be removed from the property type\.$#'
+			identifier: property.unusedType
+			count: 1
+			path: src/Entity/Feed.php
+
+		-
+			message: '#^Property App\\Entity\\McpConnector\:\:\$id \(int\|null\) is never assigned int so it can be removed from the property type\.$#'
+			identifier: property.unusedType
+			count: 1
+			path: src/Entity/McpConnector.php
+
+		-
+			message: '#^Property App\\Entity\\GeneratedMedia\:\:\$id \(int\|null\) is never assigned int so it can be removed from the property type\.$#'
+			identifier: property.unusedType
+			count: 1
+			path: src/Entity/GeneratedMedia.php
+
+		-
+			message: '#^Property App\\Entity\\MessageAttachment\:\:\$id \(int\|null\) is never assigned int so it can be removed from the property type\.$#'
+			identifier: property.unusedType
+			count: 1
+			path: src/Entity/MessageAttachment.php
+
+		-
+			message: '#^Property App\\Entity\\Memory\:\:\$id \(int\|null\) is never assigned int so it can be removed from the property type\.$#'
+			identifier: property.unusedType
+			count: 1
+			path: src/Entity/Memory.php
+
+		-
+			message: '#^Property App\\Entity\\MemoryFact\:\:\$id \(int\|null\) is never assigned int so it can be removed from the property type\.$#'
+			identifier: property.unusedType
+			count: 1
+			path: src/Entity/MemoryFact.php
+
+		-
+			message: '#^Property App\\Entity\\MemoryTheme\:\:\$id \(int\|null\) is never assigned int so it can be removed from the property type\.$#'
+			identifier: property.unusedType
+			count: 1
+			path: src/Entity/MemoryTheme.php
+
+		-
+			message: '#^Property App\\Entity\\Notification\:\:\$id \(int\|null\) is never assigned int so it can be removed from the property type\.$#'
+			identifier: property.unusedType
+			count: 1
+			path: src/Entity/Notification.php
+
+		-
+			message: '#^Property App\\Entity\\Notification\:\:\$readAt \(DateTimeImmutable\|null\) is never assigned DateTimeImmutable so it can be removed from the property type\.$#'
+			identifier: property.unusedType
+			count: 1
+			path: src/Entity/Notification.php
+
+		-
+			message: '#^Property App\\Entity\\Passkey\:\:\$id \(int\|null\) is never assigned int so it can be removed from the property type\.$#'
+			identifier: property.unusedType
+			count: 1
+			path: src/Entity/Passkey.php
+
+		-
+			message: '#^Property App\\Entity\\Project\:\:\$id \(int\|null\) is never assigned int so it can be removed from the property type\.$#'
+			identifier: property.unusedType
+			count: 1
+			path: src/Entity/Project.php
+
+		-
+			message: '#^Property App\\Entity\\ResetPasswordRequest\:\:\$id \(int\|null\) is never assigned int so it can be removed from the property type\.$#'
+			identifier: property.unusedType
+			count: 1
+			path: src/Entity/ResetPasswordRequest.php
+
+		-
+			message: '#^Property App\\Entity\\ScheduledTask\:\:\$id \(int\|null\) is never assigned int so it can be removed from the property type\.$#'
+			identifier: property.unusedType
+			count: 1
+			path: src/Entity/ScheduledTask.php
+
+		-
+			message: '#^Property App\\Entity\\ScheduledTaskRun\:\:\$id \(int\|null\) is never assigned int so it can be removed from the property type\.$#'
+			identifier: property.unusedType
+			count: 1
+			path: src/Entity/ScheduledTaskRun.php
+
+		-
+			message: '#^Property App\\Entity\\ToolApprovalRequest\:\:\$id \(int\|null\) is never assigned int so it can be removed from the property type\.$#'
+			identifier: property.unusedType
+			count: 1
+			path: src/Entity/ToolApprovalRequest.php
+
+		-
+			message: '#^Property App\\Entity\\TotpCredential\:\:\$id \(int\|null\) is never assigned int so it can be removed from the property type\.$#'
+			identifier: property.unusedType
+			count: 1
+			path: src/Entity/TotpCredential.php
+
+		-
+			message: '#^Property App\\Entity\\User\:\:\$id \(int\|null\) is never assigned int so it can be removed from the property type\.$#'
+			identifier: property.unusedType
+			count: 1
+			path: src/Entity/User.php
+
+		-
+			message: '#^Property App\\Entity\\UserDevice\:\:\$id \(int\|null\) is never assigned int so it can be removed from the property type\.$#'
+			identifier: property.unusedType
+			count: 1
+			path: src/Entity/UserDevice.php
+
+		-
+			message: '#^Property App\\Entity\\UserPushSubscription\:\:\$id \(int\|null\) is never assigned int so it can be removed from the property type\.$#'
+			identifier: property.unusedType
+			count: 1
+			path: src/Entity/UserPushSubscription.php
+
+		-
+			message: '#^Property App\\Entity\\WebSession\:\:\$id \(int\|null\) is never assigned int so it can be removed from the property type\.$#'
+			identifier: property.unusedType
+			count: 1
+			path: src/Entity/WebSession.php
+

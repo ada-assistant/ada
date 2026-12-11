@@ -1,0 +1,117 @@
+version: 2
+
+updates:
+  # One pull request per directory: api and cli are separate Composer projects.
+  - package-ecosystem: composer
+    directories:
+      - /api
+      - /cli
+    schedule:
+      interval: weekly
+      day: monday
+      time: '05:00'
+      timezone: Europe/Paris
+    versioning-strategy: increase
+    open-pull-requests-limit: 5
+    assignees:
+      - loicsapone
+    commit-message:
+      prefix: chore
+    # The first matching group wins: security fixes (opened right away, outside of the schedule) are never
+    # held back by a major, and only the "dependencies" group is merged automatically.
+    # Dependabot only knows the advisories reviewed by GitHub, which come days or weeks after Symfony publishes them:
+    # security-updates.yml audits the lock files every hour to cover that delay.
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ['*']
+      major:
+        applies-to: version-updates
+        patterns: ['*']
+        update-types: [major]
+      dependencies:
+        applies-to: version-updates
+        patterns: ['*']
+        update-types: [minor, patch]
+    ignore:
+      # Symfony minors go through extra.symfony.require and the Flex recipes, which Dependabot ignores.
+      # Raise this bound each time the project moves to a new Symfony minor.
+      - dependency-name: 'symfony/*'
+        versions: ['>= 8.2']
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+      day: monday
+      time: '05:00'
+      timezone: Europe/Paris
+    versioning-strategy: increase
+    open-pull-requests-limit: 5
+    assignees:
+      - loicsapone
+    commit-message:
+      prefix: chore
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ['*']
+      major:
+        applies-to: version-updates
+        patterns: ['*']
+        update-types: [major]
+      dependencies:
+        applies-to: version-updates
+        patterns: ['*']
+        update-types: [minor, patch]
+    ignore:
+      # typescript-eslint supports TypeScript < 6.1 only: drop this once it accepts 7
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+
+  # the composite actions of .github/actions are not scanned from the root directory
+  - package-ecosystem: github-actions
+    directories:
+      - /
+      - /.github/actions/*
+    schedule:
+      interval: monthly
+    assignees:
+      - loicsapone
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: ['*']
+
+  # The runtime images are never merged automatically: they are not in any group.
+  - package-ecosystem: docker
+    directories:
+      - /docker/frankenphp
+    schedule:
+      interval: weekly
+      day: monday
+      time: '05:00'
+      timezone: Europe/Paris
+    assignees:
+      - loicsapone
+    commit-message:
+      prefix: chore
+
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '05:00'
+      timezone: Europe/Paris
+    assignees:
+      - loicsapone
+    commit-message:
+      prefix: chore
+    ignore:
+      # PostgreSQL 18 is the major the project targets (a major upgrade needs a dump and restore), Node 26 is the version CI builds with
+      - dependency-name: postgres
+        update-types: [version-update:semver-major]
+      - dependency-name: node
+        update-types: [version-update:semver-major]

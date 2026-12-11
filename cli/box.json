@@ -1,0 +1,9 @@
+{
+    "main": "bin/ada",
+    "output": "build/ada.phar",
+    "compression": "GZ",
+    "compactors": [
+        "KevinGH\\Box\\Compactor\\Php"
+    ],
+    "check-requirements": false
+}

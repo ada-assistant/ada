@@ -1,0 +1,27 @@
+# see https://symfony.com/doc/current/reference/configuration/framework.html
+framework:
+    secret: '%env(APP_SECRET)%'
+
+    # unset (the default, null) means Request::setTrustedProxies() is never called — every
+    # X-Forwarded-* header is ignored, so the per-IP rate limiters (RFC 8628's device_code_request/
+    # device_token_ip) and the IP shown on the device-verification confirm screen use the real
+    # connecting peer rather than a value a client could inject. Set SYMFONY_TRUSTED_PROXIES only
+    # when a known reverse proxy actually sits in front of FrankenPHP — see .env's own comment.
+    trusted_proxies: '%env(default::SYMFONY_TRUSTED_PROXIES)%'
+    trusted_headers: ['x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'x-forwarded-port']
+
+    # Note that the session will be started ONLY if you read or write from it.
+    session:
+        # the defaults, pinned: the SPA's CSRF defense (ApiCsrfListener) leans on SameSite=Lax
+        cookie_secure: auto
+        cookie_samesite: lax
+        cookie_httponly: true
+        # in the database, so that a second `php` container reads the same sessions
+        handler_id: Symfony\Component\HttpFoundation\Session\Storage\Handler\PdoSessionHandler
+
+    #esi: true
+    #fragments: true
+
+when@test:
+    framework:
+        test: true

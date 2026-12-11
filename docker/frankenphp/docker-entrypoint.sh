@@ -1,0 +1,12 @@
+#!/bin/sh
+set -e
+
+# Only the web server prepares the installation: the workers share its var/ volume and start once
+# it is healthy, so the container is compiled and the schema migrated exactly once per start.
+if [ "${1#-}" != "$1" ] || [ "$1" = 'frankenphp' ]; then
+	php bin/console cache:clear --no-interaction
+	php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration
+	php bin/console messenger:setup-transports --no-interaction
+fi
+
+exec docker-php-entrypoint "$@"

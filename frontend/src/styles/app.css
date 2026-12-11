@@ -1,0 +1,1451 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+@custom-variant standalone (@media (display-mode: standalone));
+
+@theme {
+    /* Type scale: the sizes the UI uses, by name. On a touch screen they all grow (see the pointer: coarse block below) */
+    --text-3xs: 0.625rem;
+    --text-2xs: 0.6875rem;
+    --text-caption: 0.78125rem;
+    --text-meta: 0.8125rem;
+    --text-body-sm: 0.84375rem;
+    --text-ui: 0.90625rem;
+    --text-body: 0.9375rem;
+    /* a page's own heading; not in the pointer: coarse block, it is large enough for a finger as it is */
+    --text-title: 1.625rem;
+    /* One teal per theme: --color-brand is the fill, the text and the icon colour alike */
+    --color-brand: #0f766e;
+    --color-brand-hover: #0d655e;
+    --color-brand-active: #0b5550;
+    --color-brand-ink: #0f766e;
+    --color-brand-soft: #e6f6f3;
+    --color-brand-soft-hover: #d3efea;
+    --color-brand-focus: #b6e8e0;
+    /* the 1px edge of a solid brand fill */
+    --color-brand-solid-edge: #0c615a;
+    /* content sitting ON the brand fill (buttons, avatars) */
+    --color-on-brand: #ffffff;
+
+    --color-surface: #fcfcfc;
+    --color-surface-2: #f0f0f0;
+    /* form sections, resource cards, menus, dialogs */
+    --color-field: #ffffff;
+    --color-sidebar: #efefef;
+    --color-sidebar-hover: #e3e3e3;
+    /* sub-surfaces INSIDE a card: inputs, icon tiles, segmented track */
+    --color-fill: #ececee;
+    --color-fill-strong: #e2e2e5;
+    --color-hover: #ebebeb;
+    --color-selected: #e4e4e6;
+    --color-segment-active: #ffffff;
+    --color-scrim: rgb(9 12 12 / 0.4);
+
+    --color-inverse: #18181b;
+    --color-inverse-ink: #fafafa;
+    --color-inverse-ink-secondary: #a1a1aa;
+    --color-inverse-hover: #2a2a2e;
+    --color-inverse-line: #2e2e33;
+
+    --color-ink: #1a1a1a;
+    --color-ink-secondary: #64646a;
+    --color-ink-tertiary: #84848a;
+
+    --color-line: #e8e8ea;
+    --color-line-strong: #c4c4c9;
+    --color-control-off: #8a8a90;
+
+    --color-danger: #e5484d;
+    --color-danger-solid: #d42f35;
+    --color-danger-solid-hover: #b8262c;
+    --color-danger-ink: #c81e1e;
+    --color-danger-soft: #fdecec;
+    --color-danger-soft-hover: #fbdcdc;
+    --color-danger-line: #f8c4c4;
+    --color-warning: #f5a524;
+    --color-warning-ink: #b45309;
+    --color-warning-soft: #fef6e0;
+    --color-warning-line: #f5d78e;
+    --color-success-ink: #15803d;
+    --color-success-soft: #e4f8eb;
+    --color-success-line: #b7e4c7;
+    --color-info-ink: #1d4ed8;
+    --color-info-soft: #ecf2fe;
+    --color-info-line: #c4d6fb;
+
+    --radius-card: 0.75rem;
+    --radius-field: 0.5rem;
+    --radius-bubble: 0.875rem;
+
+    --state-hover: 8%;
+    --state-press: 12%;
+
+    /* elevation is for floating layers only (menu, dialog, toast); a static card uses a hairline */
+    --shadow-xs: 0 1px 2px rgb(16 24 24 / 0.05);
+    --shadow-1: 0 1px 2px rgb(16 24 24 / 0.08), 0 0 0 1px rgb(16 24 24 / 0.05);
+    --shadow-2: 0 10px 28px -8px rgb(16 24 24 / 0.28), 0 2px 6px rgb(16 24 24 / 0.08);
+    --shadow-3: 0 14px 36px -10px rgb(16 24 24 / 0.2), 0 2px 6px rgb(16 24 24 / 0.05), 0 0 0 1px var(--color-line);
+    --shadow-dialog: 0 28px 72px -16px rgb(16 24 24 / 0.32), 0 0 0 1px rgb(16 24 24 / 0.06);
+}
+
+.dark {
+    --color-brand: #2dd4bf;
+    --color-brand-hover: #5eead4;
+    --color-brand-active: #99f6e4;
+    --color-brand-ink: #2dd4bf;
+    --color-brand-soft: #12302d;
+    --color-brand-soft-hover: #173d39;
+    --color-brand-focus: #1b4f49;
+    --color-brand-solid-edge: #26b8a6;
+    --color-on-brand: #042f2e;
+
+    --color-surface: #121212;
+    --color-surface-2: #1c1c1c;
+    --color-field: #232323;
+    --color-sidebar: #191919;
+    --color-sidebar-hover: #262626;
+    --color-fill: #2a2a2c;
+    --color-fill-strong: #343437;
+    --color-hover: #2a2a2a;
+    --color-selected: #2e2e30;
+    --color-segment-active: #48484a;
+    --color-scrim: rgb(0 0 0 / 0.55);
+
+    --color-inverse: #2c2c30;
+    --color-inverse-ink: #f4f4f5;
+    --color-inverse-ink-secondary: #a8a8ae;
+    --color-inverse-hover: #38383d;
+    --color-inverse-line: #3c3c42;
+
+    --color-ink: #e5e5e5;
+    --color-ink-secondary: #9e9ea4;
+    --color-ink-tertiary: #7a7a80;
+
+    --color-line: #2e2e30;
+    --color-line-strong: #4a4a4f;
+    --color-control-off: #6e6e74;
+
+    --color-danger: #f2555a;
+    --color-danger-solid: #d63a3f;
+    --color-danger-solid-hover: #c42f34;
+    --color-danger-ink: #f87171;
+    --color-danger-soft: #3a1a1a;
+    --color-danger-soft-hover: #4a2020;
+    --color-danger-line: #6b2a2a;
+    --color-warning-ink: #fbbf24;
+    --color-warning-soft: #33280f;
+    --color-warning-line: #6b5216;
+    --color-success-ink: #4ade80;
+    --color-success-soft: #13301d;
+    --color-success-line: #1f5a35;
+    --color-info-ink: #60a5fa;
+    --color-info-soft: #14233d;
+    --color-info-line: #23406e;
+
+    --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.3);
+    --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4), 0 0 0 1px rgb(255 255 255 / 0.06);
+    --shadow-2: 0 10px 28px -8px rgb(0 0 0 / 0.6), 0 0 0 1px var(--color-inverse-line);
+    --shadow-3: 0 14px 36px -10px rgb(0 0 0 / 0.6), 0 0 0 1px var(--color-line-strong);
+    --shadow-dialog: 0 28px 72px -16px rgb(0 0 0 / 0.7), 0 0 0 1px var(--color-line-strong);
+}
+
+/* Icon shapes used as CSS masks (Lucide paths). Masked rather than inlined as a background-image
+   so the shape takes its color from background-color and follows the theme — see the select
+   chevron and the expanded-choice checkmark. Not in @theme: `--icon-*` is not a Tailwind
+   namespace, so it would generate no utility either way. */
+:root {
+    --color-code-inline-bg: var(--color-fill);
+    --icon-chevrons-up-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 15 5 5 5-5'/%3E%3Cpath d='m7 9 5-5 5 5'/%3E%3C/svg%3E");
+}
+
+.app-bg-auth { isolation: isolate; }
+/* the glow lives in a pseudo-element that starts under the iOS sampled rows: the wrapper itself
+   stays flat, so PageColorSampler finds no gradient at y=0 (see .status-bar-sampler) */
+.app-bg-auth::before {
+    content: '';
+    position: fixed;
+    inset: var(--status-bar-sampler-h, 0px) 0 0 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image: radial-gradient(ellipse 80% 60% at 50% -10%, color-mix(in srgb, var(--color-brand) 40%, transparent), transparent),
+                      radial-gradient(ellipse 60% 40% at 80% 80%, color-mix(in srgb, var(--color-brand) 25%, transparent), transparent);
+}
+
+/* Tells the UA which palette to render its own widgets in — date/time pickers, <select>
+   dropdowns, scrollbars, caret. Without it those stay light while the app is dark, which is
+   what made the date fields look broken in dark mode. */
+:root { color-scheme: light; }
+.dark { color-scheme: dark; }
+
+/* ---- Native date/time controls ----
+   Left alone, iOS Safari gives these a UA-styled inner box with its own intrinsic height and a
+   centered value, so they ignore the surrounding field's height and alignment. */
+input[type="date"],
+input[type="time"],
+input[type="datetime-local"] {
+    -webkit-appearance: none;
+    appearance: none;
+}
+::-webkit-date-and-time-value {
+    /* inherit, not left: a grouped row aligns its value right, a stacked one left */
+    text-align: inherit;
+    margin: 0;
+    min-height: 1lh;
+}
+::-webkit-datetime-edit { padding: 0; }
+
+@plugin '@tailwindcss/typography';
+
+@media screen and (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+    /* !important: several rules (the menu and dialog entrances, the coarse-pointer .press transition)
+       are as specific as any selector here and declared later, and would win the tie by source order. */
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+
+/* ---- Typing cursor (shown during streaming) ---- */
+@keyframes blink {
+    0%, 100% { opacity: 1; }
+    50%       { opacity: 0; }
+}
+.typing-cursor {
+    display: inline-block;
+    width: 2px;
+    height: 1em;
+    margin-left: 1px;
+    vertical-align: text-bottom;
+    background-color: currentColor;
+    border-radius: 1px;
+    animation: blink 1s step-start infinite;
+}
+
+/* ---- Shimmer: a highlight sweeping over the text of something still running ----
+   -webkit-text-fill-color rather than color: transparent, so currentColor stays the text colour. */
+@keyframes shimmer {
+    from { background-position: 100% 0; }
+    to   { background-position: 0 0; }
+}
+.shimmer {
+    --shimmer-dim: color-mix(in srgb, currentColor 55%, transparent);
+    background-image: linear-gradient(100deg, var(--shimmer-dim) 40%, currentColor 50%, var(--shimmer-dim) 60%);
+    background-size: 250% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: shimmer 2s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+    .shimmer {
+        background-image: none;
+        -webkit-text-fill-color: currentColor;
+    }
+}
+
+/* ---- Trace: a collapsible line unfolds on its grid row, so no height is measured ----
+   A keyframe on mount rather than Vue's <Transition>, which costs 2 kB of the initial bundle; folding is instant. */
+@keyframes trace-unfold {
+    from { grid-template-rows: 0fr; opacity: 0; }
+}
+.trace-fold {
+    display: grid;
+    grid-template-rows: 1fr;
+    animation: trace-unfold 200ms ease;
+}
+.trace-fold > * {
+    min-height: 0;
+    overflow: hidden;
+}
+
+/* the Ada logo: the mark as a mask, so it follows --color-brand-ink in both themes, then the word */
+.ada-logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--color-brand-ink);
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+.ada-logo__mark {
+    display: inline-block;
+    flex-shrink: 0;
+    height: 1.45em;
+    aspect-ratio: 1024 / 960;
+    background-color: currentColor;
+    mask: var(--ada-mark-url) center / contain no-repeat;
+}
+.ada-logo__word {
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+/* ---- Markdown tables ---- */
+/* CommonMark emits bare <table> tags with no wrapper. Make each table its own
+   horizontal scroll container so a wide table scrolls within the message bubble
+   instead of pushing the whole conversation column wider. */
+/* typography's palette, pointed at the theme tokens: they flip with .dark, so no `prose-invert` */
+.chat-markdown {
+    --tw-prose-body: var(--color-ink);
+    --tw-prose-headings: var(--color-ink);
+    --tw-prose-lead: var(--color-ink-secondary);
+    --tw-prose-links: var(--color-brand-ink);
+    --tw-prose-bold: var(--color-ink);
+    --tw-prose-counters: var(--color-ink-secondary);
+    --tw-prose-bullets: var(--color-ink-tertiary);
+    --tw-prose-hr: var(--color-line);
+    --tw-prose-quotes: var(--color-ink);
+    --tw-prose-quote-borders: var(--color-line-strong);
+    --tw-prose-captions: var(--color-ink-secondary);
+    --tw-prose-code: var(--color-ink);
+    --tw-prose-th-borders: var(--color-line-strong);
+    --tw-prose-td-borders: var(--color-line);
+}
+/* answer prose: 15px, 16px from md, 17px on a touch screen (headings follow iOS Title 2 / Title 3 / Headline); one line-height */
+.chat-markdown {
+    font-size: 15px;
+    line-height: 1.55;
+}
+/* compact rhythm: typography's defaults (1.25em around a paragraph, 0.5em between items) read as loose on a phone.
+   Unlayered, so these beat the plugin; the first/last-child resets come after for the same reason */
+.chat-markdown :where(p, ul, ol, pre, blockquote, table, figure) { margin-top: 0.6em; margin-bottom: 0.6em; }
+.chat-markdown :where(li) { margin-top: 0.15em; margin-bottom: 0.15em; }
+.chat-markdown :where(li > p) { margin-top: 0.15em; margin-bottom: 0.15em; }
+.chat-markdown :where(li > ul, li > ol) { margin-top: 0.15em; margin-bottom: 0.15em; }
+.chat-markdown :where(h1, h2, h3, h4) { margin-top: 1.1em; margin-bottom: 0.4em; }
+.chat-markdown :where(hr) { margin-top: 1.2em; margin-bottom: 1.2em; }
+.chat-markdown > :where(:first-child) { margin-top: 0; }
+.chat-markdown > :where(:last-child) { margin-bottom: 0; }
+@media (min-width: 768px) {
+    .chat-markdown { font-size: 16px; }
+}
+@media (pointer: coarse) {
+    .chat-markdown { font-size: 17px; }
+    .chat-markdown :where(h1) { font-size: 22px; font-weight: 600; line-height: 1.27; }
+    .chat-markdown :where(h2) { font-size: 20px; font-weight: 600; line-height: 1.25; }
+    .chat-markdown :where(h3, h4) { font-size: 17px; font-weight: 600; line-height: 1.3; }
+}
+.chat-markdown :where(code):not(:where(pre code)) {
+    padding: 1px 4px;
+    border-radius: 4px;
+    background: var(--color-code-inline-bg);
+    font-weight: inherit;
+}
+.chat-markdown :where(code):not(:where(pre code))::before,
+.chat-markdown :where(code):not(:where(pre code))::after { content: none; }
+/* a citation: a quiet chip naming the site, on the baseline, never an underlined link */
+.chat-markdown a.cite {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    max-width: 12rem;
+    height: 20px;
+    padding: 0 8px;
+    margin: 0 1px 0 4px;
+    border-radius: 9999px;
+    background: var(--color-fill);
+    color: var(--color-ink-secondary);
+    font-size: var(--text-2xs);
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-decoration: none;
+    vertical-align: 1px;
+}
+.chat-markdown a.cite:hover { background: var(--color-fill-strong); color: var(--color-ink); }
+.chat-markdown a.cite .cite-more { font-variant-numeric: tabular-nums; }
+.prose table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+}
+/* On mobile, let tables use the full screen width for readability. */
+@media (max-width: 767px) {
+    .prose table {
+        width: 100vw;
+        margin-left: 50%;
+        transform: translateX(-50%);
+    }
+}
+
+/* ---- Syntax highlighting (highlight.js) ---- */
+/* Light theme */
+.prose pre {
+    position: relative;
+    padding: 1rem 1.25rem;
+    overflow-x: auto;
+    overflow-wrap: normal;
+    border-radius: 0.5rem;
+    background: #f6f8fa;
+    color: #24292e;
+}
+.prose code.hljs, .prose pre code {
+    background: transparent;
+    padding: 0;
+    font-size: 0.85em;
+    color: inherit;
+    overflow-wrap: normal;
+}
+/* Dark theme override */
+.dark .prose pre {
+    background: #161b22;
+    color: #e6edf3;
+}
+
+/* Token colours — light */
+.prose .hljs-keyword, .prose .hljs-selector-tag { color: #d73a49; }
+.prose .hljs-string, .prose .hljs-attr { color: #032f62; }
+.prose .hljs-number, .prose .hljs-literal { color: #005cc5; }
+.prose .hljs-comment { color: #6a737d; font-style: italic; }
+.prose .hljs-title, .prose .hljs-section, .prose .hljs-name { color: #6f42c1; }
+.prose .hljs-type, .prose .hljs-class { color: #e36209; }
+.prose .hljs-built_in, .prose .hljs-variable { color: #005cc5; }
+.prose .hljs-tag { color: #22863a; }
+.prose .hljs-attribute { color: #6f42c1; }
+.prose .hljs-meta, .prose .hljs-symbol { color: #d73a49; }
+.prose .hljs-addition { background: #e6ffed; color: #22863a; }
+.prose .hljs-deletion { background: #ffeef0; color: #b31d28; }
+
+/* Token colours — dark */
+.dark .prose .hljs-keyword, .dark .prose .hljs-selector-tag { color: #ff7b72; }
+.dark .prose .hljs-string, .dark .prose .hljs-attr { color: #a5d6ff; }
+.dark .prose .hljs-number, .dark .prose .hljs-literal { color: #79c0ff; }
+.dark .prose .hljs-comment { color: #8b949e; font-style: italic; }
+.dark .prose .hljs-title, .dark .prose .hljs-section, .dark .prose .hljs-name { color: #d2a8ff; }
+.dark .prose .hljs-type, .dark .prose .hljs-class { color: #ffa657; }
+.dark .prose .hljs-built_in, .dark .prose .hljs-variable { color: #79c0ff; }
+.dark .prose .hljs-tag { color: #7ee787; }
+.dark .prose .hljs-attribute { color: #d2a8ff; }
+.dark .prose .hljs-meta, .dark .prose .hljs-symbol { color: #ff7b72; }
+.dark .prose .hljs-addition { background: #033a16; color: #7ee787; }
+.dark .prose .hljs-deletion { background: #67060c; color: #ffa198; }
+
+/* A code block: a header naming the language and holding the copy button (always visible: a finger
+   has no hover), then the code. The frame carries the background and the radius, the <pre> none. */
+.prose .code-block {
+    margin: 0.8em 0;
+    overflow: hidden;
+    border-radius: 0.5rem;
+    background: #f6f8fa;
+}
+.dark .prose .code-block { background: #161b22; }
+.prose .code-block pre {
+    margin: 0;
+    padding-top: 0.25rem;
+    border-radius: 0;
+    background: transparent;
+}
+.code-block__head {
+    display: flex;
+    align-items: center;
+    min-height: 2.25rem;
+    padding: 0 0.25rem 0 1.25rem;
+    color: var(--color-ink-secondary);
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
+}
+.hljs-copy-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    margin-left: auto;
+    border-radius: 0.375rem;
+    color: inherit;
+    cursor: pointer;
+    transition: background-color 100ms ease, color 100ms ease;
+}
+.hljs-copy-btn:hover { background: var(--color-hover); color: var(--color-ink); }
+.hljs-copy-btn.copied { color: var(--color-brand); }
+@media (pointer: coarse) {
+    .hljs-copy-btn {
+        width: 2.75rem;
+        height: 2.75rem;
+    }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+}
+.no-scrollbar {
+    -ms-overflow-style: none;  /* IE and Edge */
+    scrollbar-width: none;  /* Firefox */
+}
+label.required:after {
+    content:" *";
+    color: var(--color-danger);
+}
+
+/* ---- Skip link ---- */
+.skip-link {
+    position: absolute;
+    top: -100%;
+    left: 0;
+    z-index: 9999;
+    padding: 0.5rem 1rem;
+    background: var(--color-field);
+    color: var(--color-ink);
+    font-size: var(--text-sm);
+    font-weight: 500;
+    text-decoration: none;
+    border-radius: 0 0 0.375rem 0;
+    transition: top 0.1s ease;
+}
+.skip-link:focus {
+    top: 0;
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+}
+
+/* ---- Mobile drawer ---- */
+.drawer-panel {
+    flex-shrink: 0;
+    transition: transform 300ms ease-in-out;
+}
+@media (max-width: 767px) {
+    .drawer-panel {
+        position: fixed;
+        /* below the iOS status-bar sampler band, like .app-shell's padding: the header and the drawer top line up */
+        top: var(--status-bar-sampler-h, 0px);
+        bottom: 0;
+        left: 0;
+        width: 100%;   /* plein écran sur mobile */
+        z-index: 40;
+        box-shadow: 2px 0 16px rgb(0 0 0 / 0.15);   /* ombre de séparation (style Claude) */
+    }
+    .dark .drawer-panel {
+        box-shadow: 2px 0 16px rgb(0 0 0 / 0.5);    /* ombre plus marquée en thème sombre */
+    }
+    .drawer-panel:not(.drawer-open) {
+        transform: translateX(calc(-100% - 2rem));   /* +2rem pour cacher l'ombre hors écran fermé */
+    }
+    /* the horizontal pan belongs to the drawer, not to the browser: ios arms its
+       back-navigation swipe from the left edge at touchstart, i.e. before the controller's own
+       preventDefault() can fire on the 5th pixel. Declaring it here settles the question up front,
+       and leaves the vertical scroll (and pinch-zoom) untouched. */
+    .drawer-panel {
+        touch-action: pan-y pinch-zoom;
+        overscroll-behavior: contain;
+    }
+    /* The panel is position: fixed, so bottom: 0 resolves against the layout viewport, which the
+       soft keyboard does not shrink, and the footer (user menu, pb-safe) draws behind it. Only visible while the edge swipe drags the panel in with
+       the composer still focused — the drawer's open() then moves focus and the keyboard
+       goes away on its own. --keyboard-inset comes from useViewport; do NOT re-derive it
+       as (100vh - --app-height), see that note. */
+    .keyboard-open .drawer-panel {
+        bottom: var(--keyboard-inset, 0px);
+    }
+}
+/* No transition while the finger is dragging the panel */
+.drawer-panel.drawer-dragging { transition: none; }
+
+
+
+
+/* ---- PWA / Mobile native feel ---- */
+
+/* Remove the grey tap-highlight on iOS/Android */
+html { -webkit-tap-highlight-color: transparent; }
+
+/* Drop the focus-visible ring on touch input — tapping triggers :focus-visible
+   on some mobile browsers, leaving a lingering highlight (Tailwind's ring as
+   box-shadow, or the UA default blue outline) that reads as non-native. Real
+   keyboard users (desktop, or a paired keyboard on a coarse-pointer device)
+   still get both via :focus-visible elsewhere. Scoped to :focus-visible only —
+   a plain :focus (e.g. the always-shown rename-input ring) is untouched.
+   Form fields are exempt: they are focused deliberately, by tapping into them, so the highlight
+   is the expected "you are typing here" signal rather than a lingering artifact — and the
+   blanket !important used to strip it left touch users with no focus feedback at all. */
+@media (pointer: coarse) {
+    *:focus-visible:not(.field-control):not(.switch-input) {
+        outline: none !important;
+        box-shadow: none !important;
+    }
+}
+
+/* Safety net: fill the <html> canvas with the theme surface colour so any gap
+   between the body and the screen edge (e.g. WebKit dvh cold-start race) shows
+   the app background instead of the UA default white. --color-surface resolves
+   to #fcfcfc (light) or #121212 (dark) via the .dark class on <html>. */
+html { background-color: var(--color-surface); }
+
+/* Prevent overscroll bounce and pull-to-refresh */
+html, body { overscroll-behavior: none; }
+
+html { font-feature-settings: "cv11", "ss01"; }
+::selection { background: var(--color-brand-focus); }
+@layer base {
+    :focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+}
+
+/* Remove the ~300 ms tap delay on interactive elements without disabling pinch-zoom */
+button, a, [role="button"], input, textarea, select, label { touch-action: manipulation; }
+
+/* Native-app feel: no pinch/double-tap zoom once installed (useZoomLock handles the
+   viewport meta + WebKit gesture events, which touch-action alone doesn't reach on iOS). Intersects
+   with ancestors' touch-action, so .drawer-panel's own pan-y pinch-zoom still resolves
+   to pan-y here — their swipe gestures are unaffected. Scoped to standalone: a browser tab keeps zoom. */
+@media (display-mode: standalone) {
+    html {
+        touch-action: pan-x pan-y;
+        -webkit-text-size-adjust: 100%;
+    }
+}
+
+/* ---- Status-bar sampler (installed iOS app) ----
+   iOS 26+ tints the opaque status bar of a home-screen web app from the page's own top edge, not
+   from theme-color any more: WebKit's PageColorSampler snapshots 1px at y=0 in five columns plus
+   (0, 4) and (width, 4) (Safari: minHeight 5, maxDifference 30), hit-tests every element under
+   each point *ignoring pointer-events* and drops the sample when any of them carries an image
+   (a CSS gradient counts), a running transition or animation, a drawn canvas or an iframe. Points
+   too different from each other → no colour → the Liquid Glass wash. A valid sample is cached, so
+   a backdrop sampled while open stays on the bar after it closed.
+   Two things follow. The stack: nothing scrolls through the top 5px — the shell reserves them, so
+   the scrollport and the overlay header start below (an image or a pulsing icon
+   passing under y=4 would void the sample, whatever is painted over it). The pixels: a real
+   element, background-color only (never a gradient), no transition, above every backdrop,
+   keeps those rows one flat colour whatever is open. Gated to WebKit on iOS/iPadOS: a PWA pinned
+   on macOS also matches display-mode: standalone, reads no sample, and would show a 5px seam
+   over the sidebar column. */
+.status-bar-sampler {
+    display: none;
+}
+@supports (-webkit-touch-callout: none) {
+    @media (display-mode: standalone) {
+        :root {
+            /* px, not rem: it is WebKit's sample geometry */
+            --status-bar-sampler-h: 5px;
+        }
+        .app-shell {
+            padding-top: var(--status-bar-sampler-h);
+        }
+        .status-bar-sampler {
+            display: block;
+            position: fixed;
+            top: 0;
+            inset-inline: 0;
+            height: var(--status-bar-sampler-h);
+            background-color: var(--color-surface);
+            pointer-events: none;
+            /* above every overlay inside <body> (drawer/sources panels 40, prompts 50, toasts 100) */
+            z-index: 2147483646;
+        }
+        /* the top layer sits above any z-index: keep the dialog backdrops out of the sampled rows.
+           Plain px on purpose — custom properties do not reliably reach ::backdrop in WebKit. */
+        .confirm-dialog::backdrop,
+        .command-palette::backdrop,
+        .sheet::backdrop {
+            top: 5px;
+        }
+    }
+}
+
+/* Anti-zoom on iOS: inputs smaller than 16 px trigger an automatic zoom on focus.
+   Apply 16 px only on touch screens so desktop text sizes are unchanged. */
+@media (pointer: coarse) {
+    input:not([type="checkbox"]):not([type="radio"]),
+    textarea,
+    select {
+        font-size: 16px;
+    }
+}
+
+/* Touch screens read closer to an iOS native app: the desktop scale is kept for a pointer, the same
+   tokens grow for a finger. The root font-size stays 16px (spacing and radii do not move). */
+@media (pointer: coarse) {
+    :root {
+        --text-3xs: 0.71875rem;
+        --text-2xs: 0.78125rem;
+        --text-xs: 0.84375rem;
+        --text-caption: 0.875rem;
+        --text-meta: 0.90625rem;
+        --text-body-sm: 0.9375rem;
+        --text-ui: 1rem;
+        --text-sm: 1rem;
+        --text-body: 1.0625rem;
+        --text-base: 1.0625rem;
+    }
+}
+
+/* ---- Keyboard-aware viewport height ---- */
+/* --app-height is driven by window.visualViewport.height on iOS standalone
+   (useViewport). Falls back to 100dvh: under apple-mobile-web-app-status-bar-style
+   default (see index.html), vh/svh/lvh measure the whole screen, status bar included
+   (874px measured), while dvh tracks the layout viewport (= innerHeight, 812px) — the opposite of
+   black-translucent, where vh/dvh were swapped and 100vh was the one that matched innerHeight.
+   100% stays wrong either way (the ICB excludes the bottom safe-area); the html { background-color }
+   safety net above covers a transitory gap. */
+@utility h-app {
+    height: var(--app-height, 100dvh);
+}
+
+/* Keyboard open (mobile): the viewport is squeezed above the keyboard, so tighten the
+   vertical padding around the composer to maximize the visible conversation area.
+   .keyboard-open is set on <html> by useViewport (touch devices only). */
+.keyboard-open .chat-scroll-content {
+    padding-bottom: 0.25rem;
+}
+.keyboard-open .chat-composer-footer {
+    padding-bottom: 0.25rem;
+}
+.keyboard-open .chat-composer-disclaimer {
+    padding-top: 0.25rem;
+    font-size: var(--text-3xs);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* The empty state centres its composer, so a growing textarea pushes upward into a wall of dead
+   space below it. Pin it to the bottom instead — flush with the top of the keyboard — and give back
+   the room pb-safe reserves for a home bar the keyboard now covers (env(safe-area-inset-*) is a
+   window property, so it does not drop to 0 on its own). Overflowing past the *top* edge is the
+   wanted failure mode: the greeting slides away, the composer never goes under the keyboard. */
+.keyboard-open .chat-empty-state {
+    justify-content: flex-end;
+    padding-bottom: 0.5rem;
+}
+
+/* the greeting is an idle-screen headline; someone typing has already moved past it */
+.keyboard-open .chat-empty-intro {
+    margin-bottom: 1rem;
+}
+
+/* landscape phone: ~170px left above the keyboard, not enough for the headline either — nor for the
+   4-line composer, which would overflow past the top of the screen, so drop it to 3 lines (bar
+   chrome eats 60px of the 166px usable). */
+@media (max-height: 480px) {
+    .keyboard-open .chat-empty-intro {
+        display: none;
+    }
+    .keyboard-open .composer-bar textarea {
+        max-height: 5rem;
+    }
+}
+
+/* ---- Press state (tap feedback) ---- */
+/* Opt-in via class="press" — a light native-feeling scale on tap.
+   Coarse pointers only: a mouse click shouldn't visibly compress a button. */
+@media (pointer: coarse) {
+    .press {
+        transition: transform 100ms ease;
+    }
+    .press:active {
+        transform: scale(0.97);
+    }
+}
+
+/* ---- Surface primitives ----
+   Every surface is opaque: menus and dialogs sit on --color-field, a static card is a hairline. */
+.native-menu, .confirm-dialog-panel, .command-palette-panel {
+    background: var(--color-field);
+}
+
+/* Material state layer — currentColor overlay on hover/press, the M3 "state layer"
+   pattern. Hover is gated to real pointers so touch taps don't leave it stuck on.
+   In @layer components so a consumer's own position utility still wins: the rest of this
+   file is unlayered and would beat Tailwind's `absolute`, silently dropping the element
+   back into the flow (it did — the chat "latest messages" button). */
+@layer components {
+    .state-layer { position: relative; isolation: isolate; }
+}
+.state-layer::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: currentColor;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 100ms ease;
+}
+@media (hover: hover) {
+    .state-layer:hover::after { opacity: var(--state-hover); }
+}
+.state-layer:active::after { opacity: var(--state-press); }
+
+/* Adaptive card — a solid, legible content surface */
+.surface-card {
+    background: var(--color-field);
+    border-radius: var(--radius-card);
+    box-shadow: 0 0 0 1px var(--color-line), var(--shadow-xs);
+}
+/* ---- Native switch (`Switch.vue`) ---- */
+/* The input overlays the whole track (invisible, not sr-only) so the entire pill is
+   the tap target, not just a 1x1 spot outside visible content. */
+.switch-track {
+    position: relative;
+    display: inline-block;
+    flex-shrink: 0;
+    width: 34px;
+    height: 20px;
+    vertical-align: middle;
+    cursor: pointer;
+    border-radius: 9999px;
+    background-color: var(--color-control-off);
+    transition: background-color 200ms ease;
+}
+/* [data-checked="true"] is the "on" hook for a track with no real checkbox — e.g. a button
+   styled as a toggle rather than a form field. */
+.switch-track:has(.switch-input:checked), .switch-track[data-checked="true"] { background-color: var(--color-brand); }
+.switch-track:has(.switch-input:focus-visible) {
+    box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px color-mix(in srgb, var(--color-brand) 50%, transparent);
+}
+.switch-track:has(.switch-input:disabled) { opacity: 0.5; }
+.switch-track:has(.switch-input:disabled) .switch-input { cursor: not-allowed; }
+
+.switch-input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.switch-thumb {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 9999px;
+    background-color: white;
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+    transition: transform 200ms ease;
+    pointer-events: none;
+}
+.switch-track:has(.switch-input:checked) .switch-thumb,
+.switch-track[data-checked="true"] .switch-thumb { transform: translateX(14px); }
+@media (pointer: coarse) {
+    .switch-track { width: 44px; height: 26px; }
+    .switch-thumb { width: 22px; height: 22px; }
+    .switch-track:has(.switch-input:checked) .switch-thumb,
+    .switch-track[data-checked="true"] .switch-thumb { transform: translateX(18px); }
+}
+
+/* ---- Native menu (popover anchored to its trigger — useMenu's anchor mode) ---- */
+/* Same treatment on every viewport: anchorToTrigger() keeps it fully on-screen (flipping above
+   the trigger when it would overflow the bottom). */
+.native-menu {
+    border-radius: var(--radius-card);
+    padding: 4px;
+    min-width: 200px;
+    max-width: min(320px, calc(100vw - 16px));
+    overflow: hidden auto;
+    max-height: min(70dvh, 24rem);
+    box-shadow: var(--shadow-3);
+}
+/* the model and reasoning picker is the one menu that must show everything at once, never scroll */
+.native-menu.model-menu {
+    max-width: min(26rem, calc(100vw - 16px));
+    max-height: calc(100dvh - 16px);
+}
+@keyframes native-menu-in {
+    from { opacity: 0; transform: scale(0.96); }
+    to   { opacity: 1; transform: scale(1); }
+}
+.native-menu:not(.hidden) {
+    animation: native-menu-in var(--dur-fast, 150ms) cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* comfortable tap targets on touch; desktop pointer keeps the 32px row */
+@media (pointer: coarse) {
+    .native-menu [role="menuitem"] {
+        min-height: 44px;
+    }
+}
+
+/* an item's icon is secondary ink; a destructive item keeps the whole row's colour */
+.native-menu [role="menuitem"]:not(.text-danger-ink) > svg { color: var(--color-ink-secondary); }
+
+/* menu items are <button>s (form-wrapped for favorite/delete): the UA default centers
+   button text, invisible while every label fits on one line but glaring the moment a
+   longer label (e.g. "Add to favorites") wraps — flex's items-center only centers the
+   icon, not the wrapped text lines underneath it. */
+.native-menu [role="menuitem"] {
+    text-align: left;
+}
+
+/* the toggle controller autofocuses the first item on open; swap the UA blue outline
+   for the same tint already used on hover so keyboard focus reads as "highlighted row"
+   instead of a foreign ring. Mouse clicks already get the hover tint, unaffected. */
+.native-menu [role="menuitem"]:focus-visible {
+    outline: none;
+    background-color: var(--color-hover);
+}
+
+/* The click that dismisses a menu has to land on something, or it goes on to activate whatever the
+   menu was covering — the conversation row behind a ⋮, a resource card's stretched link. So every
+   menu renders one of these, transparent and inert until useMenu opens it. */
+.menu-dismiss {
+    position: fixed;
+    inset: 0;
+    /* the project's overlay scale: 40 drawer/sources panels, 50 menus — a menu's own catcher slots
+       just under its panel, above everything else */
+    z-index: 45;
+    pointer-events: none;
+}
+.menu-dismiss.is-open { pointer-events: auto; }
+
+/* ---- Confirm dialog (native <dialog>, driven by useConfirm) ---- */
+/* Replaces window.confirm(). Positioning is the UA default for a modal <dialog>
+   (fixed + margin: auto centers it), so only the visual reset/vibrancy is defined here. */
+/* ── Command palette (⌘K) ──────────────────────────────────────────────────
+   Same <dialog> recipe as .confirm-dialog, anchored near the top instead of centred:
+   a picker the user types into reads better under the caret than in the middle of the screen. */
+.command-palette {
+    /* preflight zeroes margin, which defeats the UA's own `dialog:modal { margin: auto }` */
+    margin: 10dvh auto auto;
+    width: min(34rem, calc(100vw - 2rem));
+    max-width: none;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-card);
+    background: transparent;
+    color: inherit;
+}
+.command-palette::backdrop {
+    background: var(--color-scrim);
+}
+.command-palette[open] {
+    animation: confirm-dialog-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.command-palette-panel {
+    border-radius: var(--radius-card);
+    overflow: hidden;
+    box-shadow: var(--shadow-dialog);
+}
+.command-palette-item {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    padding: 0.5rem 1rem;
+    font-size: var(--text-sm);
+    cursor: pointer;
+    color: var(--color-ink);
+}
+.command-palette-item.is-active,
+.command-palette-item:hover {
+    background: color-mix(in oklab, var(--color-ink) 7%, transparent);
+}
+.command-palette-heading {
+    padding: 0.75rem 1rem 0.25rem;
+    font-size: var(--text-3xs);
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: color-mix(in oklab, var(--color-ink) 45%, transparent);
+}
+.command-palette-meta {
+    flex-shrink: 0;
+    font-size: var(--text-xs);
+    color: color-mix(in oklab, var(--color-ink) 45%, transparent);
+}
+.command-palette-footer {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    border-top: 1px solid color-mix(in oklab, var(--color-ink) 8%, transparent);
+    padding: 0.5rem 1rem;
+    font-size: var(--text-2xs);
+    color: color-mix(in oklab, var(--color-ink) 45%, transparent);
+}
+.command-palette-kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.25rem;
+    height: 1.25rem;
+    padding: 0 0.25rem;
+    border: 1px solid color-mix(in oklab, var(--color-ink) 12%, transparent);
+    border-radius: 0.25rem;
+    font-family: inherit;
+    font-size: var(--text-3xs);
+    line-height: 1;
+}
+
+.confirm-dialog {
+    /* Tailwind's preflight zeroes margin on every element, which defeats the UA's own
+       `dialog:modal { margin: auto }` centering rule — restore it explicitly. */
+    margin: auto;
+    max-width: min(24rem, calc(100vw - 2rem));
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-card);
+    background: transparent;
+    color: inherit;
+}
+.confirm-dialog::backdrop {
+    background: var(--color-scrim);
+}
+@keyframes confirm-dialog-in {
+    from { opacity: 0; transform: scale(0.92); }
+    to   { opacity: 1; transform: scale(1); }
+}
+.confirm-dialog[open] {
+    animation: confirm-dialog-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.confirm-dialog-panel {
+    border-radius: var(--radius-card);
+    overflow: hidden;
+    box-shadow: var(--shadow-dialog);
+}
+.confirm-dialog-message {
+    padding: 1.25rem 1.25rem 1rem;
+    font-size: var(--text-body);
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--color-ink);
+}
+.confirm-dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: 1.25rem;
+    padding: 0 1.25rem 1.25rem;
+}
+@media (max-width: 479px) {
+    .confirm-dialog-actions { flex-direction: column-reverse; }
+    .confirm-dialog-actions > * { width: 100%; }
+}
+
+/* ---- Sheet (native <dialog>): rises from the bottom edge on a phone (its lower corners sit off screen, the padding keeps the content above the home bar), a centred card on desktop; the model picker and the sources of an answer ---- */
+.sheet {
+    margin: auto 0.875rem calc(-1 * var(--radius-card));
+    width: calc(100% - 1.75rem);
+    max-width: none;
+    max-height: 85dvh;
+    padding: 0 0 calc(var(--radius-card) + env(safe-area-inset-bottom) + 0.5rem);
+    border: none;
+    border-radius: var(--radius-card);
+    background: var(--color-field);
+    color: inherit;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    box-shadow: var(--shadow-dialog);
+}
+/* the open and the close are one transition (display and overlay are discrete so the dialog stays on screen while it leaves),
+   on the curve iOS uses for its own sheets: a fast start that settles slowly. Closing is a little shorter than opening. */
+.sheet {
+    transform: translateY(0);
+    transition: transform 460ms cubic-bezier(0.32, 0.72, 0, 1), overlay 460ms allow-discrete, display 460ms allow-discrete;
+}
+.sheet:not([open]) {
+    transform: translateY(calc(100% + 1rem));
+    transition-duration: 340ms;
+}
+@starting-style {
+    .sheet[open] { transform: translateY(calc(100% + 1rem)); }
+}
+.sheet::backdrop {
+    background: var(--color-scrim);
+    transition: background-color 460ms ease, overlay 460ms allow-discrete, display 460ms allow-discrete;
+}
+.sheet:not([open])::backdrop {
+    background: transparent;
+    transition-duration: 340ms;
+}
+@starting-style {
+    .sheet[open]::backdrop { background: transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .sheet, .sheet::backdrop { transition-duration: 1ms; }
+}
+@media (min-width: 768px) {
+    .sheet {
+        margin: auto;
+        width: 30rem;
+        max-width: calc(100% - 2rem);
+        padding-bottom: 0.5rem;
+        border-radius: var(--radius-card);
+    }
+}
+.sheet-header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.75rem 0.75rem 0.5rem 1rem;
+    background: var(--color-field);
+}
+.sheet-title {
+    font-size: var(--text-body);
+    font-weight: 600;
+    color: var(--color-ink);
+}
+.sheet-close {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 9999px;
+    background: var(--color-fill);
+    color: var(--color-ink-secondary);
+}
+
+/* ---- Inline action under an answer: copy, regenerate, retry ---- */
+.ada-inline-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 28px;
+    min-width: 28px;
+    padding: 0 6px;
+    border-radius: 6px;
+    font-size: var(--text-xs);
+    color: var(--color-ink-secondary);
+    transition: background-color 100ms ease, color 100ms ease;
+}
+.ada-inline-action:hover { background: var(--color-hover); color: var(--color-ink); }
+.ada-inline-action--danger {
+    padding: 0 10px;
+    background: var(--color-field);
+    color: var(--color-ink);
+    box-shadow: 0 0 0 1px var(--color-line-strong);
+}
+
+/* ---- Page header / toolbar ----
+   Ui:PageHeader's bar: a 52px strip overlaid on the scroll container (.app-scroll-top reserves its
+   height), transparent at rest; the surface and the hairline appear once content has scrolled under it
+   (data-scrolled). No transition: a running one invalidates PageColorSampler's sample in standalone iOS. Never put backdrop-filter on it: that would make it the
+   containing block of the position: fixed menus it nests. In standalone iOS the status bar is
+   opaque (apple-mobile-web-app-status-bar-style is default), so the top inset is 0 there and what
+   tints that bar is a separate concern, see .status-bar-sampler above. */
+:root {
+    --app-header-h: calc(3.25rem + env(safe-area-inset-top));
+}
+.page-header-bar {
+    height: var(--app-header-h);
+    padding-top: env(safe-area-inset-top);
+}
+/* a flat colour band, never a blur or an image on the first rows (PageColorSampler): it starts under the sampled band,
+   is fully opaque over the whole bar so nothing reads through between the pills, then fades out over 0.75rem below it */
+.page-header-bar::before {
+    content: '';
+    position: absolute;
+    inset: var(--status-bar-sampler-h, 0px) 0 -0.75rem 0;
+    background: linear-gradient(to bottom, var(--color-surface) calc(100% - 0.75rem), transparent);
+    pointer-events: none;
+    opacity: 0;
+}
+.page-header-bar[data-scrolled]::before { opacity: 1; }
+.page-header-bar > * { position: relative; }
+/* the floating controls: opaque, so what scrolls under them never reads through. No `display` here: this sheet is
+   unlayered and would beat a utility such as md:hidden */
+.header-pill {
+    height: 2.5rem;
+    min-width: 2.5rem;
+    border-radius: 9999px;
+    background: var(--color-surface-2);
+    color: var(--color-ink);
+    box-shadow: 0 0 0 1px var(--color-line), var(--shadow-xs);
+}
+.header-pill--group { padding: 0 0.1875rem; gap: 0.125rem; }
+.header-pill:is(button, a):hover { background: var(--color-hover); }
+/* one round target for everything inside a pill (a button, a link, a menu trigger): same size, same shape, centred */
+.header-action {
+    height: 2rem;
+    width: 2rem;
+    min-width: 2rem;
+    padding: 0;
+    border-radius: 9999px;
+    align-items: center;
+    justify-content: center;
+    color: var(--color-ink-secondary);
+}
+.header-action:hover { background: var(--color-hover); color: var(--color-ink); }
+.header-pill > :is(button, a) { height: 2rem; min-width: 2rem; border-radius: 9999px; }
+@media (pointer: coarse) {
+    .header-pill { height: 2.75rem; min-width: 2.75rem; }
+    .header-action { height: 2.25rem; width: 2.25rem; min-width: 2.25rem; }
+    .header-pill > :is(button, a) { height: 2.5rem; min-width: 2.5rem; }
+}
+.app-scroll-top {
+    padding-top: var(--app-header-h);
+    scroll-padding-top: var(--app-header-h);
+}
+
+/* ---- Unread indicator (sidebar conversation rows) ---- */
+.unread-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 9999px;
+    background: var(--color-brand);
+    box-shadow: 0 0 0 2px var(--color-sidebar);
+    flex-shrink: 0;
+}
+
+/* ---- Forms: stacked field, sections as cards ----
+   The markup comes from Field (rows) and FormSection (the section card). A row always renders the same way — label above, boxed control below, help and
+   errors underneath — whether it sits in a card (the settings forms) or on its own (the auth
+   pages). That single rendering replaced the inset grouped list, whose label-left/value-right row
+   left an empty right-hand side until a field held a value, needed a "Requis"/"Optionnel"
+   placeholder to look intentional, and had no room for a two-column pair.
+   Every control is styled here rather than with utility classes in the template: these rules are
+   unlayered and would beat Tailwind's @layer utilities anyway, so splitting the two only creates
+   dead classes that look authoritative and aren't. */
+
+/* --- The section card: title, description, rows, optional footer --- */
+.form-section {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 1.25rem;
+    border-radius: var(--radius-card);
+    background: var(--color-field);
+    /* --color-field is #ffffff against a #fcfcfc page — too close to read as its own surface
+       unaided, hence the hairline ring */
+    box-shadow: 0 0 0 1px var(--color-line), var(--shadow-xs);
+}
+/* the one card the page is asking you to fill in (the memory editor's "new memory") — a brand ring
+   rather than a Tailwind `ring-*`, which sets the same box-shadow property this rule already owns */
+.form-section--accent { box-shadow: 0 0 0 1px var(--color-brand), 0 0 0 4px var(--color-brand-soft); }
+.form-section + .form-section { margin-top: 1.25rem; }
+/* the <form> a run of cards lives in draws nothing of its own, so it must not break that adjacency:
+   profile puts its identity card before the form and its push-notification card after it, and both
+   were landing flush against it. Scoped to `form` on purpose — a <div> wrapper is a layout choice
+   the template can undo, a <form> is not. */
+.form-section + form > .form-section:first-child,
+form:has(> .form-section) + .form-section { margin-top: 1.25rem; }
+.form-section-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+.form-section-title {
+    font-size: var(--text-body);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--color-ink);
+}
+.form-section-description {
+    margin-top: 0.125rem;
+    font-size: var(--text-meta);
+    line-height: 1.45;
+    color: var(--color-ink-secondary);
+}
+/* an action row closing the card: full width, on the page surface, hairline above */
+.form-section-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    margin: 0.25rem -1.25rem -1.25rem;
+    padding: 0.75rem 1.25rem;
+    border-top: 1px solid var(--color-line);
+    border-radius: 0 0 var(--radius-card) var(--radius-card);
+    background: var(--color-surface);
+}
+
+/* --- Row --- */
+.field-row {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    min-width: 0;
+}
+.field-row-label {
+    margin: 0;
+    font-size: var(--text-meta);
+    font-weight: 500;
+    color: var(--color-ink);
+}
+.field-row-control { position: relative; display: flex; min-width: 0; }
+/* app.css is unlayered, so the `display` above beats Tailwind's `hidden` (in @layer utilities) —
+   and the scheduled-task form toggles exactly that class on its conditional rows */
+.form-section.hidden,
+.field-row.hidden { display: none; }
+
+/* a checkbox/switch keeps its label on the same line: the control is the answer, not a field to
+   fill in, so stacking it would read as a heading with an orphaned toggle under it */
+.field-row--inline .field-row-main {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 2rem;
+}
+.field-row--inline .field-row-label { font-size: var(--text-body); font-weight: 400; }
+.field-row--inline .field-row-control { flex: 0 0 auto; }
+
+.field-row-help {
+    font-size: var(--text-caption);
+    line-height: 1.45;
+    color: var(--color-ink-secondary);
+}
+.field-row-errors {
+    font-size: var(--text-caption);
+    line-height: 1.45;
+    color: var(--color-danger-ink);
+}
+
+/* two fields on one line (identifier + password, host + port). Collapses below `sm`, where the
+   pair would leave neither field wide enough to read its own value. */
+.field-grid { display: grid; gap: 0.875rem; }
+@media (min-width: 640px) {
+    .field-grid { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); }
+}
+
+/* --- Controls --- */
+.field-control {
+    /* border-box, or the 1px border pushes the control past the grid column it sits in */
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 36px;
+    padding: 7px 11px;
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-field);
+    background: var(--color-field);
+    box-shadow: var(--shadow-xs);
+    outline: none;
+    font-size: var(--text-sm);
+    line-height: 1.45;
+    color: var(--color-ink);
+    transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+.field-control::placeholder { color: var(--color-ink-tertiary); }
+.field-control:hover:not(:focus):not(:disabled) { border-color: var(--color-control-off); }
+.field-control:focus {
+    border-color: var(--color-brand);
+    box-shadow: 0 0 0 3px var(--color-brand-focus);
+}
+.field-control:disabled { background: var(--color-fill); opacity: 0.6; }
+@media (pointer: coarse) {
+    .field-control { min-height: 44px; }
+}
+textarea.field-control { min-height: 84px; resize: vertical; }
+/* the message below says what is wrong; the border is what makes the page point at it */
+.field-row--invalid .field-control,
+.field-control--invalid { border-color: var(--color-danger); }
+.field-row--invalid .field-control:focus,
+.field-control--invalid:focus { box-shadow: 0 0 0 3px var(--color-danger-soft); }
+
+/* A search box is the same control with room for its icons. The offsets are modifiers rather than
+   Tailwind `pl-*`/`pr-*` utilities because app.css is unlayered: the padding above would win. */
+.field-control--leading-icon { padding-left: 2.25rem; }
+.field-control--trailing-icon { padding-right: 2.25rem; }
+/* compact: a menu row or the sidebar, where the full-height field would not fit. The coarse-pointer
+   minimum still applies — a 32px tap target in a menu is what the .native-menu rule already fixes. */
+.field-control--compact {
+    min-height: 28px;
+    padding-block: 4px;
+    border-radius: 6px;
+    font-size: var(--text-meta);
+}
+
+select.field-control {
+    -webkit-appearance: none;
+    appearance: none;
+    padding-right: 2.25rem;
+}
+/* chevron on the wrapper, as a mask — a background-image on the control is silently wiped by any
+   later `background:` shorthand (which is exactly how the old chevron disappeared on iOS), and a
+   mask takes its color from a real property so it needs no per-theme data URI */
+.field-row-control:has(> select.field-control)::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    right: 0.875rem;
+    width: 0.8125rem;
+    height: 0.8125rem;
+    margin-top: -0.40625rem;
+    background-color: var(--color-ink-tertiary);
+    -webkit-mask: var(--icon-chevrons-up-down) center / contain no-repeat;
+    mask: var(--icon-chevrons-up-down) center / contain no-repeat;
+    pointer-events: none;
+}
+
+input[type="checkbox"]:not(.switch-input),
+input[type="radio"] { accent-color: var(--color-brand); }
+
+/* ---- Segmented control (tab switcher / theme picker — profile, admin nav) ----
+   .segmented-option carries both states: plain for inactive, .is-active (server-rendered) or
+   :has(:checked) (radio-driven, e.g. the theme picker) for the selected pill. */
+/* --color-fill, not --color-surface-2: the active pill is a light surface, so a surface-2 track
+   would match it exactly on iOS (both white) and the control would vanish. */
+.segmented-track {
+    display: flex;
+    gap: 2px;
+    border-radius: 8px;
+    background: var(--color-fill);
+    padding: 2px;
+}
+.segmented-option {
+    min-height: 28px;
+    border-radius: 6px;
+    transition: background-color 150ms ease, box-shadow 150ms ease, color 150ms ease;
+}
+@media (pointer: coarse) {
+    .segmented-option { min-height: 36px; }
+}
+/* compact: the track shrinks to its options instead of stretching across the column, so a tab bar
+   or a theme picker sits under the title at its natural width rather than spanning the page */
+/* flex-wrap: wrap — options never shrink (flex: 0 0 auto below), so on a narrow phone where their
+   natural widths no longer fit on one line, the overflowing option wraps onto a second row inside
+   the same rounded track instead of spilling out past its right edge */
+.segmented-track--inline { display: inline-flex; flex-wrap: wrap; max-width: 100%; }
+.segmented-track--inline .segmented-option { flex: 0 0 auto; }
+/* wrap: options keep their natural width and share each row, so a long mode list breaks onto a second
+   row of the track on a phone instead of being clipped */
+.segmented-track--wrap { flex-wrap: wrap; }
+.segmented-track--wrap .segmented-option { flex: 1 1 auto; }
+.segmented-option.is-active,
+.segmented-option:has(:checked) {
+    background: var(--color-segment-active);
+    box-shadow: var(--shadow-1);
+    color: var(--color-ink);
+}
+/* ---- Progress bar (quota meters — profile, admin, sidebar) ----
+   Extracted from the repeated "overflow-hidden h-* w-full rounded-full bg-black/10
+   dark:bg-white/10" string; the fill's status color (brand/amber/red) stays inline per call
+   site since it depends on the percentage, not the platform. */
+.progress-track {
+    overflow: hidden;
+    border-radius: 9999px;
+    background: var(--color-fill-strong);
+}
+.progress-fill {
+    height: 100%;
+    border-radius: 9999px;
+    transition: width 300ms ease;
+}
+
+/* ---- Form action bar ----
+   Cancel + submit of a FormPage on a phone: an opaque row under the scroll area (a flex sibling of PageBody,
+   so nothing scrolls behind it). Hidden once the keyboard is up, where it would cover the field being typed in. */
+.form-action-bar {
+    display: flex;
+    flex-shrink: 0;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem max(0.75rem, env(safe-area-inset-bottom));
+    background-color: var(--color-surface);
+    box-shadow: inset 0 1px 0 var(--color-line);
+}
+@media (min-width: 640px) {
+    .form-action-bar { display: none; }
+}
+.keyboard-open .form-action-bar { display: none; }
+
+/* ---- Safe-area utilities (for notch / home-bar on iPhone) ---- */
+/* Requires viewport-fit=cover in the <meta name="viewport"> tag. */
+@utility pt-safe {
+    padding-top: max(0.5rem, env(safe-area-inset-top));
+}
+@utility pb-safe {
+    padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+}

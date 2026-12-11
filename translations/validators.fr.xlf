@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<xliff xmlns="urn:oasis:names:tc:xliff:document:1.2" version="1.2">
+    <file source-language="en" target-language="fr" datatype="plaintext" original="validators.fr.xlf">
+        <header/>
+        <body>
+            <trans-unit id="validator.password.too_short">
+                <source>validator.password.too_short</source>
+                <target>Le mot de passe doit contenir au moins {{ limit }} caractères.</target>
+            </trans-unit>
+            <trans-unit id="validator.password.required">
+                <source>validator.password.required</source>
+                <target>Veuillez saisir un mot de passe.</target>
+            </trans-unit>
+            <trans-unit id="validator.email.required">
+                <source>validator.email.required</source>
+                <target>Veuillez saisir votre adresse e-mail.</target>
+            </trans-unit>
+            <trans-unit id="validator.email.taken">
+                <source>validator.email.taken</source>
+                <target>Cette adresse e-mail est déjà utilisée.</target>
+            </trans-unit>
+            <trans-unit id="validator.password.incorrect">
+                <source>validator.password.incorrect</source>
+                <target>Le mot de passe actuel est incorrect.</target>
+            </trans-unit>
+            <trans-unit id="validator.totp.required">
+                <source>validator.totp.required</source>
+                <target>Saisissez le code.</target>
+            </trans-unit>
+            <trans-unit id="validator.totp.invalid">
+                <source>validator.totp.invalid</source>
+                <target>Ce code n’est pas valide. Vérifiez l’heure de votre téléphone et essayez le suivant.</target>
+            </trans-unit>
+            <trans-unit id="validator.reset.invalid_token">
+                <source>validator.reset.invalid_token</source>
+                <target>Ce lien de réinitialisation est invalide ou a expiré.</target>
+            </trans-unit>
+            <trans-unit id="validator.locale.unsupported">
+                <source>validator.locale.unsupported</source>
+                <target>Cette langue n'est pas disponible.</target>
+            </trans-unit>
+            <trans-unit id="validator.memory.duplicate_theme">
+                <source>validator.memory.duplicate_theme</source>
+                <target>Vous avez déjà un thème portant ce nom.</target>
+            </trans-unit>
+            <trans-unit id="validator.memory.duplicate_fact">
+                <source>validator.memory.duplicate_fact</source>
+                <target>Ce thème contient déjà ce fait.</target>
+            </trans-unit>
+            <trans-unit id="validator.timezone.invalid">
+                <source>validator.timezone.invalid</source>
+                <target>Ce fuseau horaire n'est pas valide.</target>
+            </trans-unit>
+            <trans-unit id="validator.trigger.unknown_feed">
+                <source>validator.trigger.unknown_feed</source>
+                <target>Ce flux n'existe pas.</target>
+            </trans-unit>
+            <trans-unit id="validator.trigger.unknown_calendar">
+                <source>validator.trigger.unknown_calendar</source>
+                <target>Cet agenda n'existe pas.</target>
+            </trans-unit>
+            <trans-unit id="validator.trigger.minutes_before">
+                <source>validator.trigger.minutes_before</source>
+                <target>Le délai est compris entre 0 et 1440 minutes.</target>
+            </trans-unit>
+            <trans-unit id="validator.trigger.keywords">
+                <source>validator.trigger.keywords</source>
+                <target>10 mots-clés au plus, de 50 caractères chacun.</target>
+            </trans-unit>
+        </body>
+    </file>
+</xliff>

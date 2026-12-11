@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en" class="h-dvh overflow-hidden">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Ada</title>
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Ada" />
+    <!-- not black-translucent: a translucent bar puts page pixels in iOS 26+'s Liquid Glass inset -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <link rel="icon" type="image/svg+xml" href="/icons/favicon.svg" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fcfcfc" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#121212" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon-180x180.png" />
+    <script src="/theme.js"></script>
+  </head>
+  <body class="fixed inset-x-0 top-0 h-app overflow-hidden bg-surface text-ink">
+    <div class="status-bar-sampler" aria-hidden="true"></div>
+    <div id="app" class="contents"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

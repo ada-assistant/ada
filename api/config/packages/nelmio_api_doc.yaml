@@ -1,0 +1,20 @@
+# dev/test only: the bundle exists to dump the OpenAPI contracts, nothing is served from it —
+# frontend/openapi.json (the SPA's typed client is generated from it) and cli/openapi.json (the
+# `ada` CLI's documentary contract, `--area cli`)
+when@dev: &nelmio
+    nelmio_api_doc:
+        documentation:
+            info:
+                title: Ada web API
+                version: '1.0'
+        areas:
+            default:
+                path_patterns: ['^/api/web']
+            cli:
+                path_patterns: ['^/api/cli']
+                documentation:
+                    info:
+                        title: Ada CLI API
+                        version: '1.0'
+
+when@test: *nelmio

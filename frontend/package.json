@@ -1,0 +1,62 @@
+{
+  "name": "ada-frontend",
+  "private": true,
+  "engines": {
+    "node": ">=26"
+  },
+  "type": "module",
+  "scripts": {
+    "dev": "npm run i18n && vite",
+    "build": "npm run i18n && vue-tsc --noEmit && tsc -p tsconfig.sw.json && vite build",
+    "typecheck": "npm run i18n && vue-tsc --noEmit && tsc -p tsconfig.sw.json",
+    "lint": "eslint .",
+    "test": "npm run i18n && vitest run",
+    "coverage": "npm run i18n && vitest run --coverage",
+    "analyze": "ANALYZE=1 vite build",
+    "size": "node scripts/bundle-budget.ts",
+    "i18n": "node scripts/xlf-to-json.mjs",
+    "api:types": "openapi-typescript openapi.json -o src/api/schema.d.ts",
+    "icons": "pwa-assets-generator"
+  },
+  "dependencies": {
+    "@iconify-json/lucide": "^1.2.165",
+    "@iconify/vue": "^5.0.6",
+    "@simplewebauthn/browser": "^14.0.0",
+    "class-variance-authority": "^0.7.1",
+    "dompurify": "^3.5.1",
+    "highlight.js": "^11.12.0",
+    "intl-messageformat": "^12.2.1",
+    "markdown-it": "^15.0.3",
+    "openapi-fetch": "^0.17.0",
+    "pinia": "^4.1.0",
+    "tailwind-merge": "^3.7.3",
+    "uqr": "^0.1.3",
+    "vue": "^3.5.47",
+    "vue-router": "^5.6.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/typography": "^0.5.20",
+    "@tailwindcss/vite": "^4.3.5",
+    "@vite-pwa/assets-generator": "^2.0.0",
+    "@vitejs/plugin-vue": "^6.1.1",
+    "@vitest/coverage-v8": "^5.1.2",
+    "@vue/test-utils": "^2.5.1",
+    "eslint": "^10.16.0",
+    "eslint-plugin-vue": "^10.13.0",
+    "happy-dom": "^21.0.4",
+    "openapi-typescript": "^7.13.0",
+    "rollup-plugin-visualizer": "^7.3.0",
+    "tailwindcss": "^4.3.3",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.74.0",
+    "vite": "^8.4.1",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.0.5",
+    "vue-tsc": "^3.4.1",
+    "workbox-expiration": "^7.4.1",
+    "workbox-precaching": "^7.4.1",
+    "workbox-routing": "^7.4.1",
+    "workbox-strategies": "^7.4.1",
+    "workbox-window": "^7.4.1"
+  }
+}

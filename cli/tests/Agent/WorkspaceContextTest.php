@@ -1,0 +1,203 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ada\Cli\Tests\Agent;
+
+use Ada\Cli\Agent\WorkspaceContext;
+use Ada\Cli\Policy\DenyList;
+use Ada\Cli\Policy\PathGuard;
+use Ada\Cli\Policy\Workspace;
+use PHPUnit\Framework\Attributes\After;
+use PHPUnit\Framework\Attributes\Before;
+use PHPUnit\Framework\TestCase;
+
+final class WorkspaceContextTest extends TestCase
+{
+    private string $root;
+    private string $outside;
+
+    #[Before]
+    protected function setUpWorkspace(): void
+    {
+        $base = sys_get_temp_dir().'/ada-cli-context-'.bin2hex(random_bytes(4));
+        $this->root = $base.'/project';
+        $this->outside = $base.'/outside';
+        mkdir($this->root, recursive: true);
+        mkdir($this->outside);
+    }
+
+    #[After]
+    protected function tearDownWorkspace(): void
+    {
+        $this->removeRecursively(\dirname($this->root));
+    }
+
+    private function removeRecursively(string $path): void
+    {
+        if (is_link($path) || is_file($path)) {
+            unlink($path);
+
+            return;
+        }
+
+        foreach (is_dir($path) ? (scandir($path) ?: []) : [] as $entry) {
+            if ('.' !== $entry && '..' !== $entry) {
+                $this->removeRecursively($path.'/'.$entry);
+            }
+        }
+        @rmdir($path);
+    }
+
+    public function testThereIsNoContextWithoutAnInstructionFile(): void
+    {
+        self::assertNull(WorkspaceContext::read($this->guard())->full());
+    }
+
+    public function testBothFilesAreReadInOrder(): void
+    {
+        file_put_contents($this->root.'/AGENTS.md', 'Run make test.');
+        file_put_contents($this->root.'/CLAUDE.md', 'Prefer small commits.');
+
+        $context = WorkspaceContext::read($this->guard())->full();
+
+        self::assertSame("## AGENTS.md\n\nRun make test.\n\n## CLAUDE.md\n\nPrefer small commits.", $context);
+    }
+
+    public function testABlankFileIsIgnored(): void
+    {
+        file_put_contents($this->root.'/AGENTS.md', "  \n");
+
+        self::assertNull(WorkspaceContext::read($this->guard())->full());
+    }
+
+    public function testALongFileIsTruncatedAndSaysSo(): void
+    {
+        file_put_contents($this->root.'/AGENTS.md', str_repeat('x', WorkspaceContext::MAX_LENGTH + 500));
+
+        $context = (string) WorkspaceContext::read($this->guard())->full();
+
+        self::assertStringContainsString('[truncated', $context);
+        self::assertLessThan(WorkspaceContext::MAX_LENGTH + 200, mb_strlen($context));
+    }
+
+    public function testTheLimitIsSharedBetweenFiles(): void
+    {
+        file_put_contents($this->root.'/AGENTS.md', str_repeat('a', WorkspaceContext::MAX_LENGTH));
+        file_put_contents($this->root.'/CLAUDE.md', 'never reached');
+
+        self::assertStringNotContainsString('never reached', (string) WorkspaceContext::read($this->guard())->full());
+    }
+
+    public function testASymlinkLeavingTheRootIsNotRead(): void
+    {
+        file_put_contents($this->outside.'/notes.md', 'private notes');
+        symlink($this->outside.'/notes.md', $this->root.'/AGENTS.md');
+
+        self::assertNull(WorkspaceContext::read($this->guard())->full());
+    }
+
+    public function testThePersonalInstructionsComeFirstUnderTheirOwnHeading(): void
+    {
+        file_put_contents($this->outside.'/personal.md', 'Answer in French.');
+        file_put_contents($this->root.'/AGENTS.md', 'Run make test.');
+
+        $context = WorkspaceContext::read($this->guard(), $this->outside.'/personal.md')->full();
+
+        self::assertSame("## ~/.config/ada/AGENTS.md\n\nAnswer in French.\n\n## AGENTS.md\n\nRun make test.", $context);
+    }
+
+    public function testAMissingOrBlankPersonalFileIsIgnored(): void
+    {
+        file_put_contents($this->outside.'/blank.md', " \n");
+
+        self::assertNull(WorkspaceContext::read($this->guard(), $this->outside.'/absent.md')->full());
+        self::assertNull(WorkspaceContext::read($this->guard(), $this->outside.'/blank.md')->full());
+    }
+
+    public function testAPersonalFileThroughASymlinkIsRead(): void
+    {
+        file_put_contents($this->outside.'/dotfiles.md', 'From my dotfiles.');
+        symlink($this->outside.'/dotfiles.md', $this->outside.'/personal.md');
+
+        self::assertStringContainsString('From my dotfiles.', (string) WorkspaceContext::read($this->guard(), $this->outside.'/personal.md')->full());
+    }
+
+    public function testALongPersonalFileIsTruncatedWithItsOwnBudget(): void
+    {
+        file_put_contents($this->outside.'/personal.md', str_repeat('p', WorkspaceContext::MAX_PERSONAL_LENGTH + 500));
+        file_put_contents($this->root.'/AGENTS.md', 'project');
+
+        $notes = WorkspaceContext::read($this->guard(), $this->outside.'/personal.md');
+
+        self::assertStringContainsString('[truncated', (string) $notes->personal);
+        self::assertLessThan(WorkspaceContext::MAX_PERSONAL_LENGTH + 200, mb_strlen((string) $notes->personal));
+        self::assertStringContainsString('project', (string) $notes->full(), 'the personal budget is not taken from the project');
+    }
+
+    public function testNestedInstructionFilesAreListedNotRead(): void
+    {
+        mkdir($this->root.'/api/deep/er/est/too', recursive: true);
+        mkdir($this->root.'/frontend');
+        file_put_contents($this->root.'/AGENTS.md', 'root');
+        file_put_contents($this->root.'/api/CLAUDE.md', 'api secret rules');
+        file_put_contents($this->root.'/frontend/AGENTS.md', 'front');
+        file_put_contents($this->root.'/api/deep/er/est/too/CLAUDE.md', 'too deep');
+
+        $context = (string) WorkspaceContext::read($this->guard())->full();
+
+        self::assertStringContainsString("## Nested instructions\n\nMore instructions apply inside some directories; read them with fs_read before working there:\n- api/CLAUDE.md\n- frontend/AGENTS.md", $context);
+        self::assertStringNotContainsString('api secret rules', $context);
+        self::assertStringNotContainsString('too/CLAUDE.md', $context);
+        self::assertStringEndsWith('- frontend/AGENTS.md', $context);
+    }
+
+    public function testNestedInstructionsHonourGitignoreAndTheDenyList(): void
+    {
+        mkdir($this->root.'/vendor/pkg', recursive: true);
+        mkdir($this->root.'/secrets');
+        mkdir($this->root.'/docs');
+        file_put_contents($this->root.'/.gitignore', "vendor/\n");
+        file_put_contents($this->root.'/vendor/pkg/CLAUDE.md', 'x');
+        file_put_contents($this->root.'/secrets/CLAUDE.md', 'x');
+        file_put_contents($this->root.'/docs/CLAUDE.md', 'x');
+
+        $context = (string) WorkspaceContext::read(new PathGuard(Workspace::open($this->root), new DenyList(['secrets/'])))->full();
+
+        self::assertStringContainsString('- docs/CLAUDE.md', $context);
+        self::assertStringNotContainsString('vendor', $context);
+        self::assertStringNotContainsString('secrets', $context);
+    }
+
+    public function testTheNestedListIsCapped(): void
+    {
+        for ($i = 1; $i <= 25; ++$i) {
+            mkdir($this->root.'/pkg'.$i);
+            file_put_contents($this->root.'/pkg'.$i.'/AGENTS.md', 'x');
+        }
+
+        $context = (string) WorkspaceContext::read($this->guard())->nested;
+
+        self::assertSame(20, substr_count($context, "\n- "));
+    }
+
+    public function testTheWholeContextStaysUnderTheServerLimit(): void
+    {
+        file_put_contents($this->outside.'/personal.md', str_repeat('p', 10_000));
+        file_put_contents($this->root.'/AGENTS.md', str_repeat('a', 30_000));
+        file_put_contents($this->root.'/CLAUDE.md', str_repeat('c', 30_000));
+        for ($i = 1; $i <= 25; ++$i) {
+            mkdir($this->root.'/package-with-a-rather-long-name-'.$i);
+            file_put_contents($this->root.'/package-with-a-rather-long-name-'.$i.'/AGENTS.md', 'x');
+        }
+
+        $full = (string) WorkspaceContext::read($this->guard(), $this->outside.'/personal.md')->full();
+
+        self::assertLessThan(40_000 - 2_000, mb_strlen($full), 'room is left for the session block');
+    }
+
+    private function guard(): PathGuard
+    {
+        return new PathGuard(Workspace::open($this->root), new DenyList());
+    }
+}

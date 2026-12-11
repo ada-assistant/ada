@@ -1,0 +1,45 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ada\Cli\Agent;
+
+use Ada\Cli\Policy\PathGuard;
+use Ada\Cli\Support\Clock;
+use Ada\Cli\Support\Git;
+use Ada\Cli\Support\SystemClock;
+
+/**
+ * What the CLI owns of the agent: the system prompt and the workspace notes the model starts from.
+ */
+final readonly class AgentDefinition
+{
+    public function __construct(
+        public string $prompt,
+        public ?string $context = null,
+        public bool $repository = true,
+    ) {
+    }
+
+    /**
+     * @param (\Closure(list<string>): ?string)|null $run command runner for the session snapshot, the real one by default
+     */
+    public static function forWorkspace(PathGuard $pathGuard, Clock $clock = new SystemClock(), ?string $personalPath = null, ?\Closure $run = null, bool $interactive = true, bool $readOnly = false): self
+    {
+        $session = SessionContext::gather($pathGuard, $clock, $run);
+        $notes = WorkspaceContext::read($pathGuard, $personalPath);
+        // chosen once, when the conversation starts: the prompt is frozen for it, so the cache prefix stays stable
+        $repository = Git::isWorkTree($run ?? Git::runner($pathGuard->base(), 2.0), $pathGuard->base());
+
+        return new self(
+            SystemPrompt::for($pathGuard->base(), $interactive, $readOnly, $repository),
+            self::join($session, $notes->full()),
+            $repository,
+        );
+    }
+
+    private static function join(string $session, ?string $notes): string
+    {
+        return null === $notes ? $session : $session."\n\n".$notes;
+    }
+}

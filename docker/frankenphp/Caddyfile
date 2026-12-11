@@ -1,0 +1,86 @@
+{
+	frankenphp
+	order php_server before file_server
+}
+
+{$SERVER_NAME} {
+	root /srv/app/api/public
+	encode zstd br gzip
+
+	# what only a deployment knows, e.g. the HSTS header of compose.prod.yaml
+	{$CADDY_SERVER_EXTRA_DIRECTIVES}
+
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), geolocation=(), microphone=()"
+		-Server
+	}
+
+	# `name` is required because SERVER_NAME can list several addresses, which instantiates the hub
+	# once per address. The `ada` issuer is the `iss` claim symfony/mercure puts in every token
+	# (config/packages/mercure.yaml).
+	mercure {
+		name ada
+		issuer ada {
+			publisher {
+				jwt {env.MERCURE_PUBLISHER_JWT_KEY} {env.MERCURE_PUBLISHER_JWT_ALG}
+			}
+			subscriber {
+				jwt {env.MERCURE_SUBSCRIBER_JWT_KEY} {env.MERCURE_SUBSCRIBER_JWT_ALG}
+			}
+		}
+		subscriptions
+		{$MERCURE_EXTRA_DIRECTIVES}
+	}
+
+	# The only paths Symfony answers; everything else is the SPA. A new browser-facing PHP route
+	# must be listed here, or it silently falls through to index.html with a 200.
+	@php path /api/* /webhooks/* /_profiler* /_wdt* /_error/*
+	handle @php {
+		php_server
+	}
+
+	# The 404 of a vanished chunk would otherwise inherit the immutable header set below.
+	handle_errors {
+		@assetError path /app/*
+		header @assetError Cache-Control "no-store"
+	}
+
+	# In dev (SPA_UPSTREAM set) the Vite server is proxied, HMR websocket included; otherwise the
+	# build in public/ is served with an index.html fallback for client-side routes.
+	handle {
+		@spaDev expression `"{$SPA_UPSTREAM:}" != ""`
+		handle @spaDev {
+			reverse_proxy {$SPA_UPSTREAM:localhost:5173}
+		}
+		# Vite emits content-hashed filenames under /app, so a changed file is a changed URL and the
+		# response can never go stale. No index.html fallback here: a chunk that vanished with a
+		# deploy must be a 404, not an HTML page cached as immutable for a year.
+		@assets path /app/*
+		handle @assets {
+			header Cache-Control "public, max-age=31536000, immutable"
+			file_server {
+				hide *.php
+			}
+		}
+		handle {
+			# Only the built SPA carries a CSP: the JSON API needs none, the dev profiler has inline
+			# scripts and Vite's dev server injects inline styles. A new image/connection origin must
+			# be added here and in docs/installation.md (CaddyfileSecurityHeadersTest keeps them equal).
+			# The route keeps the written order: @noCache is matched after try_files rewrote a client
+			# route (/, /chat/…) to /index.html, so the shell, the service worker and the manifest are
+			# always revalidated (ETag/Last-Modified still spare the re-download).
+			route {
+				header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://www.google.com; font-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+				try_files {path} /index.html
+				@noCache path /index.html /theme.js /sw.js /manifest.webmanifest
+				header @noCache Cache-Control "no-cache"
+				file_server {
+					hide *.php
+				}
+			}
+		}
+	}
+}

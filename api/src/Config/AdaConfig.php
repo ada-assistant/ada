@@ -1,0 +1,936 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * This file is part of the Ada application.
+ *
+ * (c) Loïc Sapone <loic@sapone.fr>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+namespace App\Config;
+
+use App\Enum\PrivacyLevel;
+use Symfony\Component\Filesystem\Path;
+
+/**
+ * Reads and validates config.json. Plain value object with no dependencies so it can run
+ * during container compilation, before any service exists.
+ *
+ * @phpstan-type ReasoningModeConfig array{label: string, description: string, options: array<string, mixed>, is_internal: bool, is_default: bool}
+ * @phpstan-type ReasoningConfig array<string, ReasoningModeConfig>
+ * @phpstan-type ModelConfig array{platform: string, model: string, options: array<string, mixed>,
+ *   reasoning: ReasoningConfig|null, is_utility: bool, privacy: string, inline_memory: bool, output: string, path: string|null, vision: bool, quota_cost: int, quota_multiplier: float, context_budget_tokens?: int|null}
+ * @phpstan-type AgentTier array{platform: string, model: string, options: array<string, mixed>,
+ *   reasoning: ReasoningConfig|null, label: string, description: string, quota_multiplier: float,
+ *   is_default: bool, privacy: string, inline_memory: bool, vision: bool, context_budget_tokens?: int|null}
+ */
+final class AdaConfig
+{
+    private const ENV_DEFAULTS = [
+        'ADA_MEMORY_KEEP_RECENT' => '5',
+        'ADA_MEMORY_BUFFER_THRESHOLD' => '10',
+        'ADA_MEMORY_BUFFER_TOKENS' => '0',
+        'ADA_MEMORY_MAX_SOUVENIRS' => '40',
+        'ADA_MEMORY_MAX_CHARS' => '4000',
+        'ADA_MEMORY_MAX_THEMES' => '30',
+        'ADA_MEMORY_MIN_FACTS_PER_THEME' => '2',
+        'ADA_MEMORY_MIN_FACTS_PER_SUBJECT' => '3',
+        'ADA_MEMORY_MIN_DAYS_PER_SUBJECT' => '2',
+        'ADA_MEMORY_SUBJECT_LABELS_PER_PASS' => '60',
+        'ADA_MEMORY_INLINE_SUMMARY_CHARS' => '300',
+        'ADA_MEMORY_EXTRACTIONS_PER_NIGHT' => '5',
+        'ADA_MEMORY_OPTIONS' => '{"temperature":0.1}',
+        'ADA_STREAMING_FLUSH_INTERVAL' => '0.08',
+        'ADA_MAX_OUTPUT_TOKENS' => '4096',
+        'ADA_MAX_TOOL_CALLS' => '10',
+        'ADA_HTTP_TIMEOUT' => '90',
+        'ADA_CONTEXT_BUDGET_TOKENS' => '128000',
+        'ADA_CONTEXT_KEEP_TOOL_RESULTS' => '3',
+        'ADA_SUBAGENT_MAX_DELEGATIONS' => '3',
+        'ADA_SUBAGENT_MAX_TOOL_CALLS' => '5',
+        'ADA_SUBAGENT_MAX_OUTPUT_TOKENS' => '4096',
+        'ADA_SUBAGENT_MAX_DURATION' => '600',
+        'ADA_SUBAGENT_DIRECT_READS' => '3',
+        'ADA_DEVICE_CALL_TIMEOUT' => '60',
+        'ADA_DEVICE_TURN_BUDGET' => '300',
+        'ADA_DEVICE_ONLINE_GRACE' => '45',
+        'ADA_TRIGGERS_MAX_RUNS_PER_DAY' => '24',
+        'ADA_ATTACHMENT_MAX_FILE_MB' => '10',
+        'ADA_ATTACHMENT_MAX_PER_MESSAGE' => '5',
+        'ADA_ATTACHMENT_MAX_TOTAL_MB' => '30',
+        'ADA_ATTACHMENT_MAX_TEXT_CHARS' => '24000',
+        'ADA_WEB_SEARCH_API_KEY' => '',
+    ];
+
+    public const string NAME_PATTERN = '/^[a-z0-9][a-z0-9-]*$/';
+
+    private const ROOT_KEYS = ['platforms', 'models', 'agents', 'sso', 'web_search', 'advanced'];
+
+    private const ADVANCED_KEYS = ['utility', 'max_tool_calls', 'max_output_tokens', 'http_timeout', 'streaming_flush_interval', 'context_budget_tokens', 'context_keep_tool_results', 'memory', 'subagent', 'device', 'attachments', 'triggers'];
+
+    private const DEFAULT_MAX_TOOL_CALLS = 10;
+
+    // the chat transport's redelivery timeout is 1200s and the whole turn has to fit in it, not only the delegations
+    private const SUBAGENT_MAX_DURATION_CEILING = 900;
+
+    public const OUTPUT_TEXT = 'text';
+    public const OUTPUT_IMAGE = 'image';
+    public const OUTPUT_AUDIO = 'audio';
+    public const OUTPUT_VIDEO = 'video';
+
+    private const OUTPUTS = [self::OUTPUT_TEXT, self::OUTPUT_IMAGE, self::OUTPUT_AUDIO, self::OUTPUT_VIDEO];
+
+    /**
+     * @param array<string, mixed> $data decoded JSON (empty when the file is absent)
+     */
+    private function __construct(private readonly array $data)
+    {
+    }
+
+    public static function resolvePath(string $rootDir, string $env, ?string $override = null): string
+    {
+        if (null !== $override && '' !== $override) {
+            return Path::isAbsolute($override) ? $override : $rootDir.'/'.$override;
+        }
+
+        $candidates = [
+            $rootDir.'/config.'.$env.'.json',
+            $rootDir.'/config.json',
+        ];
+
+        foreach ($candidates as $candidate) {
+            if (is_file($candidate)) {
+                return $candidate;
+            }
+        }
+
+        // none present: return the canonical path (fromFile treats a missing file as all-defaults)
+        return $rootDir.'/config.json';
+    }
+
+    // consults $_ENV/$_SERVER first: Dotenv::bootEnv() does not putenv, so .env values are not in getenv()
+    public static function readEnvOverride(string $name): ?string
+    {
+        foreach ([$_ENV[$name] ?? null, $_SERVER[$name] ?? null, getenv($name)] as $candidate) {
+            if (\is_string($candidate) && '' !== $candidate) {
+                return $candidate;
+            }
+        }
+
+        return null;
+    }
+
+    public static function fromFile(string $path): self
+    {
+        if (!is_file($path)) {
+            return new self([]);
+        }
+
+        $raw = file_get_contents($path);
+        if (false === $raw) {
+            throw new \RuntimeException(\sprintf('Unable to read Ada config file "%s".', $path));
+        }
+
+        try {
+            $data = json_decode($raw, true, 512, \JSON_THROW_ON_ERROR);
+        } catch (\JsonException $e) {
+            throw new \RuntimeException(\sprintf('Invalid JSON in Ada config file "%s": %s', $path, $e->getMessage()), 0, $e);
+        }
+
+        if (!\is_array($data)) {
+            throw new \RuntimeException(\sprintf('Ada config file "%s" must contain a JSON object.', $path));
+        }
+
+        if (\array_key_exists('plugins', $data)) {
+            throw new \RuntimeException('Ada config: the "plugins" section was removed along with the plugin system. Weather, news and web search are built in: move "plugins.web-search.config.api_key" to "web_search": {"api_key": "…"} and "plugins.authelia.config" to "sso": {"authelia": {…}}, delete "plugins", then run "bin/console cache:clear".');
+        }
+
+        self::assertKnownKeys($data, self::ROOT_KEYS, '');
+        if (\is_array($data['advanced'] ?? null)) {
+            self::assertKnownKeys($data['advanced'], self::ADVANCED_KEYS, 'advanced.');
+        }
+
+        return new self($data);
+    }
+
+    /**
+     * A misspelt key would otherwise be ignored and its default applied in silence.
+     *
+     * @param array<array-key, mixed> $section
+     * @param list<string>            $known
+     */
+    private static function assertKnownKeys(array $section, array $known, string $prefix): void
+    {
+        $unknown = array_diff(array_map(strval(...), array_keys($section)), $known);
+        if ([] !== $unknown) {
+            throw new \RuntimeException(\sprintf('Ada config: unknown key "%s%s". Accepted here: "%s".', $prefix, array_first($unknown), implode('", "', $known)));
+        }
+    }
+
+    /**
+     * Agent tiers, in config.json declaration order (= UI order). Exactly one row carries
+     * is_default once the list is non-empty, so no consumer re-implements the fallback rule
+     * (see App\Ai\Tier\ConfiguredTiers).
+     *
+     * @return array<string, AgentTier>
+     */
+    public function agentTiers(): array
+    {
+        $agents = \is_array($this->data['agents'] ?? null) ? $this->data['agents'] : [];
+
+        $models = $this->models();
+
+        $tiers = [];
+        $defaultName = null;
+
+        foreach ($agents as $name => $entry) {
+            // the name becomes a service id segment (ai.agent.<name>)
+            if (!\is_string($name) || !preg_match(self::NAME_PATTERN, $name)) {
+                throw new \RuntimeException(\sprintf('Ada config: invalid agent tier name "%s". Only lowercase alphanumeric characters and hyphens are allowed.', $name));
+            }
+
+            if (\is_string($entry)) {
+                throw new \RuntimeException(\sprintf('Ada config: agent tier "%s" must be a JSON object. The "%s": "%s" shorthand is gone — use {"model": "%s", "label": "…"} instead, then run "bin/console cache:clear".', $name, $name, $entry, $entry));
+            }
+
+            if (!\is_array($entry)) {
+                throw new \RuntimeException(\sprintf('Ada config: agent tier "%s" must be a JSON object.', $name));
+            }
+
+            $modelRef = $this->str($entry['model'] ?? null);
+            if ('' === $modelRef) {
+                throw new \RuntimeException(\sprintf('Ada config: agent tier "%s" is missing a "model".', $name));
+            }
+
+            if (!isset($models[$modelRef])) {
+                throw new \RuntimeException(\sprintf('Ada config: agent tier "%s" references unknown model "%s" (not defined in "models").', $name, $modelRef));
+            }
+
+            if (self::OUTPUT_TEXT !== $models[$modelRef]['output']) {
+                throw new \RuntimeException(\sprintf('Ada config: agent tier "%s" references model "%s" whose "modalities.output" is "%s": a tier chats, so it needs a text model.', $name, $modelRef, $models[$modelRef]['output']));
+            }
+
+            $multiplier = $entry['quota_multiplier'] ?? 1;
+            if (!\is_int($multiplier) && !\is_float($multiplier)) {
+                throw new \RuntimeException(\sprintf('Ada config: agent tier "%s" key "quota_multiplier" must be a number.', $name));
+            }
+            // 0 is legitimate: a self-hosted model costs nothing, so its tier never eats into a quota
+            if ($multiplier < 0) {
+                throw new \RuntimeException(\sprintf('Ada config: agent tier "%s" key "quota_multiplier" must not be negative.', $name));
+            }
+
+            // the flag moved to advanced.utility; a leftover "internal": false is just as
+            // stale, so key presence — not its value — is what we reject
+            if (\array_key_exists('internal', $entry)) {
+                throw new \RuntimeException(\sprintf('Ada config: agent tier "%s" carries the removed "internal" flag. Internal tasks (conversation titles, memory folds) now run on the "models" entry named by "advanced.utility.model" — drop "internal" here, set "advanced": {"utility": {"model": "…"}} instead, then run "bin/console cache:clear".', $name));
+            }
+
+            if (isset($entry['default']) && !\is_bool($entry['default'])) {
+                throw new \RuntimeException(\sprintf('Ada config: agent tier "%s" key "default" must be a boolean.', $name));
+            }
+
+            if (true === ($entry['default'] ?? false)) {
+                if (null !== $defaultName) {
+                    throw new \RuntimeException(\sprintf('Ada config: agent tiers "%s" and "%s" are both marked "default": true. At most one tier may be the default.', $defaultName, $name));
+                }
+                $defaultName = $name;
+            }
+
+            $label = $this->str($entry['label'] ?? null);
+
+            $tiers[$name] = [
+                'platform' => $models[$modelRef]['platform'],
+                'model' => $models[$modelRef]['model'],
+                'options' => $models[$modelRef]['options'],
+                'reasoning' => $models[$modelRef]['reasoning'],
+                'privacy' => $models[$modelRef]['privacy'],
+                'label' => '' !== $label ? $label : $name,
+                'description' => $this->str($entry['description'] ?? null),
+                'quota_multiplier' => (float) $multiplier,
+                'is_default' => false,
+                'inline_memory' => $models[$modelRef]['inline_memory'],
+                'vision' => $models[$modelRef]['vision'],
+                'context_budget_tokens' => $models[$modelRef]['context_budget_tokens'] ?? null,
+            ];
+        }
+
+        if ([] === $tiers) {
+            return [];
+        }
+
+        // no explicit flag: the first declared tier is the default
+        $defaultName ??= array_key_first($tiers);
+
+        $tiers[$defaultName]['is_default'] = true;
+
+        return $tiers;
+    }
+
+    /**
+     * Named models: a platform reference, the provider-side model name, and a free-form
+     * option bag flattened into the inference request body (temperature, reasoning_effort, …).
+     *
+     * Unlike agent tiers, no row is flagged by default: "no utility model" is the nominal case,
+     * and utilityModel() falls back to the default tier's own model.
+     *
+     * @return array<string, ModelConfig>
+     */
+    public function models(): array
+    {
+        $raw = \is_array($this->data['models'] ?? null) ? $this->data['models'] : [];
+
+        $platforms = $this->platforms();
+
+        $models = [];
+        $utilityName = $this->utilityModelName();
+        // the one model of each non-text output (image, audio, video), as utility is for internal tasks
+        $outputNames = [];
+
+        foreach ($raw as $name => $entry) {
+            if (!\is_string($name) || !preg_match(self::NAME_PATTERN, $name)) {
+                throw new \RuntimeException(\sprintf('Ada config: invalid model name "%s". Only lowercase alphanumeric characters and hyphens are allowed.', $name));
+            }
+
+            if (!\is_array($entry)) {
+                throw new \RuntimeException(\sprintf('Ada config: model "%s" must be a JSON object.', $name));
+            }
+
+            $platform = $this->str($entry['platform'] ?? null);
+            if ('' === $platform) {
+                throw new \RuntimeException(\sprintf('Ada config: model "%s" is missing a "platform".', $name));
+            }
+
+            if (!isset($platforms[$platform])) {
+                throw new \RuntimeException(\sprintf('Ada config: model "%s" references unknown platform "%s" (not defined in "platforms").', $name, $platform));
+            }
+
+            $modelName = $this->str($entry['model'] ?? null);
+            if ('' === $modelName) {
+                throw new \RuntimeException(\sprintf('Ada config: model "%s" is missing a "model".', $name));
+            }
+
+            $options = $entry['options'] ?? [];
+            if (!\is_array($options)) {
+                throw new \RuntimeException(\sprintf('Ada config: model "%s" key "options" must be a JSON object.', $name));
+            }
+
+            $removed = ['utility' => '"advanced": {"utility": {"model": "'.$name.'"}}', 'output' => '"modalities": {"output": ["image"]} ("audio" or "video" likewise)', 'vision' => '"modalities": {"input": ["text", "image"]}'];
+            foreach ($removed as $key => $replacement) {
+                if (\array_key_exists($key, $entry)) {
+                    throw new \RuntimeException(\sprintf('Ada config: model "%s" carries the removed "%s" key. Declare %s instead, then run "bin/console cache:clear".', $name, $key, $replacement));
+                }
+            }
+
+            ['input' => $inputs, 'output' => $output] = $this->modalities($name, $entry['modalities'] ?? null);
+
+            if (self::OUTPUT_TEXT !== $output && isset($entry['reasoning'])) {
+                throw new \RuntimeException(\sprintf('Ada config: model "%s" has "modalities.output": "%s", so it cannot declare "reasoning".', $name, $output));
+            }
+
+            if (self::OUTPUT_TEXT !== $output) {
+                if (isset($outputNames[$output])) {
+                    throw new \RuntimeException(\sprintf('Ada config: models "%s" and "%s" both have "modalities.output": "%s". At most one model may produce each kind of output.', $outputNames[$output], $name, $output));
+                }
+                $outputNames[$output] = $name;
+            }
+
+            $path = $entry['path'] ?? null;
+            if (null !== $path) {
+                if (self::OUTPUT_TEXT === $output) {
+                    throw new \RuntimeException(\sprintf('Ada config: model "%s" key "path" only applies to a model with a non-text "modalities.output".', $name));
+                }
+
+                // it is appended to the platform's base_url: no query, fragment, space or parent segment
+                if (!\is_string($path) || 1 !== preg_match('#^/[A-Za-z0-9._~/-]*$#', $path) || str_contains($path, '..')) {
+                    throw new \RuntimeException(\sprintf('Ada config: model "%s" key "path" must be an absolute path such as "/v1/images/generations", "/v1/audio/speech" or "/v1/videos".', $name));
+                }
+            }
+
+            // absent means "public" (fail-closed: a model we cannot vouch for is a third party),
+            // but a present, misspelled value ("prviate") must not silently read as "public" —
+            // only PrivacyLevel::PUBLIC/PRIVATE's own values are accepted here
+            $privacy = $entry['privacy'] ?? PrivacyLevel::PUBLIC->value;
+            if (!\is_string($privacy) || null === PrivacyLevel::tryFrom($privacy)) {
+                throw new \RuntimeException(\sprintf('Ada config: model "%s" key "privacy" must be "public" or "private".', $name));
+            }
+
+            // absent means true (memory inlined in the system prompt, the historical behaviour);
+            // false keeps the `# Memory` section byte-identical across conversations and days for a
+            // backend whose prompt cache cannot afford it changing
+            if (isset($entry['inline_memory']) && !\is_bool($entry['inline_memory'])) {
+                throw new \RuntimeException(\sprintf('Ada config: model "%s" key "inline_memory" must be a boolean.', $name));
+            }
+
+            // overrides advanced.context_budget_tokens for this model (0 turns the guard off for it):
+            // the global value has to fit the smallest window, which starves a model with a large one
+            $contextBudget = $entry['context_budget_tokens'] ?? null;
+            if (null !== $contextBudget && (!\is_int($contextBudget) || $contextBudget < 0)) {
+                throw new \RuntimeException(\sprintf('Ada config: model "%s" key "context_budget_tokens" must be a whole number of tokens, 0 or more.', $name));
+            }
+
+            [$quotaCost, $quotaMultiplier] = $this->mediaQuota($name, $entry, $output);
+
+            $models[$name] = [
+                'platform' => $platform,
+                'model' => $modelName,
+                'options' => $options,
+                'reasoning' => $this->reasoningModes($name, $entry['reasoning'] ?? null),
+                'is_utility' => $name === $utilityName,
+                'privacy' => $privacy,
+                'inline_memory' => (bool) ($entry['inline_memory'] ?? true),
+                'output' => $output,
+                'path' => $path,
+                'vision' => \in_array('image', $inputs, true),
+                'quota_cost' => $quotaCost,
+                'quota_multiplier' => $quotaMultiplier,
+                'context_budget_tokens' => $contextBudget,
+            ];
+        }
+
+        if (null !== $utilityName) {
+            if (!isset($models[$utilityName])) {
+                throw new \RuntimeException(\sprintf('Ada config: "advanced.utility.model" references unknown model "%s" (not defined in "models").', $utilityName));
+            }
+
+            if (self::OUTPUT_TEXT !== $models[$utilityName]['output']) {
+                throw new \RuntimeException(\sprintf('Ada config: "advanced.utility.model" references "%s" whose "modalities.output" is "%s": internal tasks write text.', $utilityName, $models[$utilityName]['output']));
+            }
+        }
+
+        return $models;
+    }
+
+    /**
+     * What a generation bills the quota: "quota_cost" output tokens when the provider reports no usage,
+     * "quota_multiplier" times the usage it does report. A chat tier has its own "quota_multiplier".
+     *
+     * @param array<array-key, mixed> $entry
+     *
+     * @return array{int, float}
+     */
+    private function mediaQuota(string $model, array $entry, string $output): array
+    {
+        foreach (['quota_cost', 'quota_multiplier'] as $key) {
+            if (\array_key_exists($key, $entry) && self::OUTPUT_TEXT === $output) {
+                throw new \RuntimeException(\sprintf('Ada config: model "%s" key "%s" only applies to a model with a non-text "modalities.output"; a chat tier sets "quota_multiplier" under "agents".', $model, $key));
+            }
+        }
+
+        $cost = $entry['quota_cost'] ?? 0;
+        if (!\is_int($cost) || $cost < 0) {
+            throw new \RuntimeException(\sprintf('Ada config: model "%s" key "quota_cost" must be a whole number of tokens, 0 or more.', $model));
+        }
+
+        $multiplier = $entry['quota_multiplier'] ?? 1;
+        if ((!\is_int($multiplier) && !\is_float($multiplier)) || $multiplier < 0) {
+            throw new \RuntimeException(\sprintf('Ada config: model "%s" key "quota_multiplier" must be a number, 0 or more.', $model));
+        }
+
+        return [$cost, (float) $multiplier];
+    }
+
+    private function utilityModelName(): ?string
+    {
+        $advanced = \is_array($this->data['advanced'] ?? null) ? $this->data['advanced'] : [];
+        if (!\array_key_exists('utility', $advanced)) {
+            return null;
+        }
+
+        $utility = $advanced['utility'];
+        if (!\is_array($utility) || ($utility && array_is_list($utility))) {
+            throw new \RuntimeException('Ada config: "advanced.utility" must be a JSON object such as {"model": "qwen4b"}.');
+        }
+
+        $model = $utility['model'] ?? null;
+        if (!\is_string($model) || '' === $model) {
+            throw new \RuntimeException('Ada config: "advanced.utility" is missing a "model" naming an entry of "models".');
+        }
+
+        return $model;
+    }
+
+    /**
+     * The model short internal tasks run on — conversation titles, memory folds: the one named by
+     * "advanced.utility.model", else the default tier's own model. A tier carries a label, a description
+     * and a quota weighting an internal task has no use for, hence a models row either way.
+     *
+     * @return ModelConfig|null null only when neither a utility model nor any agent tier exists
+     */
+    public function utilityModel(): ?array
+    {
+        foreach ($this->models() as $model) {
+            if ($model['is_utility']) {
+                return $model;
+            }
+        }
+
+        foreach ($this->agentTiers() as $tier) {
+            if ($tier['is_default']) {
+                return [
+                    'platform' => $tier['platform'],
+                    'model' => $tier['model'],
+                    'options' => $tier['options'],
+                    'reasoning' => $tier['reasoning'],
+                    'is_utility' => false,
+                    'privacy' => $tier['privacy'],
+                    'inline_memory' => $tier['inline_memory'],
+                    'output' => self::OUTPUT_TEXT,
+                    'path' => null,
+                    'vision' => $tier['vision'],
+                    'quota_cost' => 0,
+                    'quota_multiplier' => 1.0,
+                    'context_budget_tokens' => $tier['context_budget_tokens'] ?? null,
+                ];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The model a generation tool (image_generate, audio_generate, video_generate) calls: the one
+     * "models" entry with that "output". Declared once, not per tier — the user never picks it,
+     * the assistant just makes the file.
+     *
+     * @param self::OUTPUT_IMAGE|self::OUTPUT_AUDIO|self::OUTPUT_VIDEO $output
+     *
+     * @return ModelConfig|null null when none is configured (the tool is then gated out)
+     */
+    public function mediaModel(string $output): ?array
+    {
+        foreach ($this->models() as $model) {
+            if ($output === $model['output']) {
+                return $model;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * What a model reads and what it makes, as on a model card: "input" (text, plus image for a
+     * vision model) and a single "output" kind. Absent means text in, text out.
+     *
+     * @return array{input: list<string>, output: string}
+     */
+    private function modalities(string $model, mixed $raw): array
+    {
+        if (null === $raw) {
+            return ['input' => [self::OUTPUT_TEXT], 'output' => self::OUTPUT_TEXT];
+        }
+
+        if (!\is_array($raw) || ($raw && array_is_list($raw))) {
+            throw new \RuntimeException(\sprintf('Ada config: model "%s" key "modalities" must be a JSON object such as {"input": ["text", "image"], "output": ["text"]}.', $model));
+        }
+
+        if ([] !== $unknown = array_diff(array_keys($raw), ['input', 'output'])) {
+            throw new \RuntimeException(\sprintf('Ada config: model "%s" key "modalities" has an unknown key "%s". Only "input" and "output" are accepted.', $model, (string) array_first($unknown)));
+        }
+
+        $lists = [];
+        foreach (['input' => [self::OUTPUT_TEXT, 'image'], 'output' => self::OUTPUTS] as $side => $allowed) {
+            $values = $raw[$side] ?? [self::OUTPUT_TEXT];
+
+            if (!\is_array($values) || !array_is_list($values) || [] === $values || \count($values) !== \count(array_unique($values, \SORT_REGULAR))) {
+                throw new \RuntimeException(\sprintf('Ada config: model "%s" key "modalities.%s" must be a non-empty list of distinct values among "%s".', $model, $side, implode('", "', $allowed)));
+            }
+
+            foreach ($values as $value) {
+                if (!\in_array($value, $allowed, true)) {
+                    throw new \RuntimeException(\sprintf('Ada config: model "%s" key "modalities.%s" must be a non-empty list of distinct values among "%s".', $model, $side, implode('", "', $allowed)));
+                }
+            }
+
+            $lists[$side] = $values;
+        }
+
+        if (!\in_array(self::OUTPUT_TEXT, $lists['input'], true)) {
+            throw new \RuntimeException(\sprintf('Ada config: model "%s" key "modalities.input" must include "text".', $model));
+        }
+
+        if (1 !== \count($lists['output'])) {
+            throw new \RuntimeException(\sprintf('Ada config: model "%s" key "modalities.output" must hold exactly one value: a model chats or makes one kind of file, not several.', $model));
+        }
+
+        $output = $lists['output'][0];
+        if (self::OUTPUT_TEXT !== $output && \in_array('image', $lists['input'], true)) {
+            throw new \RuntimeException(\sprintf('Ada config: model "%s" reads images ("modalities.input") only when its "modalities.output" is "text".', $model));
+        }
+
+        return ['input' => $lists['input'], 'output' => $output];
+    }
+
+    /**
+     * A model's reasoning modes — **arbitrarily many, freely named**, each carrying the option
+     * payload it sends (the knob's name and its accepted values vary by provider, so every mode
+     * is spelled out). Declaration order is UI order; the default is the mode flagged
+     * `"default": true`, else the **first** one. A
+     * model that declares nothing simply never offers the choice.
+     *
+     * @return ReasoningConfig|null
+     */
+    private function reasoningModes(string $model, mixed $raw): ?array
+    {
+        if (null === $raw) {
+            return null;
+        }
+
+        if (!\is_array($raw)) {
+            throw new \RuntimeException(\sprintf('Ada config: model "%s" key "reasoning" must be a JSON object mapping mode names to their settings.', $model));
+        }
+
+        $modes = [];
+        $internalName = null;
+        $defaultName = null;
+
+        foreach ($raw as $name => $entry) {
+            if (!\is_string($name) || !preg_match(self::NAME_PATTERN, $name)) {
+                throw new \RuntimeException(\sprintf('Ada config: model "%s" has an invalid reasoning mode name "%s". Only lowercase alphanumeric characters and hyphens are allowed.', $model, $name));
+            }
+
+            if (!\is_array($entry)) {
+                throw new \RuntimeException(\sprintf('Ada config: model "%s" reasoning mode "%s" must be a JSON object, e.g. {"label": "Deep", "options": {…}}.', $model, $name));
+            }
+
+            $options = $entry['options'] ?? [];
+            if (!\is_array($options)) {
+                throw new \RuntimeException(\sprintf('Ada config: model "%s" reasoning mode "%s" key "options" must be a JSON object.', $model, $name));
+            }
+
+            if (isset($entry['internal']) && !\is_bool($entry['internal'])) {
+                throw new \RuntimeException(\sprintf('Ada config: model "%s" reasoning mode "%s" key "internal" must be a boolean.', $model, $name));
+            }
+
+            if (true === ($entry['internal'] ?? false)) {
+                if (null !== $internalName) {
+                    throw new \RuntimeException(\sprintf('Ada config: model "%s" reasoning modes "%s" and "%s" are both marked "internal": true. At most one mode may run internal tasks.', $model, $internalName, $name));
+                }
+                $internalName = $name;
+            }
+
+            if (isset($entry['default']) && !\is_bool($entry['default'])) {
+                throw new \RuntimeException(\sprintf('Ada config: model "%s" reasoning mode "%s" key "default" must be a boolean.', $model, $name));
+            }
+
+            if (true === ($entry['default'] ?? false)) {
+                if (null !== $defaultName) {
+                    throw new \RuntimeException(\sprintf('Ada config: model "%s" reasoning modes "%s" and "%s" are both marked "default": true. At most one mode may be the default.', $model, $defaultName, $name));
+                }
+                $defaultName = $name;
+            }
+
+            $label = $this->str($entry['label'] ?? null);
+
+            $modes[$name] = [
+                'label' => '' !== $label ? $label : $name,
+                'description' => $this->str($entry['description'] ?? null),
+                'options' => $options,
+                'is_internal' => false,
+                'is_default' => false,
+            ];
+        }
+
+        if ([] === $modes) {
+            throw new \RuntimeException(\sprintf('Ada config: model "%s" declares an empty "reasoning" object. Remove the key, or declare at least one mode.', $model));
+        }
+
+        $defaultName ??= array_key_first($modes);
+        $modes[$defaultName]['is_default'] = true;
+
+        // no explicit flag: the default mode also runs internal tasks
+        $internalName ??= $defaultName;
+        $modes[$internalName]['is_internal'] = true;
+
+        return $modes;
+    }
+
+    /**
+     * Named generic (OpenAI-compatible) endpoints — each just a base_url + api_key pair.
+     *
+     * @return array<string, array{base_url: string, api_key: string}>
+     */
+    public function platforms(): array
+    {
+        $raw = \is_array($this->data['platforms'] ?? null) ? $this->data['platforms'] : [];
+
+        $platforms = [];
+        foreach ($raw as $name => $entry) {
+            if (!\is_string($name) || !preg_match(self::NAME_PATTERN, $name)) {
+                throw new \RuntimeException(\sprintf('Ada config: invalid platform name "%s". Only lowercase alphanumeric characters and hyphens are allowed.', $name));
+            }
+
+            if (!\is_array($entry)) {
+                throw new \RuntimeException(\sprintf('Ada config: platform "%s" must be a JSON object.', $name));
+            }
+
+            $baseUrl = $this->str($entry['base_url'] ?? null);
+            if ('' === $baseUrl) {
+                throw new \RuntimeException(\sprintf('Ada config: platform "%s" is missing a "base_url".', $name));
+            }
+
+            $platforms[$name] = [
+                'base_url' => $baseUrl,
+                'api_key' => $this->str($entry['api_key'] ?? null),
+            ];
+        }
+
+        return $platforms;
+    }
+
+    // the %env(...)% names AdaExtension wires each named platform's base_url/api_key to —
+    // kept here so the naming convention has a single source of truth
+    public static function platformBaseUrlEnvVar(string $platform): string
+    {
+        return self::platformEnvPrefix($platform).'_BASE_URL';
+    }
+
+    public static function platformApiKeyEnvVar(string $platform): string
+    {
+        return self::platformEnvPrefix($platform).'_API_KEY';
+    }
+
+    private static function platformEnvPrefix(string $platform): string
+    {
+        return 'ADA_PLATFORM_'.strtoupper(str_replace('-', '_', $platform));
+    }
+
+    /**
+     * The OpenID Connect providers users may sign in with ("sso": {"<id>": {…}}), keyed by the id that names
+     * them in the URLs and in the stored identities.
+     *
+     * @return array<string, array{label: string, issuer: string, client_id: string, client_secret: string, link_by_email: bool, auto_create: bool, allow_private_network: bool}>
+     */
+    public function ssoProviders(): array
+    {
+        $sso = $this->data['sso'] ?? [];
+        if (!\is_array($sso) || ([] !== $sso && array_is_list($sso))) {
+            throw new \RuntimeException('Ada config: "sso" must be a JSON object keyed by provider id, such as {"authelia": {"issuer": "https://auth.example.com", "client_id": "ada", "client_secret": "…"}}.');
+        }
+
+        $strings = ['label', 'issuer', 'client_id', 'client_secret'];
+        $flags = ['link_by_email' => true, 'auto_create' => false, 'allow_private_network' => false];
+
+        $providers = [];
+        foreach ($sso as $id => $entry) {
+            if (!\is_string($id) || !preg_match(self::NAME_PATTERN, $id)) {
+                throw new \RuntimeException(\sprintf('Ada config: invalid SSO provider id "%s". Only lowercase alphanumeric characters and hyphens are allowed.', $id));
+            }
+            if (!\is_array($entry) || ([] !== $entry && array_is_list($entry))) {
+                throw new \RuntimeException(\sprintf('Ada config: "sso.%s" must be a JSON object.', $id));
+            }
+            self::assertKnownKeys($entry, [...$strings, ...array_keys($flags)], 'sso.'.$id.'.');
+
+            $provider = [];
+            foreach ($strings as $key) {
+                $value = $entry[$key] ?? '';
+                if (!\is_string($value)) {
+                    throw new \RuntimeException(\sprintf('Ada config: "sso.%s.%s" must be a string.', $id, $key));
+                }
+                $provider[$key] = trim($value);
+            }
+            foreach ($flags as $key => $default) {
+                $value = $entry[$key] ?? $default;
+                if (!\is_bool($value)) {
+                    throw new \RuntimeException(\sprintf('Ada config: "sso.%s.%s" must be true or false.', $id, $key));
+                }
+                $provider[$key] = $value;
+            }
+
+            $provider['issuer'] = rtrim($provider['issuer'], '/');
+            if ('' === $provider['label']) {
+                $provider['label'] = ucfirst(str_replace('-', ' ', $id));
+            }
+
+            $providers[$id] = $provider;
+        }
+
+        return $providers;
+    }
+
+    /**
+     * The Tavily key of the web_search tool ("web_search": {"api_key": "…"}), empty when the tool is not set up.
+     */
+    public function webSearchApiKey(): string
+    {
+        if (!\array_key_exists('web_search', $this->data)) {
+            return '';
+        }
+
+        $webSearch = $this->data['web_search'];
+        if (!\is_array($webSearch) || ([] !== $webSearch && array_is_list($webSearch))) {
+            throw new \RuntimeException('Ada config: "web_search" must be a JSON object such as {"api_key": "…"}.');
+        }
+        self::assertKnownKeys($webSearch, ['api_key'], 'web_search.');
+
+        $apiKey = $webSearch['api_key'] ?? '';
+        if (!\is_string($apiKey)) {
+            throw new \RuntimeException('Ada config: "web_search.api_key" must be a string.');
+        }
+
+        return trim($apiKey);
+    }
+
+    public function maxToolCalls(): int
+    {
+        $advanced = \is_array($this->data['advanced'] ?? null) ? $this->data['advanced'] : [];
+        $value = $advanced['max_tool_calls'] ?? null;
+
+        return \is_int($value) && $value > 0 ? $value : self::DEFAULT_MAX_TOOL_CALLS;
+    }
+
+    /**
+     * The tier delegated sub-tasks run on ("advanced.subagent.tier"), null for the default tier.
+     */
+    public function subagentTier(): ?string
+    {
+        $tier = $this->subagent()['tier'] ?? null;
+        if (null === $tier) {
+            return null;
+        }
+
+        if (!\is_string($tier) || '' === $tier) {
+            throw new \RuntimeException('Ada config: "advanced.subagent.tier" must name an agent tier.');
+        }
+
+        if (!isset($this->agentTiers()[$tier])) {
+            throw new \RuntimeException(\sprintf('Ada config: "advanced.subagent.tier" references unknown agent tier "%s" (not defined in "agents").', $tier));
+        }
+
+        return $tier;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function subagent(): array
+    {
+        $advanced = \is_array($this->data['advanced'] ?? null) ? $this->data['advanced'] : [];
+        if (!\array_key_exists('subagent', $advanced)) {
+            return [];
+        }
+
+        $subagent = $advanced['subagent'];
+        if (!\is_array($subagent) || ($subagent && array_is_list($subagent))) {
+            throw new \RuntimeException('Ada config: "advanced.subagent" must be a JSON object such as {"tier": "fast"}.');
+        }
+
+        // direct_reads may be 0: the main turn then never reads for itself
+        foreach (['max_delegations' => [1, 10], 'max_tool_calls' => [1, 20], 'max_output_tokens' => [1, 32_768], 'max_duration' => [1, self::SUBAGENT_MAX_DURATION_CEILING], 'direct_reads' => [0, 20]] as $key => [$min, $max]) {
+            if (!\array_key_exists($key, $subagent)) {
+                continue;
+            }
+
+            if (!\is_int($subagent[$key]) || $subagent[$key] < $min || $subagent[$key] > $max) {
+                throw new \RuntimeException(\sprintf('Ada config: "advanced.subagent.%s" must be a whole number between %d and %d.', $key, $min, $max));
+            }
+        }
+
+        return $subagent;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function triggers(): array
+    {
+        $triggers = (\is_array($this->data['advanced'] ?? null) ? $this->data['advanced'] : [])['triggers'] ?? [];
+        if (!\is_array($triggers) || ($triggers && array_is_list($triggers))) {
+            throw new \RuntimeException('Ada config: "advanced.triggers" must be a JSON object such as {"max_runs_per_day": 24}.');
+        }
+
+        $max = $triggers['max_runs_per_day'] ?? 24;
+        if (!\is_int($max) || $max < 1 || $max > 1000) {
+            throw new \RuntimeException('Ada config: "advanced.triggers.max_runs_per_day" must be a whole number between 1 and 1000.');
+        }
+
+        return $triggers;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function toEnvVars(): array
+    {
+        $advanced = \is_array($this->data['advanced'] ?? null) ? $this->data['advanced'] : [];
+        $memory = \is_array($advanced['memory'] ?? null) ? $advanced['memory'] : [];
+        $subagent = $this->subagent();
+        $device = \is_array($advanced['device'] ?? null) ? $advanced['device'] : [];
+        $attachments = \is_array($advanced['attachments'] ?? null) ? $advanced['attachments'] : [];
+
+        $values = [
+            'ADA_MEMORY_KEEP_RECENT' => $this->str($memory['keep_recent'] ?? null),
+            'ADA_MEMORY_BUFFER_THRESHOLD' => $this->str($memory['buffer_threshold'] ?? null),
+            'ADA_MEMORY_BUFFER_TOKENS' => $this->str($memory['buffer_tokens'] ?? null),
+            'ADA_MEMORY_MAX_SOUVENIRS' => $this->str($memory['max_souvenirs'] ?? null),
+            'ADA_MEMORY_MAX_CHARS' => $this->str($memory['max_chars'] ?? null),
+            'ADA_MEMORY_MAX_THEMES' => $this->str($memory['max_themes'] ?? null),
+            'ADA_MEMORY_MIN_FACTS_PER_THEME' => $this->str($memory['min_facts_per_theme'] ?? null),
+            'ADA_MEMORY_MIN_FACTS_PER_SUBJECT' => $this->str($memory['min_facts_per_subject'] ?? null),
+            'ADA_MEMORY_MIN_DAYS_PER_SUBJECT' => $this->str($memory['min_days_per_subject'] ?? null),
+            'ADA_MEMORY_SUBJECT_LABELS_PER_PASS' => $this->str($memory['subject_labels_per_pass'] ?? null),
+            'ADA_MEMORY_INLINE_SUMMARY_CHARS' => $this->str($memory['inline_summary_chars'] ?? null),
+            'ADA_MEMORY_EXTRACTIONS_PER_NIGHT' => $this->str($memory['extractions_per_night'] ?? null),
+            'ADA_MEMORY_OPTIONS' => $this->json($memory['options'] ?? null),
+            'ADA_STREAMING_FLUSH_INTERVAL' => $this->str($advanced['streaming_flush_interval'] ?? null),
+            'ADA_MAX_OUTPUT_TOKENS' => $this->str($advanced['max_output_tokens'] ?? null),
+            'ADA_MAX_TOOL_CALLS' => $this->str($advanced['max_tool_calls'] ?? null),
+            'ADA_HTTP_TIMEOUT' => $this->str($advanced['http_timeout'] ?? null),
+            'ADA_CONTEXT_BUDGET_TOKENS' => $this->str($advanced['context_budget_tokens'] ?? null),
+            'ADA_CONTEXT_KEEP_TOOL_RESULTS' => $this->str($advanced['context_keep_tool_results'] ?? null),
+            'ADA_SUBAGENT_MAX_DELEGATIONS' => $this->str($subagent['max_delegations'] ?? null),
+            'ADA_SUBAGENT_MAX_TOOL_CALLS' => $this->str($subagent['max_tool_calls'] ?? null),
+            'ADA_SUBAGENT_MAX_OUTPUT_TOKENS' => $this->str($subagent['max_output_tokens'] ?? null),
+            'ADA_SUBAGENT_MAX_DURATION' => $this->str($subagent['max_duration'] ?? null),
+            'ADA_SUBAGENT_DIRECT_READS' => $this->str($subagent['direct_reads'] ?? null),
+            'ADA_DEVICE_CALL_TIMEOUT' => $this->str($device['call_timeout'] ?? null),
+            'ADA_DEVICE_TURN_BUDGET' => $this->str($device['turn_budget'] ?? null),
+            'ADA_DEVICE_ONLINE_GRACE' => $this->str($device['online_grace'] ?? null),
+            'ADA_TRIGGERS_MAX_RUNS_PER_DAY' => $this->str($this->triggers()['max_runs_per_day'] ?? null),
+            'ADA_ATTACHMENT_MAX_FILE_MB' => $this->str($attachments['max_file_size_mb'] ?? null),
+            'ADA_ATTACHMENT_MAX_PER_MESSAGE' => $this->str($attachments['max_per_message'] ?? null),
+            'ADA_ATTACHMENT_MAX_TOTAL_MB' => $this->str($attachments['max_total_mb'] ?? null),
+            'ADA_ATTACHMENT_MAX_TEXT_CHARS' => $this->str($attachments['max_extracted_chars'] ?? null),
+            'ADA_WEB_SEARCH_API_KEY' => $this->webSearchApiKey(),
+        ];
+
+        $result = [];
+        foreach (self::ENV_DEFAULTS as $name => $default) {
+            $result[$name] = '' !== $values[$name] ? $values[$name] : $default;
+        }
+
+        // one base_url/api_key env-var pair per named platform — the key set is dynamic,
+        // unlike the fixed ENV_DEFAULTS above (see platformBaseUrlEnvVar/platformApiKeyEnvVar)
+        foreach ($this->platforms() as $name => $platform) {
+            $result[self::platformBaseUrlEnvVar($name)] = $platform['base_url'];
+            $result[self::platformApiKeyEnvVar($name)] = $platform['api_key'];
+        }
+
+        return $result;
+    }
+
+    private function json(mixed $value): string
+    {
+        if (!\is_array($value) || [] === $value || array_is_list($value)) {
+            return '';
+        }
+
+        return json_encode($value, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_SLASHES);
+    }
+
+    private function str(mixed $value): string
+    {
+        if (\is_string($value)) {
+            return $value;
+        }
+
+        if (\is_int($value) || \is_float($value)) {
+            return (string) $value;
+        }
+
+        return '';
+    }
+}
