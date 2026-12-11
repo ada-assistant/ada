@@ -166,6 +166,9 @@ jobs:
       # a release pushes the bare digest of this architecture (no tag); docker-merge tags the manifest list
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         id: build
+        # the build record is an artifact named after the repository: the release job would attach it
+        env:
+          DOCKER_BUILD_RECORD_UPLOAD: false
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
