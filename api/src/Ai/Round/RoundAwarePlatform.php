@@ -19,6 +19,10 @@ use Symfony\AI\Platform\ModelCatalog\ModelCatalogInterface;
 use Symfony\AI\Platform\PlatformInterface;
 use Symfony\AI\Platform\Result\DeferredResult;
 use Symfony\AI\Platform\Tool\Tool;
+use Symfony\Component\DependencyInjection\Attribute\AsTagDecorator;
+use Symfony\Component\DependencyInjection\Attribute\AutowireDecorated;
+use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * The replacement for the per-round re-entrance ai-agent 0.12's Toolbox\AgentProcessor used to
@@ -37,7 +41,8 @@ use Symfony\AI\Platform\Tool\Tool;
  * SkillScopedToolRoundProcessor, SubagentToolFilterRoundProcessor and ContextBudgetRoundProcessor
  * keep doing, per round, exactly what they did as input processors under 0.12.
  *
- * Decorates every 'ai.platform' tagged service (see PlatformRoundPass) — Ada only ever configures
+ * Decorates every 'ai.platform' tagged service (the tag, not the configured names, so a platform
+ * the bundle did not end up creating is simply absent) — Ada only ever configures
  * the generic bridge, so in practice this is every ai.platform.generic.<name> instance. Two guards
  * keep the chain from running where it must not:
  *  - $input must be a MessageBag: App\Ai\Tier\UtilityLlm is the only other direct
@@ -46,13 +51,16 @@ use Symfony\AI\Platform\Tool\Tool;
  *    flat name list means there is nothing here yet for a round processor to act on (or, for
  *    UtilityLlm again, no toolbox at all).
  */
+#[AsTagDecorator('ai.platform', onInvalid: ContainerInterface::IGNORE_ON_INVALID_REFERENCE)]
 final readonly class RoundAwarePlatform implements PlatformInterface
 {
     /**
      * @param iterable<RoundProcessorInterface> $processors
      */
     public function __construct(
+        #[AutowireDecorated]
         private PlatformInterface $inner,
+        #[AutowireIterator('app.ai.round_processor')]
         private iterable $processors,
     ) {
     }

@@ -34,13 +34,16 @@ use Symfony\AI\Agent\Toolbox\Exception\ToolExecutionException;
 use Symfony\AI\Agent\Toolbox\ToolboxInterface;
 use Symfony\AI\Agent\Toolbox\ToolResult;
 use Symfony\AI\Platform\Result\ToolCall;
+use Symfony\Component\DependencyInjection\Attribute\AsTagDecorator;
+use Symfony\Component\DependencyInjection\Attribute\AutowireDecorated;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
- * Decorates every agent toolbox (wired by App\DependencyInjection\Compiler\McpToolboxPass — see
- * that class for why its decoration priority, 10, places it *inside* App\Ai\Toolbox\ExplainingToolbox
- * but *outside* the vendor Symfony\AI\Agent\Toolbox\Toolbox) with the MCP tools App\Mcp\McpCatalog
- * exposes for the current conversation's owner.
+ * Decorates every agent toolbox — *inside* App\Ai\Toolbox\ExplainingToolbox, so an MCP tool's
+ * failure still gets explained to the model and the result cap still applies, and *outside* the
+ * vendor Symfony\AI\Agent\Toolbox\Toolbox — with the MCP tools App\Mcp\McpCatalog exposes for the
+ * current conversation's owner.
  *
  * getTools() only ever adds a schema — App\Mcp\McpToolProxy's ExecutionReference is never actually
  * reached, because execute() intercepts every ToolCall App\Mcp\McpCatalog::resolve() recognises
@@ -53,9 +56,11 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
  * listens for ToolCallRequested — skip it, and every MCP tool call (destructive ones included)
  * would run without ever asking the user for approval.
  */
+#[AsTagDecorator('ai.toolbox', onInvalid: ContainerInterface::IGNORE_ON_INVALID_REFERENCE, within: ExplainingToolbox::class)]
 final readonly class McpToolbox implements ToolboxInterface
 {
     public function __construct(
+        #[AutowireDecorated]
         private ToolboxInterface $inner,
         private McpCatalog $catalog,
         private McpConnectionPool $pool,

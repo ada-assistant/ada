@@ -22,6 +22,9 @@ use Symfony\AI\Agent\Toolbox\ToolResult;
 use Symfony\AI\Agent\Toolbox\ToolResultConverter;
 use Symfony\AI\Platform\Result\ToolCall;
 use Symfony\AI\Platform\Tool\Tool;
+use Symfony\Component\DependencyInjection\Attribute\AsTagDecorator;
+use Symfony\Component\DependencyInjection\Attribute\AutowireDecorated;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * Replaces the vendor FaultTolerantToolbox (disabled in AdaExtension): same contract — a failed
@@ -33,7 +36,11 @@ use Symfony\AI\Platform\Tool\Tool;
  * On the success path it also caps the result size: this is the one chokepoint that sees every
  * tool's output, so it's the global net above the per-tool
  * caps (web_fetch, rss, …) for a tool that forgot to bound itself.
+ *
+ * Wraps every agent toolbox, outermost: McpToolbox declares itself within this one, so an MCP
+ * tool's failure is explained and its result capped like any other.
  */
+#[AsTagDecorator('ai.toolbox', onInvalid: ContainerInterface::IGNORE_ON_INVALID_REFERENCE)]
 final readonly class ExplainingToolbox implements ToolboxInterface
 {
     private const MAX_REASON_LENGTH = 500;
@@ -43,6 +50,7 @@ final readonly class ExplainingToolbox implements ToolboxInterface
     private const int MAX_RESULT_LENGTH = 20_000;
 
     public function __construct(
+        #[AutowireDecorated]
         private ToolboxInterface $inner,
         private ToolResultConverter $converter = new ToolResultConverter(),
         private ?LoggerInterface $logger = null,

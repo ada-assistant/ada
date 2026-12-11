@@ -22,9 +22,6 @@ services:
     App\:
         resource: '../src/'
         exclude:
-            # one decorator per agent toolbox, built by ExplainingToolboxPass — the bare class has
-            # no inner toolbox to autowire
-            - '../src/Ai/Toolbox/'
             # ThinkTagFilter is a per-turn streaming state machine built with `new`, never
             # injected — registering it would advertise mutable state as a shared service
             - '../src/Ai/Reasoning/'
@@ -37,12 +34,10 @@ services:
             # few Mcp\ classes that ARE real services are declared explicitly below instead.
             - '../src/Mcp/'
             # App\Ai\Round\Round is a per-round VO built with `new` by RoundAwarePlatform, never
-            # injected, same reasoning as ThinkTagFilter above; App\Ai\Round\RoundAwarePlatform is
-            # built exclusively by PlatformRoundPass, with no inner platform to autowire, same
-            # reasoning as Ai\Toolbox\ above. The whole directory is excluded for the same reason
-            # Mcp\ is — a single-file exclude leaves an inert placeholder igor-php still reads as
-            # "a service with mutable state" — so the round processors that ARE real services are
-            # declared explicitly below instead.
+            # injected, same reasoning as ThinkTagFilter above. The whole directory is excluded for
+            # the same reason Mcp\ is — a single-file exclude leaves an inert placeholder igor-php
+            # still reads as "a service with mutable state" — so the classes that ARE real services
+            # are declared explicitly below instead.
             - '../src/Ai/Round/'
 
     # Public so Kernel::boot() can wire it into EncryptedStringType, which Doctrine
@@ -182,9 +177,10 @@ services:
     App\Mcp\Transport\DeviceRpcPublisher: ~
 
     # the whole src/Ai/Round/ directory is excluded above (see the App\: exclude list) — everything
-    # in it EXCEPT App\Ai\Round\Round and App\Ai\Round\RoundAwarePlatform (see that exclude's own
-    # comment) is a real service, declared here; #[AsRoundProcessor] still autoconfigures each one's
-    # 'app.ai.round_processor' tag regardless of how the service was declared
+    # in it EXCEPT App\Ai\Round\Round (see that exclude's own comment) is a real service, declared
+    # here; #[AsRoundProcessor] still autoconfigures each one's 'app.ai.round_processor' tag
+    # regardless of how the service was declared
+    App\Ai\Round\RoundAwarePlatform: ~
     App\Ai\Round\ToolGatingRoundProcessor: ~
     App\Ai\Round\SurfaceToolRoundProcessor: ~
     App\Ai\Round\ImageReturnRoundProcessor: ~
