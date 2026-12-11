@@ -2,9 +2,13 @@ framework:
     messenger:
         failure_transport: failed
 
+        # every transport signs what it sends and refuses what it cannot verify: the queue is a table
+        # of PHP-serialized messages, and a row written by anything but the application must never
+        # reach unserialize()
         transports:
             chat:
                 dsn: 'doctrine://default'
+                sign: true
                 options:
                     # one queue per transport: LISTEN/NOTIFY wakes a worker for its own queue only
                     queue_name: chat
@@ -19,10 +23,13 @@ framework:
                     max_retries: 0
             background:
                 dsn: 'doctrine://default'
+                sign: true
                 options:
                     queue_name: background
                     redeliver_timeout: 1200
-            failed: 'doctrine://default?queue_name=failed'
+            failed:
+                dsn: 'doctrine://default?queue_name=failed'
+                sign: true
 
         routing:
             App\Message\UserMessage: chat
