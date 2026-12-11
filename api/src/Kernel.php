@@ -17,9 +17,6 @@ use App\Config\AdaConfig;
 use App\DependencyInjection\AdaExtension;
 use App\DependencyInjection\Compiler\AdaMediaModelPass;
 use App\DependencyInjection\Compiler\AdaUtilityModelPass;
-use App\DependencyInjection\Compiler\ExplainingToolboxPass;
-use App\DependencyInjection\Compiler\McpToolboxPass;
-use App\DependencyInjection\Compiler\PlatformRoundPass;
 use App\DependencyInjection\Compiler\ToolMetadataPass;
 use App\Doctrine\Type\EncryptedStringType;
 use App\Security\SecretCipher;
@@ -52,12 +49,6 @@ class Kernel extends BaseKernel
         $container->addCompilerPass(new AdaMediaModelPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION);
 
         $container->addCompilerPass(new ToolMetadataPass());
-        $container->addCompilerPass(new ExplainingToolboxPass());
-        // decoration order is resolved by priority (see McpToolboxPass), not by registration order
-        $container->addCompilerPass(new McpToolboxPass());
-        // decorates 'ai.platform.*', a separate id namespace from 'ai.toolbox.*' above — no
-        // ordering dependency on either pass (see PlatformRoundPass's own docblock)
-        $container->addCompilerPass(new PlatformRoundPass());
     }
 
     private function configureContainer(ContainerConfigurator $container, LoaderInterface $loader, ContainerBuilder $builder): void

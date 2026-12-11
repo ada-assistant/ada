@@ -41,11 +41,11 @@ final class SkillUnlockAcrossRoundsKernelTest extends KernelTestCase
 {
     /**
      * ai-bundle's own DebugCompilerPass decorates every 'ai.platform' tag with TraceablePlatform
-     * (kernel.debug only, priority -1024 — lower than PlatformRoundPass's default 0, so it wraps
+     * (kernel.debug only, priority -1024 — lower than RoundAwarePlatform's default 0, so it wraps
      * *outside* RoundAwarePlatform: TraceablePlatform -> RoundAwarePlatform -> raw Platform).
      * KernelTestCase boots with debug=true, so that outer layer is expected here too. Reflection
      * is the only way to see through it: the runtime test container exposes get(), not the
-     * ContainerBuilder-level introspection PlatformRoundPassTest uses on a hand-built one.
+     * ContainerBuilder-level introspection TagDecoratorsTest uses on a hand-built one.
      */
     public function testEveryTaggedPlatformIsDecoratedWithRoundAwarePlatform(): void
     {
