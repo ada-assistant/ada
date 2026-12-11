@@ -46,19 +46,27 @@ Scaleway, OVHcloud, a local Ollama, …), give it the tools you need, and extend
 
 ## Quick start
 
-On a server with Docker, a host name pointing at it and ports 80 and 443 open:
+On a server with Docker, behind your reverse proxy:
 
 ```bash
 mkdir -p /srv/ada && cd /srv/ada
 curl -fsSLO https://raw.githubusercontent.com/ada-assistant/ada/0.1.0/compose.prod.yaml
-curl -fsSL  https://raw.githubusercontent.com/ada-assistant/ada/0.1.0/.env.prod.example -o .env
 curl -fsSL  https://raw.githubusercontent.com/ada-assistant/ada/0.1.0/config.example.json -o config.json
-# fill in .env (host name, secrets) and config.json (your model provider), then
+cat > .env <<EOF
+ADA_VERSION=0.1.0
+ADA_DOMAIN=ada.example.com
+APP_URL_FROM=ada@example.com
+APP_SECRET=$(openssl rand -hex 32)
+MERCURE_JWT_SECRET=$(openssl rand -hex 32)
+DB_PASSWORD=$(openssl rand -hex 24)
+EOF
+# put your model provider in config.json, then
 docker compose -f compose.prod.yaml up -d
 docker compose -f compose.prod.yaml exec php php bin/console ada:user:create you@example.com --ask-password --no-email
 ```
 
-The [installation guide](docs/installation.md) explains each step.
+Ada serves plain HTTP on port 8080: point the proxy that terminates TLS for your host name at it.
+The [installation guide](docs/installation.md) explains each step and shows the proxy configuration.
 
 ## Documentation
 
