@@ -1,0 +1,221 @@
+# yaml-language-server: $schema=../vendor/symfony/dependency-injection/Loader/schema/services.schema.json
+
+# This file is the entry point to configure your own services.
+# Files in the packages/ subdirectory configure your dependencies.
+# See also https://symfony.com/doc/current/service_container/import.html
+
+# Put parameters here that don't need to change on each machine where the app is deployed
+# https://symfony.com/doc/current/best_practices.html#use-parameters-for-application-configuration
+parameters:
+    ada.default_media_dir: '%kernel.project_dir%/var/media'
+    # where generated images, sounds and videos are kept (ADA_MEDIA_DIR overrides it)
+    ada.media_dir: '%env(default:ada.default_media_dir:ADA_MEDIA_DIR)%'
+
+services:
+    # default configuration for services in *this* file
+    _defaults:
+        autowire: true      # Automatically injects dependencies in your services.
+        autoconfigure: true # Automatically registers your services as commands, event subscribers, etc.
+
+    # makes classes in src/ available to be used as services
+    # this creates a service per class whose id is the fully-qualified class name
+    App\:
+        resource: '../src/'
+        exclude:
+            # one decorator per agent toolbox, built by ExplainingToolboxPass — the bare class has
+            # no inner toolbox to autowire
+            - '../src/Ai/Toolbox/'
+            # ThinkTagFilter is a per-turn streaming state machine built with `new`, never
+            # injected — registering it would advertise mutable state as a shared service
+            - '../src/Ai/Reasoning/'
+            # App\Mcp\McpConnection carries per-connection mutable state and is built with `new`
+            # per remote tool source (App\Mcp\McpConnectionFactory), same reasoning as
+            # ThinkTagFilter above; App\Mcp\McpToolProxy is a sentinel with no behaviour to
+            # autowire. The whole directory is excluded — excluding those two files individually
+            # instead leaves an inert `container.excluded` placeholder definition that still shows
+            # up to service-auditing tools as "a service with mutable state" (it isn't one), so the
+            # few Mcp\ classes that ARE real services are declared explicitly below instead.
+            - '../src/Mcp/'
+            # App\Ai\Round\Round is a per-round VO built with `new` by RoundAwarePlatform, never
+            # injected, same reasoning as ThinkTagFilter above; App\Ai\Round\RoundAwarePlatform is
+            # built exclusively by PlatformRoundPass, with no inner platform to autowire, same
+            # reasoning as Ai\Toolbox\ above. The whole directory is excluded for the same reason
+            # Mcp\ is — a single-file exclude leaves an inert placeholder igor-php still reads as
+            # "a service with mutable state" — so the round processors that ARE real services are
+            # declared explicitly below instead.
+            - '../src/Ai/Round/'
+
+    # Public so Kernel::boot() can wire it into EncryptedStringType, which Doctrine
+    # instantiates outside the service container.
+    # the turn locks live in the database every worker shares; the lock.store tag is what makes the
+    # lock_keys table part of the ORM schema (doctrine.orm.listeners.lock_store_schema_listener)
+    app.chat_turn_lock_store:
+        class: Symfony\Component\Lock\Store\DoctrineDbalStore
+        arguments: ['@doctrine.dbal.default_connection']
+        tags: ['lock.store']
+
+    app.chat_turn_lock_factory:
+        class: Symfony\Component\Lock\LockFactory
+        arguments: ['@app.chat_turn_lock_store']
+
+    App\Security\SecretCipher:
+        public: true
+
+    Symfony\Component\HttpFoundation\Session\Storage\Handler\PdoSessionHandler:
+        arguments: ['%env(resolve:DATABASE_URL)%']
+
+    # a 429 waits up to ~100s in total (a provider's limit is per minute), a 5xx or a dropped
+    # connection only 2 retries: the strategy caps each kind, $maxRetries is the larger of the two
+    App\Ai\Http\AiHttpRetryStrategy:
+        arguments:
+            $rateLimitDelaysMs: [2000, 10000, 30000, 60000]
+
+    # every request whose target a user or a remote document chooses (feeds, calendars, MCP connectors,
+    # web_fetch, OAuth discovery) goes through this client: it resolves the host, pins the IP and
+    # re-checks each redirect hop against the private and reserved ranges
+    app.http_client.public:
+        class: Symfony\Component\HttpClient\NoPrivateNetworkHttpClient
+        arguments:
+            $client: '@http_client'
+
+    Symfony\Contracts\HttpClient\HttpClientInterface $publicClient: '@app.http_client.public'
+
+    app.ai.http_client.retryable:
+        class: Symfony\Component\HttpClient\RetryableHttpClient
+        arguments:
+            $client: '@http_client'
+            $strategy: '@App\Ai\Http\AiHttpRetryStrategy'
+            $maxRetries: 4
+            $logger: '@logger'
+
+    # Force identity encoding: some Scaleway model backends gzip the SSE stream, which makes
+    # curl deliver decompressed events in bursts (typing freezes, then all tokens at once).
+    # Disabling response compression restores token-by-token streaming for every AI provider.
+    app.ai.http_client:
+        class: Symfony\Component\HttpClient\RetryableHttpClient
+        factory: ['@app.ai.http_client.retryable', 'withOptions']
+        arguments:
+            -
+                # idle timeout (s) — leaves Scaleway room to emit the first token / next delta
+                # when its backend is queued, instead of tripping PHP's default_socket_timeout.
+                timeout: '%env(float:ADA_HTTP_TIMEOUT)%'
+                headers: { 'Accept-Encoding': 'identity' }
+
+    # UtilityLlm: $platform/$model are injected by AdaUtilityModelPass at compile time from the
+    # "advanced.utility" model in config.json. Null defaults here prevent autowiring from attempting
+    # (and failing) to resolve the ambiguous PlatformInterface type itself; the pass overwrites
+    # them once a model is configured.
+    App\Ai\Tier\UtilityLlm:
+        arguments:
+            $platform: ~
+            $model: ~
+
+    # one MediaEndpoint per kind of generated media: $baseUrl/$apiKey/$model/$options/$path/$quotaCost/$quotaMultiplier are injected
+    # by AdaMediaModelPass from the "models" entry whose "modalities.output" is "image"|"audio"|"video" in
+    # config.json; the null defaults keep it inert when there is none
+    app.media_endpoint.image:
+        class: App\Media\MediaEndpoint
+        arguments:
+            $kind: !php/const App\Enum\MediaKind::Image
+            $baseUrl: ~
+            $apiKey: ~
+            $model: ~
+            $options: []
+            $path: ~
+            $quotaCost: 0
+            $quotaMultiplier: 1.0
+
+    app.media_endpoint.audio:
+        class: App\Media\MediaEndpoint
+        arguments:
+            $kind: !php/const App\Enum\MediaKind::Audio
+            $baseUrl: ~
+            $apiKey: ~
+            $model: ~
+            $options: []
+            $path: ~
+            $quotaCost: 0
+            $quotaMultiplier: 1.0
+
+    app.media_endpoint.video:
+        class: App\Media\MediaEndpoint
+        arguments:
+            $kind: !php/const App\Enum\MediaKind::Video
+            $baseUrl: ~
+            $apiKey: ~
+            $model: ~
+            $options: []
+            $path: ~
+            $quotaCost: 0
+            $quotaMultiplier: 1.0
+
+    App\Media\ImageGenerator:
+        arguments:
+            $endpoint: '@app.media_endpoint.image'
+
+    App\Media\AudioGenerator:
+        arguments:
+            $endpoint: '@app.media_endpoint.audio'
+
+    App\Media\VideoGenerator:
+        arguments:
+            $endpoint: '@app.media_endpoint.video'
+
+    App\Media\GeneratedMediaStorage:
+        arguments:
+            $dir: '%ada.media_dir%'
+
+    # the whole src/Mcp/ directory is excluded above (see the App\: exclude list) — everything in
+    # it EXCEPT App\Mcp\McpConnection, App\Mcp\McpToolProxy and App\Mcp\Transport\ReverseTransport
+    # (all three built with `new`, never injected) is a real service, declared here
+    App\Mcp\McpCatalog: ~
+    App\Mcp\McpConnectionFactory: ~
+    App\Mcp\McpConnectionPool: ~
+    App\Mcp\McpTokenProvider: ~
+    App\Mcp\McpSnapshotRefresher: ~
+    App\Mcp\McpProbe: ~
+    App\Mcp\ConnectorAuthNotifier: ~
+    App\Mcp\OAuth\OAuthDiscovery: ~
+    App\Mcp\OAuth\OAuthClientRegistrar: ~
+    App\Mcp\OAuth\OAuthTokenClient: ~
+    App\Mcp\OAuth\OAuthAuthorizer: ~
+    App\Mcp\Transport\DeviceRpcPublisher: ~
+
+    # the whole src/Ai/Round/ directory is excluded above (see the App\: exclude list) — everything
+    # in it EXCEPT App\Ai\Round\Round and App\Ai\Round\RoundAwarePlatform (see that exclude's own
+    # comment) is a real service, declared here; #[AsRoundProcessor] still autoconfigures each one's
+    # 'app.ai.round_processor' tag regardless of how the service was declared
+    App\Ai\Round\ToolGatingRoundProcessor: ~
+    App\Ai\Round\SurfaceToolRoundProcessor: ~
+    App\Ai\Round\ImageReturnRoundProcessor: ~
+    App\Ai\Round\SkillScopedToolRoundProcessor: ~
+    App\Ai\Round\SubagentToolFilterRoundProcessor: ~
+    App\Ai\Round\DelegationRoundProcessor: ~
+    App\Ai\Round\FinalRoundRoundProcessor: ~
+    App\Ai\Round\ContextBudgetRoundProcessor: ~
+    App\Ai\Round\PromptFingerprintRoundProcessor: ~
+
+    # add more service definitions when explicit configuration is needed
+    # please note that last definitions always *replace* previous ones
+
+when@test:
+    services:
+        _defaults:
+            autowire: true
+            autoconfigure: true
+
+        # Replace the real AgentFactory with a no-op double so any code path that
+        # invokes the agent (e.g. ConversationRunner) gets a deterministic
+        # StreamResult without credentials or network access.
+        App\Ai\AgentFactory:
+            class: App\Tests\Double\FakeAgentFactory
+
+        # Replace the real Mercure hub with a no-op double.
+        # Controllers that publish Mercure updates (rename, delete, …) must not fail
+        # when no Mercure server is running; the test suite only cares about HTTP responses.
+        App\Tests\Double\NullMercureHub: ~
+
+        # an SSO provider the tests drive by hand (off until a test turns it on)
+        App\Tests\Double\FakeSsoProvider: ~
+        Symfony\Component\Mercure\HubInterface:
+            alias: App\Tests\Double\NullMercureHub

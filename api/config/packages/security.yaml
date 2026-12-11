@@ -1,0 +1,95 @@
+security:
+    # a device approval needs a login less than 15 minutes old (FreshAuthentication); remember-me never counts
+    very_recent_authentication_lifetime: 900
+
+    password_hashers:
+        Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface: 'auto'
+
+    providers:
+        app_user_provider:
+            # no `property`: UserRepository::loadUserByIdentifier() matches the e-mail whatever its case
+            entity: { class: App\Entity\User }
+
+    firewalls:
+        dev:
+            pattern: ^/(_profiler|_wdt)/
+            security: false
+
+        # stateless CLI device tokens (RFC 8628) — never a session cookie, never remember_me;
+        # DeviceTokenHandler resolves the token, UserChecker so a blocked user also loses their
+        # devices. Declared before `main` so it wins on /api/cli/*.
+        api:
+            pattern: ^/api/cli
+            stateless: true
+            provider: app_user_provider
+            user_checker: App\Security\UserChecker
+            access_token:
+                token_handler: App\Security\DeviceTokenHandler
+
+        # inbound calls from other tools: no session, no user. Each route checks its own secret
+        # (a task's webhook token) and limits its callers.
+        webhooks:
+            pattern: ^/webhooks/
+            security: false
+
+        main:
+            lazy: true
+            provider: app_user_provider
+            user_checker: App\Security\UserChecker
+            # several authenticators on this firewall: the entry point decides between a JSON 401 and
+            # a redirect to the SPA login page
+            entry_point: App\Security\WebEntryPoint
+            access_denied_handler: App\Security\WebAccessDeniedHandler
+            json_login:
+                check_path: api_web_login
+                success_handler: App\Security\JsonLoginSuccessHandler
+            webauthn:
+                authentication:
+                    enabled: true
+                    profile: default
+                    routes:
+                        options_path: /api/web/login/passkey/options
+                        result_path: /api/web/login/passkey
+                registration:
+                    enabled: false
+            # one authenticator for every SSO provider of config.json: it answers their callbacks
+            custom_authenticators:
+                - App\Security\Sso\SsoAuthenticator
+                # the code of the authenticator app, after a correct password (TotpChallengeListener)
+                - App\Security\Totp\TotpLoginAuthenticator
+            login_throttling:
+                max_attempts: 5
+            # only here so Security::logout() has a firewall to work with: the SPA signs out through
+            # POST /api/web/logout, and this path refuses a request without a CSRF token
+            logout:
+                path: /_logout
+                enable_csrf: true
+            remember_me:
+                secret: '%kernel.secret%'
+                lifetime: 604800
+                secure: auto
+                samesite: lax
+                httponly: true
+                # persistent, so that closing one browser's session can delete its cookie's series (WebSessionRegistry)
+                token_provider:
+                    doctrine: true
+
+    access_control:
+        - { path: ^/api/web/(login|reset-password), roles: PUBLIC_ACCESS }
+        # RFC 8628 device/token polling — no session, no user yet at this point
+        - { path: ^/api/cli/device/(code|token)$, roles: PUBLIC_ACCESS }
+        # the OAuth return of an MCP connector: a browser navigation that answers with a redirect, never a JSON 401
+        - { path: ^/api/web/connectors/oauth/callback$, roles: PUBLIC_ACCESS }
+        - { path: ^/api/(web|cli), roles: ROLE_USER }
+        # the SPA shell and its static files
+        - { path: ^/, roles: PUBLIC_ACCESS }
+
+when@test:
+    security:
+        password_hashers:
+            # the lowest cost the algorithms accept: the suite hashes a password per user it creates
+            Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface:
+                algorithm: auto
+                cost: 4
+                time_cost: 3
+                memory_cost: 10

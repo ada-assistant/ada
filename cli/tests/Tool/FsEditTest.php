@@ -1,0 +1,224 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ada\Cli\Tests\Tool;
+
+use Ada\Cli\Policy\DenyList;
+use Ada\Cli\Policy\PathGuard;
+use Ada\Cli\Policy\PathRefusedException;
+use Ada\Cli\Policy\Workspace;
+use Ada\Cli\Tool\FsEdit;
+use Ada\Cli\Tool\ToolCallException;
+use PHPUnit\Framework\TestCase;
+
+final class FsEditTest extends TestCase
+{
+    use WorkspaceFixtureTrait;
+
+    public function testReplacesTheExactTextAndReportsTheDiff(): void
+    {
+        $tool = $this->tool();
+        file_put_contents($this->root.'/a.txt', "line1\nline2\nline3\n");
+
+        $result = json_decode($tool->call(['path' => 'a.txt', 'old_string' => 'line2', 'new_string' => 'changed']), true);
+
+        self::assertSame("line1\nchanged\nline3\n", file_get_contents($this->root.'/a.txt'));
+        self::assertSame(1, $result['replacements']);
+        self::assertStringContainsString('-line2', $result['diff']);
+        self::assertStringContainsString('+changed', $result['diff']);
+        self::assertCount(0, glob($this->root.'/.a.txt.ada-tmp-*') ?: [], 'No leftover temp file.');
+    }
+
+    public function testAnAmbiguousMatchIsRefusedWithItsCount(): void
+    {
+        $tool = $this->tool();
+        file_put_contents($this->root.'/a.txt', "x\nx\n");
+
+        try {
+            $tool->call(['path' => 'a.txt', 'old_string' => 'x', 'new_string' => 'y']);
+            self::fail('An ambiguous edit must be refused.');
+        } catch (ToolCallException $e) {
+            self::assertStringContainsString('2 times', $e->getMessage());
+        }
+
+        self::assertSame("x\nx\n", file_get_contents($this->root.'/a.txt'));
+    }
+
+    public function testReplaceAllChangesEveryOccurrence(): void
+    {
+        $tool = $this->tool();
+        file_put_contents($this->root.'/a.txt', "x\nx\n");
+
+        $result = json_decode($tool->call(['path' => 'a.txt', 'old_string' => 'x', 'new_string' => 'y', 'replace_all' => true]), true);
+
+        self::assertSame("y\ny\n", file_get_contents($this->root.'/a.txt'));
+        self::assertSame(2, $result['replacements']);
+    }
+
+    public function testTextThatIsNotThereIsRefused(): void
+    {
+        $tool = $this->tool();
+        file_put_contents($this->root.'/a.txt', 'abc');
+
+        $this->expectException(ToolCallException::class);
+        $this->expectExceptionMessage('not found');
+        $tool->call(['path' => 'a.txt', 'old_string' => 'zzz', 'new_string' => 'y']);
+    }
+
+    public function testAnEmptyOrUnchangedEditIsRefused(): void
+    {
+        $tool = $this->tool();
+        file_put_contents($this->root.'/a.txt', 'abc');
+
+        foreach ([['', 'y'], ['abc', 'abc']] as [$old, $new]) {
+            try {
+                $tool->call(['path' => 'a.txt', 'old_string' => $old, 'new_string' => $new]);
+                self::fail('Expected a refusal.');
+            } catch (ToolCallException) {
+                self::assertSame('abc', file_get_contents($this->root.'/a.txt'));
+            }
+        }
+    }
+
+    public function testItNeverCreatesAFile(): void
+    {
+        $tool = $this->tool();
+
+        $this->expectException(ToolCallException::class);
+        $this->expectExceptionMessage('fs_write');
+        $tool->call(['path' => 'missing.txt', 'old_string' => 'a', 'new_string' => 'b']);
+    }
+
+    public function testTheFileKeepsItsPermissions(): void
+    {
+        $tool = $this->tool();
+        file_put_contents($this->root.'/run.sh', "#!/bin/sh\necho a\n");
+        chmod($this->root.'/run.sh', 0755);
+
+        $tool->call(['path' => 'run.sh', 'old_string' => 'echo a', 'new_string' => 'echo b']);
+
+        self::assertSame(0755, fileperms($this->root.'/run.sh') & 0777);
+    }
+
+    public function testRefusesAPathOutsideTheRootAndASymlinkLeavingIt(): void
+    {
+        $tool = $this->tool();
+
+        try {
+            $tool->call(['path' => '../outside.txt', 'old_string' => 'a', 'new_string' => 'b']);
+            self::fail('A path outside the root must be refused.');
+        } catch (PathRefusedException) {
+        }
+
+        $outside = $this->root.'-outside.txt';
+        file_put_contents($outside, 'abc');
+        symlink($outside, $this->root.'/link.txt');
+
+        try {
+            $tool->call(['path' => 'link.txt', 'old_string' => 'abc', 'new_string' => 'x']);
+            self::fail('A symlink leaving the root must be refused.');
+        } catch (PathRefusedException) {
+            self::assertSame('abc', file_get_contents($outside));
+        } finally {
+            unlink($outside);
+        }
+    }
+
+    public function testSeveralEditsAreAppliedInOrderAndReportedTogether(): void
+    {
+        $tool = $this->tool();
+        file_put_contents($this->root.'/a.txt', "one\ntwo\nthree\n");
+
+        $result = json_decode($tool->call(['path' => 'a.txt', 'edits' => [
+            ['old_string' => 'one', 'new_string' => 'uno'],
+            ['old_string' => 'uno', 'new_string' => 'UNO'],
+            ['old_string' => 'three', 'new_string' => 'tres'],
+        ]]), true);
+
+        self::assertSame("UNO\ntwo\ntres\n", file_get_contents($this->root.'/a.txt'));
+        self::assertSame(3, $result['edits_applied']);
+        self::assertSame(3, $result['replacements']);
+        self::assertStringContainsString('+UNO', $result['diff']);
+    }
+
+    public function testAFailingEditWritesNothingAndNamesItself(): void
+    {
+        $tool = $this->tool();
+        file_put_contents($this->root.'/a.txt', "one\ntwo\n");
+
+        try {
+            $tool->call(['path' => 'a.txt', 'edits' => [
+                ['old_string' => 'one', 'new_string' => 'uno'],
+                ['old_string' => 'missing', 'new_string' => 'x'],
+            ]]);
+            self::fail('Expected a ToolCallException.');
+        } catch (ToolCallException $e) {
+            self::assertStringContainsString('edit #2:', $e->getMessage());
+            self::assertStringContainsString('after applying edits #1-1', $e->getMessage());
+        }
+
+        self::assertSame("one\ntwo\n", file_get_contents($this->root.'/a.txt'));
+    }
+
+    public function testReplaceAllAppliesPerEdit(): void
+    {
+        $tool = $this->tool();
+        file_put_contents($this->root.'/a.txt', "x x\ny\n");
+
+        $result = json_decode($tool->call(['path' => 'a.txt', 'edits' => [
+            ['old_string' => 'x', 'new_string' => 'z', 'replace_all' => true],
+            ['old_string' => 'y', 'new_string' => 'w'],
+        ]]), true);
+
+        self::assertSame("z z\nw\n", file_get_contents($this->root.'/a.txt'));
+        self::assertSame(3, $result['replacements']);
+    }
+
+    public function testTheSingleFormAndTheListCannotBeMixed(): void
+    {
+        $tool = $this->tool();
+        file_put_contents($this->root.'/a.txt', 'a');
+
+        $this->expectException(ToolCallException::class);
+        $this->expectExceptionMessage('not both');
+        $tool->call(['path' => 'a.txt', 'old_string' => 'a', 'new_string' => 'b', 'edits' => [['old_string' => 'a', 'new_string' => 'b']]]);
+    }
+
+    public function testSomethingToChangeIsRequired(): void
+    {
+        $tool = $this->tool();
+        file_put_contents($this->root.'/a.txt', 'a');
+
+        $this->expectException(ToolCallException::class);
+        $this->expectExceptionMessage('or pass "edits"');
+        $tool->call(['path' => 'a.txt']);
+    }
+
+    public function testTheListIsBounded(): void
+    {
+        $tool = $this->tool();
+        file_put_contents($this->root.'/a.txt', 'a');
+
+        foreach ([[], array_fill(0, FsEdit::MAX_EDITS + 1, ['old_string' => 'a', 'new_string' => 'b'])] as $edits) {
+            try {
+                $tool->call(['path' => 'a.txt', 'edits' => $edits]);
+                self::fail('Expected a ToolCallException.');
+            } catch (ToolCallException) {
+                self::assertSame('a', file_get_contents($this->root.'/a.txt'));
+            }
+        }
+    }
+
+    public function testTheToolIsNeverReadOnly(): void
+    {
+        self::assertFalse($this->tool()->readOnly());
+    }
+
+    private function tool(): FsEdit
+    {
+        $this->createWorkspace();
+
+        return new FsEdit(new PathGuard(Workspace::open($this->root), new DenyList()));
+    }
+}

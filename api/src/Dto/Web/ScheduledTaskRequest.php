@@ -1,0 +1,106 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * This file is part of the Ada application.
+ *
+ * (c) Loïc Sapone <loic@sapone.fr>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+namespace App\Dto\Web;
+
+use App\Enum\ScheduleFrequency;
+use App\Enum\TaskTrigger;
+use App\Schedule\ScheduledTaskFormModel;
+use App\Schedule\Trigger\CalendarTrigger;
+use App\Schedule\Trigger\TriggerKeywords;
+use Symfony\Component\Serializer\Attribute\SerializedName;
+use Symfony\Component\Validator\Constraints as Assert;
+use Symfony\Component\Validator\GroupSequenceProviderInterface;
+
+/**
+ * Payload of `POST /api/web/scheduled-tasks` and `PUT /api/web/scheduled-tasks/{id}` (a full
+ * replacement). Same rules as App\Schedule\ScheduledTaskFormModel: the groups that depend on the
+ * trigger, then on the frequency of a clock one, are selected through the sequence provider.
+ */
+#[Assert\GroupSequenceProvider]
+final readonly class ScheduledTaskRequest implements GroupSequenceProviderInterface
+{
+    public function __construct(
+        #[Assert\NotBlank(normalizer: 'trim')]
+        #[Assert\Length(max: 255)]
+        public string $title,
+        #[Assert\Length(max: 255)]
+        public string $description,
+        #[Assert\NotBlank(normalizer: 'trim')]
+        public string $prompt,
+        #[Assert\NotNull(groups: ['schedule'])]
+        public ?ScheduleFrequency $frequency = null,
+        // an unknown tier or mode is clamped by ScheduledTaskFormMapper, never refused
+        public ?string $model = null,
+        public ?string $reasoning = null,
+        #[Assert\NotNull(groups: ['once'])]
+        #[Assert\GreaterThan('now', groups: ['once'], message: 'form.scheduled_task.once_at.future')]
+        #[SerializedName('once_at')]
+        public ?\DateTimeImmutable $onceAt = null,
+        // "HH:MM"
+        #[Assert\NotNull(groups: ['daily', 'weekly'])]
+        #[Assert\Regex(pattern: '/^\d{2}:\d{2}$/', groups: ['daily', 'weekly'])]
+        public ?string $time = null,
+        /** cron dow: 0 = Sunday … 6 = Saturday */
+        #[Assert\NotNull(groups: ['weekly'])]
+        #[Assert\Range(min: 0, max: 6, groups: ['weekly'])]
+        public ?int $weekday = null,
+        public TaskTrigger $trigger = TaskTrigger::SCHEDULE,
+        // null: any feed of the user; ownership is checked by TriggerConfigurator
+        #[Assert\Positive]
+        #[SerializedName('feed_id')]
+        public ?int $feedId = null,
+        #[Assert\Positive]
+        #[SerializedName('calendar_id')]
+        public ?int $calendarId = null,
+        #[Assert\NotNull(groups: ['calendar'])]
+        #[Assert\Range(min: 0, max: CalendarTrigger::MAX_MINUTES_BEFORE, groups: ['calendar'])]
+        #[SerializedName('minutes_before')]
+        public ?int $minutesBefore = null,
+        /** @var list<string> */
+        #[Assert\Count(max: TriggerKeywords::MAX_COUNT)]
+        #[Assert\All([new Assert\Type('string'), new Assert\Length(max: TriggerKeywords::MAX_LENGTH)])]
+        public array $keywords = [],
+    ) {
+    }
+
+    public function getGroupSequence(): array
+    {
+        if (TaskTrigger::SCHEDULE !== $this->trigger) {
+            return ['ScheduledTaskRequest', $this->trigger->value];
+        }
+
+        return ['ScheduledTaskRequest', 'schedule', ...(null === $this->frequency ? [] : [$this->frequency->value])];
+    }
+
+    public function toModel(): ScheduledTaskFormModel
+    {
+        $model = new ScheduledTaskFormModel();
+        $model->title = trim($this->title);
+        $model->description = trim($this->description);
+        $model->prompt = trim($this->prompt);
+        $model->model = $this->model;
+        $model->reasoning = $this->reasoning;
+        $model->frequency = $this->frequency;
+        $model->onceAt = $this->onceAt;
+        $model->time = $this->time;
+        $model->weekday = $this->weekday;
+        $model->trigger = $this->trigger;
+        $model->feedId = $this->feedId;
+        $model->calendarId = $this->calendarId;
+        $model->minutesBefore = $this->minutesBefore;
+        $model->keywords = TriggerKeywords::of($this->keywords);
+
+        return $model;
+    }
+}

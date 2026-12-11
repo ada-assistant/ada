@@ -1,0 +1,5 @@
+# only the firewall's logout checks a token (see security.yaml); every API call is covered by ApiCsrfListener
+framework:
+    csrf_protection:
+        stateless_token_ids:
+            - logout

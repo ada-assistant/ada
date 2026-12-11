@@ -1,0 +1,50 @@
+framework:
+    messenger:
+        failure_transport: failed
+
+        transports:
+            chat:
+                dsn: 'doctrine://default'
+                options:
+                    # one queue per transport: LISTEN/NOTIFY wakes a worker for its own queue only
+                    queue_name: chat
+                    # a turn still marked as handled after that long is handed out again (its worker
+                    # died); shorter than a slow AI turn (tool calls, briefing skill…) and the turn
+                    # would be delivered a second time while the first one is still running.
+                    redeliver_timeout: 1200
+                    # the worker acknowledges a turn its child process finished only when its loop
+                    # turns: left at 60 s, an idle worker would keep a finished turn in the queue that long
+                    get_notify_timeout: 1000
+                retry_strategy:
+                    max_retries: 0
+            background:
+                dsn: 'doctrine://default'
+                options:
+                    queue_name: background
+                    redeliver_timeout: 1200
+            failed: 'doctrine://default?queue_name=failed'
+
+        routing:
+            App\Message\UserMessage: chat
+            App\Message\RunScheduledTask: chat
+            App\Message\GenerateConversationTitle: background
+            App\Message\RunDailyMemoryMaintenance: background
+            App\Message\PurgeExpiredDeviceAuthorizations: background
+            App\Message\PurgeExpiredDeviceRpcCalls: background
+            App\Message\PurgeTemporaryConversations: background
+            App\Message\PurgeOldNotifications: background
+            App\Message\RunDueScheduledTasks: background
+            App\Message\PollTaskTriggers: background
+            Symfony\Component\Mailer\Messenger\SendEmailMessage: background
+
+when@test:
+    framework:
+        messenger:
+            transports:
+                # The worker is not run in tests: chat messages stay queued in-memory.
+                chat: 'in-memory://'
+                background: 'in-memory://'
+                sync: 'sync://'
+            routing:
+                # Send emails synchronously in tests so MailerAssertionsTrait can detect them.
+                Symfony\Component\Mailer\Messenger\SendEmailMessage: sync

@@ -1,0 +1,128 @@
+name: Build a static ada binary
+description: Downloads static-php-cli, builds a phpmicro binary for one target and combines it with ada.phar.
+
+inputs:
+  target:
+    description: 'static-php-cli target: linux-x86_64, linux-aarch64, macos-x86_64 or macos-aarch64 (each one pinned)'
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Download ada.phar
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+      with:
+        name: ada.phar
+        path: .
+
+    # the month in the key picks up PHP's patch releases without rebuilding on every run; the build
+    # (10 to 20 minutes, 10x billed on macOS) only happens on a miss, a hit goes straight to the combine
+    - name: Cache date
+      id: month
+      shell: bash
+      run: echo "value=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
+
+    - name: Cache spc buildroot
+      id: spc-cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: |
+          buildroot
+          downloads
+        key: spc5-${{ env.SPC_VERSION }}-php${{ env.PHP_TARGET }}-${{ env.SPC_EXTENSIONS_CACHE_KEY }}-${{ inputs.target }}-${{ steps.month.outputs.value }}
+
+    - name: Download spc
+      shell: bash
+      # each sha256 is https://api.github.com/repos/crazywhalecc/static-php-cli/releases/tags/3.0.0's
+      # own per-asset "digest" field — see release.yml's BOX_SHA256 for why that source, rather
+      # than a second download of the same file, is what actually proves this run got the real one.
+      run: |
+        case "${{ inputs.target }}" in
+          linux-x86_64)   SPC_SHA256=13f09880a269adc39a84ee1ebe5f547026004734dbd9535b602f6edcdd0945a1 ;;
+          linux-aarch64)  SPC_SHA256=4ef81247a24dc9292ca00573ab96b504c63c42b482157c1eeec87576974c3b7f ;;
+          macos-x86_64)   SPC_SHA256=f38f7eb107ae61789ad03ad6dea4a552cd87235affb60bed3914b09dccab3c2e ;;
+          macos-aarch64)  SPC_SHA256=7de36e954f7aa88f8b1181870814d3fe2cbb4e31196ff9181e2957f34e67b640 ;;
+          *) echo "::error::No pinned checksum for target '${{ inputs.target }}'." >&2; exit 1 ;;
+        esac
+
+        curl -fsSL -o spc.tar.gz \
+          "https://github.com/crazywhalecc/static-php-cli/releases/download/${SPC_VERSION}/spc-${{ inputs.target }}.tar.gz"
+        echo "${SPC_SHA256}  spc.tar.gz" | { command -v sha256sum >/dev/null && sha256sum -c - || shasum -a 256 -c -; }
+        tar xzf spc.tar.gz
+        chmod +x spc
+
+    - name: Hide Homebrew's OpenSSL
+      if: inputs.target == 'macos-x86_64' && steps.spc-cache.outputs.cache-hit != 'true'
+      shell: bash
+      # Homebrew lives in /usr/local on Intel runners, a default clang include path: its OpenSSL
+      # headers shadow the ones spc builds, and curl then fails to link (missing ENGINE_* symbols).
+      run: |
+        for formula in $(brew list --formula | grep '^openssl' || true); do
+          brew uninstall --ignore-dependencies --force "$formula"
+        done
+
+    - name: spc craft (doctor, download, build micro)
+      if: steps.spc-cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+      # static-php-cli 3 does it all from one craft.yml; 2.8.x cannot patch the PHP 8.6 sources.
+      # prefer-pre-built: the GitHub API calls behind it occasionally hit an unauthenticated rate
+      # limit (403) under concurrent CI runners, hence the retries.
+      run: |
+        cat > craft.yml <<EOF
+        php-version: ${PHP_TARGET}
+        extensions: ${SPC_EXTENSIONS}
+        sapi: micro
+        build-options:
+          with-micro-fake-cli: true
+        download-options:
+          prefer-pre-built: true
+          retry: 5
+        EOF
+        ./spc craft --debug
+
+    - name: Upload spc logs
+      if: failure()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      with:
+        name: spc-logs-${{ inputs.target }}
+        path: log
+        if-no-files-found: ignore
+
+    - name: Combine into ada-${{ inputs.target }}
+      shell: bash
+      run: |
+        ./spc micro:combine ada.phar --output="ada-${{ inputs.target }}"
+        chmod +x "ada-${{ inputs.target }}"
+
+    - name: Smoke test
+      shell: bash
+      run: |
+        BINARY="ada-${{ inputs.target }}"
+        ./"$BINARY" --version
+
+        # the exit code is ignored on purpose: the TTY check always fails on a CI runner
+        REPORT=$(./"$BINARY" --doctor --no-interaction 2>&1 || true)
+        echo "$REPORT"
+        for check in 'ext-sodium loaded' 'ext-fileinfo loaded' 'ext-mbstring loaded'; do
+          echo "$REPORT" | grep -q "✓ $check" || { echo "::error::doctor: '$check' missing in $BINARY"; exit 1; }
+        done
+
+        case "${{ inputs.target }}" in
+          linux-*) file "$BINARY" | grep -qE 'statically linked|static-pie linked' || { echo "::error::$BINARY is not statically linked"; file "$BINARY"; exit 1; } ;;
+        esac
+
+        {
+          echo "### $BINARY"
+          echo "- size: $(du -h "$BINARY" | cut -f1)"
+          echo "- file: $(file -b "$BINARY")"
+          case "${{ inputs.target }}" in
+            macos-*) echo "- codesign: $(codesign -dv "$BINARY" 2>&1 | grep -E 'Signature|flags' | tr '\n' ' ')" ;;
+          esac
+        } >> "$GITHUB_STEP_SUMMARY"
+
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      with:
+        name: ada-${{ inputs.target }}
+        path: ada-${{ inputs.target }}

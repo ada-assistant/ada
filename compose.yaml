@@ -1,0 +1,107 @@
+services:
+    php:
+        build:
+            context: .
+            dockerfile: docker/frankenphp/Dockerfile
+            target: dev
+        restart: on-failure
+        depends_on:
+            database:
+                condition: service_healthy
+        environment:
+            SERVER_NAME: ${SERVER_NAME:-localhost, php:80}
+            SPA_UPSTREAM: node:5173
+            MERCURE_PUBLISHER_JWT_KEY: ${CADDY_MERCURE_JWT_SECRET:-!ChangeThisMercureHubJWTSecretKey!}
+            MERCURE_SUBSCRIBER_JWT_KEY: ${CADDY_MERCURE_JWT_SECRET:-!ChangeThisMercureHubJWTSecretKey!}
+            MERCURE_JWT_SECRET: ${CADDY_MERCURE_JWT_SECRET:-!ChangeThisMercureHubJWTSecretKey!}
+        volumes:
+            - ./:/srv/app
+        ports:
+            - "80:80"
+            - "443:443"
+
+    node:
+        image: node:26-alpine
+        restart: on-failure
+        working_dir: /srv/app/frontend
+        command: sh -c "npm install && npm run dev"
+        environment:
+            # the heap Node derives from a small container is about what vue-tsc uses: give it room
+            NODE_OPTIONS: --max-old-space-size=2048
+        volumes:
+            - ./:/srv/app
+            # native binaries (rolldown, lightningcss) differ between the host and this container
+            - node_modules:/srv/app/frontend/node_modules
+
+    worker-scheduler:
+        build:
+            context: .
+            dockerfile: docker/frankenphp/Dockerfile
+            target: dev
+        restart: always
+        depends_on:
+            database:
+                condition: service_healthy
+            php:
+                condition: service_started
+        environment:
+            SERVER_NAME: worker-scheduler
+            MERCURE_PUBLISHER_JWT_KEY: ${CADDY_MERCURE_JWT_SECRET:-!ChangeThisMercureHubJWTSecretKey!}
+            MERCURE_SUBSCRIBER_JWT_KEY: ${CADDY_MERCURE_JWT_SECRET:-!ChangeThisMercureHubJWTSecretKey!}
+            MERCURE_JWT_SECRET: ${CADDY_MERCURE_JWT_SECRET:-!ChangeThisMercureHubJWTSecretKey!}
+        volumes:
+            - ./:/srv/app
+        entrypoint: []
+        command: php bin/console messenger:consume scheduler_memory scheduler_tasks background -vv --time-limit=180 --memory-limit=256M
+
+    worker-chat:
+        build:
+            context: .
+            dockerfile: docker/frankenphp/Dockerfile
+            target: dev
+        restart: always
+        depends_on:
+            database:
+                condition: service_healthy
+            php:
+                condition: service_started
+        environment:
+            SERVER_NAME: worker-chat
+            MERCURE_PUBLISHER_JWT_KEY: ${CADDY_MERCURE_JWT_SECRET:-!ChangeThisMercureHubJWTSecretKey!}
+            MERCURE_SUBSCRIBER_JWT_KEY: ${CADDY_MERCURE_JWT_SECRET:-!ChangeThisMercureHubJWTSecretKey!}
+            MERCURE_JWT_SECRET: ${CADDY_MERCURE_JWT_SECRET:-!ChangeThisMercureHubJWTSecretKey!}
+        volumes:
+            - ./:/srv/app
+        entrypoint: []
+        command: php bin/console messenger:consume chat -vv --concurrency=2 --time-limit=180 --memory-limit=256M
+
+    database:
+        image: postgres:18-alpine
+        restart: on-failure
+        environment:
+            POSTGRES_DB: ada
+            POSTGRES_USER: ada
+            POSTGRES_PASSWORD: ada
+        volumes:
+            - postgres_data:/var/lib/postgresql
+        ports:
+            - "5432"
+        healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U ada -d ada"]
+            interval: 10s
+            timeout: 5s
+            retries: 5
+
+    mailer:
+        image: axllent/mailpit:v1.34
+        restart: on-failure
+        ports:
+            - "1025"
+            - "8025"
+        environment:
+            MP_SMTP_AUTH_ACCEPT_ANY: 1
+            MP_SMTP_AUTH_ALLOW_INSECURE: 1
+
+volumes:
+    postgres_data:
+    node_modules:

@@ -1,0 +1,28 @@
+name: Security updates
+
+on:
+  schedule:
+    # Off the top of the hour: GitHub delays scheduled runs at peak times.
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-updates
+
+jobs:
+  update:
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    uses: IQ2i/.github/.github/workflows/security-updates.yml@83fbccba91c9541dae5bda4d5795cc024abe16b2 # main
+    with:
+      php-version: '8.6'
+      # api/ and cli/ are separate Composer projects: the extensions of api/ cover both.
+      php-extensions: ctype, fileinfo, filter, gd, iconv, intl, json, mbstring, openssl, pcre, pdo, pdo_pgsql, pdo_sqlite, simplexml, sodium, tidy, zip
+      composer-directories: api cli
+      npm-directories: frontend
+      assignee: loicsapone

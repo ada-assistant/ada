@@ -1,0 +1,62 @@
+{
+    "name": "ada-assistant/ada-cli",
+    "description": "Ada CLI — device client for the Ada agent.",
+    "homepage": "https://github.com/ada-assistant/ada",
+    "support": {
+        "issues": "https://github.com/ada-assistant/ada/issues",
+        "source": "https://github.com/ada-assistant/ada"
+    },
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": "^8.6",
+        "ext-fileinfo": "*",
+        "ext-sodium": "*",
+        "league/commonmark": "~2.10.11",
+        "symfony/console": "8.2.*",
+        "symfony/http-client": "8.2.*",
+        "symfony/mime": "8.2.*",
+        "symfony/process": "8.2.*",
+        "symfony/tui": "~8.2.0",
+        "tempest/highlight": "~2.30.0"
+    },
+    "require-dev": {
+        "friendsofphp/php-cs-fixer": "^3.95.33",
+        "phpstan/phpstan": "^2.3.7",
+        "phpunit/phpunit": "^13.5.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Ada\\Cli\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Ada\\Cli\\Tests\\": "tests/"
+        }
+    },
+    "bin": [
+        "bin/ada"
+    ],
+    "config": {
+        "sort-packages": true,
+        "allow-plugins": {
+            "php-http/discovery": false
+        }
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true,
+    "scripts": {
+        "quality": [
+            "vendor/bin/php-cs-fixer fix",
+            "vendor/bin/phpstan"
+        ],
+        "quality:ci": [
+            "vendor/bin/php-cs-fixer fix --dry-run --diff",
+            "vendor/bin/phpstan"
+        ],
+        "tests": [
+            "vendor/bin/phpunit"
+        ]
+    }
+}

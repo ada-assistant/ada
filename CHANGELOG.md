@@ -1,0 +1,39 @@
+# Changelog
+
+All notable changes to Ada are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres to
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html): before 1.0, a minor version may break
+compatibility, and the notes of each release say how to move to it.
+
+The server, the web interface and the `ada` command-line client are released together under one tag.
+
+## [0.1.0] - 2026-12-11
+
+First public release.
+
+### Added
+
+- The assistant: streamed chat with tool calls, citations, attachments (images, PDF, text, Office documents), generated
+  files and media, projects, favourites, a command palette and scheduled tasks.
+- Long-term memory organised in themes, with a privacy level per fact that decides which model may
+  read it.
+- Temporary conversations: no long-term memory, listed nowhere, deleted 24 hours after the last
+  message.
+- Sources and integrations: read-only iCal calendars, RSS feeds, MCP connectors (OAuth or static
+  headers, a permission per tool) and the built-in weather, news and web search tools.
+- The `ada` command-line client: a terminal agent working in a sandboxed workspace, with approvals,
+  `/undo`, a print mode for scripts and device sign-in.
+- Sign-in with a password, passkeys, TOTP or any OpenID Connect provider, and a recent-sign-in check
+  before sensitive changes.
+- Scheduled tasks started by the clock, a feed, a calendar or a webhook, and read-only sub-tasks the
+  assistant can delegate a long exploration to.
+- Optional error reporting to Sentry, inert without a DSN.
+- Long shell commands in the client: the last lines a command prints show while it runs, and `shell_run`
+  can start one in the background (`shell_output`, `shell_kill`, `/tasks`), stopped as a whole process
+  group.
+- Any OpenAI-compatible provider, configured in one `config.json`; several tiers, reasoning modes
+  and a utility model for internal tasks.
+- A production image and `compose.prod.yaml`, database migrations, and the guides to install, update
+  and back up an installation.
+
+[0.1.0]: https://github.com/ada-assistant/ada/releases/tag/0.1.0

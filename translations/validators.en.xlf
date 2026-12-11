@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<xliff xmlns="urn:oasis:names:tc:xliff:document:1.2" version="1.2">
+    <file source-language="en" target-language="en" datatype="plaintext" original="validators.en.xlf">
+        <header/>
+        <body>
+            <trans-unit id="validator.password.too_short">
+                <source>validator.password.too_short</source>
+                <target>The password must be at least {{ limit }} characters long.</target>
+            </trans-unit>
+            <trans-unit id="validator.password.required">
+                <source>validator.password.required</source>
+                <target>Please enter a password.</target>
+            </trans-unit>
+            <trans-unit id="validator.email.required">
+                <source>validator.email.required</source>
+                <target>Please enter your email address.</target>
+            </trans-unit>
+            <trans-unit id="validator.email.taken">
+                <source>validator.email.taken</source>
+                <target>This email address is already in use.</target>
+            </trans-unit>
+            <trans-unit id="validator.password.incorrect">
+                <source>validator.password.incorrect</source>
+                <target>The current password is incorrect.</target>
+            </trans-unit>
+            <trans-unit id="validator.totp.required">
+                <source>validator.totp.required</source>
+                <target>Enter the code.</target>
+            </trans-unit>
+            <trans-unit id="validator.totp.invalid">
+                <source>validator.totp.invalid</source>
+                <target>This code is not valid. Check the time on your phone and try the next one.</target>
+            </trans-unit>
+            <trans-unit id="validator.reset.invalid_token">
+                <source>validator.reset.invalid_token</source>
+                <target>This password reset link is invalid or has expired.</target>
+            </trans-unit>
+            <trans-unit id="validator.locale.unsupported">
+                <source>validator.locale.unsupported</source>
+                <target>This language is not available.</target>
+            </trans-unit>
+            <trans-unit id="validator.memory.duplicate_theme">
+                <source>validator.memory.duplicate_theme</source>
+                <target>You already have a theme with this name.</target>
+            </trans-unit>
+            <trans-unit id="validator.memory.duplicate_fact">
+                <source>validator.memory.duplicate_fact</source>
+                <target>This theme already has this fact.</target>
+            </trans-unit>
+            <trans-unit id="validator.timezone.invalid">
+                <source>validator.timezone.invalid</source>
+                <target>This time zone is not valid.</target>
+            </trans-unit>
+            <trans-unit id="validator.trigger.unknown_feed">
+                <source>validator.trigger.unknown_feed</source>
+                <target>This feed does not exist.</target>
+            </trans-unit>
+            <trans-unit id="validator.trigger.unknown_calendar">
+                <source>validator.trigger.unknown_calendar</source>
+                <target>This calendar does not exist.</target>
+            </trans-unit>
+            <trans-unit id="validator.trigger.minutes_before">
+                <source>validator.trigger.minutes_before</source>
+                <target>The lead time is between 0 and 1440 minutes.</target>
+            </trans-unit>
+            <trans-unit id="validator.trigger.keywords">
+                <source>validator.trigger.keywords</source>
+                <target>At most 10 keywords, of 50 characters each.</target>
+            </trans-unit>
+        </body>
+    </file>
+</xliff>

@@ -1,0 +1,66 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+require \dirname(__DIR__).'/vendor/autoload.php';
+
+use Ada\Cli\Auth\CredentialsResolver;
+use Ada\Cli\Auth\CredentialStore;
+use Ada\Cli\Command\AdaCommand;
+use Ada\Cli\Completion\CompletionApplication;
+use Ada\Cli\Config\SettingsStore;
+use Ada\Cli\Diagnostics\Doctor;
+use Ada\Cli\Runner\PrintRunner;
+use Ada\Cli\Runner\TuiRunner;
+use Ada\Cli\Support\SystemClock;
+use Ada\Cli\Support\XdgPaths;
+use Ada\Cli\Update\ReleaseChecker;
+use Ada\Cli\Update\SelfUpdater;
+use Ada\Cli\Version;
+use Symfony\Component\Console\Application;
+use Symfony\Component\HttpClient\HttpClient;
+
+// Windows is not a supported target: the interactive TUI shells out to `stty` for raw mode, which
+// Windows has no equivalent for, and that was the last reason to keep a non-interactive login path
+// alive. Fail fast here rather than further down on a missing `stty` or a garbled credentials path.
+if ('Windows' === \PHP_OS_FAMILY) {
+    fwrite(\STDERR, "ada does not support Windows.\n");
+    exit(1);
+}
+
+// no framework, no DI container (Box cannot dump a Symfony container into a read-only phar),
+// so every service is wired by hand here.
+$credentialStore = new CredentialStore();
+$credentialsResolver = new CredentialsResolver($credentialStore);
+$settingsStore = new SettingsStore();
+$settings = $settingsStore->load();
+
+$application = new Application('ada', Version::TAG);
+// the one command: `ada` opens the chat, `ada -p` answers once. Connecting a device, logging out and
+// the diagnostics live inside the chat (/login, /logout, /status, /doctor); `--doctor` is the
+// non-interactive exception, for a machine where the TUI cannot start.
+$doctor = new Doctor($credentialsResolver);
+// asked by the chat only (never by `-p`), at most once a day; ADA_NO_UPDATE_CHECK beats the setting
+$releaseChecker = new ReleaseChecker(
+    HttpClient::create(),
+    new SystemClock(),
+    XdgPaths::stateDir().'/update-check.json',
+    $settings->updateCheckEnabled() && !filter_var(getenv('ADA_NO_UPDATE_CHECK') ?: '', \FILTER_VALIDATE_BOOLEAN),
+);
+$command = new AdaCommand(
+    new TuiRunner($credentialsResolver, $credentialStore, $settings, $settingsStore, $doctor, releaseChecker: $releaseChecker),
+    new PrintRunner($credentialsResolver, $settings),
+    $doctor,
+    SelfUpdater::fromRuntime(HttpClient::create(), $releaseChecker),
+);
+
+// what a completion script runs on every Tab; nobody types `ada _complete` as a prompt
+if ('_complete' === ($_SERVER['argv'][1] ?? null)) {
+    exit((new CompletionApplication($command))->run());
+}
+
+$application->addCommand($command);
+$application->setDefaultCommand('ada', true);
+
+exit($application->run());

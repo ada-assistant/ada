@@ -1,0 +1,10 @@
+webpush:
+    # the endpoint is a URL the browser hands over: private and reserved addresses are refused
+    http_client: app.http_client.public
+    vapid:
+        enabled: true
+        subject: '%env(DEFAULT_URI)%'
+        lcobucci:
+            enabled: true
+            public_key: '%env(VAPID_PUBLIC_KEY)%'
+            private_key: '%env(VAPID_PRIVATE_KEY)%'

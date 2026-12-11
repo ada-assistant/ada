@@ -1,0 +1,507 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * This file is part of the Ada application.
+ *
+ * (c) Loïc Sapone <loic@sapone.fr>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+namespace App\Tests\Controller\Api\Web;
+
+use App\Entity\ScheduledTask;
+use App\Enum\TaskTrigger;
+use App\Factory\CalendarFactory;
+use App\Factory\ChatMessageFactory;
+use App\Factory\ConversationFactory;
+use App\Factory\FeedFactory;
+use App\Factory\ScheduledTaskFactory;
+use App\Factory\ScheduledTaskRunFactory;
+use App\Factory\UserFactory;
+use App\Message\RunScheduledTask;
+use App\Schedule\Trigger\WebhookToken;
+use Doctrine\ORM\EntityManagerInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Zenstruck\Foundry\Attribute\ResetDatabase;
+
+#[ResetDatabase]
+final class ScheduledTaskApiTest extends WebTestCase
+{
+    use WebApiTestTrait;
+
+    public function testItRequiresAuthentication(): void
+    {
+        $client = self::createClient();
+
+        $this->api($client, 'GET', '/api/web/scheduled-tasks');
+
+        self::assertResponseStatusCodeSame(401);
+    }
+
+    public function testTheDetailCarriesStatsUpcomingRunsLabelAndCreationDate(): void
+    {
+        $client = self::createClient();
+        $user = UserFactory::createOne();
+        $client->loginUser($user);
+        $task = ScheduledTaskFactory::new()->daily('07:30')->create(['owner' => $user]);
+        ScheduledTaskRunFactory::new()->success()->many(3)->create(['task' => $task]);
+        ScheduledTaskRunFactory::new()->failed()->create(['task' => $task]);
+        ScheduledTaskRunFactory::new()->running()->create(['task' => $task]);
+
+        $data = $this->api($client, 'GET', '/api/web/scheduled-tasks/'.$task->getId());
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(['run_count' => 4, 'success_count' => 3], $data['stats']);
+        self::assertCount(3, $data['upcoming_run_at']);
+        self::assertSame('07:30', (new \DateTimeImmutable($data['upcoming_run_at'][0]))->format('H:i'));
+        self::assertNotEmpty($data['schedule_label']);
+        self::assertNotEmpty($data['task']['created_at']);
+        self::assertSame([], $data['sources_read']);
+    }
+
+    public function testAnInactiveTaskHasNoUpcomingRunAndAOneOffHasOne(): void
+    {
+        $client = self::createClient();
+        $user = UserFactory::createOne();
+        $client->loginUser($user);
+        $paused = ScheduledTaskFactory::new()->daily()->create(['owner' => $user, 'active' => false]);
+        $oneOff = ScheduledTaskFactory::createOne(['owner' => $user, 'runAt' => new \DateTimeImmutable('+2 days')]);
+        $past = ScheduledTaskFactory::createOne(['owner' => $user, 'runAt' => new \DateTimeImmutable('-2 days')]);
+
+        self::assertSame([], $this->api($client, 'GET', '/api/web/scheduled-tasks/'.$paused->getId())['upcoming_run_at']);
+        self::assertCount(1, $this->api($client, 'GET', '/api/web/scheduled-tasks/'.$oneOff->getId())['upcoming_run_at']);
+        self::assertSame([], $this->api($client, 'GET', '/api/web/scheduled-tasks/'.$past->getId())['upcoming_run_at']);
+    }
+
+    public function testASuccessRateWithoutRunsIsZeroOverZero(): void
+    {
+        $client = self::createClient();
+        $user = UserFactory::createOne();
+        $client->loginUser($user);
+        $task = ScheduledTaskFactory::createOne(['owner' => $user]);
+
+        $data = $this->api($client, 'GET', '/api/web/scheduled-tasks/'.$task->getId());
+
+        self::assertSame(['run_count' => 0, 'success_count' => 0], $data['stats']);
+    }
+
+    public function testTheSourcesAnswersReadAreListedWithTheirSyncStatus(): void
+    {
+        $client = self::createClient();
+        $user = UserFactory::createOne();
+        $client->loginUser($user);
+        $calendar = CalendarFactory::createOne(['owner' => $user, 'label' => 'Perso']);
+        $feed = FeedFactory::createOne(['owner' => $user, 'label' => 'News']);
+        $foreign = CalendarFactory::createOne(['label' => 'Not mine']);
+        $conversation = ConversationFactory::new()->scheduled()->create(['owner' => $user]);
+        $task = ScheduledTaskFactory::createOne(['owner' => $user, 'conversation' => $conversation]);
+        $step = static fn (string $type, int $id): array => ['tool' => 'x', 'detail' => null, 'started_at' => '2026-10-05T10:00:00+00:00', 'ended_at' => '2026-10-05T10:00:01+00:00', 'ok' => true, 'sources' => [['type' => $type, 'id' => $id]]];
+        ChatMessageFactory::new()->assistant()->create(['conversation' => $conversation, 'steps' => [$step('calendar', $calendar->getId()), $step('feed', $feed->getId()), $step('calendar', $foreign->getId()), $step('calendar', 99999)]]);
+
+        $data = $this->api($client, 'GET', '/api/web/scheduled-tasks/'.$task->getId());
+
+        self::assertSame(
+            [['type' => 'calendar', 'id' => $calendar->getId(), 'label' => 'Perso', 'status' => 'unknown'], ['type' => 'feed', 'id' => $feed->getId(), 'label' => 'News', 'status' => 'unknown']],
+            $data['sources_read'],
+        );
+    }
+
+    public function testTheListCarriesTheLatestRunAndThePresets(): void
+    {
+        $client = self::createClient();
+        $user = UserFactory::createOne();
+        $client->loginUser($user);
+        $task = ScheduledTaskFactory::new()->daily('07:30')->create(['owner' => $user, 'title' => 'Mine']);
+        ScheduledTaskFactory::createOne(['title' => 'Not mine']);
+        ScheduledTaskRunFactory::createOne(['task' => $task]);
+
+        $data = $this->api($client, 'GET', '/api/web/scheduled-tasks');
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(['Mine'], array_column($data['tasks'], 'title'));
+        self::assertSame('daily', $data['tasks'][0]['frequency']);
+        self::assertSame('07:30', $data['tasks'][0]['time']);
+        self::assertNotNull($data['tasks'][0]['latest_run']);
+        self::assertContains('daily-briefing', array_column($data['presets'], 'id'));
+    }
+
+    public function testADailyTaskIsCreatedAndScheduled(): void
+    {
+        $client = self::createClient();
+        $user = UserFactory::createOne();
+        $client->loginUser($user);
+
+        $data = $this->api($client, 'POST', '/api/web/scheduled-tasks', $this->payload());
+
+        self::assertResponseStatusCodeSame(201);
+        self::assertSame('Briefing', $data['title']);
+        self::assertSame('daily', $data['frequency']);
+        self::assertSame('09:15', $data['time']);
+        self::assertTrue($data['active']);
+        self::assertNotNull($data['next_run_at']);
+        $task = self::getContainer()->get(EntityManagerInterface::class)->find(ScheduledTask::class, $data['id']);
+        self::assertSame('15 9 * * *', $task->getCronExpression());
+        self::assertSame($user->getId(), $task->getOwner()->getId());
+    }
+
+    public function testTheDescriptionIsOptional(): void
+    {
+        $client = self::createClient();
+        $client->loginUser(UserFactory::createOne());
+
+        $data = $this->api($client, 'POST', '/api/web/scheduled-tasks', ['description' => ''] + $this->payload());
+
+        self::assertResponseStatusCodeSame(201);
+        self::assertSame('', $data['description']);
+    }
+
+    public function testAWeeklyAndAOneOffTaskAreCreated(): void
+    {
+        $client = self::createClient();
+        $client->loginUser(UserFactory::createOne());
+
+        $weekly = $this->api($client, 'POST', '/api/web/scheduled-tasks', ['frequency' => 'weekly', 'weekday' => 0] + $this->payload());
+        self::assertResponseStatusCodeSame(201);
+        self::assertSame(0, $weekly['weekday']);
+
+        $at = (new \DateTimeImmutable('+2 days'))->format(\DATE_ATOM);
+        $once = $this->api($client, 'POST', '/api/web/scheduled-tasks', ['frequency' => 'once', 'once_at' => $at] + $this->payload());
+        self::assertResponseStatusCodeSame(201);
+        self::assertSame('once', $once['frequency']);
+        self::assertNotNull($once['once_at']);
+    }
+
+    /**
+     * @param array<string, mixed> $override
+     * @param list<string>         $paths
+     */
+    #[DataProvider('invalidPayloads')]
+    public function testValidationDependsOnTheFrequency(array $override, array $paths): void
+    {
+        $client = self::createClient();
+        $client->loginUser(UserFactory::createOne());
+
+        $data = $this->api($client, 'POST', '/api/web/scheduled-tasks', $override + $this->payload());
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertEqualsCanonicalizing($paths, array_column($data['violations'], 'propertyPath'));
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, list<string>}>
+     */
+    public static function invalidPayloads(): iterable
+    {
+        yield 'blank title' => [['title' => ' '], ['title']];
+        yield 'daily without a time' => [['time' => null], ['time']];
+        yield 'weekly without a weekday' => [['frequency' => 'weekly'], ['weekday']];
+        yield 'a clock without a frequency' => [['frequency' => null], ['frequency']];
+        yield 'a calendar without a lead time' => [['trigger' => 'calendar', 'frequency' => null], ['minutes_before']];
+        yield 'a lead time over a day' => [['trigger' => 'calendar', 'minutes_before' => 1441], ['minutes_before']];
+        yield 'too many keywords' => [['trigger' => 'feed', 'keywords' => array_map(strval(...), range(1, 11))], ['keywords']];
+        yield 'a keyword too long' => [['trigger' => 'feed', 'keywords' => [str_repeat('a', 51)]], ['keywords[0]']];
+        yield 'one-off without a date' => [['frequency' => 'once'], ['once_at']];
+        yield 'one-off in the past' => [['frequency' => 'once', 'once_at' => '2001-01-01T00:00:00+00:00'], ['once_at']];
+    }
+
+    public function testAnUnknownTierAndModeAreClamped(): void
+    {
+        $client = self::createClient();
+        $client->loginUser(UserFactory::createOne());
+
+        $data = $this->api($client, 'POST', '/api/web/scheduled-tasks', ['model' => 'ghost', 'reasoning' => 'ghost'] + $this->payload());
+
+        self::assertResponseStatusCodeSame(201);
+        self::assertNotSame('ghost', $data['model']);
+        self::assertNotSame('ghost', $data['reasoning']);
+    }
+
+    public function testATaskIsShownUpdatedAndDeleted(): void
+    {
+        $client = self::createClient();
+        $user = UserFactory::createOne();
+        $client->loginUser($user);
+        $task = ScheduledTaskFactory::new()->daily()->create(['owner' => $user]);
+        ScheduledTaskRunFactory::createMany(2, ['task' => $task]);
+
+        $shown = $this->api($client, 'GET', '/api/web/scheduled-tasks/'.$task->getId());
+        self::assertResponseIsSuccessful();
+        self::assertCount(2, $shown['runs']);
+
+        $updated = $this->api($client, 'PUT', '/api/web/scheduled-tasks/'.$task->getId(), ['title' => 'Renamed', 'frequency' => 'weekly', 'weekday' => 3] + $this->payload());
+        self::assertResponseIsSuccessful();
+        self::assertSame('Renamed', $updated['title']);
+        self::assertSame(3, $updated['weekday']);
+
+        $this->api($client, 'DELETE', '/api/web/scheduled-tasks/'.$task->getId());
+        self::assertResponseStatusCodeSame(204);
+        $em = self::getContainer()->get(EntityManagerInterface::class);
+        $em->clear();
+        self::assertNull($em->find(ScheduledTask::class, $task->getId()));
+    }
+
+    public function testToggleFlipsTheTaskAndRecomputesALostNextRun(): void
+    {
+        $client = self::createClient();
+        $user = UserFactory::createOne();
+        $client->loginUser($user);
+        $task = ScheduledTaskFactory::new()->daily()->create(['owner' => $user, 'active' => false, 'nextRunAt' => null]);
+
+        $on = $this->api($client, 'POST', '/api/web/scheduled-tasks/'.$task->getId().'/toggle');
+        self::assertResponseIsSuccessful();
+        self::assertTrue($on['active']);
+        self::assertNotNull($on['next_run_at']);
+
+        $off = $this->api($client, 'POST', '/api/web/scheduled-tasks/'.$task->getId().'/toggle');
+        self::assertFalse($off['active']);
+    }
+
+    public function testRunQueuesAnExecution(): void
+    {
+        $client = self::createClient();
+        $user = UserFactory::createOne();
+        $client->loginUser($user);
+        $task = ScheduledTaskFactory::createOne(['owner' => $user]);
+
+        $this->api($client, 'POST', '/api/web/scheduled-tasks/'.$task->getId().'/run');
+
+        self::assertResponseStatusCodeSame(202);
+        self::assertQueuedMessageCount(1, 'chat');
+        $messages = array_map(static fn ($e) => $e->getMessage(), self::getQueuedMessages('chat'));
+        self::assertInstanceOf(RunScheduledTask::class, $messages[0]);
+        self::assertSame($task->getId(), $messages[0]->taskId);
+    }
+
+    #[DataProvider('foreignAccessCases')]
+    public function testAnotherUsersTaskIsForbidden(string $method, string $suffix): void
+    {
+        $client = self::createClient();
+        $client->loginUser(UserFactory::createOne());
+        $task = ScheduledTaskFactory::createOne();
+
+        $this->api($client, $method, '/api/web/scheduled-tasks/'.$task->getId().$suffix, 'PUT' === $method ? $this->payload() : null);
+
+        self::assertResponseStatusCodeSame(403);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function foreignAccessCases(): iterable
+    {
+        yield 'show' => ['GET', ''];
+        yield 'update' => ['PUT', ''];
+        yield 'delete' => ['DELETE', ''];
+        yield 'toggle' => ['POST', '/toggle'];
+        yield 'run' => ['POST', '/run'];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function payload(): array
+    {
+        return [
+            'title' => 'Briefing',
+            'description' => 'Every morning',
+            'prompt' => 'Brief me',
+            'frequency' => 'daily',
+            'time' => '09:15',
+        ];
+    }
+
+    public function testAFeedTaskIsCreatedWithoutAClock(): void
+    {
+        $client = self::createClient();
+        $user = UserFactory::createOne();
+        $client->loginUser($user);
+        $feed = FeedFactory::createOne(['owner' => $user]);
+
+        $data = $this->api($client, 'POST', '/api/web/scheduled-tasks', ['trigger' => 'feed', 'feed_id' => $feed->getId(), 'keywords' => [' Symfony ', 'symfony', 'PHP'], 'frequency' => null, 'time' => null] + $this->payload());
+
+        self::assertResponseStatusCodeSame(201);
+        self::assertSame('feed', $data['trigger']);
+        self::assertSame($feed->getId(), $data['feed_id']);
+        self::assertSame(['Symfony', 'PHP'], $data['keywords']);
+        self::assertNull($data['next_run_at']);
+        self::assertTrue($data['active']);
+        self::assertFalse($data['has_advanced_cron']);
+
+        $task = self::getContainer()->get(EntityManagerInterface::class)->find(ScheduledTask::class, $data['id']);
+        self::assertSame(TaskTrigger::FEED, $task->getTriggerType());
+        self::assertNull($task->getCronExpression());
+        self::assertNull($task->getRunAt());
+
+        $detail = $this->api($client, 'GET', '/api/web/scheduled-tasks/'.$data['id']);
+        self::assertSame([], $detail['upcoming_run_at']);
+        self::assertSame('On a new article', $detail['schedule_label']);
+        self::assertSame(['type' => 'feed', 'id' => $feed->getId(), 'label' => $feed->getLabel(), 'status' => 'unknown'], $detail['trigger_source']);
+    }
+
+    public function testACalendarTaskKeepsItsLeadTimeAndWatchesEveryCalendarByDefault(): void
+    {
+        $client = self::createClient();
+        $client->loginUser(UserFactory::createOne());
+
+        $data = $this->api($client, 'POST', '/api/web/scheduled-tasks', ['trigger' => 'calendar', 'minutes_before' => 30] + $this->payload());
+
+        self::assertResponseStatusCodeSame(201);
+        self::assertSame('calendar', $data['trigger']);
+        self::assertNull($data['calendar_id']);
+        self::assertSame(30, $data['minutes_before']);
+        $detail = $this->api($client, 'GET', '/api/web/scheduled-tasks/'.$data['id']);
+        self::assertSame('30 min before an event', $detail['schedule_label']);
+        self::assertNull($detail['trigger_source']);
+    }
+
+    public function testASourceOfAnotherUserIsRefused(): void
+    {
+        $client = self::createClient();
+        $client->loginUser(UserFactory::createOne());
+        $feed = FeedFactory::createOne();
+        $calendar = CalendarFactory::createOne();
+
+        $data = $this->api($client, 'POST', '/api/web/scheduled-tasks', ['trigger' => 'feed', 'feed_id' => $feed->getId()] + $this->payload());
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame(['feed_id'], array_column($data['violations'], 'propertyPath'));
+
+        $data = $this->api($client, 'POST', '/api/web/scheduled-tasks', ['trigger' => 'calendar', 'minutes_before' => 10, 'calendar_id' => $calendar->getId()] + $this->payload());
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame(['calendar_id'], array_column($data['violations'], 'propertyPath'));
+
+        self::assertSame(0, self::getContainer()->get(EntityManagerInterface::class)->getRepository(ScheduledTask::class)->count());
+    }
+
+    public function testChangingTheTriggerForgetsWhatThePreviousOneSaw(): void
+    {
+        $client = self::createClient();
+        $user = UserFactory::createOne();
+        $client->loginUser($user);
+        $feed = FeedFactory::createOne(['owner' => $user]);
+        $task = ScheduledTaskFactory::new()->triggeredBy(TaskTrigger::FEED, ['feed_id' => $feed->getId()])->create(['owner' => $user, 'triggerCursor' => ['feeds' => ['f1' => ['a']]]]);
+        $same = ['trigger' => 'feed', 'feed_id' => $feed->getId()] + $this->payload();
+
+        $this->api($client, 'PUT', '/api/web/scheduled-tasks/'.$task->getId(), $same);
+        self::assertNotNull($this->reloadTask($task)->getTriggerCursor());
+
+        $this->api($client, 'PUT', '/api/web/scheduled-tasks/'.$task->getId(), ['feed_id' => null] + $same);
+        self::assertNull($this->reloadTask($task)->getTriggerCursor());
+
+        $data = $this->api($client, 'PUT', '/api/web/scheduled-tasks/'.$task->getId(), $this->payload());
+        self::assertSame('schedule', $data['trigger']);
+        self::assertNotNull($data['next_run_at']);
+        self::assertNull($data['feed_id']);
+    }
+
+    public function testResumingAPolledTaskStartsFromNow(): void
+    {
+        $client = self::createClient();
+        $user = UserFactory::createOne();
+        $client->loginUser($user);
+        $task = ScheduledTaskFactory::new()->triggeredBy(TaskTrigger::FEED)->create(['owner' => $user, 'active' => false, 'triggerCursor' => ['feeds' => ['f1' => ['a']]]]);
+
+        $data = $this->api($client, 'POST', '/api/web/scheduled-tasks/'.$task->getId().'/toggle');
+
+        self::assertTrue($data['active']);
+        self::assertNull($data['next_run_at']);
+        self::assertNull($this->reloadTask($task)->getTriggerCursor());
+    }
+
+    public function testTheWebhookUrlIsAnsweredOnceAndOnlyItsHashIsKept(): void
+    {
+        $client = self::createClient();
+        $user = UserFactory::createOne();
+        $client->loginUser($user);
+
+        $task = $this->api($client, 'POST', '/api/web/scheduled-tasks', ['trigger' => 'webhook'] + $this->payload());
+        self::assertFalse($task['has_webhook_token']);
+        self::assertSame('On a webhook call', $this->api($client, 'GET', '/api/web/scheduled-tasks/'.$task['id'])['schedule_label']);
+
+        $data = $this->api($client, 'POST', '/api/web/scheduled-tasks/'.$task['id'].'/webhook-token');
+
+        self::assertResponseIsSuccessful();
+        self::assertMatchesRegularExpression('#^https?://[^/]+/webhooks/tasks/[A-Za-z0-9_-]{43}$#', $data['url']);
+        $token = substr($data['url'], strrpos($data['url'], '/') + 1);
+        $stored = self::getContainer()->get(EntityManagerInterface::class)->find(ScheduledTask::class, $task['id']);
+        self::assertSame(WebhookToken::hash($token), $stored->getWebhookTokenHash());
+
+        $detail = $this->api($client, 'GET', '/api/web/scheduled-tasks/'.$task['id']);
+        self::assertTrue($detail['task']['has_webhook_token']);
+        self::assertStringNotContainsString($token, json_encode($detail, \JSON_THROW_ON_ERROR));
+
+        $client->request('POST', '/webhooks/tasks/'.$token, content: 'hello');
+        self::assertResponseStatusCodeSame(202);
+    }
+
+    public function testReplacingTheWebhookUrlNeedsARecentLoginAndCutsTheOldOne(): void
+    {
+        $client = self::createClient();
+        $user = UserFactory::createOne(['email' => 'user@example.com']);
+        $task = ScheduledTaskFactory::new()->triggeredBy(TaskTrigger::WEBHOOK)->create(['owner' => $user, 'webhookTokenHash' => WebhookToken::hash('old-token-old-token-old-token')]);
+
+        $client->loginUser($user);
+        $data = $this->api($client, 'POST', '/api/web/scheduled-tasks/'.$task->getId().'/webhook-token');
+        self::assertResponseStatusCodeSame(403);
+        self::assertSame('reauth_required', $data['code']);
+
+        $client->getCookieJar()->clear();
+        $this->api($client, 'POST', '/api/web/login', ['username' => 'user@example.com', 'password' => 'password']);
+        self::assertResponseIsSuccessful();
+        $data = $this->api($client, 'POST', '/api/web/scheduled-tasks/'.$task->getId().'/webhook-token');
+        self::assertResponseIsSuccessful();
+
+        $client->request('POST', '/webhooks/tasks/old-token-old-token-old-token');
+        self::assertResponseStatusCodeSame(404);
+        $client->request('POST', substr($data['url'], strpos($data['url'], '/webhooks/')));
+        self::assertResponseStatusCodeSame(202);
+    }
+
+    public function testAWebhookUrlOnlyExistsForAWebhookTaskAndGoesWithIt(): void
+    {
+        $client = self::createClient();
+        $user = UserFactory::createOne();
+        $client->loginUser($user);
+        $clock = ScheduledTaskFactory::new()->daily()->create(['owner' => $user]);
+        $hooked = ScheduledTaskFactory::new()->triggeredBy(TaskTrigger::WEBHOOK)->create(['owner' => $user, 'webhookTokenHash' => WebhookToken::hash('token')]);
+        $foreign = ScheduledTaskFactory::new()->triggeredBy(TaskTrigger::WEBHOOK)->create();
+
+        $data = $this->api($client, 'POST', '/api/web/scheduled-tasks/'.$clock->getId().'/webhook-token');
+        self::assertResponseStatusCodeSame(409);
+        self::assertSame('not_a_webhook_task', $data['code']);
+
+        $this->api($client, 'POST', '/api/web/scheduled-tasks/'.$foreign->getId().'/webhook-token');
+        self::assertResponseStatusCodeSame(403);
+
+        $data = $this->api($client, 'PUT', '/api/web/scheduled-tasks/'.$hooked->getId(), $this->payload());
+        self::assertFalse($data['has_webhook_token']);
+        self::assertNull($this->reloadTask($hooked)->getWebhookTokenHash());
+    }
+
+    public function testARunSaysWhatStartedIt(): void
+    {
+        $client = self::createClient();
+        $user = UserFactory::createOne();
+        $client->loginUser($user);
+        $task = ScheduledTaskFactory::new()->triggeredBy(TaskTrigger::WEBHOOK)->create(['owner' => $user]);
+        ScheduledTaskRunFactory::new()->success()->create(['task' => $task, 'triggerType' => TaskTrigger::WEBHOOK, 'triggerPayload' => '{"secret":"body"}', 'startedAt' => new \DateTimeImmutable('-1 hour')]);
+        ScheduledTaskRunFactory::new()->success()->create(['task' => $task]);
+
+        $data = $this->api($client, 'GET', '/api/web/scheduled-tasks/'.$task->getId());
+
+        self::assertEqualsCanonicalizing(['manual', 'webhook'], array_column($data['runs'], 'trigger'));
+        self::assertStringNotContainsString('secret', json_encode($data, \JSON_THROW_ON_ERROR));
+    }
+
+    private function reloadTask(ScheduledTask $task): ScheduledTask
+    {
+        $em = self::getContainer()->get(EntityManagerInterface::class);
+        $em->clear();
+
+        return $em->find(ScheduledTask::class, $task->getId());
+    }
+}

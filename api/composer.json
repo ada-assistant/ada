@@ -1,0 +1,167 @@
+{
+    "name": "ada-assistant/ada",
+    "description": "Ada — a self-hostable, configurable AI agent with tools, memory, skills and real-time chat.",
+    "homepage": "https://github.com/ada-assistant/ada",
+    "support": {
+        "issues": "https://github.com/ada-assistant/ada/issues",
+        "source": "https://github.com/ada-assistant/ada"
+    },
+    "type": "project",
+    "license": "MIT",
+    "minimum-stability": "stable",
+    "prefer-stable": true,
+    "require": {
+        "php": "8.6.*",
+        "ext-ctype": "*",
+        "ext-fileinfo": "*",
+        "ext-filter": "*",
+        "ext-iconv": "*",
+        "ext-intl": "*",
+        "ext-json": "*",
+        "ext-mbstring": "*",
+        "ext-openssl": "*",
+        "ext-pcre": "*",
+        "ext-pdo_pgsql": "*",
+        "ext-pdo_sqlite": "*",
+        "ext-sodium": "*",
+        "ext-tidy": "*",
+        "ext-xmlreader": "*",
+        "ext-zip": "*",
+        "amphp/parallel": "^2.4",
+        "doctrine/doctrine-bundle": "^3.4.2",
+        "doctrine/doctrine-migrations-bundle": "^4.0",
+        "doctrine/orm": "^3.8.0",
+        "dompdf/dompdf": "^3.1.6",
+        "dragonmantank/cron-expression": "^3.6.1",
+        "guzzlehttp/psr7": "^3.6.1",
+        "j0k3r/php-readability": "~2.0.11",
+        "league/commonmark": "^2.10.11",
+        "mcp/sdk": "~0.10.0",
+        "openspout/openspout": "^5.15.4",
+        "phpoffice/phpword": "^1.4",
+        "sabre/vobject": "^5.0",
+        "sentry/sentry-symfony": "~5.17.0",
+        "smalot/pdfparser": "^2.15",
+        "spomky-labs/otphp": "^11.6",
+        "spomky-labs/web-push": "~3.3.0",
+        "symfony/ai-agent": "~0.15.0",
+        "symfony/ai-bundle": "~0.15.0",
+        "symfony/ai-generic-platform": "~0.15.0",
+        "symfony/console": "8.2.*",
+        "symfony/doctrine-messenger": "8.2.*",
+        "symfony/dotenv": "8.2.*",
+        "symfony/flex": "^2.12",
+        "symfony/framework-bundle": "8.2.*",
+        "symfony/lock": "8.2.*",
+        "symfony/mailer": "8.2.*",
+        "symfony/mercure": "~0.10.0",
+        "symfony/mercure-bundle": "~0.7.0",
+        "symfony/messenger": "8.2.*",
+        "symfony/monolog-bundle": "^4.1.0",
+        "symfony/rate-limiter": "8.2.*",
+        "symfony/runtime": "8.2.*",
+        "symfony/scheduler": "8.2.*",
+        "symfony/security-bundle": "8.2.*",
+        "symfony/serializer": "8.2.*",
+        "symfony/translation": "8.2.*",
+        "symfony/twig-bundle": "8.2.*",
+        "symfony/uid": "8.2.*",
+        "symfony/validator": "8.2.*",
+        "symfony/yaml": "8.2.*",
+        "symfonycasts/reset-password-bundle": "~1.26.1",
+        "web-auth/webauthn-symfony-bundle": "~5.3.18",
+        "web-token/jwt-library": "^4.3"
+    },
+    "require-dev": {
+        "dama/doctrine-test-bundle": "^8.8",
+        "doctrine/doctrine-fixtures-bundle": "^4.3",
+        "friendsofphp/php-cs-fixer": "^3.95.33",
+        "igor-php/igor-php": "^0.12.0",
+        "nelmio/api-doc-bundle": "^5.14.0",
+        "phpstan/phpstan": "^2.4.0",
+        "phpunit/phpunit": "^13.5.2",
+        "symfony/browser-kit": "8.2.*",
+        "symfony/debug-bundle": "8.2.*",
+        "symfony/maker-bundle": "^1.68",
+        "symfony/stopwatch": "8.2.*",
+        "symfony/web-profiler-bundle": "8.2.*",
+        "zenstruck/foundry": "^2.17.1"
+    },
+    "config": {
+        "allow-plugins": {
+            "php-http/discovery": true,
+            "symfony/flex": true,
+            "symfony/runtime": true
+        },
+        "bump-after-update": true,
+        "sort-packages": true
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "App\\Tests\\": "tests/"
+        }
+    },
+    "replace": {
+        "symfony/polyfill-ctype": "*",
+        "symfony/polyfill-iconv": "*",
+        "symfony/polyfill-php72": "*",
+        "symfony/polyfill-php73": "*",
+        "symfony/polyfill-php74": "*",
+        "symfony/polyfill-php80": "*",
+        "symfony/polyfill-php81": "*",
+        "symfony/polyfill-php82": "*",
+        "symfony/polyfill-php83": "*",
+        "symfony/polyfill-php84": "*",
+        "symfony/polyfill-php85": "*",
+        "symfony/polyfill-php86": "*"
+    },
+    "scripts": {
+        "auto-scripts": {
+            "cache:clear": "symfony-cmd",
+            "assets:install %PUBLIC_DIR%": "symfony-cmd"
+        },
+        "post-install-cmd": [
+            "@auto-scripts"
+        ],
+        "post-update-cmd": [
+            "@auto-scripts"
+        ],
+        "openapi:dump": [
+            "APP_ENV=test php bin/console nelmio:apidoc:dump --format=json > ../frontend/openapi.json",
+            "APP_ENV=test php bin/console nelmio:apidoc:dump --format=json --area=cli > ../cli/openapi.json"
+        ],
+        "quality": [
+            "vendor/bin/php-cs-fixer fix",
+            "vendor/bin/phpstan --memory-limit=1G",
+            "vendor/bin/igor-php .",
+            "@lint"
+        ],
+        "quality:ci": [
+            "vendor/bin/php-cs-fixer fix --dry-run --diff",
+            "vendor/bin/phpstan --memory-limit=1G",
+            "@lint"
+        ],
+        "lint": [
+            "php bin/console lint:container --no-interaction",
+            "php bin/console lint:yaml config --parse-tags --no-interaction"
+        ],
+        "tests": [
+            "Composer\\Config::disableProcessTimeout",
+            "vendor/bin/phpunit"
+        ]
+    },
+    "conflict": {
+        "symfony/symfony": "*"
+    },
+    "extra": {
+        "symfony": {
+            "allow-contrib": false,
+            "require": "8.2.*"
+        }
+    }
+}

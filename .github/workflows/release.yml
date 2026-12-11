@@ -1,0 +1,312 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - '[0-9]+.[0-9]+.[0-9]+*'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Create a GitHub release (uncheck to only build + smoke test)'
+        type: boolean
+        default: false
+
+env:
+  SPC_VERSION: '3.0.0'
+  BOX_VERSION: '4.7.1'
+  # a fast pre-check only — GitHub's own per-asset "digest" field for this release
+  # (https://api.github.com/repos/box-project/box/releases/tags/4.7.1), independent of anything a
+  # later network fetch could tamper with. The real guarantee is the GPG signature check below:
+  # box-project publishes box.phar.asc, and a valid signature is what a compromised GitHub-served
+  # asset (a tampered file paired with a tampered digest) could not produce without the
+  # maintainer's private key.
+  BOX_SHA256: 'aedabb38bad96a90868603f118956c3faa662b545c06be66df1b145aba703c0a'
+  # https://github.com/box-project/box/blob/main/doc/installation.md's own documented signing key
+  BOX_GPG_KEY_FINGERPRINT: '41539BBD4020945DB378F98B2DF45277AEF09A2F'
+  SPC_EXTENSIONS: 'ctype,curl,fileinfo,filter,mbstring,openssl,pcntl,phar,posix,sodium,tokenizer,zlib'
+  # Same list, dash-separated: actions/cache rejects commas in a cache key.
+  SPC_EXTENSIONS_CACHE_KEY: 'ctype-curl-fileinfo-filter-mbstring-openssl-pcntl-phar-posix-sodium-tokenizer-zlib'
+  PHP_TARGET: '8.6'
+
+permissions:
+  contents: read
+
+jobs:
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # ada.phar — every other job downloads it as a build input
+  # ──────────────────────────────────────────────────────────────────────────
+
+  phar:
+    name: Build ada.phar
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup PHP 8.6
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.6'
+          coverage: none
+
+      - name: Stamp version from tag
+        if: startsWith(github.ref, 'refs/tags/')
+        run: sed -i "s/0\.0\.0-dev/${GITHUB_REF_NAME}/" cli/src/Version.php
+
+      - name: Stamp version in install.sh
+        if: startsWith(github.ref, 'refs/tags/')
+        run: sed -i "s/0\.0\.0-dev/${GITHUB_REF_NAME}/" cli/install.sh
+
+      - name: Install dependencies
+        working-directory: cli
+        run: composer install --no-dev --prefer-dist --no-progress --classmap-authoritative
+
+      - name: Download and verify Box
+        run: |
+          curl -fsSL -o box.phar "https://github.com/box-project/box/releases/download/${BOX_VERSION}/box.phar"
+          curl -fsSL -o box.phar.asc "https://github.com/box-project/box/releases/download/${BOX_VERSION}/box.phar.asc"
+          echo "${BOX_SHA256}  box.phar" | sha256sum -c -
+
+          # trust comes from pinning this exact fingerprint ourselves, not from gpg's own web of
+          # trust — gpg still warns the key carries no trusted certification path, which is
+          # expected and not a reason to fail; only a missing key or a bad signature is.
+          # hkps://keys.openpgp.org is box-project's own documented keyserver (doc/installation.md).
+          gpg --keyserver hkps://keys.openpgp.org --recv-keys "${BOX_GPG_KEY_FINGERPRINT}"
+          gpg --verify box.phar.asc box.phar
+
+          chmod +x box.phar
+
+      - name: Compile phar
+        working-directory: cli
+        run: ../box.phar compile
+
+      - name: Smoke test
+        run: |
+          php cli/build/ada.phar --version
+          php cli/build/ada.phar --completion bash | bash -n
+          php cli/build/ada.phar _complete --no-interaction -sbash -c1 -a2 -iada -i--out | grep -qx -- --output
+          {
+            echo "### ada.phar"
+            echo "- size: $(du -h cli/build/ada.phar | cut -f1)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ada.phar
+          path: cli/build/ada.phar
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ada-install.sh
+          path: cli/install.sh
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # Static binaries — one per target, built natively by the cli-static action
+  # ──────────────────────────────────────────────────────────────────────────
+
+  static:
+    name: Build ada-${{ matrix.target }}
+    needs: phar
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: macos-aarch64, runner: macos-15 }
+          - { target: macos-x86_64, runner: macos-15-intel }
+          - { target: linux-x86_64, runner: ubuntu-24.04 }
+          - { target: linux-aarch64, runner: ubuntu-24.04-arm }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ./.github/actions/cli-static
+        with:
+          target: ${{ matrix.target }}
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # The server images of compose.prod.yaml. Each architecture is built on a native runner (QEMU made the
+  # arm64 build of the PHP extensions take 40 minutes), pushed by digest and assembled by docker-merge.
+  # A dispatched run builds them without pushing.
+  # ──────────────────────────────────────────────────────────────────────────
+
+  docker:
+    name: Build ${{ matrix.image }} (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [ ada ]
+        arch: [ amd64, arm64 ]
+        include:
+          - { image: ada, context: ., dockerfile: docker/frankenphp/Dockerfile, target: prod }
+          - { arch: amd64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        id: meta
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=sha,enable=${{ !startsWith(github.ref, 'refs/tags/') }}
+
+      # a release pushes the bare digest of this architecture (no tag); docker-merge tags the manifest list
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        id: build
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          target: ${{ matrix.target }}
+          platforms: linux/${{ matrix.arch }}
+          labels: ${{ steps.meta.outputs.labels }}
+          outputs: ${{ startsWith(github.ref, 'refs/tags/') && format('type=image,name=ghcr.io/{0}/{1},push-by-digest=true,name-canonical=true,push=true', github.repository_owner, matrix.image) || '' }}
+          build-args: |
+            ADA_VERSION=${{ steps.meta.outputs.version }}
+          cache-from: type=gha,scope=${{ matrix.image }}-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}-${{ matrix.arch }}
+
+      - name: Export the digest
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          mkdir -p "${RUNNER_TEMP}/digests"
+          touch "${RUNNER_TEMP}/digests/${DIGEST#sha256:}"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          name: digests-${{ matrix.image }}-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  docker-merge:
+    name: Publish ${{ matrix.image }}
+    needs: docker
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [ ada ]
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: digests-${{ matrix.image }}-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/digests
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # 0.1.0, 0.1 and latest for a release; a pre-release (0.1.0-rc1) only gets its own tag
+      - uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        id: meta
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+
+      - name: Create the multi-architecture manifest
+        working-directory: ${{ runner.temp }}/digests
+        env:
+          IMAGE: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}
+        run: |
+          # shellcheck disable=SC2046
+          docker buildx imagetools create \
+            $(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON") \
+            $(printf "${IMAGE}@sha256:%s " *)
+
+      - name: Inspect
+        env:
+          IMAGE: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: docker buildx imagetools inspect "${IMAGE}:${VERSION}"
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # Release — only on a version tag, or a manual dispatch that opted in
+  # ──────────────────────────────────────────────────────────────────────────
+
+  release:
+    name: Publish release
+    needs:
+      - phar
+      - static
+      - docker
+      - docker-merge
+    # docker-merge is skipped outside a tag: always() keeps a dispatched release reachable
+    if: |
+      always() &&
+      needs.phar.result == 'success' &&
+      needs.static.result == 'success' &&
+      needs.docker.result == 'success' &&
+      contains(fromJSON('["success", "skipped"]'), needs.docker-merge.result) &&
+      ((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) ||
+      (github.event_name == 'workflow_dispatch' && inputs.publish))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          sparse-checkout: CHANGELOG.md
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: 'ada*'
+          merge-multiple: true
+          path: dist
+
+      - name: Checksums
+        working-directory: dist
+        run: |
+          sha256sum ada.phar ada-linux-x86_64 ada-linux-aarch64 ada-macos-x86_64 ada-macos-aarch64 install.sh > SHA256SUMS
+
+      # the section of this version in CHANGELOG.md is the body of the release
+      - name: Release notes
+        if: github.event_name == 'push'
+        run: |
+          awk -v tag="${GITHUB_REF_NAME}" 'index($0, "## [" tag "]") == 1 { on = 1; next } /^## \[/ { on = 0 } /^\[[^]]+\]: / { next } on' CHANGELOG.md > notes.md
+          grep -q '[^[:space:]]' notes.md || { echo "::error::CHANGELOG.md has no section for ${GITHUB_REF_NAME}."; exit 1; }
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
+        with:
+          subject-path: 'dist/*'
+
+      - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
+        with:
+          # a dispatched build is tagged after its commit, never after the branch name
+          tag_name: ${{ github.event_name == 'workflow_dispatch' && format('nightly-{0}', github.sha) || github.ref_name }}
+          target_commitish: ${{ github.sha }}
+          # a dispatched build and a pre-release tag (0.1.0-rc1) never become the latest release
+          prerelease: ${{ github.event_name == 'workflow_dispatch' || contains(github.ref_name, '-') }}
+          body_path: ${{ github.event_name == 'push' && 'notes.md' || '' }}
+          generate_release_notes: ${{ github.event_name == 'workflow_dispatch' }}
+          files: dist/*

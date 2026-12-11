@@ -1,0 +1,119 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import { useShell } from '@/composables/useShell'
+import { useSidebarStore } from '@/stores/sidebar'
+import AppShell from './AppShell.vue'
+
+describe('AppShell', () => {
+  it('loads the sidebar once mounted: the sidebar itself is only presentational', async () => {
+    setActivePinia(createPinia())
+    const sidebar = useSidebarStore()
+    sidebar.load = vi.fn(async () => undefined)
+    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<i />' } }] })
+    await router.push('/')
+    const stubs = { Sidebar: true, CommandPalette: true, PasskeyPrompt: true, NotificationPrompt: true, OfflineBanner: true }
+    const wrapper = mount(AppShell, { global: { plugins: [router], stubs } })
+    await flushPromises()
+    expect(sidebar.load).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
+
+  describe('drawer', () => {
+    it.each([
+      { name: 'a link to another page', target: '/chat/b' },
+      { name: 'a link to the current page', target: '/chat/a' },
+    ])('closes on $name', async ({ target }) => {
+      setActivePinia(createPinia())
+      useSidebarStore().load = vi.fn(async () => undefined)
+      const page = { template: '<i />' }
+      const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/chat/:uuid', component: page }] })
+      await router.push('/chat/a')
+      const stubs = { Sidebar: true, CommandPalette: true, PasskeyPrompt: true, NotificationPrompt: true, OfflineBanner: true }
+      const wrapper = mount(AppShell, { global: { plugins: [router], stubs } })
+      const shell = useShell()
+      shell.openDrawer()
+      await nextTick()
+      expect(wrapper.find('#sidebar-nav').classes()).toContain('drawer-open')
+
+      await router.push(target)
+      await flushPromises()
+      expect(wrapper.find('#sidebar-nav').classes()).not.toContain('drawer-open')
+      wrapper.unmount()
+    })
+  })
+
+  describe('edge swipe', () => {
+    afterEach(() => vi.unstubAllGlobals())
+
+    const touch = (type: string, clientX: number) => {
+      const event = new Event(type, { bubbles: true, cancelable: true })
+      const point = { clientX, clientY: 100 }
+      Object.assign(event, { touches: [point], changedTouches: [point] })
+      document.dispatchEvent(event)
+    }
+
+    it('keeps the panel under the finger until the open state is applied, so it never snaps closed and replays', async () => {
+      setActivePinia(createPinia())
+      useSidebarStore().load = vi.fn(async () => undefined)
+      vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => undefined, removeEventListener: () => undefined }))
+      const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<i />' } }] })
+      await router.push('/')
+      const stubs = { Sidebar: true, CommandPalette: true, PasskeyPrompt: true, NotificationPrompt: true, OfflineBanner: true }
+      const wrapper = mount(AppShell, { attachTo: document.body, global: { plugins: [router], stubs } })
+      const panel = wrapper.find('#sidebar-nav')
+      Object.defineProperty(panel.element, 'offsetWidth', { value: 300 })
+
+      touch('touchstart', 5)
+      touch('touchmove', 40)
+      touch('touchmove', 250)
+      await nextTick()
+      expect(panel.classes()).toContain('drawer-dragging')
+      expect((panel.element as HTMLElement).style.transform).toBe('translateX(-55px)')
+
+      touch('touchend', 250)
+      expect((panel.element as HTMLElement).style.transform).toBe('translateX(-55px)')
+
+      await nextTick()
+      await nextTick()
+      expect(panel.classes()).toContain('drawer-open')
+      expect(panel.classes()).not.toContain('drawer-dragging')
+      expect((panel.element as HTMLElement).style.transform).toBe('')
+      wrapper.unmount()
+    })
+
+    it.each([
+      { name: 'a rightward swipe leaves the open drawer open', from: 50, to: 300, stays: true },
+      { name: 'a leftward swipe closes the open drawer', from: 300, to: 50, stays: false },
+    ])('$name', async ({ from, to, stays }) => {
+      setActivePinia(createPinia())
+      useSidebarStore().load = vi.fn(async () => undefined)
+      vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => undefined, removeEventListener: () => undefined }))
+      const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<i />' } }] })
+      await router.push('/')
+      const stubs = { Sidebar: true, CommandPalette: true, PasskeyPrompt: true, NotificationPrompt: true, OfflineBanner: true }
+      const wrapper = mount(AppShell, { attachTo: document.body, global: { plugins: [router], stubs } })
+      const panel = wrapper.find('#sidebar-nav')
+      Object.defineProperty(panel.element, 'offsetWidth', { value: 300 })
+
+      touch('touchstart', 5)
+      touch('touchmove', 40)
+      touch('touchmove', 250)
+      touch('touchend', 250)
+      await nextTick()
+      await nextTick()
+      expect(panel.classes()).toContain('drawer-open')
+
+      touch('touchstart', from)
+      touch('touchmove', from + Math.sign(to - from) * 10)
+      touch('touchmove', to)
+      touch('touchend', to)
+      await nextTick()
+      await nextTick()
+      expect(panel.classes().includes('drawer-open')).toBe(stays)
+      wrapper.unmount()
+    })
+  })
+})

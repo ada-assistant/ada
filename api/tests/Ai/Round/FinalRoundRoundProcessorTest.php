@@ -1,0 +1,77 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * This file is part of the Ada application.
+ *
+ * (c) Loïc Sapone <loic@sapone.fr>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+namespace App\Tests\Ai\Round;
+
+use App\Ai\Round\FinalRoundRoundProcessor;
+use App\Ai\Round\Round;
+use App\Ai\Subagent\SubagentScope;
+use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
+use Symfony\AI\Platform\Message\Message;
+use Symfony\AI\Platform\Message\MessageBag;
+use Symfony\AI\Platform\Result\ToolCall;
+use Symfony\AI\Platform\Result\ToolCallResult;
+use Symfony\AI\Platform\Tool\ExecutionReference;
+use Symfony\AI\Platform\Tool\Tool;
+
+final class FinalRoundRoundProcessorTest extends TestCase
+{
+    public function testToolsStayWhileTheBudgetIsNotSpent(): void
+    {
+        $round = $this->round(2);
+
+        $this->processor(3)->process($round);
+
+        self::assertArrayHasKey('tools', $round->getOptions());
+    }
+
+    public function testToolsAreWithheldOnceTheBudgetIsSpent(): void
+    {
+        $round = $this->round(3);
+        $before = \count($round->getMessageBag()->getMessages());
+
+        $this->processor(3)->process($round);
+
+        self::assertArrayNotHasKey('tools', $round->getOptions());
+        self::assertCount($before + 1, $round->getMessageBag()->getMessages());
+    }
+
+    public function testASubTaskKeepsItsOwnBudget(): void
+    {
+        $scope = new SubagentScope();
+        $scope->enter();
+        $round = $this->round(5);
+
+        $this->processor(3, $scope)->process($round);
+
+        self::assertArrayHasKey('tools', $round->getOptions());
+    }
+
+    private function processor(int $max, ?SubagentScope $scope = null): FinalRoundRoundProcessor
+    {
+        return new FinalRoundRoundProcessor($scope ?? new SubagentScope(), new NullLogger(), $max);
+    }
+
+    private function round(int $toolRounds): Round
+    {
+        $bag = new MessageBag(Message::ofUser('weekly watch'));
+        for ($i = 0; $i < $toolRounds; ++$i) {
+            $call = new ToolCall('id'.$i, 'rss_list_entries', []);
+            $bag->add(Message::ofAssistant(new ToolCallResult([$call])));
+            $bag->add(Message::ofToolCall($call, '{}'));
+        }
+
+        return new Round('gpt', $bag, ['tools' => [new Tool(new ExecutionReference(self::class, '__invoke'), 'rss_list_entries', 'd')]]);
+    }
+}

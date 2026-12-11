@@ -1,0 +1,62 @@
+sentry:
+    # "default::" yields null when SENTRY_DSN is absent from the environment altogether; an empty
+    # value is normalized to null by the SDK itself (Options::normalizeDsnOption). Either way the
+    # client falls back to a NullTransport: nothing is sent, nothing errors.
+    dsn: '%env(default::SENTRY_DSN)%'
+
+    options:
+        environment: '%kernel.environment%'
+        release: '%env(default::SENTRY_RELEASE)%'
+        attach_stacktrace: true
+
+        # Ada carries private conversations, OAuth-backed data, and a chat turn
+        # POSTs the user's message — never ship the request body nor the user's identity.
+        # a task's webhook URL is its credential, and an event carries the URL of its request
+        before_send: App\Logging\SentryWebhookScrubber
+
+        send_default_pii: false
+        max_request_body_size: none
+
+        ignore_exceptions:
+            - 'Symfony\Component\HttpKernel\Exception\NotFoundHttpException'
+            - 'Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException'
+            - 'Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException'
+            - 'Symfony\Component\Security\Core\Exception\AccessDeniedException'
+
+    messenger:
+        enabled: true
+        capture_soft_fails: true
+        # worker-chat and worker-scheduler are long-running: without isolation one message's
+        # breadcrumbs and context leak into the next message's event.
+        isolate_breadcrumbs_by_message: true
+        isolate_context_by_message: true
+
+    # errors only. `tracing` is canBeDisabled(), i.e. on by default, and it wires DBAL/Twig/cache
+    # /http-client instrumentation whether or not a sample rate is set — an unwanted cost here.
+    tracing:
+        enabled: false
+
+services:
+    # Almost nothing in Ada surfaces as an uncaught exception: AssistantStreamer catches every
+    # failure of a chat turn, ConversationErrorRecorder persists it and ToolCallFailureListener
+    # logs it. Sentry's ErrorListener alone would therefore see next to nothing of the AI
+    # pipeline — this handler is what makes the interesting failures visible.
+    Sentry\Monolog\Handler:
+        arguments:
+            $hub: '@Sentry\State\HubInterface'
+            $level: !php/const Monolog\Level::Error
+            $bubble: true
+            $fillExtraContext: true
+
+    # the lines below Error, kept as breadcrumbs on the event an error finally sends
+    Sentry\Monolog\BreadcrumbHandler:
+        arguments:
+            $hub: '@Sentry\State\HubInterface'
+            $level: !php/const Monolog\Level::Info
+            $bubble: true
+
+when@test:
+    # .env.local is loaded in the test env too, so a developer's real DSN would otherwise make
+    # the suite send events. This is the one place the DSN is hard-off.
+    sentry:
+        dsn: null

@@ -1,0 +1,1881 @@
+{
+    "openapi": "3.0.0",
+    "info": {
+        "title": "Ada CLI API",
+        "version": "1.0"
+    },
+    "paths": {
+        "/api/cli/conversations/{uuid}/approvals/{id}": {
+            "post": {
+                "operationId": "post_api_cli_approval_decide",
+                "parameters": [
+                    {
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "[0-9a-f]{8}-[0-9a-f]{4}-[13-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
+                        }
+                    },
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "[0-9]+"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CliApprovalDecisionRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "426": {
+                        "description": "`upgrade_required`: the CLI is older than ADA_CLI_MIN_VERSION",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "200": {
+                        "description": "The decision is recorded",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApprovalDecisionResource"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The conversation is not linked to this device",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "`already_resolved`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No matching approval request",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/cli/conversations": {
+            "get": {
+                "operationId": "get_api_cli_conversations_list",
+                "parameters": [
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "description": "How many conversations to return, 1 to 50",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "default": 20,
+                            "maximum": 50,
+                            "minimum": 1
+                        }
+                    }
+                ],
+                "responses": {
+                    "426": {
+                        "description": "`upgrade_required`: the CLI is older than ADA_CLI_MIN_VERSION",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "200": {
+                        "description": "The conversations linked to this device, most recent activity first",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CliConversationListResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "operationId": "post_api_cli_conversations_start",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "allOf": [
+                                    {
+                                        "$ref": "#/components/schemas/CliStartRequest"
+                                    },
+                                    {
+                                        "properties": {
+                                            "attachments": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "string",
+                                                    "format": "binary"
+                                                }
+                                            }
+                                        },
+                                        "type": "object"
+                                    }
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "426": {
+                        "description": "`upgrade_required`: the CLI is older than ADA_CLI_MIN_VERSION",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "201": {
+                        "description": "The conversation is started and its first message queued",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CliConversationStartedResource"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "A blank message without files, or a refused file (type, size, count, an image on a tier without vision): the whole batch is refused",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many messages",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/cli/conversations/{uuid}/messages": {
+            "post": {
+                "operationId": "post_api_cli_conversations_append",
+                "parameters": [
+                    {
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "[0-9a-f]{8}-[0-9a-f]{4}-[13-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "allOf": [
+                                    {
+                                        "$ref": "#/components/schemas/CliMessageRequest"
+                                    },
+                                    {
+                                        "properties": {
+                                            "attachments": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "string",
+                                                    "format": "binary"
+                                                }
+                                            }
+                                        },
+                                        "type": "object"
+                                    }
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "426": {
+                        "description": "`upgrade_required`: the CLI is older than ADA_CLI_MIN_VERSION",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "202": {
+                        "description": "The message is queued for the worker"
+                    },
+                    "403": {
+                        "description": "The conversation is not linked to this device",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "A blank message without files, or a refused file (type, size, count, an image on a tier without vision): the whole batch is refused",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many messages",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/cli/conversations/{uuid}": {
+            "get": {
+                "operationId": "get_api_cli_conversations_show",
+                "parameters": [
+                    {
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "[0-9a-f]{8}-[0-9a-f]{4}-[13-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
+                        }
+                    }
+                ],
+                "responses": {
+                    "426": {
+                        "description": "`upgrade_required`: the CLI is older than ADA_CLI_MIN_VERSION",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "200": {
+                        "description": "The conversation with its recent messages and pending approvals",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CliConversationResource"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The conversation is not linked to this device",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/cli/conversations/{uuid}/compact": {
+            "post": {
+                "operationId": "post_api_cli_conversations_compact",
+                "parameters": [
+                    {
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "[0-9a-f]{8}-[0-9a-f]{4}-[13-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
+                        }
+                    }
+                ],
+                "responses": {
+                    "426": {
+                        "description": "`upgrade_required`: the CLI is older than ADA_CLI_MIN_VERSION",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "200": {
+                        "description": "The older messages were folded into the conversation summary (`folded` is 0 when there was nothing to fold)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CliCompactResource"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The conversation is not linked to this device",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "A turn is running (`turn_in_progress`)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/cli/conversations/{uuid}/stop": {
+            "post": {
+                "operationId": "post_api_cli_conversations_stop",
+                "parameters": [
+                    {
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "[0-9a-f]{8}-[0-9a-f]{4}-[13-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
+                        }
+                    }
+                ],
+                "responses": {
+                    "426": {
+                        "description": "`upgrade_required`: the CLI is older than ADA_CLI_MIN_VERSION",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "204": {
+                        "description": "The running turn is asked to stop"
+                    },
+                    "403": {
+                        "description": "The conversation is not linked to this device",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/cli/session": {
+            "post": {
+                "summary": "The CLI's own `tools/list` result, announced directly \u2014 no network round-trip is made to\nfetch it (see App\\Mcp\\McpSnapshotBuilder). Renews the appareil's Mercure JWT too, so the CLI\ncan call this again on a long-running TUI session before its previous token expires.",
+                "operationId": "post_api_cli_session_announce",
+                "parameters": [
+                    {
+                        "name": "X-Ada-Session",
+                        "in": "header",
+                        "description": "A UUID the CLI generates once per process: the tools, the Mercure topic and the presence then belong to this process instead of the whole device",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CliSessionAnnounceRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "426": {
+                        "description": "`upgrade_required`: the CLI is older than ADA_CLI_MIN_VERSION",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "200": {
+                        "description": "The device is registered; the Mercure subscription to listen on (and the `session`, when the request carried the header)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CliSessionResource"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "`invalid_tools`: the announced tool list is not valid; `invalid_session`: the header is not a UUID",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests, or `too_many_requests`/too many live sessions on the device",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "delete_api_cli_session_delete",
+                "responses": {
+                    "426": {
+                        "description": "`upgrade_required`: the CLI is older than ADA_CLI_MIN_VERSION",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "204": {
+                        "description": "The device session is revoked"
+                    }
+                }
+            }
+        },
+        "/api/cli/session/close": {
+            "post": {
+                "operationId": "post_api_cli_session_close",
+                "parameters": [
+                    {
+                        "name": "X-Ada-Session",
+                        "in": "header",
+                        "description": "The session to close",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "responses": {
+                    "426": {
+                        "description": "`upgrade_required`: the CLI is older than ADA_CLI_MIN_VERSION",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "204": {
+                        "description": "The process is gone: its tools stop being offered at once. Idempotent, and a no-op for an unknown or absent session"
+                    },
+                    "400": {
+                        "description": "`invalid_session`: the header is not a UUID",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/cli/me": {
+            "get": {
+                "operationId": "get_api_cli_me",
+                "responses": {
+                    "426": {
+                        "description": "`upgrade_required`: the CLI is older than ADA_CLI_MIN_VERSION",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "200": {
+                        "description": "The authenticated user, device, server versions and context budget, and the monthly token usage",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CliMeResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/cli/tiers": {
+            "get": {
+                "operationId": "get_api_cli_tiers",
+                "responses": {
+                    "426": {
+                        "description": "`upgrade_required`: the CLI is older than ADA_CLI_MIN_VERSION",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "200": {
+                        "description": "The configured tiers, in declaration order",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TierListResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/cli/device/code": {
+            "post": {
+                "operationId": "post_api_cli_device_code",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DeviceCodeRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The RFC 8628 device authorization: show the user code, then poll /device/token",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CliDeviceCodeResource"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "RFC 8628: `{\"error\": \"too_many_requests\"}`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "error": {
+                                            "type": "string",
+                                            "enum": [
+                                                "too_many_requests"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/cli/device/token": {
+            "post": {
+                "operationId": "post_api_cli_device_token",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DeviceTokenRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The device token, handed out exactly once",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CliDeviceTokenResource"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "RFC 8628: the grant is not (yet) redeemable",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "error": {
+                                            "type": "string",
+                                            "enum": [
+                                                "authorization_pending",
+                                                "slow_down",
+                                                "access_denied",
+                                                "expired_token"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "RFC 8628: `{\"error\": \"too_many_requests\"}`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "error": {
+                                            "type": "string",
+                                            "enum": [
+                                                "too_many_requests"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/cli/heartbeat": {
+            "post": {
+                "operationId": "post_api_cli_heartbeat",
+                "parameters": [
+                    {
+                        "name": "X-Ada-Session",
+                        "in": "header",
+                        "description": "The process heartbeating",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "responses": {
+                    "426": {
+                        "description": "`upgrade_required`: the CLI is older than ADA_CLI_MIN_VERSION",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "204": {
+                        "description": "The device (and the session, when sent) is marked online"
+                    },
+                    "409": {
+                        "description": "`unknown_session`: the session was purged, announce it again",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many heartbeats",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/cli/rpc": {
+            "post": {
+                "operationId": "post_api_cli_rpc",
+                "responses": {
+                    "426": {
+                        "description": "`upgrade_required`: the CLI is older than ADA_CLI_MIN_VERSION",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "204": {
+                        "description": "The JSON-RPC response is stored for the waiting worker"
+                    },
+                    "400": {
+                        "description": "`invalid_json`, `missing_id` or `not_a_response`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "`unknown_request`: no pending request with this id for the device",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "`already_answered`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "413": {
+                        "description": "`payload_too_large`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many responses",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "CliApprovalDecisionRequest": {
+                "required": [
+                    "decision"
+                ],
+                "properties": {
+                    "decision": {
+                        "type": "string",
+                        "enum": [
+                            "approve",
+                            "deny"
+                        ]
+                    },
+                    "remember": {
+                        "type": "boolean",
+                        "default": false
+                    },
+                    "resubmit": {
+                        "type": "boolean",
+                        "default": false
+                    }
+                },
+                "type": "object"
+            },
+            "CliStartRequest": {
+                "properties": {
+                    "message": {
+                        "type": "string",
+                        "default": "",
+                        "maxLength": 100000
+                    },
+                    "prompt": {
+                        "type": "string",
+                        "default": "",
+                        "maxLength": 20000
+                    },
+                    "context": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "maxLength": 40000
+                    },
+                    "tier": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "reasoning": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "maxLength": 255
+                    }
+                },
+                "type": "object"
+            },
+            "CliMessageRequest": {
+                "properties": {
+                    "message": {
+                        "type": "string",
+                        "default": "",
+                        "maxLength": 100000
+                    },
+                    "tier": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "reasoning": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "maxLength": 255
+                    }
+                },
+                "type": "object"
+            },
+            "CliSessionAnnounceRequest": {
+                "required": [
+                    "tools",
+                    "cli_version",
+                    "platform"
+                ],
+                "properties": {
+                    "tools": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "oneOf": [
+                                    {
+                                        "type": "object",
+                                        "additionalProperties": {}
+                                    },
+                                    {
+                                        "type": "object",
+                                        "additionalProperties": {
+                                            "type": "boolean"
+                                        }
+                                    },
+                                    {
+                                        "type": "string"
+                                    },
+                                    {
+                                        "type": "object",
+                                        "nullable": true,
+                                        "enum": [
+                                            null
+                                        ]
+                                    }
+                                ]
+                            }
+                        },
+                        "maxItems": 64
+                    },
+                    "cli_version": {
+                        "type": "string",
+                        "maxLength": 20
+                    },
+                    "platform": {
+                        "type": "string",
+                        "maxLength": 30
+                    }
+                },
+                "type": "object"
+            },
+            "DeviceCodeRequest": {
+                "required": [
+                    "device_name",
+                    "platform"
+                ],
+                "properties": {
+                    "device_name": {
+                        "type": "string",
+                        "maxLength": 100
+                    },
+                    "platform": {
+                        "type": "string",
+                        "maxLength": 30
+                    },
+                    "cli_version": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "maxLength": 20
+                    }
+                },
+                "type": "object"
+            },
+            "DeviceTokenRequest": {
+                "required": [
+                    "grant_type",
+                    "device_code"
+                ],
+                "properties": {
+                    "grant_type": {
+                        "type": "string"
+                    },
+                    "device_code": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "ProblemResource": {
+                "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code"
+                ],
+                "properties": {
+                    "type": {
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "integer"
+                    },
+                    "detail": {
+                        "type": "string"
+                    },
+                    "code": {
+                        "type": "string"
+                    },
+                    "violations": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "oneOf": [
+                                    {
+                                        "type": "object",
+                                        "additionalProperties": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    {
+                                        "type": "string"
+                                    }
+                                ]
+                            }
+                        },
+                        "nullable": true,
+                        "default": null
+                    }
+                },
+                "type": "object"
+            },
+            "ApprovalDecisionResource": {
+                "required": [
+                    "status"
+                ],
+                "properties": {
+                    "status": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "CliConversationSummaryResource": {
+                "required": [
+                    "uuid",
+                    "id",
+                    "title_pending"
+                ],
+                "properties": {
+                    "uuid": {
+                        "type": "string"
+                    },
+                    "id": {
+                        "type": "integer"
+                    },
+                    "title": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "title_pending": {
+                        "type": "boolean"
+                    },
+                    "model": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "last_activity_at": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                },
+                "type": "object"
+            },
+            "CliConversationListResource": {
+                "required": [
+                    "conversations"
+                ],
+                "properties": {
+                    "conversations": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/CliConversationSummaryResource"
+                        }
+                    }
+                },
+                "type": "object"
+            },
+            "CliMercureResource": {
+                "required": [
+                    "jwt",
+                    "topics"
+                ],
+                "properties": {
+                    "jwt": {
+                        "type": "string"
+                    },
+                    "topics": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "type": "object"
+            },
+            "CliConversationStartedResource": {
+                "required": [
+                    "uuid",
+                    "id",
+                    "privacy",
+                    "mercure"
+                ],
+                "properties": {
+                    "uuid": {
+                        "type": "string"
+                    },
+                    "id": {
+                        "type": "integer"
+                    },
+                    "privacy": {
+                        "type": "string"
+                    },
+                    "mercure": {
+                        "$ref": "#/components/schemas/CliMercureResource"
+                    },
+                    "awaiting_reply": {
+                        "type": "boolean",
+                        "default": true
+                    }
+                },
+                "type": "object"
+            },
+            "SourceResource": {
+                "required": [
+                    "name",
+                    "reference",
+                    "snippet",
+                    "index",
+                    "host"
+                ],
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "reference": {
+                        "type": "string"
+                    },
+                    "snippet": {
+                        "type": "string"
+                    },
+                    "index": {
+                        "type": "integer"
+                    },
+                    "host": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "MediaResource": {
+                "required": [
+                    "id",
+                    "kind",
+                    "url"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "kind": {
+                        "type": "string"
+                    },
+                    "url": {
+                        "type": "string"
+                    },
+                    "filename": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "size": {
+                        "type": "integer",
+                        "nullable": true,
+                        "default": null
+                    }
+                },
+                "type": "object"
+            },
+            "StepResource": {
+                "required": [
+                    "tool",
+                    "label",
+                    "icon",
+                    "started_at"
+                ],
+                "properties": {
+                    "tool": {
+                        "type": "string"
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "icon": {
+                        "type": "string"
+                    },
+                    "detail": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "started_at": {
+                        "type": "string"
+                    },
+                    "ended_at": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "ok": {
+                        "type": "boolean",
+                        "nullable": true
+                    },
+                    "media": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/MediaResource"
+                        },
+                        "default": []
+                    },
+                    "children": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/StepResource"
+                        },
+                        "default": []
+                    },
+                    "hosts": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "default": []
+                    },
+                    "arguments": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/StepArgumentResource"
+                        },
+                        "default": []
+                    }
+                },
+                "type": "object"
+            },
+            "StepArgumentResource": {
+                "required": [
+                    "name"
+                ],
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "value": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                },
+                "type": "object"
+            },
+            "MessageResource": {
+                "required": [
+                    "error",
+                    "has_reasoning",
+                    "sources"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "role": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "content": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "error": {
+                        "type": "boolean"
+                    },
+                    "has_reasoning": {
+                        "type": "boolean"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "sources": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SourceResource"
+                        }
+                    },
+                    "model": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "reasoning_mode": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "steps": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/StepResource"
+                        },
+                        "default": []
+                    },
+                    "duration_ms": {
+                        "type": "integer",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "attachments": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/MediaResource"
+                        },
+                        "default": []
+                    }
+                },
+                "type": "object"
+            },
+            "ApprovalResource": {
+                "required": [
+                    "tool_name",
+                    "tool_label",
+                    "sticky"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "tool_name": {
+                        "type": "string"
+                    },
+                    "tool_label": {
+                        "type": "string"
+                    },
+                    "arguments_summary": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "arguments": {
+                        "type": "object",
+                        "nullable": true,
+                        "additionalProperties": {}
+                    },
+                    "sticky": {
+                        "type": "boolean"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                },
+                "type": "object"
+            },
+            "CliConversationResource": {
+                "required": [
+                    "uuid",
+                    "id",
+                    "privacy",
+                    "messages",
+                    "pending_approvals",
+                    "awaiting_reply",
+                    "mercure"
+                ],
+                "properties": {
+                    "uuid": {
+                        "type": "string"
+                    },
+                    "id": {
+                        "type": "integer"
+                    },
+                    "title": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "model": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "reasoning": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "privacy": {
+                        "type": "string"
+                    },
+                    "messages": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/MessageResource"
+                        }
+                    },
+                    "pending_approvals": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ApprovalResource"
+                        }
+                    },
+                    "awaiting_reply": {
+                        "type": "boolean"
+                    },
+                    "mercure": {
+                        "$ref": "#/components/schemas/CliMercureResource"
+                    },
+                    "context_tokens": {
+                        "type": "integer",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "open_elsewhere": {
+                        "type": "boolean",
+                        "default": false
+                    }
+                },
+                "type": "object"
+            },
+            "CliCompactResource": {
+                "required": [
+                    "folded"
+                ],
+                "properties": {
+                    "folded": {
+                        "type": "integer"
+                    }
+                },
+                "type": "object"
+            },
+            "CliSessionMercureResource": {
+                "required": [
+                    "hub_url",
+                    "jwt",
+                    "topics"
+                ],
+                "properties": {
+                    "hub_url": {
+                        "type": "string"
+                    },
+                    "jwt": {
+                        "type": "string"
+                    },
+                    "topics": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "type": "object"
+            },
+            "CliDeviceRefResource": {
+                "required": [
+                    "public_id"
+                ],
+                "properties": {
+                    "public_id": {
+                        "type": "string"
+                    },
+                    "slug": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                },
+                "type": "object"
+            },
+            "CliSessionServerResource": {
+                "properties": {
+                    "min_cli_version": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                },
+                "type": "object"
+            },
+            "CliSessionRefResource": {
+                "required": [
+                    "id"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "CliSessionResource": {
+                "required": [
+                    "mercure",
+                    "device",
+                    "server"
+                ],
+                "properties": {
+                    "mercure": {
+                        "$ref": "#/components/schemas/CliSessionMercureResource"
+                    },
+                    "device": {
+                        "$ref": "#/components/schemas/CliDeviceRefResource"
+                    },
+                    "server": {
+                        "$ref": "#/components/schemas/CliSessionServerResource"
+                    },
+                    "session": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/CliSessionRefResource"
+                            },
+                            {
+                                "type": "object",
+                                "nullable": true,
+                                "enum": [
+                                    null
+                                ]
+                            }
+                        ],
+                        "default": null
+                    }
+                },
+                "type": "object"
+            },
+            "CliMeUserResource": {
+                "required": [
+                    "email",
+                    "name"
+                ],
+                "properties": {
+                    "email": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "CliMeDeviceResource": {
+                "required": [
+                    "public_id",
+                    "trust"
+                ],
+                "properties": {
+                    "public_id": {
+                        "type": "string"
+                    },
+                    "slug": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "name": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "platform": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "trust": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "UploadLimitsResource": {
+                "required": [
+                    "max_file_bytes",
+                    "max_files",
+                    "max_total_bytes"
+                ],
+                "properties": {
+                    "max_file_bytes": {
+                        "type": "integer"
+                    },
+                    "max_files": {
+                        "type": "integer"
+                    },
+                    "max_total_bytes": {
+                        "type": "integer"
+                    }
+                },
+                "type": "object"
+            },
+            "CliMeServerResource": {
+                "required": [
+                    "uploads"
+                ],
+                "properties": {
+                    "version": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "min_cli_version": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "context_budget": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "uploads": {
+                        "$ref": "#/components/schemas/UploadLimitsResource"
+                    }
+                },
+                "type": "object"
+            },
+            "UsageResource": {
+                "required": [
+                    "input_used",
+                    "input_quota",
+                    "output_used",
+                    "output_quota",
+                    "is_exhausted",
+                    "reset_date"
+                ],
+                "properties": {
+                    "input_used": {
+                        "type": "integer"
+                    },
+                    "input_quota": {
+                        "type": "integer"
+                    },
+                    "output_used": {
+                        "type": "integer"
+                    },
+                    "output_quota": {
+                        "type": "integer"
+                    },
+                    "is_exhausted": {
+                        "type": "boolean"
+                    },
+                    "reset_date": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "CliMeResource": {
+                "required": [
+                    "user",
+                    "device",
+                    "server",
+                    "usage"
+                ],
+                "properties": {
+                    "user": {
+                        "$ref": "#/components/schemas/CliMeUserResource"
+                    },
+                    "device": {
+                        "$ref": "#/components/schemas/CliMeDeviceResource"
+                    },
+                    "server": {
+                        "$ref": "#/components/schemas/CliMeServerResource"
+                    },
+                    "usage": {
+                        "$ref": "#/components/schemas/UsageResource"
+                    }
+                },
+                "type": "object"
+            },
+            "ReasoningModeResource": {
+                "required": [
+                    "name",
+                    "label",
+                    "description",
+                    "is_default"
+                ],
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "is_default": {
+                        "type": "boolean"
+                    }
+                },
+                "type": "object"
+            },
+            "TierResource": {
+                "required": [
+                    "name",
+                    "label",
+                    "description",
+                    "is_default",
+                    "privacy"
+                ],
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "is_default": {
+                        "type": "boolean"
+                    },
+                    "privacy": {
+                        "type": "string"
+                    },
+                    "reasoning": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ReasoningModeResource"
+                        },
+                        "nullable": true
+                    },
+                    "vision": {
+                        "type": "boolean",
+                        "default": false
+                    },
+                    "withheld_private_fact_count": {
+                        "type": "integer",
+                        "default": 0
+                    },
+                    "context_budget": {
+                        "type": "integer",
+                        "nullable": true,
+                        "default": null
+                    }
+                },
+                "type": "object"
+            },
+            "TierListResource": {
+                "required": [
+                    "tiers"
+                ],
+                "properties": {
+                    "tiers": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/TierResource"
+                        }
+                    }
+                },
+                "type": "object"
+            },
+            "CliDeviceCodeResource": {
+                "required": [
+                    "device_code",
+                    "user_code",
+                    "verification_uri",
+                    "verification_uri_complete",
+                    "expires_in",
+                    "interval"
+                ],
+                "properties": {
+                    "device_code": {
+                        "type": "string"
+                    },
+                    "user_code": {
+                        "type": "string"
+                    },
+                    "verification_uri": {
+                        "type": "string"
+                    },
+                    "verification_uri_complete": {
+                        "type": "string"
+                    },
+                    "expires_in": {
+                        "type": "integer"
+                    },
+                    "interval": {
+                        "type": "integer"
+                    }
+                },
+                "type": "object"
+            },
+            "CliTokenDeviceResource": {
+                "required": [
+                    "public_id"
+                ],
+                "properties": {
+                    "public_id": {
+                        "type": "string"
+                    },
+                    "slug": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "name": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                },
+                "type": "object"
+            },
+            "CliDeviceTokenResource": {
+                "required": [
+                    "access_token",
+                    "token_type",
+                    "device"
+                ],
+                "properties": {
+                    "access_token": {
+                        "type": "string"
+                    },
+                    "token_type": {
+                        "type": "string"
+                    },
+                    "device": {
+                        "$ref": "#/components/schemas/CliTokenDeviceResource"
+                    }
+                },
+                "type": "object"
+            }
+        }
+    }
+}

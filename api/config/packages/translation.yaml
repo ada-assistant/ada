@@ -1,0 +1,12 @@
+framework:
+    default_locale: '%env(APP_LOCALE)%'
+    translator:
+        default_path: '%ada.root_dir%/translations'
+        fallbacks:
+            - en        # source locale; any missing key falls back to English
+        providers:
+    # enabled_locales is a STATIC list of the locales whose catalogs are committed.
+    # It must contain APP_LOCALE. Add a locale here only when its catalog exists.
+    enabled_locales:
+        - en
+        - fr

@@ -1,0 +1,325 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+
+  # which projects a change touches: a job outside the change is skipped, not run for nothing.
+  # A dispatched run tests everything, whatever it changed.
+  changes:
+    name: Changes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      api: ${{ steps.filter.outputs.api }}
+      cli: ${{ steps.filter.outputs.cli }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        if: github.event_name != 'workflow_dispatch'
+        with:
+          filters: |
+            api:
+              - 'api/**'
+              - 'skills/**'
+              - 'translations/**'
+              - 'config.test.json'
+              - 'docker/frankenphp/Caddyfile'
+              - 'docker/frankenphp/Dockerfile'
+              - 'compose.prod.yaml'
+              - 'frontend/openapi.json'
+              - 'cli/openapi.json'
+              - '.github/**'
+            cli:
+              - 'cli/**'
+              - '.github/**'
+            frontend:
+              - 'frontend/**'
+              - 'translations/**'
+              - '.github/**'
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # api/ — the Symfony application
+  # ──────────────────────────────────────────────────────────────────────────
+
+  api-security:
+    name: API — Security
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.api == 'true'
+    uses: IQ2i/.github/.github/workflows/php-security.yml@83fbccba91c9541dae5bda4d5795cc024abe16b2 # main
+    with:
+      php-version: '8.6'
+      php-extensions: ctype, fileinfo, filter, gd, iconv, intl, json, mbstring, openssl, pcre, pdo, pdo_pgsql, pdo_sqlite, simplexml, sodium, tidy, zip
+      dependency-versions: locked
+      working-directory: api
+
+  api-cs:
+    name: API — PHP CS Fixer
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.api == 'true'
+    uses: IQ2i/.github/.github/workflows/php-cs.yml@83fbccba91c9541dae5bda4d5795cc024abe16b2 # main
+    with:
+      php-version: '8.6'
+      php-extensions: ctype, fileinfo, filter, gd, iconv, intl, json, mbstring, openssl, pcre, pdo, pdo_pgsql, pdo_sqlite, simplexml, sodium, tidy, zip
+      dependency-versions: locked
+      working-directory: api
+
+  api-stan:
+    name: API — PHPStan
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.api == 'true'
+    uses: IQ2i/.github/.github/workflows/php-stan.yml@83fbccba91c9541dae5bda4d5795cc024abe16b2 # main
+    with:
+      php-version: '8.6'
+      php-extensions: ctype, fileinfo, filter, gd, iconv, intl, json, mbstring, openssl, pcre, pdo, pdo_pgsql, pdo_sqlite, simplexml, sodium, tidy, zip
+      dependency-versions: locked
+      working-directory: api
+      memory-limit: 1G
+
+  api-tests:
+    name: API — Tests
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.api == 'true'
+    uses: IQ2i/.github/.github/workflows/php-tests.yml@83fbccba91c9541dae5bda4d5795cc024abe16b2 # main
+    with:
+      php-versions: '["8.6"]'
+      php-extensions: ctype, fileinfo, filter, gd, iconv, intl, json, mbstring, openssl, pcre, pdo, pdo_pgsql, pdo_sqlite, simplexml, sodium, tidy, zip
+      dependency-versions: locked
+      working-directory: api
+
+  api-app:
+    name: API — Symfony app
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.api == 'true'
+    uses: IQ2i/.github/.github/workflows/symfony-app.yml@83fbccba91c9541dae5bda4d5795cc024abe16b2 # main
+    with:
+      php-version: '8.6'
+      php-extensions: ctype, fileinfo, filter, gd, iconv, intl, json, mbstring, openssl, pcre, pdo, pdo_pgsql, pdo_sqlite, simplexml, sodium, tidy, zip
+      dependency-versions: locked
+      working-directory: api
+
+  # the suite runs on SQLite: this is the one place the migrations meet the PostgreSQL they are written for
+  api-migrations:
+    name: API — Migrations
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.api == 'true'
+    runs-on: ubuntu-latest
+    services:
+      database:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_DB: ada
+          POSTGRES_USER: ada
+          POSTGRES_PASSWORD: ada
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U ada -d ada"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      APP_ENV: dev
+      ADA_CONFIG_PATH: config.test.json
+      DATABASE_URL: postgresql://ada:ada@127.0.0.1:5432/ada?serverVersion=18&charset=utf8
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.6'
+          extensions: ctype, fileinfo, filter, gd, iconv, intl, json, mbstring, openssl, pcre, pdo, pdo_pgsql, pdo_sqlite, simplexml, sodium, tidy, zip
+          coverage: none
+
+      - run: composer install --no-interaction --no-progress
+
+      - name: Apply every migration to an empty database
+        run: php bin/console doctrine:migrations:migrate --no-interaction
+
+      - name: The migrated schema is the mapped one
+        run: php bin/console doctrine:schema:validate
+
+      # claims, locks and unique constraints behave differently on SQLite
+      - name: Concurrency tests on PostgreSQL
+        run: vendor/bin/phpunit --group postgres
+        env:
+          APP_ENV: test
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # cli/ — a separate Composer project (Ada\Cli\), its own quality gate
+  # ──────────────────────────────────────────────────────────────────────────
+
+  cli-security:
+    name: CLI — Security
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.cli == 'true'
+    uses: IQ2i/.github/.github/workflows/php-security.yml@83fbccba91c9541dae5bda4d5795cc024abe16b2 # main
+    with:
+      php-version: '8.6'
+      php-extensions: fileinfo, sodium
+      dependency-versions: locked
+      working-directory: cli
+
+  cli-cs:
+    name: CLI — PHP CS Fixer
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.cli == 'true'
+    uses: IQ2i/.github/.github/workflows/php-cs.yml@83fbccba91c9541dae5bda4d5795cc024abe16b2 # main
+    with:
+      php-version: '8.6'
+      php-extensions: fileinfo, sodium
+      dependency-versions: locked
+      working-directory: cli
+
+  cli-stan:
+    name: CLI — PHPStan
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.cli == 'true'
+    uses: IQ2i/.github/.github/workflows/php-stan.yml@83fbccba91c9541dae5bda4d5795cc024abe16b2 # main
+    with:
+      php-version: '8.6'
+      php-extensions: fileinfo, sodium
+      dependency-versions: locked
+      working-directory: cli
+
+  cli-tests:
+    name: CLI — Tests
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.cli == 'true'
+    uses: IQ2i/.github/.github/workflows/php-tests.yml@83fbccba91c9541dae5bda4d5795cc024abe16b2 # main
+    with:
+      php-versions: '["8.6"]'
+      php-extensions: fileinfo, sodium
+      dependency-versions: locked
+      working-directory: cli
+
+  # the installer and the OS sandbox: what the unit tests of cli/ cannot reach
+  cli-install:
+    name: CLI — install.sh
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.cli == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - run: shellcheck cli/install.sh .github/scripts/test-install.sh
+
+      - name: Install in a bare container
+        run: |
+          docker run --rm -v "$PWD:/w:ro" debian:stable-slim sh -c \
+            'apt-get update -qq && apt-get install -y -qq curl >/dev/null && sh /w/.github/scripts/test-install.sh'
+          docker run --rm -v "$PWD:/w:ro" alpine:latest sh -c \
+            'apk add -q curl && sh /w/.github/scripts/test-install.sh'
+
+  cli-sandbox:
+    name: CLI — Sandbox (${{ matrix.os }})
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.cli == 'true'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ macos-15, ubuntu-24.04 ]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.6'
+          extensions: fileinfo, sodium
+          coverage: none
+
+      - name: Install bubblewrap
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bubblewrap
+          # Ubuntu 24.04 refuses the unprivileged user namespaces bubblewrap needs
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - run: composer install --prefer-dist --no-progress
+        working-directory: cli
+
+      - run: vendor/bin/phpunit --group sandbox
+        working-directory: cli
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # frontend/ — the Vue SPA
+  # ──────────────────────────────────────────────────────────────────────────
+
+  frontend:
+    name: Frontend
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - run: npm run size
+
+  # the single check to require on main: a skipped job is not a green one for a branch protection
+  ci-ok:
+    name: CI OK
+    if: always()
+    needs: [ changes, api-security, api-cs, api-stan, api-tests, api-app, api-migrations, cli-security, cli-cs, cli-stan, cli-tests, cli-install, cli-sandbox, frontend ]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail when a job failed or was cancelled
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
+
+  # They wait for ci-ok, which accepts the jobs a change leaves out: the pull request of one project skips the
+  # others. always() is needed because success() would also look at those skipped jobs, ancestors of ci-ok.
+  automerge:
+    name: Automerge
+    needs: [ ci-ok ]
+    if: ${{ always() && needs.ci-ok.result == 'success' }}
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: ./.github/workflows/dependabot-automerge.yml
+
+  automerge-report:
+    name: Report
+    needs: [ ci-ok ]
+    if: ${{ always() && needs.ci-ok.result == 'failure' }}
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: ./.github/workflows/dependabot-automerge.yml
+    with:
+      report-failure: true

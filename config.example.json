@@ -1,0 +1,11 @@
+{
+    "platforms": {
+        "mistral": { "base_url": "https://api.mistral.ai", "api_key": "your-mistral-key" }
+    },
+    "models": {
+        "small": { "platform": "mistral", "model": "mistral-small-latest" }
+    },
+    "agents": {
+        "fast": { "model": "small", "label": "Fast", "description": "Quick everyday answers", "default": true }
+    }
+}

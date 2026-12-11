@@ -1,0 +1,66 @@
+import { ref } from 'vue'
+import { api, call } from '@/api/client'
+
+export function urlBase64ToUint8Array(value: string): Uint8Array<ArrayBuffer> {
+  const padded = value + '='.repeat((4 - (value.length % 4)) % 4)
+  const raw = atob(padded.replace(/-/g, '+').replace(/_/g, '/'))
+  return Uint8Array.from(raw, (char) => char.charCodeAt(0))
+}
+
+const permission = ref<NotificationPermission | 'unsupported'>('unsupported')
+const subscribed = ref(false)
+// false until the first refresh has read the browser's state: a switch drawn before it would flip right after
+const ready = ref(false)
+
+const hasApis = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
+
+// no registration in dev (the worker is production-only), so there is nothing to subscribe through
+async function registration(): Promise<ServiceWorkerRegistration | undefined> {
+  return hasApis() ? navigator.serviceWorker.getRegistration() : undefined
+}
+
+export function usePush() {
+  async function refresh(): Promise<void> {
+    try {
+      const reg = await registration()
+      if (!reg) {
+        permission.value = 'unsupported'
+        subscribed.value = false
+        return
+      }
+      permission.value = Notification.permission
+      subscribed.value = (await reg.pushManager.getSubscription()) !== null
+    } finally {
+      ready.value = true
+    }
+  }
+
+  /** Resolves true once the browser is subscribed and the server knows about it. */
+  async function subscribe(vapidPublicKey: string): Promise<boolean> {
+    const reg = await registration()
+    if (!reg) return false
+
+    const result = await Notification.requestPermission()
+    permission.value = result
+    if (result !== 'granted') return false
+
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(vapidPublicKey) })
+    const { endpoint, keys } = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } }
+    await call(api.POST('/api/web/push/subscribe', { body: { endpoint, keys, supportedContentEncodings: PushManager.supportedContentEncodings as string[] } }))
+    subscribed.value = true
+    return true
+  }
+
+  async function unsubscribe(): Promise<void> {
+    const sub = await (await registration())?.pushManager.getSubscription()
+    if (!sub) {
+      subscribed.value = false
+      return
+    }
+    await call(api.POST('/api/web/push/unsubscribe', { body: { endpoint: sub.endpoint } }))
+    await sub.unsubscribe()
+    subscribed.value = false
+  }
+
+  return { permission, subscribed, ready, refresh, subscribe, unsubscribe }
+}

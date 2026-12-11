@@ -1,0 +1,36 @@
+###> app ###
+/config.json
+/config.*.json
+!/config.example.json
+!/config.test.json
+/media/
+*.sql
+*.sqlite
+###< app ###
+
+###> local tooling ###
+/.claude/
+/CLAUDE.md
+/.idea/
+/.vscode/
+.DS_Store
+###< local tooling ###
+
+###> frontend ###
+/frontend/node_modules/
+/frontend/src/locales/*.json
+/frontend/coverage/
+/api/public/index.html
+/api/public/app/
+/api/public/icons/
+/api/public/theme.js
+/api/public/sw.js
+/api/public/manifest.webmanifest
+/api/public/workbox-*.js
+###< frontend ###
+
+###> docker ###
+/.env
+/.env.local
+/.env.*.local
+###< docker ###

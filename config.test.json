@@ -1,0 +1,43 @@
+{
+    "platforms": {
+        "mistral": { "base_url": "https://api.mistral.ai", "api_key": "" },
+        "tiny": { "base_url": "http://127.0.0.1:9", "api_key": "" }
+    },
+    "models": {
+        "small": { "platform": "mistral", "model": "mistral-small-latest", "privacy": "public" },
+        "utility": { "platform": "tiny", "model": "qwen3-4b", "privacy": "private" },
+        "large": {
+            "platform": "mistral",
+            "model": "mistral-large-latest",
+            "options": { "temperature": 0.3 },
+            "privacy": "public",
+            "modalities": { "input": ["text", "image"] },
+            "reasoning": {
+                "off": { "label": "Off", "options": { "reasoning_effort": "none" } },
+                "balanced": { "label": "Balanced", "description": "A bit of thinking", "options": { "reasoning_effort": "medium" } },
+                "deep": { "label": "Deep", "options": { "reasoning_effort": "high" } }
+            }
+        },
+        "selfhosted": { "platform": "tiny", "model": "qwen3-30b", "privacy": "private", "inline_memory": false },
+        "draw": { "platform": "tiny", "model": "flux-test", "modalities": { "output": ["image"] }, "options": { "size": "512x512" } },
+        "speak": { "platform": "tiny", "model": "tts-test", "modalities": { "output": ["audio"] }, "options": { "voice": "nova" } },
+        "film": { "platform": "tiny", "model": "veo-test", "modalities": { "output": ["video"] }, "path": "/v1/images/generations" }
+    },
+    "agents": {
+        "fast": { "model": "small", "label": "Fast", "description": "Quick everyday answers", "quota_multiplier": 1, "default": true },
+        "medium": { "model": "large", "label": "Medium", "description": "Balanced speed and depth", "quota_multiplier": 2 },
+        "private": { "model": "selfhosted", "label": "Private", "description": "Self-hosted, nothing leaves this install", "quota_multiplier": 0 }
+    },
+    "sso": {
+        "authelia": {}
+    },
+    "advanced": {
+        "utility": { "model": "utility" },
+        "max_tool_calls": 10,
+        "subagent": { "tier": "fast", "max_delegations": 3, "max_tool_calls": 5, "max_output_tokens": 4096, "max_duration": 600 },
+        "memory": { "keep_recent": 5, "buffer_threshold": 10, "buffer_tokens": 0, "max_souvenirs": 40, "max_chars": 600, "max_themes": 10 },
+        "streaming_flush_interval": 0.08,
+        "max_output_tokens": 4096,
+        "http_timeout": 90
+    }
+}

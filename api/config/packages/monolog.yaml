@@ -1,0 +1,82 @@
+monolog:
+    channels:
+        - deprecation # Deprecations are logged in the dedicated "deprecation" channel when it exists
+
+when@dev:
+    monolog:
+        handlers:
+            # info and warning lines become breadcrumbs of the next Sentry event (no quota spent);
+            # declared first so an error finds the lines that led to it already in the scope
+            # "http_client" logs the whole URL of every outbound request, and a feed, calendar or
+            # connector URL is a secret: it reaches neither Sentry nor the log file
+            sentry_breadcrumbs:
+                type: service
+                id: Sentry\Monolog\BreadcrumbHandler
+                channels: ["!event", "!request", "!messenger", "!deprecation", "!http_client"]
+            # inert unless SENTRY_DSN is set. Level and bubble come from the service definition
+            # in sentry.yaml — a "service" handler ignores the ones spelled here.
+            sentry:
+                type: service
+                id: Sentry\Monolog\Handler
+                channels: ["!event", "!request", "!messenger", "!deprecation", "!http_client"]
+            main:
+                type: stream
+                path: "%kernel.logs_dir%/%kernel.environment%.log"
+                level: debug
+                channels: ["!event"]
+            console:
+                type: console
+                process_psr_3_messages: false
+                channels: ["!event", "!doctrine", "!console"]
+
+when@test:
+    monolog:
+        handlers:
+            main:
+                type: fingers_crossed
+                action_level: error
+                handler: nested
+                excluded_http_codes: [404, 405]
+                channels: ["!event"]
+            nested:
+                type: stream
+                path: "%kernel.logs_dir%/%kernel.environment%.log"
+                level: debug
+
+when@prod:
+    monolog:
+        handlers:
+            # info and warning lines become breadcrumbs of the next Sentry event (no quota spent);
+            # declared first so an error finds the lines that led to it already in the scope
+            sentry_breadcrumbs:
+                type: service
+                id: Sentry\Monolog\BreadcrumbHandler
+                channels: ["!event", "!request", "!messenger", "!deprecation"]
+            # "request" and "messenger" are excluded because Sentry's own ErrorListener and
+            # messenger integration already report those, with better context; "console" is kept
+            # because nothing in sentry-symfony captures a console exception (the Console
+            # Application catches it, so it is never fatal) — and Ada's commands are exactly what
+            # runs with nobody watching.
+            sentry:
+                type: service
+                id: Sentry\Monolog\Handler
+                channels: ["!event", "!request", "!messenger", "!deprecation"]
+            main:
+                type: fingers_crossed
+                action_level: error
+                handler: nested
+                excluded_http_codes: [404, 405]
+                channels: ["!deprecation", "!http_client"]
+                buffer_size: 50 # How many messages should be saved? Prevent memory leaks
+            nested:
+                type: stream
+                path: "%kernel.logs_dir%/%kernel.environment%.log"
+                level: debug
+            console:
+                type: console
+                process_psr_3_messages: false
+                channels: ["!event", "!doctrine"]
+            deprecation:
+                type: stream
+                channels: [deprecation]
+                path: "%kernel.logs_dir%/deprecation.log"

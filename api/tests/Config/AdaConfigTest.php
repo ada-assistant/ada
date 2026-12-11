@@ -1,0 +1,1423 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * This file is part of the Ada application.
+ *
+ * (c) Loïc Sapone <loic@sapone.fr>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+namespace App\Tests\Config;
+
+use App\Config\AdaConfig;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Unit tests for AdaConfig — the single reader/validator of config.json.
+ */
+final class AdaConfigTest extends TestCase
+{
+    /** @var list<string> */
+    private array $tmpFiles = [];
+
+    protected function tearDown(): void
+    {
+        foreach ($this->tmpFiles as $file) {
+            @unlink($file);
+        }
+        $this->tmpFiles = [];
+    }
+
+    /**
+     * Writes $json to a temp file and returns an AdaConfig reading it.
+     */
+    private function config(string $json): AdaConfig
+    {
+        $path = tempnam(sys_get_temp_dir(), 'ada_cfg_').'.json';
+        file_put_contents($path, $json);
+        $this->tmpFiles[] = $path;
+
+        return AdaConfig::fromFile($path);
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    //  agentTiers
+    // ──────────────────────────────────────────────────────────────
+
+    private const MODELS_SECTION = '
+        "platforms": {"openai": {"base_url": "https://api.openai.com/v1"}, "mistral": {"base_url": "https://api.mistral.ai/v1"}},
+        "models": {
+            "gpt": {"platform": "openai", "model": "gpt-4o"},
+            "large": {"platform": "mistral", "model": "mistral-large-latest", "options": {"temperature": 0.3}}
+        }';
+
+    public function testAMisspeltRootKeyIsRefused(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('unknown key "agent"');
+
+        $this->config('{"agent": {}}');
+    }
+
+    public function testAMisspeltAdvancedKeyIsRefused(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('unknown key "advanced.max_tool_call"');
+
+        $this->config('{"advanced": {"max_tool_call": 5}}');
+    }
+
+    public function testEveryDocumentedAdvancedKeyIsAccepted(): void
+    {
+        $config = $this->config('{"advanced": {"utility": {"model": "m"}, "max_tool_calls": 4, "max_output_tokens": 1, "http_timeout": 1, "streaming_flush_interval": 0.1, "context_budget_tokens": 1, "context_keep_tool_results": 1, "memory": {}, "subagent": {}, "device": {}, "attachments": {}}}');
+
+        self::assertSame(4, $config->maxToolCalls());
+    }
+
+    public function testAgentTiersResolvesModelReferences(): void
+    {
+        $config = $this->config('{'.self::MODELS_SECTION.',
+            "agents": {"fast": {"model": "gpt"}, "medium": {"model": "large"}}
+        }');
+
+        self::assertSame([
+            'fast' => ['platform' => 'openai', 'model' => 'gpt-4o', 'options' => [], 'reasoning' => null, 'privacy' => 'public', 'label' => 'fast', 'description' => '', 'quota_multiplier' => 1.0, 'is_default' => true, 'inline_memory' => true, 'vision' => false, 'context_budget_tokens' => null],
+            'medium' => ['platform' => 'mistral', 'model' => 'mistral-large-latest', 'options' => ['temperature' => 0.3], 'reasoning' => null, 'privacy' => 'public', 'label' => 'medium', 'description' => '', 'quota_multiplier' => 1.0, 'is_default' => false, 'inline_memory' => true, 'vision' => false, 'context_budget_tokens' => null],
+        ], $config->agentTiers());
+    }
+
+    public function testAgentTiersAcceptsArbitraryTierNames(): void
+    {
+        $config = $this->config('{'.self::MODELS_SECTION.',
+            "agents": {"rapide": {"model": "gpt"}, "raisonnement": {"model": "large"}}
+        }');
+
+        self::assertSame(['rapide', 'raisonnement'], array_keys($config->agentTiers()));
+    }
+
+    public function testAgentTiersPreservesDeclarationOrder(): void
+    {
+        $config = $this->config('{'.self::MODELS_SECTION.',
+            "agents": {"z": {"model": "gpt"}, "a": {"model": "large"}, "m": {"model": "gpt"}}
+        }');
+
+        self::assertSame(['z', 'a', 'm'], array_keys($config->agentTiers()));
+    }
+
+    public function testAgentTiersThrowsWhenModelIsMissing(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('is missing a "model"');
+
+        $this->config('{"agents": {"x": {}}}')->agentTiers();
+    }
+
+    public function testAgentTiersReturnsEmptyWhenNoAgentsSection(): void
+    {
+        self::assertSame([], $this->config('{}')->agentTiers());
+    }
+
+    public function testAgentTiersThrowsOnUnknownModelReference(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('unknown model "acme"');
+
+        $this->config('{"agents": {"fast": {"model": "acme"}}}')->agentTiers();
+    }
+
+    public function testAgentTiersThrowsOnTheLegacyStringFormat(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('shorthand is gone');
+
+        $this->config('{"agents": {"fast": "small"}}')->agentTiers();
+    }
+
+    public function testAgentTiersThrowsOnNonObjectEntry(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('must be a JSON object');
+
+        $this->config('{"agents": {"fast": 42}}')->agentTiers();
+    }
+
+    public function testAgentTiersThrowsOnInvalidTierName(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('invalid agent tier name');
+
+        $this->config('{'.self::MODELS_SECTION.', "agents": {"Bad_Name": {"model": "gpt"}}}')->agentTiers();
+    }
+
+    public function testAgentTiersDefaultsLabelToTheTierName(): void
+    {
+        $config = $this->config('{'.self::MODELS_SECTION.', "agents": {"rapide": {"model": "gpt"}}}');
+
+        self::assertSame('rapide', $config->agentTiers()['rapide']['label']);
+    }
+
+    public function testAgentTiersDefaultsQuotaMultiplierToOne(): void
+    {
+        $config = $this->config('{'.self::MODELS_SECTION.', "agents": {"fast": {"model": "gpt"}}}');
+
+        self::assertSame(1.0, $config->agentTiers()['fast']['quota_multiplier']);
+    }
+
+    public function testAgentTiersThrowsOnNonNumericQuotaMultiplier(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('"quota_multiplier" must be a number');
+
+        $this->config('{'.self::MODELS_SECTION.', "agents": {"fast": {"model": "gpt", "quota_multiplier": "high"}}}')->agentTiers();
+    }
+
+    public function testAgentTiersAcceptsAZeroQuotaMultiplier(): void
+    {
+        $config = $this->config('{'.self::MODELS_SECTION.', "agents": {"local": {"model": "gpt", "quota_multiplier": 0}}}');
+
+        self::assertSame(0.0, $config->agentTiers()['local']['quota_multiplier']);
+    }
+
+    public function testAgentTiersThrowsOnNegativeQuotaMultiplier(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('"quota_multiplier" must not be negative');
+
+        $this->config('{'.self::MODELS_SECTION.', "agents": {"fast": {"model": "gpt", "quota_multiplier": -1}}}')->agentTiers();
+    }
+
+    public function testAgentTiersMarksTheFirstTierDefaultWhenNoneIsFlagged(): void
+    {
+        $config = $this->config('{'.self::MODELS_SECTION.', "agents": {"z": {"model": "gpt"}, "a": {"model": "large"}}}');
+        $tiers = $config->agentTiers();
+
+        self::assertTrue($tiers['z']['is_default']);
+        self::assertFalse($tiers['a']['is_default']);
+    }
+
+    public function testAgentTiersHonoursAnExplicitDefaultFlag(): void
+    {
+        $config = $this->config('{'.self::MODELS_SECTION.', "agents": {"z": {"model": "gpt"}, "a": {"model": "large", "default": true}}}');
+        $tiers = $config->agentTiers();
+
+        self::assertFalse($tiers['z']['is_default']);
+        self::assertTrue($tiers['a']['is_default']);
+    }
+
+    public function testAgentTiersThrowsWhenTwoTiersAreDefault(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('are both marked "default": true');
+
+        $this->config('{'.self::MODELS_SECTION.', "agents": {"z": {"model": "gpt", "default": true}, "a": {"model": "large", "default": true}}}')->agentTiers();
+    }
+
+    public function testAgentTiersThrowsOnTheRemovedInternalFlag(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('carries the removed "internal" flag');
+
+        $this->config('{'.self::MODELS_SECTION.', "agents": {"a": {"model": "gpt", "internal": true}}}')->agentTiers();
+    }
+
+    public function testAgentTiersAlsoThrowsOnAnInternalFlagSetToFalse(): void
+    {
+        // a leftover "internal": false is just as stale; ignoring it would suggest the key still works
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('carries the removed "internal" flag');
+
+        $this->config('{'.self::MODELS_SECTION.', "agents": {"a": {"model": "gpt", "internal": false}}}')->agentTiers();
+    }
+
+    public function testAgentTiersThrowsOnANonBooleanDefaultFlag(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('key "default" must be a boolean');
+
+        $this->config('{'.self::MODELS_SECTION.', "agents": {"a": {"model": "gpt", "default": "yes"}}}')->agentTiers();
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    //  models
+    // ──────────────────────────────────────────────────────────────
+
+    public function testModelsParsesPlatformModelAndOptions(): void
+    {
+        $config = $this->config('{
+            "platforms": {"scaleway": {"base_url": "https://api.scaleway.ai/v1"}},
+            "models": {"thinker": {"platform": "scaleway", "model": "glm-5.2", "options": {"reasoning_effort": "high", "temperature": 0.3}}}
+        }');
+
+        self::assertSame([
+            'thinker' => [
+                'platform' => 'scaleway',
+                'model' => 'glm-5.2',
+                'options' => ['reasoning_effort' => 'high', 'temperature' => 0.3],
+                'reasoning' => null,
+                'is_utility' => false,
+                'privacy' => 'public',
+                'inline_memory' => true,
+                'output' => 'text',
+                'path' => null,
+                'vision' => false,
+                'quota_cost' => 0,
+                'quota_multiplier' => 1.0,
+                'context_budget_tokens' => null,
+            ],
+        ], $config->models());
+    }
+
+    public function testAMediaModelDeclaresWhatAGenerationBillsTheQuota(): void
+    {
+        $models = $this->config('{
+            "platforms": {"p": {"base_url": "https://gen.example"}},
+            "models": {
+                "flux": {"platform": "p", "model": "flux", "modalities": {"output": ["image"]}, "quota_cost": 2000, "quota_multiplier": 1.5},
+                "tts": {"platform": "p", "model": "tts", "modalities": {"output": ["audio"]}}
+            }
+        }')->models();
+
+        self::assertSame(2000, $models['flux']['quota_cost']);
+        self::assertSame(1.5, $models['flux']['quota_multiplier']);
+        self::assertSame(0, $models['tts']['quota_cost']);
+        self::assertSame(1.0, $models['tts']['quota_multiplier']);
+    }
+
+    #[DataProvider('invalidMediaQuota')]
+    public function testAnInvalidMediaQuotaIsRefused(string $entry, string $message): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage($message);
+
+        $this->config('{"platforms": {"p": {"base_url": "https://gen.example"}}, "models": {"m": {"platform": "p", "model": "m", '.$entry.'}}}')->models();
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function invalidMediaQuota(): iterable
+    {
+        $image = '"modalities": {"output": ["image"]}, ';
+
+        yield 'cost on a text model' => ['"quota_cost": 10', 'only applies to a model with a non-text'];
+        yield 'multiplier on a text model' => ['"quota_multiplier": 2', 'only applies to a model with a non-text'];
+        yield 'negative cost' => [$image.'"quota_cost": -1', 'key "quota_cost" must be a whole number'];
+        yield 'fractional cost' => [$image.'"quota_cost": 1.5', 'key "quota_cost" must be a whole number'];
+        yield 'textual cost' => [$image.'"quota_cost": "10"', 'key "quota_cost" must be a whole number'];
+        yield 'negative multiplier' => [$image.'"quota_multiplier": -1', 'key "quota_multiplier" must be a number'];
+        yield 'textual multiplier' => [$image.'"quota_multiplier": "2"', 'key "quota_multiplier" must be a number'];
+    }
+
+    private const IMAGE_MODELS_SECTION = '
+        "platforms": {"pollinations": {"base_url": "https://gen.pollinations.ai"}},
+        "models": {
+            "flux": {"platform": "pollinations", "model": "flux.2-pro", "modalities": {"output": ["image"]}, "options": {"size": "1024x1024"}},
+            "chat": {"platform": "pollinations", "model": "openai"}
+        }';
+
+    public function testModelsDefaultOutputToText(): void
+    {
+        $models = $this->config('{'.self::IMAGE_MODELS_SECTION.'}')->models();
+
+        self::assertSame('text', $models['chat']['output']);
+        self::assertSame('image', $models['flux']['output']);
+    }
+
+    public function testModelsThrowsOnAnUnknownOutput(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('key "modalities.output" must be a non-empty list of distinct values among "text", "image", "audio", "video"');
+
+        $this->config('{"platforms": {"p": {"base_url": "https://x"}}, "models": {"m": {"platform": "p", "model": "x", "modalities": {"output": ["music"]}}}}')->models();
+    }
+
+    public function testAnImageModelCannotDeclareReasoning(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('declare "reasoning"');
+
+        $this->config('{"platforms": {"p": {"base_url": "https://x"}}, "models": {"m": {"platform": "p", "model": "x", "modalities": {"output": ["image"]}, "reasoning": {"a": {}}}}}')->models();
+    }
+
+    public function testAnAgentTierCannotUseAnImageModel(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('needs a text model');
+
+        $this->config('{'.self::IMAGE_MODELS_SECTION.', "agents": {"draw": {"model": "flux"}}}')->agentTiers();
+    }
+
+    public function testImageModelIsTheOneFlaggedModel(): void
+    {
+        $config = $this->config('{'.self::IMAGE_MODELS_SECTION.'}');
+
+        $model = $config->mediaModel(AdaConfig::OUTPUT_IMAGE);
+        self::assertNotNull($model);
+        self::assertNull($model['path']);
+        self::assertSame('flux.2-pro', $model['model']);
+        self::assertSame(['size' => '1024x1024'], $model['options']);
+    }
+
+    public function testImageModelIsNullWithoutAnImageModel(): void
+    {
+        self::assertNull($this->config('{"platforms": {"p": {"base_url": "https://x"}}, "models": {"m": {"platform": "p", "model": "x"}}}')->mediaModel(AdaConfig::OUTPUT_IMAGE));
+    }
+
+    public function testAudioAndVideoModelsAreFoundByTheirOutput(): void
+    {
+        $config = $this->config('{"platforms": {"p": {"base_url": "https://x"}}, "models": {"a": {"platform": "p", "model": "tts", "modalities": {"output": ["audio"]}, "options": {"voice": "nova"}}, "v": {"platform": "p", "model": "veo", "modalities": {"output": ["video"]}, "path": "/v1/images/generations"}}}');
+
+        $audio = $config->mediaModel(AdaConfig::OUTPUT_AUDIO);
+        $video = $config->mediaModel(AdaConfig::OUTPUT_VIDEO);
+        self::assertNotNull($audio);
+        self::assertNotNull($video);
+        self::assertSame('tts', $audio['model']);
+        self::assertSame(['voice' => 'nova'], $audio['options']);
+        self::assertSame('/v1/images/generations', $video['path']);
+        self::assertNull($config->mediaModel(AdaConfig::OUTPUT_IMAGE));
+    }
+
+    public function testTwoVideoModelsAreRefused(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('both have "modalities.output": "video"');
+
+        $this->config('{"platforms": {"p": {"base_url": "https://x"}}, "models": {"a": {"platform": "p", "model": "x", "modalities": {"output": ["video"]}}, "b": {"platform": "p", "model": "y", "modalities": {"output": ["video"]}}}}')->models();
+    }
+
+    public function testTwoImageModelsAreRefused(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('both have "modalities.output": "image"');
+
+        $this->config('{"platforms": {"p": {"base_url": "https://x"}}, "models": {"a": {"platform": "p", "model": "x", "modalities": {"output": ["image"]}}, "b": {"platform": "p", "model": "y", "modalities": {"output": ["image"]}}}}')->models();
+    }
+
+    public function testAnImageModelMayOverrideItsApiPath(): void
+    {
+        $config = $this->config('{"platforms": {"p": {"base_url": "https://x"}}, "models": {"m": {"platform": "p", "model": "x", "modalities": {"output": ["image"]}, "path": "/v1beta/openai/images/generations"}}}');
+
+        $model = $config->mediaModel(AdaConfig::OUTPUT_IMAGE);
+        self::assertNotNull($model);
+        self::assertSame('/v1beta/openai/images/generations', $model['path']);
+    }
+
+    public function testAPathOnATextModelIsRefused(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('only applies to a model with a non-text "modalities.output"');
+
+        $this->config('{"platforms": {"p": {"base_url": "https://x"}}, "models": {"m": {"platform": "p", "model": "x", "path": "/v1/chat"}}}')->models();
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function invalidPaths(): iterable
+    {
+        yield 'relative' => ['"images"'];
+        yield 'query' => ['"/images?x=1"'];
+        yield 'fragment' => ['"/images#a"'];
+        yield 'space' => ['"/my images"'];
+        yield 'parent segment' => ['"/a/../b"'];
+        yield 'not a string' => ['42'];
+    }
+
+    #[DataProvider('invalidPaths')]
+    public function testAMalformedPathIsRefused(string $path): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('key "path" must be an absolute path');
+
+        $this->config('{"platforms": {"p": {"base_url": "https://x"}}, "models": {"m": {"platform": "p", "model": "x", "modalities": {"output": ["image"]}, "path": '.$path.'}}}')->models();
+    }
+
+    public function testVisionDefaultsToFalseAndReachesTheTier(): void
+    {
+        $config = $this->config('{
+            "platforms": {"p": {"base_url": "https://x"}},
+            "models": {"blind": {"platform": "p", "model": "a"}, "seer": {"platform": "p", "model": "b", "modalities": {"input": ["text", "image"]}}},
+            "agents": {"blind": {"model": "blind"}, "seer": {"model": "seer"}}
+        }');
+
+        self::assertFalse($config->models()['blind']['vision']);
+        self::assertTrue($config->models()['seer']['vision']);
+        self::assertFalse($config->agentTiers()['blind']['vision']);
+        self::assertTrue($config->agentTiers()['seer']['vision']);
+    }
+
+    public function testAnImageInputOnAnImageModelIsRefused(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('reads images ("modalities.input") only when its "modalities.output" is "text"');
+
+        $this->config('{"platforms": {"p": {"base_url": "https://x"}}, "models": {"m": {"platform": "p", "model": "a", "modalities": {"input": ["text", "image"], "output": ["image"]}}}}')->models();
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function invalidModalities(): iterable
+    {
+        yield 'not an object' => ['"image"', 'must be a JSON object'];
+        yield 'a list' => ['["text"]', 'must be a JSON object'];
+        yield 'unknown key' => ['{"inputs": ["text"]}', 'unknown key "inputs"'];
+        yield 'unknown input' => ['{"input": ["text", "audio"]}', 'key "modalities.input" must be a non-empty list'];
+        yield 'empty input' => ['{"input": []}', 'key "modalities.input" must be a non-empty list'];
+        yield 'input not a list' => ['{"input": "text"}', 'key "modalities.input" must be a non-empty list'];
+        yield 'duplicate input' => ['{"input": ["text", "text"]}', 'key "modalities.input" must be a non-empty list'];
+        yield 'input without text' => ['{"input": ["image"]}', 'must include "text"'];
+        yield 'unknown output' => ['{"output": ["music"]}', 'key "modalities.output" must be a non-empty list'];
+        yield 'two outputs' => ['{"output": ["text", "image"]}', 'exactly one value'];
+    }
+
+    #[DataProvider('invalidModalities')]
+    public function testMalformedModalitiesAreRefused(string $modalities, string $message): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage($message);
+
+        $this->config('{"platforms": {"p": {"base_url": "https://x"}}, "models": {"m": {"platform": "p", "model": "a", "modalities": '.$modalities.'}}}')->models();
+    }
+
+    public function testModalitiesDefaultToTextInAndOut(): void
+    {
+        $model = $this->config('{"platforms": {"p": {"base_url": "https://x"}}, "models": {"m": {"platform": "p", "model": "a"}, "o": {"platform": "p", "model": "b", "modalities": {"output": ["text"]}}}}')->models();
+
+        self::assertSame('text', $model['m']['output']);
+        self::assertFalse($model['m']['vision']);
+        self::assertFalse($model['o']['vision']);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function removedModelKeys(): iterable
+    {
+        yield 'output' => ['"output": "image"'];
+        yield 'vision' => ['"vision": false'];
+    }
+
+    #[DataProvider('removedModelKeys')]
+    public function testAModelKeyReplacedByModalitiesIsRefused(string $legacy): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('carries the removed');
+        $this->expectExceptionMessage('modalities');
+
+        $this->config('{"platforms": {"p": {"base_url": "https://x"}}, "models": {"m": {"platform": "p", "model": "a", '.$legacy.'}}}')->models();
+    }
+
+    public function testTheUtilityFallbackCarriesTheVisionOfTheDefaultTier(): void
+    {
+        $config = $this->config('{
+            "platforms": {"p": {"base_url": "https://x"}},
+            "models": {"seer": {"platform": "p", "model": "b", "modalities": {"input": ["text", "image"]}}},
+            "agents": {"seer": {"model": "seer"}}
+        }');
+
+        self::assertTrue($config->utilityModel()['vision'] ?? false);
+    }
+
+    public function testModelsDefaultsOptionsToAnEmptyArray(): void
+    {
+        $config = $this->config('{
+            "platforms": {"scaleway": {"base_url": "https://api.scaleway.ai/v1"}},
+            "models": {"plain": {"platform": "scaleway", "model": "glm-5.2"}}
+        }');
+
+        self::assertSame([], $config->models()['plain']['options']);
+    }
+
+    public function testModelsDefaultInlineMemoryToTrue(): void
+    {
+        $config = $this->config('{
+            "platforms": {"scaleway": {"base_url": "https://api.scaleway.ai/v1"}},
+            "models": {"plain": {"platform": "scaleway", "model": "glm-5.2"}}
+        }');
+
+        self::assertTrue($config->models()['plain']['inline_memory']);
+    }
+
+    public function testAgentTiersCarryTheReferencedModelsInlineMemoryFlag(): void
+    {
+        $config = $this->config('{
+            "platforms": {"home": {"base_url": "http://home:8080"}},
+            "models": {"slow": {"platform": "home", "model": "qwen", "inline_memory": false}},
+            "agents": {"private": {"model": "slow"}}
+        }');
+
+        self::assertFalse($config->models()['slow']['inline_memory']);
+        self::assertFalse($config->agentTiers()['private']['inline_memory']);
+    }
+
+    public function testAModelCarriesItsOwnContextBudgetIntoItsTiers(): void
+    {
+        $config = $this->config('{
+            "platforms": {"p": {"base_url": "https://x"}},
+            "models": {"big": {"platform": "p", "model": "glm", "context_budget_tokens": 100000}, "plain": {"platform": "p", "model": "m"}},
+            "agents": {"expert": {"model": "big"}, "fast": {"model": "plain"}}
+        }');
+
+        self::assertSame(100000, $config->models()['big']['context_budget_tokens']);
+        self::assertSame(100000, $config->agentTiers()['expert']['context_budget_tokens']);
+        self::assertNull($config->agentTiers()['fast']['context_budget_tokens']);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function invalidContextBudgets(): iterable
+    {
+        yield 'negative' => ['-1'];
+        yield 'a string' => ['"big"'];
+        yield 'a fraction' => ['2.5'];
+    }
+
+    #[DataProvider('invalidContextBudgets')]
+    public function testModelsThrowsWhenTheContextBudgetIsNotAWholeNumber(string $value): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('key "context_budget_tokens" must be a whole number');
+
+        $this->config('{
+            "platforms": {"p": {"base_url": "https://x"}},
+            "models": {"plain": {"platform": "p", "model": "m", "context_budget_tokens": '.$value.'}}
+        }')->models();
+    }
+
+    public function testModelsThrowsWhenInlineMemoryIsNotABoolean(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('key "inline_memory" must be a boolean');
+
+        $this->config('{
+            "platforms": {"scaleway": {"base_url": "https://api.scaleway.ai/v1"}},
+            "models": {"plain": {"platform": "scaleway", "model": "glm-5.2", "inline_memory": "no"}}
+        }')->models();
+    }
+
+    public function testModelsThrowsOnUnknownPlatform(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('unknown platform "acme"');
+
+        $this->config('{"models": {"m": {"platform": "acme", "model": "x"}}}')->models();
+    }
+
+    public function testModelsThrowsWhenPlatformMissing(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('missing a "platform"');
+
+        $this->config('{"models": {"m": {"model": "x"}}}')->models();
+    }
+
+    public function testModelsThrowsWhenModelMissing(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('missing a "model"');
+
+        $this->config('{
+            "platforms": {"scaleway": {"base_url": "https://api.scaleway.ai/v1"}},
+            "models": {"m": {"platform": "scaleway"}}
+        }')->models();
+    }
+
+    public function testModelsThrowsOnInvalidModelName(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('invalid model name');
+
+        $this->config('{"models": {"Bad_Name": {"platform": "x", "model": "y"}}}')->models();
+    }
+
+    public function testModelsThrowsOnNonObjectEntry(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('must be a JSON object');
+
+        $this->config('{"models": {"m": true}}')->models();
+    }
+
+    public function testModelsThrowsOnNonObjectOptions(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('"options" must be a JSON object');
+
+        $this->config('{
+            "platforms": {"scaleway": {"base_url": "https://api.scaleway.ai/v1"}},
+            "models": {"m": {"platform": "scaleway", "model": "x", "options": "nope"}}
+        }')->models();
+    }
+
+    public function testModelsReturnsEmptyWhenNoModelsSection(): void
+    {
+        self::assertSame([], $this->config('{}')->models());
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    //  advanced.utility
+    // ──────────────────────────────────────────────────────────────
+
+    public function testModelsFlagsTheUtilityModel(): void
+    {
+        $models = $this->config('{'.self::MODELS_SECTION_WITH_UTILITY.'}')->models();
+
+        self::assertFalse($models['gpt']['is_utility']);
+        self::assertTrue($models['tiny']['is_utility']);
+    }
+
+    public function testModelsLeavesIsUtilityFalseWhenNoneIsFlagged(): void
+    {
+        // unlike "default" on a tier, nothing is promoted: utilityModel() falls back instead
+        $models = $this->config('{'.self::MODELS_SECTION.'}')->models();
+
+        self::assertFalse($models['gpt']['is_utility']);
+        self::assertFalse($models['large']['is_utility']);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function invalidUtilitySections(): iterable
+    {
+        yield 'not an object' => ['"tiny"', 'must be a JSON object'];
+        yield 'a list' => ['["tiny"]', 'must be a JSON object'];
+        yield 'no model' => ['{}', 'missing a "model"'];
+        yield 'model not a string' => ['{"model": 3}', 'missing a "model"'];
+        yield 'unknown model' => ['{"model": "ghost"}', 'unknown model "ghost"'];
+        yield 'image model' => ['{"model": "flux"}', 'whose "modalities.output" is "image"'];
+    }
+
+    #[DataProvider('invalidUtilitySections')]
+    public function testAMalformedUtilitySectionIsRefused(string $utility, string $message): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage($message);
+
+        $this->config('{
+            "platforms": {"p": {"base_url": "https://x"}},
+            "models": {"tiny": {"platform": "p", "model": "a"}, "flux": {"platform": "p", "model": "f", "modalities": {"output": ["image"]}}},
+            "advanced": {"utility": '.$utility.'}
+        }')->models();
+    }
+
+    public function testTheUtilityFlagOnAModelIsRefused(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('carries the removed "utility" key. Declare "advanced": {"utility": {"model": "a"}}');
+
+        $this->config('{
+            "platforms": {"openai": {"base_url": "https://api.openai.com/v1"}},
+            "models": {"a": {"platform": "openai", "model": "a", "utility": true}}
+        }')->models();
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    //  utilityModel
+    // ──────────────────────────────────────────────────────────────
+
+    private const MODELS_SECTION_WITH_UTILITY = '
+        "platforms": {"openai": {"base_url": "https://api.openai.com/v1"}, "tiny": {"base_url": "http://127.0.0.1:9"}},
+        "models": {
+            "gpt": {"platform": "openai", "model": "gpt-4o"},
+            "tiny": {"platform": "tiny", "model": "qwen3-4b"}
+        },
+        "advanced": {"utility": {"model": "tiny"}}';
+
+    public function testUtilityModelReturnsTheFlaggedModel(): void
+    {
+        $model = $this->config('{'.self::MODELS_SECTION_WITH_UTILITY.', "agents": {"fast": {"model": "gpt"}}}')->utilityModel();
+
+        self::assertNotNull($model);
+        self::assertSame('qwen3-4b', $model['model']);
+        self::assertTrue($model['is_utility']);
+    }
+
+    public function testUtilityModelWinsOverTheDefaultTiersModel(): void
+    {
+        // the point of the feature: a second inference server no tier references
+        $model = $this->config('{'.self::MODELS_SECTION_WITH_UTILITY.', "agents": {"fast": {"model": "gpt", "default": true}}}')->utilityModel();
+
+        self::assertNotNull($model);
+        self::assertSame('tiny', $model['platform']);
+        self::assertSame('qwen3-4b', $model['model']);
+    }
+
+    public function testUtilityModelFallsBackToTheDefaultTiersModel(): void
+    {
+        $model = $this->config('{'.self::MODELS_SECTION.', "agents": {"fast": {"model": "gpt"}, "medium": {"model": "large", "default": true}}}')->utilityModel();
+
+        self::assertNotNull($model);
+        self::assertSame('mistral', $model['platform']);
+        self::assertSame('mistral-large-latest', $model['model']);
+        self::assertSame(['temperature' => 0.3], $model['options']);
+        self::assertFalse($model['is_utility']);
+    }
+
+    public function testUtilityModelCarriesTheModelsReasoningModes(): void
+    {
+        $model = $this->config('{
+            "platforms": {"tiny": {"base_url": "http://127.0.0.1:9"}},
+            "models": {"t": {"platform": "tiny", "model": "qwen3-4b", "reasoning": {"off": {"options": {"reasoning_effort": "none"}}, "deep": {"options": {"reasoning_effort": "high"}}}}},
+            "advanced": {"utility": {"model": "t"}}
+        }')->utilityModel();
+
+        self::assertNotNull($model);
+        self::assertSame(['off', 'deep'], array_keys($model['reasoning'] ?? []));
+        self::assertTrue($model['reasoning']['off']['is_internal']);
+    }
+
+    public function testUtilityModelResolvesWithoutAnyAgentTier(): void
+    {
+        // no chat is possible, but titles and memory folds still have a model to run on
+        $model = $this->config('{'.self::MODELS_SECTION_WITH_UTILITY.'}')->utilityModel();
+
+        self::assertNotNull($model);
+        self::assertSame('qwen3-4b', $model['model']);
+    }
+
+    public function testUtilityModelIsNullWhenNothingIsConfigured(): void
+    {
+        self::assertNull($this->config('{}')->utilityModel());
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    //  models.<name>.reasoning — arbitrarily many, freely named modes
+    // ──────────────────────────────────────────────────────────────
+
+    private function reasoningConfig(string $reasoning): AdaConfig
+    {
+        return $this->config('{
+            "platforms": {"scaleway": {"base_url": "https://api.scaleway.ai"}},
+            "models": {"thinker": {"platform": "scaleway", "model": "glm-5.2", "reasoning": '.$reasoning.'}},
+            "agents": {"expert": {"model": "thinker"}}
+        }');
+    }
+
+    public function testModelsParsesReasoningModes(): void
+    {
+        $config = $this->reasoningConfig('{
+            "off": {"label": "Off", "options": {"reasoning_effort": "none"}},
+            "deep": {"label": "Deep", "description": "Slowest", "options": {"reasoning_effort": "high"}}
+        }');
+
+        self::assertSame([
+            'off' => ['label' => 'Off', 'description' => '', 'options' => ['reasoning_effort' => 'none'], 'is_internal' => true, 'is_default' => true],
+            'deep' => ['label' => 'Deep', 'description' => 'Slowest', 'options' => ['reasoning_effort' => 'high'], 'is_internal' => false, 'is_default' => false],
+        ], $config->models()['thinker']['reasoning']);
+    }
+
+    public function testAFlaggedReasoningModeIsTheDefaultWhateverItsPosition(): void
+    {
+        $modes = $this->reasoningConfig('{"off": {}, "balanced": {"default": true}, "deep": {}}')->models()['thinker']['reasoning'];
+
+        self::assertSame(['off', 'balanced', 'deep'], array_keys($modes));
+        self::assertSame([false, true, false], array_column($modes, 'is_default'));
+    }
+
+    public function testTheFirstReasoningModeIsTheDefaultWithoutAFlag(): void
+    {
+        $modes = $this->reasoningConfig('{"off": {}, "deep": {}}')->models()['thinker']['reasoning'];
+
+        self::assertSame([true, false], array_column($modes, 'is_default'));
+    }
+
+    public function testInternalTasksFollowTheFlaggedDefaultMode(): void
+    {
+        $modes = $this->reasoningConfig('{"off": {}, "balanced": {"default": true}}')->models()['thinker']['reasoning'];
+
+        self::assertTrue($modes['balanced']['is_internal']);
+        self::assertFalse($modes['off']['is_internal']);
+    }
+
+    public function testTwoDefaultReasoningModesAreRejected(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('are both marked "default": true');
+
+        $this->reasoningConfig('{"a": {"default": true}, "b": {"default": true}}')->models();
+    }
+
+    public function testTheReasoningDefaultFlagMustBeABoolean(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('key "default" must be a boolean');
+
+        $this->reasoningConfig('{"a": {"default": "yes"}}')->models();
+    }
+
+    public function testModelsSupportsMoreThanTwoReasoningModes(): void
+    {
+        $config = $this->reasoningConfig('{"off": {}, "low": {}, "medium": {}, "high": {}}');
+
+        self::assertSame(['off', 'low', 'medium', 'high'], array_keys($config->models()['thinker']['reasoning']));
+    }
+
+    public function testModelsPreservesReasoningModeDeclarationOrder(): void
+    {
+        // declaration order is UI order, and the first mode is the default
+        $config = $this->reasoningConfig('{"zzz": {}, "aaa": {}}');
+
+        self::assertSame(['zzz', 'aaa'], array_keys($config->models()['thinker']['reasoning']));
+    }
+
+    public function testModelsDefaultsAReasoningModeLabelToItsName(): void
+    {
+        $config = $this->reasoningConfig('{"deep": {}}');
+
+        self::assertSame('deep', $config->models()['thinker']['reasoning']['deep']['label']);
+    }
+
+    public function testModelsDefaultsReasoningModeOptionsToAnEmptyArray(): void
+    {
+        // a bare {} is a legitimate mode: "whatever the provider does by default"
+        $config = $this->reasoningConfig('{"provider-default": {}, "deep": {"options": {"reasoning_effort": "high"}}}');
+
+        self::assertSame([], $config->models()['thinker']['reasoning']['provider-default']['options']);
+    }
+
+    public function testTheFirstDeclaredReasoningModeRunsInternalTasks(): void
+    {
+        $config = $this->reasoningConfig('{"off": {}, "deep": {}}');
+        $modes = $config->models()['thinker']['reasoning'];
+
+        self::assertTrue($modes['off']['is_internal']);
+        self::assertFalse($modes['deep']['is_internal']);
+    }
+
+    public function testAnExplicitInternalFlagOverridesTheFirstReasoningMode(): void
+    {
+        $config = $this->reasoningConfig('{"deep": {}, "off": {"internal": true}}');
+        $modes = $config->models()['thinker']['reasoning'];
+
+        self::assertFalse($modes['deep']['is_internal']);
+        self::assertTrue($modes['off']['is_internal']);
+    }
+
+    public function testModelsThrowsWhenTwoReasoningModesAreInternal(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('are both marked "internal": true');
+
+        $this->reasoningConfig('{"a": {"internal": true}, "b": {"internal": true}}')->models();
+    }
+
+    public function testModelsThrowsOnANonBooleanInternalFlag(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('key "internal" must be a boolean');
+
+        $this->reasoningConfig('{"a": {"internal": "yes"}}')->models();
+    }
+
+    public function testModelsLeavesReasoningNullWhenNotDeclared(): void
+    {
+        $config = $this->config('{
+            "platforms": {"scaleway": {"base_url": "https://api.scaleway.ai"}},
+            "models": {"plain": {"platform": "scaleway", "model": "glm-5.2"}}
+        }');
+
+        self::assertNull($config->models()['plain']['reasoning']);
+    }
+
+    public function testModelsThrowsOnNonObjectReasoning(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('"reasoning" must be a JSON object');
+
+        $this->reasoningConfig('"high"')->models();
+    }
+
+    public function testModelsThrowsOnAnEmptyReasoningDeclaration(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('declares an empty "reasoning" object');
+
+        $this->reasoningConfig('{}')->models();
+    }
+
+    public function testModelsThrowsOnAnInvalidReasoningModeName(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('invalid reasoning mode name "Deep_Think"');
+
+        $this->reasoningConfig('{"Deep_Think": {}}')->models();
+    }
+
+    public function testModelsThrowsOnANonObjectReasoningMode(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('reasoning mode "deep" must be a JSON object');
+
+        $this->reasoningConfig('{"deep": "high"}')->models();
+    }
+
+    public function testModelsThrowsOnNonObjectReasoningModeOptions(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('reasoning mode "deep" key "options" must be a JSON object');
+
+        $this->reasoningConfig('{"deep": {"options": "high"}}')->models();
+    }
+
+    public function testAgentTiersCarryTheReferencedModelsReasoningModes(): void
+    {
+        $config = $this->reasoningConfig('{"off": {"options": {"reasoning_effort": "none"}}, "deep": {"options": {"reasoning_effort": "high"}}}');
+
+        self::assertSame(['off', 'deep'], array_keys($config->agentTiers()['expert']['reasoning']));
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    //  platforms
+    // ──────────────────────────────────────────────────────────────
+
+    public function testPlatformsParsesBaseUrlAndApiKey(): void
+    {
+        $config = $this->config('{"platforms": {"scaleway": {"base_url": "https://api.scaleway.ai/v1", "api_key": "sk"}}}');
+
+        self::assertSame([
+            'scaleway' => ['base_url' => 'https://api.scaleway.ai/v1', 'api_key' => 'sk'],
+        ], $config->platforms());
+    }
+
+    public function testPlatformsDefaultsApiKeyToEmptyString(): void
+    {
+        $config = $this->config('{"platforms": {"local": {"base_url": "http://127.0.0.1:11434/v1"}}}');
+
+        self::assertSame('', $config->platforms()['local']['api_key']);
+    }
+
+    public function testPlatformsThrowsWhenBaseUrlMissing(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('missing a "base_url"');
+
+        $this->config('{"platforms": {"scaleway": {"api_key": "sk"}}}')->platforms();
+    }
+
+    public function testPlatformsThrowsOnInvalidPlatformName(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('invalid platform name');
+
+        $this->config('{"platforms": {"Bad_Name": {"base_url": "https://x"}}}')->platforms();
+    }
+
+    public function testPlatformsThrowsOnNonObjectEntry(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('must be a JSON object');
+
+        $this->config('{"platforms": {"scaleway": true}}')->platforms();
+    }
+
+    public function testPlatformsReturnsEmptyWhenNoPlatformsSection(): void
+    {
+        self::assertSame([], $this->config('{}')->platforms());
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    //  readEnvOverride
+    // ──────────────────────────────────────────────────────────────
+
+    public function testReadEnvOverridePrefersEnvThenServer(): void
+    {
+        try {
+            $_SERVER['ADA_TEST_OVERRIDE'] = 'from-server';
+            self::assertSame('from-server', AdaConfig::readEnvOverride('ADA_TEST_OVERRIDE'));
+
+            $_ENV['ADA_TEST_OVERRIDE'] = 'from-env';
+            self::assertSame('from-env', AdaConfig::readEnvOverride('ADA_TEST_OVERRIDE'));
+        } finally {
+            unset($_ENV['ADA_TEST_OVERRIDE'], $_SERVER['ADA_TEST_OVERRIDE']);
+        }
+    }
+
+    public function testReadEnvOverrideReturnsNullWhenUnsetOrEmpty(): void
+    {
+        self::assertNull(AdaConfig::readEnvOverride('ADA_TEST_OVERRIDE_MISSING'));
+
+        try {
+            $_ENV['ADA_TEST_OVERRIDE_EMPTY'] = '';
+            self::assertNull(AdaConfig::readEnvOverride('ADA_TEST_OVERRIDE_EMPTY'));
+        } finally {
+            unset($_ENV['ADA_TEST_OVERRIDE_EMPTY']);
+        }
+    }
+
+    public function testALeftoverPluginsSectionExplainsTheMigration(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('the "plugins" section was removed');
+
+        $this->config('{"plugins": {"weather": {"enabled": true}}}');
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    //  maxToolCalls
+    // ──────────────────────────────────────────────────────────────
+
+    public function testMaxToolCallsReadsAdvancedValue(): void
+    {
+        self::assertSame(25, $this->config('{"advanced": {"max_tool_calls": 25}}')->maxToolCalls());
+    }
+
+    public function testMaxToolCallsDefaultsToTenWhenAbsentOrInvalid(): void
+    {
+        self::assertSame(10, $this->config('{}')->maxToolCalls());
+        self::assertSame(10, $this->config('{"advanced": {"max_tool_calls": 0}}')->maxToolCalls());
+        self::assertSame(10, $this->config('{"advanced": {"max_tool_calls": "nope"}}')->maxToolCalls());
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    //  advanced.subagent
+    // ──────────────────────────────────────────────────────────────
+
+    private const SUBAGENT_BASE = '"platforms": {"p": {"base_url": "https://x"}}, "models": {"m": {"platform": "p", "model": "a"}}, "agents": {"fast": {"model": "m", "default": true}, "cheap": {"model": "m"}}';
+
+    public function testTheSubagentTierIsNullWhenNothingIsConfigured(): void
+    {
+        self::assertNull($this->config('{'.self::SUBAGENT_BASE.'}')->subagentTier());
+        self::assertNull($this->config('{'.self::SUBAGENT_BASE.', "advanced": {"subagent": {"max_delegations": 2}}}')->subagentTier());
+    }
+
+    public function testTheSubagentTierNamesAnAgentTier(): void
+    {
+        self::assertSame('cheap', $this->config('{'.self::SUBAGENT_BASE.', "advanced": {"subagent": {"tier": "cheap"}}}')->subagentTier());
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function invalidSubagentSections(): iterable
+    {
+        yield 'not an object' => ['"cheap"', 'must be a JSON object'];
+        yield 'a list' => ['["cheap"]', 'must be a JSON object'];
+        yield 'tier not a string' => ['{"tier": 3}', 'must name an agent tier'];
+        yield 'empty tier' => ['{"tier": ""}', 'must name an agent tier'];
+        yield 'unknown tier' => ['{"tier": "ghost"}', 'unknown agent tier "ghost"'];
+        yield 'zero delegations' => ['{"max_delegations": 0}', 'max_delegations" must be a whole number between 1 and 10'];
+        yield 'a deadline past the transport redelivery timeout' => ['{"max_duration": 1200}', 'max_duration" must be a whole number between 1 and 900'];
+        yield 'a deadline that disables the clock' => ['{"max_duration": 0}', 'max_duration" must be a whole number between 1 and 900'];
+        yield 'a negative direct read budget' => ['{"direct_reads": -1}', 'direct_reads" must be a whole number between 0 and 20'];
+        yield 'a fractional tool budget' => ['{"max_tool_calls": 2.5}', 'max_tool_calls" must be a whole number'];
+        yield 'a string output budget' => ['{"max_output_tokens": "big"}', 'max_output_tokens" must be a whole number'];
+    }
+
+    #[DataProvider('invalidSubagentSections')]
+    public function testAMalformedSubagentSectionIsRefused(string $subagent, string $message): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage($message);
+
+        $this->config('{'.self::SUBAGENT_BASE.', "advanced": {"subagent": '.$subagent.'}}')->subagentTier();
+    }
+
+    public function testToEnvVarsAppliesDefaultsForTheSubagentKeys(): void
+    {
+        $env = $this->config('{}')->toEnvVars();
+
+        self::assertSame('3', $env['ADA_SUBAGENT_MAX_DELEGATIONS']);
+        self::assertSame('5', $env['ADA_SUBAGENT_MAX_TOOL_CALLS']);
+        self::assertSame('4096', $env['ADA_SUBAGENT_MAX_OUTPUT_TOKENS']);
+        self::assertSame('600', $env['ADA_SUBAGENT_MAX_DURATION']);
+        self::assertSame('3', $env['ADA_SUBAGENT_DIRECT_READS']);
+    }
+
+    public function testToEnvVarsReadsTheSubagentKeysFromAdvanced(): void
+    {
+        $env = $this->config('{"advanced": {"subagent": {"max_delegations": 8, "max_tool_calls": 12, "max_output_tokens": 8192, "max_duration": 700, "direct_reads": 0}}}')->toEnvVars();
+
+        self::assertSame('8', $env['ADA_SUBAGENT_MAX_DELEGATIONS']);
+        self::assertSame('12', $env['ADA_SUBAGENT_MAX_TOOL_CALLS']);
+        self::assertSame('8192', $env['ADA_SUBAGENT_MAX_OUTPUT_TOKENS']);
+        self::assertSame('700', $env['ADA_SUBAGENT_MAX_DURATION']);
+        self::assertSame('0', $env['ADA_SUBAGENT_DIRECT_READS']);
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    //  toEnvVars
+    // ──────────────────────────────────────────────────────────────
+
+    public function testToEnvVarsFlattensGroupedValues(): void
+    {
+        $env = $this->config('{
+            "platforms": {"mistral": {"base_url": "https://api.mistral.ai/v1", "api_key": "sk-mistral"}},
+            "advanced": {"memory": {"keep_recent": 8}, "http_timeout": 120}
+        }')->toEnvVars();
+
+        self::assertSame('https://api.mistral.ai/v1', $env['ADA_PLATFORM_MISTRAL_BASE_URL']);
+        self::assertSame('sk-mistral', $env['ADA_PLATFORM_MISTRAL_API_KEY']);
+        self::assertSame('8', $env['ADA_MEMORY_KEEP_RECENT']);
+        self::assertSame('120', $env['ADA_HTTP_TIMEOUT']);
+    }
+
+    public function testToEnvVarsIncludesABaseUrlAndApiKeyPairPerNamedPlatform(): void
+    {
+        $env = $this->config('{"platforms": {"scaleway": {"base_url": "https://api.scaleway.ai/v1", "api_key": "k"}}}')->toEnvVars();
+
+        self::assertSame('https://api.scaleway.ai/v1', $env['ADA_PLATFORM_SCALEWAY_BASE_URL']);
+        self::assertSame('k', $env['ADA_PLATFORM_SCALEWAY_API_KEY']);
+    }
+
+    public function testSsoProvidersAreReadWithTheirDefaults(): void
+    {
+        $providers = $this->config('{"sso": {
+            "authelia": {"issuer": " https://auth.example.com/ ", "client_id": "ada", "client_secret": "s3cret"},
+            "company-sso": {"label": "Company", "link_by_email": false, "auto_create": true, "allow_private_network": true}
+        }}')->ssoProviders();
+
+        self::assertSame(['authelia', 'company-sso'], array_keys($providers));
+        self::assertSame(
+            ['label' => 'Authelia', 'issuer' => 'https://auth.example.com', 'client_id' => 'ada', 'client_secret' => 's3cret', 'link_by_email' => true, 'auto_create' => false, 'allow_private_network' => false],
+            $providers['authelia'],
+        );
+        self::assertSame(
+            ['label' => 'Company', 'issuer' => '', 'client_id' => '', 'client_secret' => '', 'link_by_email' => false, 'auto_create' => true, 'allow_private_network' => true],
+            $providers['company-sso'],
+        );
+        self::assertSame([], $this->config('{}')->ssoProviders());
+    }
+
+    #[DataProvider('invalidSsoSections')]
+    public function testAMalformedSsoSectionIsRefused(string $json, string $message): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage($message);
+
+        $this->config($json)->ssoProviders();
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function invalidSsoSections(): iterable
+    {
+        yield 'a list' => ['{"sso": ["authelia"]}', '"sso" must be a JSON object keyed by provider id'];
+        yield 'an id the URLs cannot carry' => ['{"sso": {"My_Sso": {}}}', 'invalid SSO provider id "My_Sso"'];
+        yield 'a provider that is not an object' => ['{"sso": {"authelia": true}}', '"sso.authelia" must be a JSON object'];
+        yield 'an unknown key' => ['{"sso": {"authelia": {"secret": "s3cret"}}}', 'unknown key "sso.authelia.secret"'];
+        yield 'a secret that is not a string' => ['{"sso": {"authelia": {"client_secret": 12}}}', '"sso.authelia.client_secret" must be a string'];
+        yield 'a flag that is not a boolean' => ['{"sso": {"authelia": {"auto_create": "yes"}}}', '"sso.authelia.auto_create" must be true or false'];
+    }
+
+    public function testToEnvVarsCarriesTheWebSearchApiKey(): void
+    {
+        self::assertSame('tvly-key', $this->config('{"web_search": {"api_key": " tvly-key "}}')->toEnvVars()['ADA_WEB_SEARCH_API_KEY']);
+        self::assertSame('', $this->config('{"web_search": {}}')->toEnvVars()['ADA_WEB_SEARCH_API_KEY']);
+        self::assertSame('', $this->config('{}')->toEnvVars()['ADA_WEB_SEARCH_API_KEY']);
+    }
+
+    #[DataProvider('invalidWebSearchSections')]
+    public function testAMalformedWebSearchSectionIsRefused(string $json, string $message): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage($message);
+
+        $this->config($json)->toEnvVars();
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function invalidWebSearchSections(): iterable
+    {
+        yield 'not an object' => ['{"web_search": "tvly-key"}', '"web_search" must be a JSON object'];
+        yield 'a list' => ['{"web_search": ["tvly-key"]}', '"web_search" must be a JSON object'];
+        yield 'unknown key' => ['{"web_search": {"key": "tvly-key"}}', 'unknown key "web_search.key"'];
+        yield 'key not a string' => ['{"web_search": {"api_key": 42}}', '"web_search.api_key" must be a string'];
+    }
+
+    public function testToEnvVarsHasNoPlatformKeysWhenNoPlatformIsConfigured(): void
+    {
+        $env = $this->config('{}')->toEnvVars();
+
+        $platformKeys = array_filter(array_keys($env), static fn (string $key): bool => str_starts_with($key, 'ADA_PLATFORM_'));
+
+        self::assertSame([], array_values($platformKeys));
+    }
+
+    public function testToEnvVarsAppliesDefaultsForMissingKeys(): void
+    {
+        $env = $this->config('{}')->toEnvVars();
+
+        self::assertSame('5', $env['ADA_MEMORY_KEEP_RECENT']);
+        self::assertSame('10', $env['ADA_MEMORY_BUFFER_THRESHOLD']);
+        self::assertSame('30', $env['ADA_MEMORY_MAX_THEMES']);
+        self::assertSame('2', $env['ADA_MEMORY_MIN_FACTS_PER_THEME']);
+        self::assertSame('5', $env['ADA_MEMORY_EXTRACTIONS_PER_NIGHT']);
+        self::assertSame('0.08', $env['ADA_STREAMING_FLUSH_INTERVAL']);
+        self::assertSame('4096', $env['ADA_MAX_OUTPUT_TOKENS']);
+        self::assertSame('10', $env['ADA_MAX_TOOL_CALLS']);
+        self::assertSame('90', $env['ADA_HTTP_TIMEOUT']);
+    }
+
+    public function testToEnvVarsCarriesTheMemoryOptionsAsJsonWithADefault(): void
+    {
+        $custom = $this->config('{"advanced": {"memory": {"options": {"temperature": 0.2, "top_k": 20}}}}')->toEnvVars();
+        $default = $this->config('{}')->toEnvVars();
+
+        self::assertSame('{"temperature":0.2,"top_k":20}', $custom['ADA_MEMORY_OPTIONS']);
+        self::assertSame('{"temperature":0.1}', $default['ADA_MEMORY_OPTIONS']);
+    }
+
+    public function testToEnvVarsCarriesTheAttachmentLimitsWithTheirDefaults(): void
+    {
+        $custom = $this->config('{"advanced": {"attachments": {"max_file_size_mb": 4, "max_per_message": 2, "max_total_mb": 6, "max_extracted_chars": 8000}}}')->toEnvVars();
+        $default = $this->config('{}')->toEnvVars();
+
+        self::assertSame(['4', '2', '6', '8000'], [$custom['ADA_ATTACHMENT_MAX_FILE_MB'], $custom['ADA_ATTACHMENT_MAX_PER_MESSAGE'], $custom['ADA_ATTACHMENT_MAX_TOTAL_MB'], $custom['ADA_ATTACHMENT_MAX_TEXT_CHARS']]);
+        self::assertSame(['10', '5', '30', '24000'], [$default['ADA_ATTACHMENT_MAX_FILE_MB'], $default['ADA_ATTACHMENT_MAX_PER_MESSAGE'], $default['ADA_ATTACHMENT_MAX_TOTAL_MB'], $default['ADA_ATTACHMENT_MAX_TEXT_CHARS']]);
+    }
+
+    public function testToEnvVarsAlwaysReturnsTheTuningKeySet(): void
+    {
+        $env = $this->config('{}')->toEnvVars();
+
+        foreach ([
+            'ADA_MEMORY_KEEP_RECENT', 'ADA_MEMORY_BUFFER_THRESHOLD', 'ADA_MEMORY_MAX_THEMES',
+            'ADA_STREAMING_FLUSH_INTERVAL', 'ADA_MAX_OUTPUT_TOKENS', 'ADA_MAX_TOOL_CALLS', 'ADA_HTTP_TIMEOUT',
+        ] as $key) {
+            self::assertArrayHasKey($key, $env);
+        }
+    }
+
+    public function testToEnvVarsReadsMaxToolCallsFromAdvanced(): void
+    {
+        $env = $this->config('{"advanced": {"max_tool_calls": 25}}')->toEnvVars();
+
+        self::assertSame('25', $env['ADA_MAX_TOOL_CALLS']);
+    }
+
+    public function testToEnvVarsAppliesDefaultsForTheDeviceKeys(): void
+    {
+        $env = $this->config('{}')->toEnvVars();
+
+        self::assertSame('60', $env['ADA_DEVICE_CALL_TIMEOUT']);
+        self::assertSame('300', $env['ADA_DEVICE_TURN_BUDGET']);
+        self::assertSame('45', $env['ADA_DEVICE_ONLINE_GRACE']);
+    }
+
+    public function testToEnvVarsReadsTheDeviceKeysFromAdvanced(): void
+    {
+        $env = $this->config('{
+            "advanced": {"device": {"call_timeout": 120, "turn_budget": 600, "online_grace": 90}}
+        }')->toEnvVars();
+
+        self::assertSame('120', $env['ADA_DEVICE_CALL_TIMEOUT']);
+        self::assertSame('600', $env['ADA_DEVICE_TURN_BUDGET']);
+        self::assertSame('90', $env['ADA_DEVICE_ONLINE_GRACE']);
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    //  fromFile — robustness
+    // ──────────────────────────────────────────────────────────────
+
+    public function testFromFileMissingFileYieldsDefaults(): void
+    {
+        $config = AdaConfig::fromFile(sys_get_temp_dir().'/does-not-exist-'.uniqid().'.json');
+
+        self::assertSame([], $config->agentTiers());
+        self::assertSame([], $config->platforms());
+        self::assertSame(10, $config->maxToolCalls());
+        self::assertSame('5', $config->toEnvVars()['ADA_MEMORY_KEEP_RECENT']);
+    }
+
+    public function testFromFileThrowsOnInvalidJson(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('Invalid JSON');
+
+        $this->config('{not valid json');
+    }
+
+    public function testFromFileThrowsOnNonObjectJson(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('must contain a JSON object');
+
+        $this->config('"a string"');
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    //  resolvePath
+    // ──────────────────────────────────────────────────────────────
+
+    public function testResolvePathPrefersEnvSpecificThenJson(): void
+    {
+        $dir = sys_get_temp_dir().'/ada_resolve_'.uniqid();
+        mkdir($dir, 0o777, true);
+
+        $json = $dir.'/config.json';
+        $test = $dir.'/config.test.json';
+
+        // Nothing present → canonical config.json path.
+        self::assertSame($json, AdaConfig::resolvePath($dir, 'test'), 'falls back to config.json');
+
+        file_put_contents($json, '{}');
+        self::assertSame($json, AdaConfig::resolvePath($dir, 'test'), 'uses config.json');
+
+        file_put_contents($test, '{}');
+        self::assertSame($test, AdaConfig::resolvePath($dir, 'test'), 'prefers env-specific file');
+
+        // Cleanup.
+        foreach ([$json, $test] as $f) {
+            @unlink($f);
+        }
+        @rmdir($dir);
+    }
+
+    public function testResolvePathOverrideWins(): void
+    {
+        $dir = sys_get_temp_dir().'/ada_resolve_'.uniqid();
+        mkdir($dir, 0o777, true);
+
+        // Even when the env-specific file exists, an explicit override takes precedence.
+        file_put_contents($dir.'/config.test.json', '{}');
+
+        // Absolute override used as-is.
+        self::assertSame('/custom/abs.json', AdaConfig::resolvePath($dir, 'test', '/custom/abs.json'));
+
+        // Relative override resolved against the project directory.
+        self::assertSame($dir.'/rel.json', AdaConfig::resolvePath($dir, 'test', 'rel.json'));
+
+        // Empty override is ignored (falls back to the normal lookup).
+        self::assertSame($dir.'/config.test.json', AdaConfig::resolvePath($dir, 'test', ''));
+
+        @unlink($dir.'/config.test.json');
+        @rmdir($dir);
+    }
+
+    public function testTheDailyCeilingOfTriggeredRunsDefaultsTo24AndIsRead(): void
+    {
+        self::assertSame('24', $this->config('{}')->toEnvVars()['ADA_TRIGGERS_MAX_RUNS_PER_DAY']);
+        self::assertSame('6', $this->config('{"advanced": {"triggers": {"max_runs_per_day": 6}}}')->toEnvVars()['ADA_TRIGGERS_MAX_RUNS_PER_DAY']);
+    }
+
+    #[DataProvider('invalidTriggerSections')]
+    public function testAnInvalidDailyCeilingIsRefused(string $triggers): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('advanced.triggers');
+
+        $this->config('{"advanced": {"triggers": '.$triggers.'}}')->toEnvVars();
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function invalidTriggerSections(): iterable
+    {
+        yield 'zero' => ['{"max_runs_per_day": 0}'];
+        yield 'too many' => ['{"max_runs_per_day": 1001}'];
+        yield 'not a number' => ['{"max_runs_per_day": "24"}'];
+        yield 'not an object' => ['[24]'];
+    }
+}
