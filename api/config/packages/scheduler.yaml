@@ -2,3 +2,11 @@
 # other message, instead of running inline in the scheduler worker; the default in Symfony 9
 scheduler:
     use_messenger_routing: true
+    # each schedule keeps its last run in the cache, so a tick missed during a restart is caught up,
+    # not skipped. No `stateful: true`: it would also take a lock from the default factory, and one
+    # scheduler worker runs them all
+    schedules:
+        tasks:
+            cache_pool: cache.app
+        memory:
+            cache_pool: cache.app

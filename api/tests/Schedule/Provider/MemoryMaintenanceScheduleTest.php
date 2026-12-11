@@ -15,13 +15,12 @@ namespace App\Tests\Schedule\Provider;
 
 use App\Schedule\Provider\MemoryMaintenanceSchedule;
 use PHPUnit\Framework\TestCase;
-use Symfony\Contracts\Cache\CacheInterface;
 
 final class MemoryMaintenanceScheduleTest extends TestCase
 {
     public function testSchedulesDailyMaintenanceAndThePurges(): void
     {
-        $schedule = new MemoryMaintenanceSchedule($this->createStub(CacheInterface::class))->getSchedule();
+        $schedule = new MemoryMaintenanceSchedule()->getSchedule();
 
         $messages = $schedule->getRecurringMessages();
 
