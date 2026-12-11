@@ -40,7 +40,9 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Core\Authorization\Voter\AuthenticatedVoter;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 /**
  * Sign-in through the SSO providers of config.json. `start` and `callback` are browser navigations, not API
@@ -134,9 +136,9 @@ final class SsoController extends AbstractController
     #[OA\Response(response: 404, description: 'No such provider is set up', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
     #[OA\Response(response: 422, description: 'The provider could not be reached (an `sso_*` code)', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
     #[OA\Response(response: 429, description: 'Too many attempts', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
+    #[IsGranted(AuthenticatedVoter::IS_AUTHENTICATED_VERY_RECENTLY)]
     public function link(string $provider, Request $request, #[CurrentUser] User $user): JsonResponse
     {
-        $this->freshAuthentication->require();
         $this->rateLimit->consume($this->startLimiter, (string) $request->getClientIp());
 
         $sso = $this->providers->get($provider) ?? throw $this->createNotFoundException();

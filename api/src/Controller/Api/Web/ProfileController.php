@@ -43,7 +43,9 @@ use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Core\Authorization\Voter\AuthenticatedVoter;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 #[Route('/api/web/me', name: 'api_web_me_', defaults: ['_format' => 'json'])]
 final class ProfileController extends AbstractController
@@ -168,16 +170,15 @@ final class ProfileController extends AbstractController
     #[OA\Response(response: 204, description: 'The account and everything it owns are deleted, and the session is closed')]
     #[OA\Response(response: 403, description: '`reauth_required`: the last sign-in with a password or a passkey is too old', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
     #[OA\Response(response: 429, description: 'Too many attempts', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
+    // irreversible: a session left open on a shared machine, or a remember-me cookie, is not enough
+    #[IsGranted(AuthenticatedVoter::IS_AUTHENTICATED_VERY_RECENTLY)]
     public function delete(
         #[MapRequestPayload] DeleteAccountRequest $payload,
         UserPasswordHasherInterface $hasher,
-        FreshAuthentication $freshAuthentication,
         Security $security,
         LoggerInterface $logger,
         #[CurrentUser] User $user,
     ): Response {
-        // irreversible: a session left open on a shared machine, or a remember-me cookie, is not enough
-        $freshAuthentication->require();
         $this->rateLimit->consume($this->passwordLimiter, (string) $user->getUserIdentifier());
 
         if ($user->hasPassword() && !$hasher->isPasswordValid($user, $payload->password)) {
