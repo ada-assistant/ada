@@ -44,3 +44,7 @@ plain HTTP on `ADA_PORT` (8080) and leaves TLS to a reverse proxy:
    `docker volume rm ada_caddy_data ada_caddy_config` (the prefix is your directory name).
 
 Sessions, passkeys and data are kept: the host name does not change.
+
+The jobs waiting in the queue are now signed, and a worker refuses one it cannot verify. A message
+sent with 0.1.0 and still unanswered when you update is refused by the new workers: update while no
+conversation is running, or send that message again afterwards.

@@ -9,7 +9,7 @@ The `.env` next to `compose.yaml` holds the deployment settings; the
 | Variable | |
 |---|---|
 | `ADA_DOMAIN` | The public host name, without scheme, e.g. `ada.example.com`. The one your reverse proxy serves over HTTPS. Passkeys are bound to it: **changing it invalidates every registered passkey**. |
-| `APP_SECRET` | `openssl rand -hex 32`. It also derives the key that encrypts the secrets stored in the database: keep a copy with your backups. |
+| `APP_SECRET` | `openssl rand -hex 32`. It also derives the key that encrypts the secrets stored in the database: keep a copy with your backups. It signs the queued jobs too: change it while no conversation is running. |
 | `MERCURE_JWT_SECRET` | `openssl rand -hex 32`. Signs the tokens of the real-time stream. |
 | `DB_PASSWORD` | `openssl rand -hex 24`. Hexadecimal only: the password goes into a URL. |
 | `APP_URL_FROM` | The `From:` address of the e-mails Ada sends. |
