@@ -7,6 +7,16 @@ compatibility, and the notes of each release say how to move to it.
 
 The server, the web interface and the `ada` command-line client are released together under one tag.
 
+## [Unreleased]
+
+### Changed
+
+- **The production stack no longer terminates TLS.** `compose.prod.yaml` serves plain HTTP on one port
+  (`ADA_PORT`, 8080 by default) for the reverse proxy of your choice, instead of obtaining its own
+  certificate on ports 80 and 443. Moving from 0.1.0 means replacing the compose file and putting a
+  proxy in front: see [Updating](docs/updating.md#from-010). `.env.prod.example` is gone, the
+  installation guide writes `.env` with its secrets in one command.
+
 ## [0.1.0] - 2026-12-11
 
 First public release.
@@ -36,4 +46,5 @@ First public release.
 - A production image and `compose.prod.yaml`, database migrations, and the guides to install, update
   and back up an installation.
 
+[Unreleased]: https://github.com/ada-assistant/ada/compare/0.1.0...HEAD
 [0.1.0]: https://github.com/ada-assistant/ada/releases/tag/0.1.0

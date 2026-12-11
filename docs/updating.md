@@ -26,3 +26,15 @@ back to an older release after its migrations ran is not supported: restore the 
 - Update the `ada` CLI on the machines that use it: it is released with the server under the same tag
   (`ada --update`, see [the CLI guide](cli.md#updating)).
 - An open browser tab offers the new interface with an "Update" prompt.
+
+## From 0.1.0
+
+The stack of 0.1.0 obtained its own TLS certificate and listened on ports 80 and 443. It now serves
+plain HTTP on `ADA_PORT` (8080) and leaves TLS to a reverse proxy:
+
+1. Download the new `compose.prod.yaml` over the old one; `.env` and `config.json` are unchanged.
+2. Put a [reverse proxy](installation.md#reverse-proxy) in front of port 8080 for `ADA_DOMAIN`.
+3. `docker compose -f compose.prod.yaml up -d`, then remove the two certificate volumes it no longer
+   uses: `docker volume rm ada_caddy_data ada_caddy_config` (the prefix is your directory name).
+
+Sessions, passkeys and data are kept: the host name does not change.

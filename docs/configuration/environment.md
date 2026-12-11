@@ -1,14 +1,14 @@
 # Environment variables
 
-The `.env` next to `compose.prod.yaml` holds the deployment settings; start from
-[`.env.prod.example`](../../.env.prod.example). Apply a change with
+The `.env` next to `compose.prod.yaml` holds the deployment settings; the
+[installation guide](../installation.md#get-the-files) writes the first one. Apply a change with
 `docker compose -f compose.prod.yaml up -d`.
 
 ## Required
 
 | Variable | |
 |---|---|
-| `ADA_DOMAIN` | The public host name, without scheme, e.g. `ada.example.com`. The web server obtains its certificate for it and passkeys are bound to it: **changing it invalidates every registered passkey**. |
+| `ADA_DOMAIN` | The public host name, without scheme, e.g. `ada.example.com`. The one your reverse proxy serves over HTTPS. Passkeys are bound to it: **changing it invalidates every registered passkey**. |
 | `APP_SECRET` | `openssl rand -hex 32`. It also derives the key that encrypts the secrets stored in the database: keep a copy with your backups. |
 | `MERCURE_JWT_SECRET` | `openssl rand -hex 32`. Signs the tokens of the real-time stream. |
 | `DB_PASSWORD` | `openssl rand -hex 24`. Hexadecimal only: the password goes into a URL. |
@@ -19,6 +19,8 @@ The `.env` next to `compose.prod.yaml` holds the deployment settings; start from
 | Variable | Default | |
 |---|---|---|
 | `ADA_VERSION` | `latest` | The release to run, e.g. `0.1.0`. Pin it, so that an update is your decision. |
+| `ADA_PORT` | `8080` | The host port Ada listens on in plain HTTP, for the [reverse proxy](../installation.md#reverse-proxy). An address restricts it: `127.0.0.1:8080`. |
+| `TRUSTED_PROXIES` | `private_ranges` | The addresses whose `X-Forwarded-*` headers Ada believes, comma-separated IPs or CIDRs. The default covers a proxy on the host or the Docker network. |
 | `MAILER_DSN` | `null://null` | How e-mails are sent, as a [Symfony Mailer DSN](https://symfony.com/doc/current/mailer.html), e.g. `smtp://user:pass@smtp.example.com:587`. The default sends nothing: no password reset, no welcome e-mail. |
 | `APP_LOCALE` | `en` | The default language of the interface: `en` or `fr`. |
 | `ADA_ENCRYPTION_KEY` | derived from `APP_SECRET` | A dedicated key for the secrets stored in the database, to rotate `APP_SECRET` apart from it. Set it before the first start: data encrypted with one key is not readable with another. |

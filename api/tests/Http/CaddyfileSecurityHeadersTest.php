@@ -89,6 +89,21 @@ final class CaddyfileSecurityHeadersTest extends TestCase
         self::assertStringContainsString('Strict-Transport-Security "max-age=31536000"', self::read('compose.prod.yaml'));
     }
 
+    /**
+     * The production stack leaves TLS to the reverse proxy in front of it: it must not ask Caddy for a
+     * certificate, it must believe the proxy about the scheme (or the session cookie loses Secure
+     * and ApiCsrfListener refuses every write), and the hub must expect the public https audience.
+     */
+    public function testTheProductionStackServesPlainHttpBehindAProxy(): void
+    {
+        $compose = self::read('compose.prod.yaml');
+
+        self::assertStringContainsString('SERVER_NAME: ":80"', $compose);
+        self::assertStringNotContainsString('443', $compose);
+        self::assertStringContainsString('SYMFONY_TRUSTED_PROXIES: ${TRUSTED_PROXIES:-private_ranges}', $compose);
+        self::assertStringContainsString('MERCURE_EXTRA_DIRECTIVES: resource_identifier https://${ADA_DOMAIN}/.well-known/mercure', $compose);
+    }
+
     private static function csp(string $caddyfile): string
     {
         self::assertSame(1, preg_match('/Content-Security-Policy "([^"]+)"/', $caddyfile, $m), 'a Content-Security-Policy directive is expected');

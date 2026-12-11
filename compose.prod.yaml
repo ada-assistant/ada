@@ -1,5 +1,6 @@
-# Production stack: `cp .env.prod.example .env`, fill it in, create config.json, then
-# `docker compose -f compose.prod.yaml up -d`. See docs/installation.md.
+# Production stack: write .env and config.json next to this file, then
+# `docker compose -f compose.prod.yaml up -d`. It serves plain HTTP on ADA_PORT, for a reverse proxy
+# that terminates TLS. See docs/installation.md.
 
 x-ada: &ada
     image: ghcr.io/ada-assistant/ada:${ADA_VERSION:-latest}
@@ -25,6 +26,8 @@ x-ada: &ada
         VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
         VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
         SENTRY_DSN: ${SENTRY_DSN:-}
+        # the reverse proxy in front of the stack reaches it from the host or the Docker network
+        SYMFONY_TRUSTED_PROXIES: ${TRUSTED_PROXIES:-private_ranges}
     volumes:
         - ${ADA_CONFIG_FILE:-./config.json}:/srv/app/config.json:ro
         # the compiled container, the shared cache pools (stop flag, rate limiters) and the logs
@@ -40,22 +43,19 @@ services:
                 condition: service_healthy
         environment:
             <<: *ada-env
-            # the second address is the one the workers publish to, inside the compose network
-            SERVER_NAME: ${ADA_DOMAIN}, php:80
+            # plain HTTP, whatever the host: TLS is the job of the reverse proxy in front
+            SERVER_NAME: ":80"
             MERCURE_PUBLISHER_JWT_KEY: ${MERCURE_JWT_SECRET}
             MERCURE_SUBSCRIBER_JWT_KEY: ${MERCURE_JWT_SECRET}
+            # the hub would derive an http:// identity from the connection it terminates, and refuse the tokens issued for the public URL
+            MERCURE_EXTRA_DIRECTIVES: resource_identifier https://${ADA_DOMAIN}/.well-known/mercure
             CADDY_SERVER_EXTRA_DIRECTIVES: header Strict-Transport-Security "max-age=31536000"
         volumes:
             - ${ADA_CONFIG_FILE:-./config.json}:/srv/app/config.json:ro
             - var:/srv/app/api/var
             - media:/srv/app/media
-            # the TLS certificates Caddy obtains for ADA_DOMAIN
-            - caddy_data:/data
-            - caddy_config:/config
         ports:
-            - "80:80"
-            - "443:443"
-            - "443:443/udp"
+            - "${ADA_PORT:-8080}:80"
         healthcheck:
             test: ["CMD-SHELL", "curl -fsS http://localhost:2019/metrics > /dev/null || exit 1"]
             interval: 10s
@@ -106,5 +106,3 @@ volumes:
     var:
     media:
     postgres_data:
-    caddy_data:
-    caddy_config:
