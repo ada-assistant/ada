@@ -935,41 +935,69 @@
                 <source>login.description</source>
                 <target>A configurable AI assistant for chat, web search, memory and scheduling.</target>
             </trans-unit>
-            <trans-unit id="login.feature.chat.title">
-                <source>login.feature.chat.title</source>
-                <target>Conversational AI chat</target>
+            <trans-unit id="login.showcase.surface.chat">
+                <source>login.showcase.surface.chat</source>
+                <target>Chat</target>
             </trans-unit>
-            <trans-unit id="login.feature.chat.description">
-                <source>login.feature.chat.description</source>
-                <target>Real-time streaming chat, model-agnostic.</target>
+            <trans-unit id="login.showcase.surface.task">
+                <source>login.showcase.surface.task</source>
+                <target>Task</target>
             </trans-unit>
-            <trans-unit id="login.feature.integrations.title">
-                <source>login.feature.integrations.title</source>
-                <target>Tools &amp; integrations</target>
+            <trans-unit id="login.showcase.surface.cli">
+                <source>login.showcase.surface.cli</source>
+                <target>CLI</target>
             </trans-unit>
-            <trans-unit id="login.feature.integrations.description">
-                <source>login.feature.integrations.description</source>
-                <target>Web search, weather, calendars and RSS feeds.</target>
+            <trans-unit id="login.showcase.chat.prompt">
+                <source>login.showcase.chat.prompt</source>
+                <target>What's on my plate tomorrow?</target>
             </trans-unit>
-            <trans-unit id="login.feature.memory.title">
-                <source>login.feature.memory.title</source>
-                <target>Memory</target>
+            <trans-unit id="login.showcase.chat.step.memory">
+                <source>login.showcase.chat.step.memory</source>
+                <target>Reading memory</target>
             </trans-unit>
-            <trans-unit id="login.feature.memory.description">
-                <source>login.feature.memory.description</source>
-                <target>Remembers your context across conversations.</target>
+            <trans-unit id="login.showcase.chat.step.calendar">
+                <source>login.showcase.chat.step.calendar</source>
+                <target>Checking calendar · 3 events</target>
             </trans-unit>
-            <trans-unit id="login.feature.scheduling.title">
-                <source>login.feature.scheduling.title</source>
-                <target>Scheduling &amp; notifications</target>
+            <trans-unit id="login.showcase.chat.step.web">
+                <source>login.showcase.chat.step.web</source>
+                <target>Searching the web</target>
             </trans-unit>
-            <trans-unit id="login.feature.scheduling.description">
-                <source>login.feature.scheduling.description</source>
-                <target>Recurring tasks and digests, delivered to you.</target>
+            <trans-unit id="login.showcase.chat.reply">
+                <source>login.showcase.chat.reply</source>
+                <target>Tomorrow you have 3 meetings, the first at 9:30. Rain is expected after 4 pm: take an umbrella.</target>
             </trans-unit>
-            <trans-unit id="login.privacy_notice">
-                <source>login.privacy_notice</source>
-                <target>Third-party access is opt-in per service and revocable anytime. Ada never sells your data, shows ads, or trains models on it.</target>
+            <trans-unit id="login.showcase.task.prompt">
+                <source>login.showcase.task.prompt</source>
+                <target>Every weekday at 8:00 · Digest of my feeds</target>
+            </trans-unit>
+            <trans-unit id="login.showcase.task.step.feeds">
+                <source>login.showcase.task.step.feeds</source>
+                <target>Reading 12 new articles</target>
+            </trans-unit>
+            <trans-unit id="login.showcase.task.step.memory">
+                <source>login.showcase.task.step.memory</source>
+                <target>Matching your interests</target>
+            </trans-unit>
+            <trans-unit id="login.showcase.task.step.write">
+                <source>login.showcase.task.step.write</source>
+                <target>Writing the digest</target>
+            </trans-unit>
+            <trans-unit id="login.showcase.task.notification.title">
+                <source>login.showcase.task.notification.title</source>
+                <target>Your morning digest</target>
+            </trans-unit>
+            <trans-unit id="login.showcase.task.notification.body">
+                <source>login.showcase.task.notification.body</source>
+                <target>5 stories picked for you</target>
+            </trans-unit>
+            <trans-unit id="login.showcase.cli.prompt">
+                <source>login.showcase.cli.prompt</source>
+                <target>fix the failing tests</target>
+            </trans-unit>
+            <trans-unit id="login.showcase.cli.reply">
+                <source>login.showcase.cli.reply</source>
+                <target>✓ 2 files changed, tests pass</target>
             </trans-unit>
             <trans-unit id="login.heading">
                 <source>login.heading</source>
