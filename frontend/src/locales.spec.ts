@@ -11,7 +11,6 @@ const DYNAMIC = [
   /^palette\.age\./,
   /^chat\.greeting\./,
   /^chat\.examples\./,
-  /^login\.feature\./,
   /^login\.sso\.error\./,
   /^calendar\.provider\./,
   /^device_verify\.(approved|denied)\./,

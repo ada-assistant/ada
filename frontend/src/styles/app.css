@@ -170,6 +170,13 @@
                       radial-gradient(ellipse 60% 40% at 80% 80%, color-mix(in srgb, var(--color-brand) 25%, transparent), transparent);
 }
 
+/* the notification of the login showcase slides in from the top of its card */
+@keyframes showcase-notify {
+    from { opacity: 0; transform: translateY(-12px); }
+    to   { opacity: 1; transform: none; }
+}
+.showcase-notify { animation: showcase-notify 0.4s cubic-bezier(0, 0, 0.38, 0.9) both; }
+
 /* Tells the UA which palette to render its own widgets in — date/time pickers, <select>
    dropdowns, scrollbars, caret. Without it those stay light while the app is dark, which is
    what made the date fields look broken in dark mode. */

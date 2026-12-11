@@ -925,41 +925,69 @@
                 <source>login.description</source>
                 <target>Un assistant IA configurable pour le chat, la recherche web, la mémoire et la planification.</target>
             </trans-unit>
-            <trans-unit id="login.feature.chat.title">
-                <source>login.feature.chat.title</source>
-                <target>Chat IA conversationnel</target>
+            <trans-unit id="login.showcase.surface.chat">
+                <source>login.showcase.surface.chat</source>
+                <target>Chat</target>
             </trans-unit>
-            <trans-unit id="login.feature.chat.description">
-                <source>login.feature.chat.description</source>
-                <target>Chat en streaming temps réel, indépendant du modèle.</target>
+            <trans-unit id="login.showcase.surface.task">
+                <source>login.showcase.surface.task</source>
+                <target>Tâche</target>
             </trans-unit>
-            <trans-unit id="login.feature.integrations.title">
-                <source>login.feature.integrations.title</source>
-                <target>Outils &amp; intégrations</target>
+            <trans-unit id="login.showcase.surface.cli">
+                <source>login.showcase.surface.cli</source>
+                <target>CLI</target>
             </trans-unit>
-            <trans-unit id="login.feature.integrations.description">
-                <source>login.feature.integrations.description</source>
-                <target>Recherche web, météo, agendas et flux RSS.</target>
+            <trans-unit id="login.showcase.chat.prompt">
+                <source>login.showcase.chat.prompt</source>
+                <target>Qu’est-ce qui m’attend demain ?</target>
             </trans-unit>
-            <trans-unit id="login.feature.memory.title">
-                <source>login.feature.memory.title</source>
-                <target>Mémoire</target>
+            <trans-unit id="login.showcase.chat.step.memory">
+                <source>login.showcase.chat.step.memory</source>
+                <target>Lecture de la mémoire</target>
             </trans-unit>
-            <trans-unit id="login.feature.memory.description">
-                <source>login.feature.memory.description</source>
-                <target>Mémorise votre contexte entre les conversations.</target>
+            <trans-unit id="login.showcase.chat.step.calendar">
+                <source>login.showcase.chat.step.calendar</source>
+                <target>Consultation de l’agenda · 3 événements</target>
             </trans-unit>
-            <trans-unit id="login.feature.scheduling.title">
-                <source>login.feature.scheduling.title</source>
-                <target>Planification &amp; notifications</target>
+            <trans-unit id="login.showcase.chat.step.web">
+                <source>login.showcase.chat.step.web</source>
+                <target>Recherche sur le web</target>
             </trans-unit>
-            <trans-unit id="login.feature.scheduling.description">
-                <source>login.feature.scheduling.description</source>
-                <target>Tâches récurrentes et résumés, livrés à vous.</target>
+            <trans-unit id="login.showcase.chat.reply">
+                <source>login.showcase.chat.reply</source>
+                <target>Demain, vous avez 3 réunions, la première à 9 h 30. De la pluie est prévue après 16 h : prenez un parapluie.</target>
             </trans-unit>
-            <trans-unit id="login.privacy_notice">
-                <source>login.privacy_notice</source>
-                <target>L’accès aux services tiers est optionnel par service et révocable à tout moment. Ada ne vend jamais vos données, n’affiche pas de publicités et n’entraîne pas de modèles avec celles-ci.</target>
+            <trans-unit id="login.showcase.task.prompt">
+                <source>login.showcase.task.prompt</source>
+                <target>Chaque jour ouvré à 8 h · Résumé de mes flux</target>
+            </trans-unit>
+            <trans-unit id="login.showcase.task.step.feeds">
+                <source>login.showcase.task.step.feeds</source>
+                <target>Lecture de 12 nouveaux articles</target>
+            </trans-unit>
+            <trans-unit id="login.showcase.task.step.memory">
+                <source>login.showcase.task.step.memory</source>
+                <target>Tri selon vos centres d’intérêt</target>
+            </trans-unit>
+            <trans-unit id="login.showcase.task.step.write">
+                <source>login.showcase.task.step.write</source>
+                <target>Rédaction du résumé</target>
+            </trans-unit>
+            <trans-unit id="login.showcase.task.notification.title">
+                <source>login.showcase.task.notification.title</source>
+                <target>Votre résumé du matin</target>
+            </trans-unit>
+            <trans-unit id="login.showcase.task.notification.body">
+                <source>login.showcase.task.notification.body</source>
+                <target>5 articles choisis pour vous</target>
+            </trans-unit>
+            <trans-unit id="login.showcase.cli.prompt">
+                <source>login.showcase.cli.prompt</source>
+                <target>corrige les tests qui échouent</target>
+            </trans-unit>
+            <trans-unit id="login.showcase.cli.reply">
+                <source>login.showcase.cli.reply</source>
+                <target>✓ 2 fichiers modifiés, les tests passent</target>
             </trans-unit>
             <trans-unit id="login.heading">
                 <source>login.heading</source>
