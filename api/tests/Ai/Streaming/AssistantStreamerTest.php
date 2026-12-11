@@ -757,6 +757,36 @@ final class AssistantStreamerTest extends TestCase
         self::assertSame('Second attempt answer.', $result->text);
     }
 
+    public function testAMalformedStreamChunkWithNothingToKeepIsReplayed(): void
+    {
+        $agent = self::agentFailingOnce(
+            new \JsonException('Syntax error'),
+            [],
+            [new TextDelta('Second attempt answer.')],
+        );
+
+        [$streamer] = $this->buildStreamer($agent);
+
+        $result = $streamer->stream(self::makeConversation(1), 1, new MessageBag(Message::ofUser('Hi')), '1-0');
+
+        self::assertNotNull($result);
+        self::assertSame('Second attempt answer.', $result->text);
+    }
+
+    public function testAMalformedStreamChunkKeepsTheTextItAlreadyProduced(): void
+    {
+        [$streamer] = $this->buildStreamer(self::agentYieldingThenThrowing(
+            new \JsonException('Syntax error'),
+            new TextDelta('A complete enough answer.'),
+        ));
+
+        $result = $streamer->stream(self::makeConversation(1), 1, new MessageBag(Message::ofUser('Hi')), '1-0');
+
+        self::assertNotNull($result);
+        self::assertSame('A complete enough answer.', $result->text);
+        self::assertNull($result->finishReason);
+    }
+
     // -------------------------------------------------------------------------
     // Reasoning channel
     // -------------------------------------------------------------------------
