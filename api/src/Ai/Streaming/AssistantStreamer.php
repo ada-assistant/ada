@@ -46,8 +46,8 @@ use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 
 final readonly class AssistantStreamer
 {
-    // a transport error (e.g. Scaleway's "Idle timeout reached") is replayed once, but only
-    // when nothing has been streamed to the user yet — see the catch(TransportExceptionInterface) below
+    // a transport error (e.g. Scaleway's "Idle timeout reached") or a malformed SSE chunk (JsonException)
+    // is replayed once, but only when nothing has been streamed to the user yet — see the catch below
     private const int MAX_STREAM_ATTEMPTS = 2;
     private const int STREAM_RETRY_BACKOFF_US = 750_000;
 
@@ -356,7 +356,7 @@ final readonly class AssistantStreamer
                             $lastPublishedAt = $now;
                         }
                     }
-                } catch (IncompleteStreamException|MaxIterationsExceededException $e) {
+                } catch (IncompleteStreamException|MaxIterationsExceededException|\JsonException $e) {
                     // the provider dropped the connection before its terminal event, or
                     // Execution\Runner hit its tool-call ceiling mid-turn (config.json's
                     // advanced.max_tool_calls, enforced in streaming too since ai-agent 0.13).
@@ -370,9 +370,11 @@ final readonly class AssistantStreamer
                     $streamIncomplete = true;
                     $toolCallLimitHit = $e instanceof MaxIterationsExceededException;
                     $this->logger->warning(
-                        $toolCallLimitHit
-                            ? 'Assistant turn stopped: tool-call limit reached; keeping the partial answer.'
-                            : 'AI stream ended without a finish reason; keeping the partial answer.',
+                        match (true) {
+                            $toolCallLimitHit => 'Assistant turn stopped: tool-call limit reached; keeping the partial answer.',
+                            $e instanceof \JsonException => 'AI stream sent a malformed chunk; keeping the partial answer.',
+                            default => 'AI stream ended without a finish reason; keeping the partial answer.',
+                        },
                         [
                             'conversation_id' => $conversationId,
                             'model_tier' => $tier->name,
@@ -565,7 +567,7 @@ final readonly class AssistantStreamer
                 $this->streamPublisher->publishError($userId, $conversationId, $errorMsg, $streamId, tierName: $tier->name);
 
                 return null;
-            } catch (TransportExceptionInterface|IncompleteStreamException $e) {
+            } catch (TransportExceptionInterface|IncompleteStreamException|\JsonException $e) {
                 // Symfony's RetryableHttpClient never sees an idle-timeout chunk (it short-circuits
                 // straight to the consumer), so this is the only layer that can retry it. Replay once,
                 // but only if nothing visible has reached the user yet — a mid-stream stall must not
@@ -585,7 +587,9 @@ final readonly class AssistantStreamer
                     continue;
                 }
 
-                $errorMsg = 'The AI service took too long to respond. Please try again.';
+                $errorMsg = $e instanceof \JsonException
+                    ? 'An error occurred while communicating with the AI service.'
+                    : 'The AI service took too long to respond. Please try again.';
                 $this->logger->error('AI service call failed.', [
                     'conversation_id' => $conversationId,
                     'model_tier' => $tier->name,
