@@ -95,6 +95,20 @@ final class SsoApiTest extends WebTestCase
         self::assertSame(['sso'], array_column($data['sessions'], 'method'));
     }
 
+    public function testTheSessionListsTheProvidersAnAccountCanConfirmWith(): void
+    {
+        $user = UserFactory::new()->ssoOnly()->create(['email' => 'sso@example.test']);
+        $this->link($user, 'sub-1');
+        $this->client->loginUser($user);
+
+        $methods = $this->api($this->client, 'GET', '/api/web/me')['sign_in_methods'];
+
+        self::assertSame(['password' => false, 'passkey' => false, 'sso' => [['id' => 'fake', 'label' => 'Fake ID', 'icon' => 'lucide:key-round']]], $methods);
+
+        FakeSsoProvider::$configured = false;
+        self::assertSame([], $this->api($this->client, 'GET', '/api/web/me')['sign_in_methods']['sso']);
+    }
+
     public function testARedirectToAnotherSiteIsIgnored(): void
     {
         $this->link(UserFactory::createOne(), 'sub-1');

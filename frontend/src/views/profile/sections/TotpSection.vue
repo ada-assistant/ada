@@ -9,16 +9,15 @@ import Input from '@/components/ui/Input.vue'
 import QrCode from '@/components/ui/QrCode.vue'
 import { confirm } from '@/composables/useConfirm'
 import { useForm } from '@/composables/useForm'
-import { useReauth } from '@/composables/useReauth'
 import { useRequest } from '@/composables/useRequest'
 import { useTrans } from '@/composables/useTrans'
 import { formatDate } from '@/lib/dates'
+import { ReauthCancelled, withReauth } from '@/lib/reauth'
 import { useToastStore } from '@/stores/toasts'
 
 const { t, locale } = useTrans()
 const toasts = useToastStore()
 const form = useForm()
-const reauth = useReauth('/profile#security')
 const { data: status, reload } = useRequest(() => call(api.GET('/api/web/me/totp')))
 
 const setup = ref<{ secret: string; otpauth_uri: string } | null>(null)
@@ -32,12 +31,12 @@ const summary = computed(() => {
   return t('profile.totp.enabled', { date: status.value.enabled_at ? formatDate(status.value.enabled_at, locale.value, { dateStyle: 'long' }) : '', count: status.value.recovery_codes_left })
 })
 
-// every change needs a recent sign-in: through the login form once, then straight back here
+// every change needs a recent sign-in: confirmed in a dialog, then the action runs again
 async function fresh<T>(action: () => Promise<T>): Promise<T | undefined> {
   try {
-    return await action()
+    return await withReauth(action)
   } catch (e) {
-    if (await reauth(e)) return undefined
+    if (e instanceof ReauthCancelled) return undefined
     if (!(e instanceof ApiError)) throw e
     toasts.error(e.message)
     return undefined
@@ -57,11 +56,7 @@ function cancel(): void {
 async function enable(): Promise<void> {
   let codes: string[] | undefined
   const done = await form.submit(async () => {
-    try {
-      codes = (await call(api.POST('/api/web/me/totp/enable', { body: { code: code.value } }))).recovery_codes
-    } catch (e) {
-      if (!(await reauth(e))) throw e
-    }
+    codes = (await withReauth(() => call(api.POST('/api/web/me/totp/enable', { body: { code: code.value } })))).recovery_codes
   })
   if (!done || !codes) return
   cancel()

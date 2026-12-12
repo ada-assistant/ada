@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
 import { ApiError, api, call } from '@/api/client'
 import type { components } from '@/api/schema'
 import Button from '@/components/ui/Button.vue'
@@ -14,12 +14,12 @@ import PageHeader from '@/components/ui/PageHeader.vue'
 import { useForm } from '@/composables/useForm'
 import { useTrans } from '@/composables/useTrans'
 import { formatDateTime } from '@/lib/dates'
+import { ReauthCancelled, withReauth } from '@/lib/reauth'
 
 type Verification = components['schemas']['DeviceVerificationResource']
 
 const { t, locale } = useTrans()
 const route = useRoute()
-const router = useRouter()
 const form = useForm()
 
 const code = ref(String(route.query.user_code ?? ''))
@@ -28,23 +28,13 @@ const outcome = ref<'approved' | 'denied' | null>(null)
 const deviceName = ref('')
 const acting = ref(false)
 
-// a login older than 15 minutes is bounced to the form once, then straight back here
-async function reauth(e: unknown): Promise<boolean> {
-  if (e instanceof ApiError && e.status === 403 && e.code === 'reauth_required') {
-    const back = router.resolve({ query: { ...route.query, ...(code.value !== '' && { user_code: code.value }) } }).fullPath
-    await router.push({ name: 'login', query: { reauth: '1', redirect: back } })
-    return true
-  }
-  return false
-}
-
 async function submit(): Promise<void> {
-  // useForm swallows an ApiError, so the reauth check lives inside the action
+  // a login older than 15 minutes is confirmed in a dialog; closing it leaves the typed code as it is
   const ok = await form.submit(async () => {
     try {
-      request.value = await call(api.POST('/api/web/devices/verify', { body: { user_code: code.value } }))
+      request.value = await withReauth(() => call(api.POST('/api/web/devices/verify', { body: { user_code: code.value } })))
     } catch (e) {
-      if (!(await reauth(e))) throw e
+      if (!(e instanceof ReauthCancelled)) throw e
     }
   })
   if (!ok && form.formError === null && form.errors.user_code === undefined) form.formError = t('device_verify.flash.invalid_code')
@@ -56,14 +46,14 @@ async function decide(approve: boolean): Promise<void> {
   try {
     const id = String(request.value.id)
     if (approve) {
-      const device = await call(api.POST('/api/web/devices/verify/{id}/approve', { params: { path: { id } } }))
+      const device = await withReauth(() => call(api.POST('/api/web/devices/verify/{id}/approve', { params: { path: { id } } })))
       deviceName.value = device.name
     } else {
-      await call(api.POST('/api/web/devices/verify/{id}/deny', { params: { path: { id } } }))
+      await withReauth(() => call(api.POST('/api/web/devices/verify/{id}/deny', { params: { path: { id } } })))
     }
     outcome.value = approve ? 'approved' : 'denied'
   } catch (e) {
-    if (await reauth(e)) return
+    if (e instanceof ReauthCancelled) return
     if (e instanceof ApiError && e.status === 409) {
       // not typed in this session, or already decided: start over from the code form
       request.value = null
