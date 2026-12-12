@@ -18,6 +18,9 @@ use App\Entity\Memory;
 use App\Enum\PolicyDecision;
 use App\Enum\PrivacyLevel;
 use App\Enum\ToolDisclosure;
+use App\Memory\FactMatcher;
+use App\Repository\MemoryFactRepository;
+use App\Repository\MemoryRepository;
 use App\Tool\Support\ToolMetadata;
 use App\Tool\Support\ToolOutput;
 use Doctrine\ORM\EntityManagerInterface;
@@ -34,6 +37,8 @@ final readonly class MemoryWriteTool
         private EntityManagerInterface $entityManager,
         private ConversationContext $conversationContext,
         private LoggerInterface $logger,
+        private MemoryFactRepository $factRepository,
+        private MemoryRepository $memoryRepository,
     ) {
     }
 
@@ -44,6 +49,25 @@ final readonly class MemoryWriteTool
         }
 
         $owner = $this->conversationContext->requireOwner();
+
+        // the index the model reads is frozen and only gists, so it cannot tell what is already known:
+        // a fact that was saved or extracted before is not stored again
+        $new = FactMatcher::profile($content);
+        $pool = [];
+
+        foreach ($this->factRepository->findByOwner($owner, PrivacyLevel::cases()) as $fact) {
+            $pool[] = FactMatcher::profile((string) $fact->getContent());
+        }
+
+        foreach ($this->memoryRepository->findByOwner($owner, PrivacyLevel::cases()) as $memory) {
+            $pool[] = FactMatcher::profile((string) $memory->getContent());
+        }
+
+        $nearest = FactMatcher::nearest($new, $pool);
+
+        if (null !== $nearest && $nearest[1]->isKnown()) {
+            return ToolOutput::encode(['stored' => false, 'already_known' => true]);
+        }
 
         // always private: only the user publishes a fact, from /memory
         $memory = (new Memory())

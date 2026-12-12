@@ -98,16 +98,23 @@ final readonly class MemoryPortability
             throw new \InvalidArgumentException('Too many facts.');
         }
 
-        $known = $this->knownContents($user);
+        $known = $this->knownProfiles($user);
         $imported = $skipped = 0;
         foreach ($candidates as [$fact, $themeTopic]) {
             $content = \is_array($fact) && \is_string($fact['content'] ?? null) ? trim($fact['content']) : '';
-            $key = mb_strtolower($content);
-            if ('' === $content || mb_strlen($content) > self::MAX_FACT_LENGTH || isset($known[$key])) {
+            if ('' === $content || mb_strlen($content) > self::MAX_FACT_LENGTH) {
                 ++$skipped;
                 continue;
             }
-            $known[$key] = true;
+
+            // an old export read back after a condensation would bring every reworded fact in again
+            $profile = FactMatcher::profile($content);
+            $nearest = FactMatcher::nearest($profile, $known);
+            if (null !== $nearest && $nearest[1]->isKnown()) {
+                ++$skipped;
+                continue;
+            }
+            $known[] = $profile;
 
             $topic = \is_string($fact['topic'] ?? null) ? $fact['topic'] : $themeTopic;
             $this->entityManager->persist(
@@ -127,18 +134,18 @@ final readonly class MemoryPortability
     }
 
     /**
-     * @return array<string, true> what the owner's memory already says, word for word
+     * @return list<FactProfile> what the owner's memory already says, whatever the wording
      */
-    private function knownContents(User $user): array
+    private function knownProfiles(User $user): array
     {
         $known = [];
         foreach ($this->themes->findByOwner($user) as $theme) {
             foreach ($theme->getFacts() as $fact) {
-                $known[mb_strtolower(trim((string) $fact->getContent()))] = true;
+                $known[] = FactMatcher::profile((string) $fact->getContent());
             }
         }
         foreach ($this->inbox->findByOwner($user, PrivacyLevel::cases()) as $memory) {
-            $known[mb_strtolower(trim((string) $memory->getContent()))] = true;
+            $known[] = FactMatcher::profile((string) $memory->getContent());
         }
 
         return $known;

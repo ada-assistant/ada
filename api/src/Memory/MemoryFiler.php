@@ -267,6 +267,14 @@ readonly class MemoryFiler
                 $from = $factById[$id]->getTheme();
                 $touched[spl_object_id($from)] = $from;
                 $from->removeFact($factById[$id]);
+
+                // two broad themes may each have kept the same fact about the subject
+                if (self::absorbs($born, $factById[$id])) {
+                    $this->entityManager->remove($factById[$id]);
+
+                    continue;
+                }
+
                 // $facts carries orphanRemoval, and the new theme's collection is not persistent yet,
                 // so its add() cannot cancel the removal the way a managed collection's would
                 $this->entityManager->getUnitOfWork()->cancelOrphanRemoval($factById[$id]);
@@ -400,6 +408,10 @@ readonly class MemoryFiler
         /** @var MemoryTheme|null $catchAll */
         $catchAll = null;
         $themeCount = 0;
+        /** @var list<FactProfile> $twinProfiles every fact the owner already has, so a repeat meets its twin whatever its topic */
+        $twinProfiles = [];
+        /** @var list<MemoryTheme> $twinThemes the theme of each profile */
+        $twinThemes = [];
 
         foreach ($this->themeRepository->findByOwner($user) as $theme) {
             if ($theme->isCatchAll()) {
@@ -410,6 +422,12 @@ readonly class MemoryFiler
 
             ++$themeCount;
             $byKey[self::key((string) $theme->getName())] ??= $theme;
+
+            foreach ($theme->getFacts() as $fact) {
+                $twinProfiles[] = FactMatcher::profile((string) $fact->getContent());
+                $twinThemes[] = $theme;
+            }
+
             $subject = self::subjectOf($theme);
 
             // a subject theme is known by its subject only — never by the topics of its facts, or
@@ -453,6 +471,18 @@ readonly class MemoryFiler
                         continue 2;
                     }
                 }
+            }
+
+            // a fact that restates one the owner already has joins it, whatever topic the model chose:
+            // "Voiture" and "Équipement" are how the same fact came to be stored twice
+            $twin = FactMatcher::nearest(FactMatcher::profile((string) $memory->getContent()), $twinProfiles);
+
+            if (null !== $twin) {
+                $theme = $twinThemes[$twin[0]];
+                $assigned[spl_object_id($theme)]['theme'] = $theme;
+                $assigned[spl_object_id($theme)]['items'][] = [$memory, (string) $theme->getName(), \array_key_exists($i, $abouts), $abouts[$i] ?? null];
+
+                continue;
             }
 
             if ('' === $key || \in_array($key, self::CATCH_ALL_NAMES, true) || (null !== $catchAll && self::key((string) $catchAll->getName()) === $key)) {
@@ -658,22 +688,51 @@ readonly class MemoryFiler
      */
     private static function wordVerdict(MemoryTheme $theme, Memory $memory): array
     {
-        $words = FactSync::words((string) $memory->getContent());
+        $new = FactMatcher::profile((string) $memory->getContent());
         $replaced = [];
 
         foreach ($theme->getFacts() as $existing) {
-            $existingWords = FactSync::words((string) $existing->getContent());
+            $verdict = FactMatcher::compare($new, FactMatcher::profile((string) $existing->getContent()));
 
-            if (FactSync::covers($existingWords, $words)) {
+            if ($verdict->isKnown()) {
                 return [true, []];
             }
 
-            if ($existing->getPrivacy() === $memory->getPrivacy() && FactSync::covers($words, $existingWords)) {
+            if ($existing->getPrivacy() === $memory->getPrivacy() && MatchVerdict::COVERS === $verdict) {
                 $replaced[] = $existing;
             }
         }
 
         return [false, $replaced];
+    }
+
+    /**
+     * Whether the theme already says this fact at the same privacy level: a public fact is never
+     * absorbed by a private one, which would lose the publication its owner chose.
+     */
+    private static function absorbs(MemoryTheme $theme, MemoryFact $fact): bool
+    {
+        $new = FactMatcher::profile((string) $fact->getContent());
+
+        foreach ($theme->getFacts() as $existing) {
+            if ($existing !== $fact
+                && $existing->getPrivacy() === $fact->getPrivacy()
+                && FactMatcher::compare($new, FactMatcher::profile((string) $existing->getContent()))->isKnown()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param list<FactProfile> $pool
+     */
+    private static function saysAlready(FactProfile $new, array $pool): bool
+    {
+        $nearest = FactMatcher::nearest($new, $pool);
+
+        return null !== $nearest && $nearest[1]->isKnown();
     }
 
     /**
@@ -800,20 +859,9 @@ readonly class MemoryFiler
             }
 
             foreach ($group['facts'] as $fact) {
-                $words = FactSync::words((string) $fact->getContent());
-                $duplicate = false;
-
-                foreach ($theme->getFacts() as $existing) {
-                    if (FactSync::covers(FactSync::words((string) $existing->getContent()), $words)) {
-                        $duplicate = true;
-
-                        break;
-                    }
-                }
-
                 $catchAll->removeFact($fact);
 
-                if ($duplicate) {
+                if (self::absorbs($theme, $fact)) {
                     $this->entityManager->remove($fact);
                 } else {
                     // $facts carries orphanRemoval: without this, removing it from the catch-all deletes it
@@ -920,6 +968,13 @@ readonly class MemoryFiler
 
                 foreach ($facts as $fact) {
                     $theme->removeFact($fact);
+
+                    if (self::absorbs($target, $fact)) {
+                        $this->entityManager->remove($fact);
+
+                        continue;
+                    }
+
                     $this->entityManager->getUnitOfWork()->cancelOrphanRemoval($fact);
                     $target->addFact($fact);
                 }
@@ -1178,20 +1233,16 @@ readonly class MemoryFiler
      */
     private function park(MemoryTheme $catchAll, array $parked): void
     {
-        $seen = [];
-
-        foreach ($catchAll->getFacts() as $fact) {
-            $seen[FactSync::normalize((string) $fact->getContent())] = true;
-        }
+        $pool = array_values(array_map(static fn (MemoryFact $f): FactProfile => FactMatcher::profile((string) $f->getContent()), $catchAll->getFacts()->toArray()));
 
         foreach ($parked as [$memory, $topic]) {
-            $key = FactSync::normalize((string) $memory->getContent());
+            $profile = FactMatcher::profile((string) $memory->getContent());
 
-            if (isset($seen[$key])) {
+            if (self::saysAlready($profile, $pool)) {
                 continue;
             }
 
-            $seen[$key] = true;
+            $pool[] = $profile;
             $catchAll->addFact(
                 (new MemoryFact())
                     ->setContent((string) $memory->getContent())

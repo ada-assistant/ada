@@ -1158,4 +1158,51 @@ final class MemoryFilerTest extends KernelTestCase
         self::assertSame(MemoryFiler::key('Famille & amis'), MemoryFiler::key('famille amis'));
         self::assertNotSame(MemoryFiler::key('Work'), MemoryFiler::key('Home'));
     }
+
+    public function testAFactThatDeniesAStoredOneIsNotTakenForItsDuplicate(): void
+    {
+        $user = UserFactory::createOne();
+        $this->addTheme($user, 'Goûts', "N'aime pas le café");
+        $this->inbox($user, ['Aime le café'], topics: ['Goûts']);
+
+        $this->filer([])->file($user);
+
+        self::assertSame(["N'aime pas le café", 'Aime le café'], $this->factsOf($this->theme($user, 'Goûts')));
+    }
+
+    public function testAFactJoinsItsTwinWhateverTopicTheModelChose(): void
+    {
+        $user = UserFactory::createOne();
+        $this->addTheme($user, 'Voiture', 'Possède une Golf de 2017');
+        $this->inbox($user, ['Possède une Golf de 2017 qui a 120 000 km'], topics: ['Équipement']);
+
+        $this->filer([])->file($user);
+
+        self::assertNull($this->theme($user, 'Équipement'));
+        self::assertSame(['Possède une Golf de 2017 qui a 120 000 km'], $this->factsOf($this->theme($user, 'Voiture')));
+    }
+
+    public function testAParaphraseOfAFactInAnotherThemeIsNotFiledTwice(): void
+    {
+        $user = UserFactory::createOne();
+        $this->addTheme($user, 'Voiture', 'Possède une Golf de 2017 qui a 120 000 km');
+        $this->inbox($user, ['Possède une Golf de 2017'], topics: ['Équipement']);
+
+        $this->filer([])->file($user);
+
+        self::assertSame(['Possède une Golf de 2017 qui a 120 000 km'], $this->factsOf($this->theme($user, 'Voiture')));
+        self::assertNull($this->theme($user, 'Équipement'));
+        self::assertSame(0, self::getContainer()->get(MemoryRepository::class)->countByOwner($user, PrivacyLevel::cases()));
+    }
+
+    public function testAParkedFactThatRewordsAParkedOneIsDropped(): void
+    {
+        $user = UserFactory::createOne();
+        $this->inbox($user, ['A une fille de 4 ans', 'A une fille de 4 ans.', 'A une petite fille de 4 ans'], topics: ['Other', 'Other', 'Other']);
+
+        $this->filer([])->file($user);
+
+        // the reworded copy is dropped, the sentence that says more is kept next to what it extends
+        self::assertSame(['A une fille de 4 ans', 'A une petite fille de 4 ans'], $this->factsOf($this->theme($user, 'Other')));
+    }
 }

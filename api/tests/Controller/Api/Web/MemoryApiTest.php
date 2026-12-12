@@ -178,6 +178,21 @@ final class MemoryApiTest extends WebTestCase
         self::assertResponseStatusCodeSame(422);
     }
 
+    public function testAFactThatRewordsAStoredOneIsRefusedButAContradictionIsNot(): void
+    {
+        $client = self::createClient();
+        $user = UserFactory::createOne();
+        $client->loginUser($user);
+        $theme = $this->createTheme($user, 'Goûts', "- Aime le café\n- Possède une Golf de 2017");
+        $url = '/api/web/memory/themes/'.$theme->getId().'/facts';
+
+        $this->api($client, 'POST', $url, ['content' => 'Possède une Golf de 2017.']);
+        self::assertResponseStatusCodeSame(422);
+
+        $this->api($client, 'POST', $url, ['content' => "N'aime pas le café"]);
+        self::assertResponseStatusCodeSame(201);
+    }
+
     public function testAFactIsEditedKeepingItsLevelAndDeleted(): void
     {
         $client = self::createClient();

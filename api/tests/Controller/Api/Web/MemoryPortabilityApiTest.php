@@ -95,6 +95,21 @@ final class MemoryPortabilityApiTest extends WebTestCase
         self::assertSame(['imported' => 1, 'skipped' => 7], $result);
     }
 
+    public function testAReworkedFactAndALessPreciseOneAreSkippedButACorrectionIsNot(): void
+    {
+        $this->theme($this->user, 'Voiture', ['Possède une Golf de 2017 qui a 120 000 km.']);
+        $this->theme($this->user, 'Goûts', ["N'aime pas le café."]);
+
+        $result = $this->api($this->client, 'POST', '/api/web/memory/import', ['version' => 1, 'themes' => [['name' => 'Voiture', 'facts' => [
+            ['content' => 'Possède une Golf de 2017.'],
+            ['content' => 'Aime le café.'],
+            ['content' => 'Possède une Seat Ateca.'],
+        ]]]]);
+
+        self::assertSame(['imported' => 2, 'skipped' => 1], $result);
+        self::assertSame(['Aime le café.', 'Possède une Seat Ateca.'], array_map(static fn (Memory $m): ?string => $m->getContent(), $this->inboxRows()));
+    }
+
     public function testAnExportGoesBackInUnchanged(): void
     {
         $this->theme($this->user, 'Voiture', ['Possède une Seat Ateca depuis 2021.']);

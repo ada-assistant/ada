@@ -37,7 +37,9 @@ use App\Enum\OnboardingTopic;
 use App\Enum\PrivacyLevel;
 use App\Media\InertFile;
 use App\Memory\BulletList;
+use App\Memory\FactMatcher;
 use App\Memory\FactSync;
+use App\Memory\MatchVerdict;
 use App\Memory\MemoryPortability;
 use App\Privacy\PrivacyPolicy;
 use App\Repository\MemoryRepository;
@@ -283,12 +285,12 @@ final class MemoryController extends AbstractController
         return $fact;
     }
 
-    // same normalization as FactSync: a reworded duplicate would merge back at the next pass
+    // the same fact worded differently would be merged away at the next pass: refuse it now
     private function assertContentIsFree(MemoryTheme $theme, string $content, ?MemoryFact $except): void
     {
-        $key = FactSync::normalize($content);
+        $new = FactMatcher::profile($content);
         foreach ($theme->getFacts() as $fact) {
-            if ($fact !== $except && FactSync::normalize((string) $fact->getContent()) === $key) {
+            if ($fact !== $except && MatchVerdict::SAME === FactMatcher::compare($new, FactMatcher::profile((string) $fact->getContent()))) {
                 throw $this->violations->unprocessable('content', 'validator.memory.duplicate_fact', $content);
             }
         }
