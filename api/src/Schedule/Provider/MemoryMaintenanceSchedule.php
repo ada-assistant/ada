@@ -15,6 +15,7 @@ namespace App\Schedule\Provider;
 
 use App\Message\PurgeExpiredDeviceAuthorizations;
 use App\Message\PurgeExpiredDeviceRpcCalls;
+use App\Message\PurgeMemoryArchive;
 use App\Message\PurgeOldNotifications;
 use App\Message\PurgeTemporaryConversations;
 use App\Message\RunDailyMemoryMaintenance;
@@ -36,6 +37,7 @@ final readonly class MemoryMaintenanceSchedule implements ScheduleProviderInterf
             ->add(RecurringMessage::cron('41 3 * * *', new PurgeExpiredDeviceAuthorizations()))
             ->add(RecurringMessage::cron('47 3 * * *', new PurgeExpiredDeviceRpcCalls()))
             ->add(RecurringMessage::cron('53 3 * * *', new PurgeOldNotifications()))
+            ->add(RecurringMessage::cron('59 3 * * *', new PurgeMemoryArchive()))
             ->add(RecurringMessage::cron('17 * * * *', new PurgeTemporaryConversations()));
     }
 }

@@ -31,6 +31,9 @@ final readonly class MemoryThemeResource
         // the recurring subject this theme was born from ("Seat Ateca"), null for a broad theme
         public ?string $subject,
         public array $facts,
+        // facts the machine merged away and the owner may still restore
+        #[SerializedName('archived_count')]
+        public int $archivedCount = 0,
     ) {
     }
 }

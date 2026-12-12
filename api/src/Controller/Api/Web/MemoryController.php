@@ -18,6 +18,7 @@ use App\Api\Presenter\MemoryPresenter;
 use App\Api\Problem\ApiProblemException;
 use App\Api\RateLimitGuard;
 use App\Api\Resource\ConversationRefResource;
+use App\Api\Resource\MemoryArchiveListResource;
 use App\Api\Resource\MemoryFactResource;
 use App\Api\Resource\MemoryImportResource;
 use App\Api\Resource\MemoryResource;
@@ -31,17 +32,20 @@ use App\Dto\Web\MemoryThemePatchRequest;
 use App\Dto\Web\MemoryThemeRequest;
 use App\Dto\Web\OnboardingRequest;
 use App\Entity\MemoryFact;
+use App\Entity\MemoryFactArchive;
 use App\Entity\MemoryTheme;
 use App\Entity\User;
 use App\Enum\OnboardingTopic;
 use App\Enum\PrivacyLevel;
 use App\Media\InertFile;
+use App\Memory\ArchiveRestorer;
 use App\Memory\BulletList;
 use App\Memory\FactMatcher;
 use App\Memory\FactSync;
 use App\Memory\MatchVerdict;
 use App\Memory\MemoryPortability;
 use App\Privacy\PrivacyPolicy;
+use App\Repository\MemoryFactArchiveRepository;
 use App\Repository\MemoryRepository;
 use App\Repository\MemoryThemeRepository;
 use Doctrine\ORM\EntityManagerInterface;
@@ -71,6 +75,7 @@ final class MemoryController extends AbstractController
     public function __construct(
         private readonly MemoryPresenter $presenter,
         private readonly MemoryThemeRepository $themeRepository,
+        private readonly MemoryFactArchiveRepository $archiveRepository,
         private readonly FactSync $factSync,
         private readonly ViolationFactory $violations,
         private readonly EntityManagerInterface $em,
@@ -81,8 +86,10 @@ final class MemoryController extends AbstractController
     #[OA\Response(response: 200, description: 'The consolidated themes, the inbox headcount and the model disclosure', content: new OA\JsonContent(ref: new Model(type: MemoryResource::class)))]
     public function show(MemoryRepository $memoryRepository, PrivacyPolicy $privacyPolicy, #[CurrentUser] User $user): JsonResponse
     {
+        $archived = $this->archiveRepository->countByTheme($user);
+
         return $this->json(new MemoryResource(
-            array_map($this->presenter->theme(...), $this->themeRepository->findByOwner($user)),
+            array_map(fn (MemoryTheme $theme): MemoryThemeResource => $this->presenter->theme($theme, $archived[$theme->getName()] ?? 0), $this->themeRepository->findByOwner($user)),
             $memoryRepository->countByOwner($user, PrivacyLevel::cases()),
             $privacyPolicy->utilityLevel()->value,
             array_map($this->presenter->topic(...), OnboardingTopic::cases()),
@@ -132,12 +139,12 @@ final class MemoryController extends AbstractController
             $this->em->flush();
         }
 
-        return $this->json($this->presenter->theme($theme));
+        return $this->json($this->themeResource($theme, $user));
     }
 
     #[Route('/themes/{id}/privacy', name: 'theme_privacy', requirements: ['id' => '\d+'], methods: ['POST'])]
     #[OA\Response(response: 200, description: 'The theme with every fact set to the given level', content: new OA\JsonContent(ref: new Model(type: MemoryThemeResource::class)))]
-    public function themePrivacy(int $id, #[MapRequestPayload] FactPrivacyRequest $payload): JsonResponse
+    public function themePrivacy(int $id, #[MapRequestPayload] FactPrivacyRequest $payload, #[CurrentUser] User $user): JsonResponse
     {
         $theme = $this->ownedTheme($id);
 
@@ -147,7 +154,7 @@ final class MemoryController extends AbstractController
         $theme->factsChanged(false);
         $this->em->flush();
 
-        return $this->json($this->presenter->theme($theme));
+        return $this->json($this->themeResource($theme, $user));
     }
 
     #[Route('/themes/{id}/facts', name: 'fact_create', requirements: ['id' => '\d+'], methods: ['POST'])]
@@ -210,6 +217,31 @@ final class MemoryController extends AbstractController
         return $this->json($this->presenter->fact($fact));
     }
 
+    #[Route('/themes/{id}/archive', name: 'theme_archive', requirements: ['id' => '\d+'], methods: ['GET'])]
+    #[OA\Response(response: 200, description: 'The facts the machine merged away from this theme, newest first; they can be restored', content: new OA\JsonContent(ref: new Model(type: MemoryArchiveListResource::class)))]
+    public function archive(int $id, #[CurrentUser] User $user): JsonResponse
+    {
+        $theme = $this->ownedTheme($id);
+
+        return $this->json(new MemoryArchiveListResource(array_map(
+            $this->presenter->archived(...),
+            $this->archiveRepository->findByTheme($user, (string) $theme->getName()),
+        )));
+    }
+
+    #[Route('/archive/{id}/restore', name: 'archive_restore', requirements: ['id' => '\d+'], methods: ['POST'])]
+    #[OA\Response(response: 200, description: 'The theme the fact went back to: its own, or "Other" (private) when that theme is gone', content: new OA\JsonContent(ref: new Model(type: MemoryThemeResource::class)))]
+    public function restore(int $id, ArchiveRestorer $restorer, #[CurrentUser] User $user): JsonResponse
+    {
+        $archived = $this->em->find(MemoryFactArchive::class, $id) ?? throw $this->createNotFoundException();
+        $this->denyAccessUnlessGranted('OWNER', $archived);
+
+        $theme = $restorer->restore($archived);
+        $this->em->flush();
+
+        return $this->json($this->themeResource($theme, $user));
+    }
+
     #[Route('/onboarding', name: 'onboarding', methods: ['POST'])]
     #[OA\Response(response: 201, description: 'The conversation that interviews the user on the topic', content: new OA\JsonContent(ref: new Model(type: ConversationRefResource::class)))]
     public function onboarding(#[MapRequestPayload] OnboardingRequest $payload, MessageSubmitter $messageSubmitter, TranslatorInterface $translator, #[CurrentUser] User $user): JsonResponse
@@ -260,6 +292,11 @@ final class MemoryController extends AbstractController
         } catch (\JsonException|\InvalidArgumentException) {
             throw new ApiProblemException(Response::HTTP_UNPROCESSABLE_ENTITY, 'invalid_memory_file', $translator->trans('memory.import.invalid'));
         }
+    }
+
+    private function themeResource(MemoryTheme $theme, User $user): MemoryThemeResource
+    {
+        return $this->presenter->theme($theme, $this->archiveRepository->countByTheme($user)[$theme->getName()] ?? 0);
     }
 
     private function ownedTheme(int $id): MemoryTheme

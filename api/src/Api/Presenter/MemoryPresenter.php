@@ -13,10 +13,12 @@ declare(strict_types=1);
 
 namespace App\Api\Presenter;
 
+use App\Api\Resource\MemoryArchiveResource;
 use App\Api\Resource\MemoryFactResource;
 use App\Api\Resource\MemoryThemeResource;
 use App\Api\Resource\OnboardingTopicResource;
 use App\Entity\MemoryFact;
+use App\Entity\MemoryFactArchive;
 use App\Entity\MemoryTheme;
 use App\Enum\OnboardingTopic;
 use App\Memory\MemoryFiler;
@@ -28,7 +30,7 @@ final readonly class MemoryPresenter
     {
     }
 
-    public function theme(MemoryTheme $theme): MemoryThemeResource
+    public function theme(MemoryTheme $theme, int $archived = 0): MemoryThemeResource
     {
         return new MemoryThemeResource(
             $theme->getId(),
@@ -38,12 +40,25 @@ final readonly class MemoryPresenter
             $theme->isCatchAll(),
             MemoryFiler::subjectOf($theme),
             array_map($this->fact(...), $theme->getFacts()->toArray()),
+            $archived,
         );
     }
 
     public function fact(MemoryFact $fact): MemoryFactResource
     {
         return new MemoryFactResource($fact->getId(), (string) $fact->getContent(), $fact->getPrivacy()->value);
+    }
+
+    public function archived(MemoryFactArchive $archived): MemoryArchiveResource
+    {
+        return new MemoryArchiveResource(
+            (int) $archived->getId(),
+            $archived->getContent(),
+            $archived->getPrivacy()->value,
+            $archived->getReason()->value,
+            $archived->getReplacedBy(),
+            $archived->getArchivedAt()->format(\DATE_ATOM),
+        );
     }
 
     public function topic(OnboardingTopic $topic): OnboardingTopicResource

@@ -15,10 +15,14 @@ namespace App\Tests\Memory;
 
 use App\Entity\Memory;
 use App\Entity\MemoryFact;
+use App\Entity\MemoryFactArchive;
 use App\Entity\MemoryTheme;
 use App\Entity\User;
+use App\Enum\ArchiveReason;
 use App\Enum\PrivacyLevel;
 use App\Factory\UserFactory;
+use App\Memory\CatchAllThemeFactory;
+use App\Memory\FactArchiver;
 use App\Memory\MemoryFiler;
 use App\Memory\MemoryLlm;
 use App\Memory\SubjectSplitter;
@@ -79,7 +83,8 @@ final class MemoryFilerTest extends KernelTestCase
             self::getContainer()->get(MemoryFactRepository::class),
             $llm,
             $this->em,
-            self::getContainer()->get(TranslatorInterface::class),
+            new FactArchiver($this->em),
+            new CatchAllThemeFactory(self::getContainer()->get(MemoryThemeRepository::class), $this->em, self::getContainer()->get(TranslatorInterface::class)),
             $maxThemes,
             $minFacts,
             60,
@@ -1204,5 +1209,22 @@ final class MemoryFilerTest extends KernelTestCase
 
         // the reworded copy is dropped, the sentence that says more is kept next to what it extends
         self::assertSame(['A une fille de 4 ans', 'A une petite fille de 4 ans'], $this->factsOf($this->theme($user, 'Other')));
+    }
+
+    public function testAFactThatAMoreCompleteOneReplacesGoesToTheArchive(): void
+    {
+        $user = UserFactory::createOne();
+        $this->addTheme($user, 'Voiture', 'Possède une Golf');
+        $this->inbox($user, ['Possède une Golf de 2017 qui a 120 000 km'], topics: ['Voiture']);
+
+        $this->filer([])->file($user);
+
+        self::assertSame(['Possède une Golf de 2017 qui a 120 000 km'], $this->factsOf($this->theme($user, 'Voiture')));
+        $archive = $this->em->getRepository(MemoryFactArchive::class)->findAll();
+        self::assertCount(1, $archive);
+        self::assertSame('Possède une Golf', $archive[0]->getContent());
+        self::assertSame(ArchiveReason::SUPERSEDED, $archive[0]->getReason());
+        self::assertSame('Possède une Golf de 2017 qui a 120 000 km', $archive[0]->getReplacedBy());
+        self::assertSame('Voiture', $archive[0]->getThemeName());
     }
 }

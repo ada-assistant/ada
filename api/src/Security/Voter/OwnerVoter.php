@@ -20,6 +20,7 @@ use App\Entity\GeneratedMedia;
 use App\Entity\McpConnector;
 use App\Entity\Memory;
 use App\Entity\MemoryFact;
+use App\Entity\MemoryFactArchive;
 use App\Entity\MemoryTheme;
 use App\Entity\MessageAttachment;
 use App\Entity\Notification;
@@ -33,7 +34,7 @@ use Symfony\Component\Security\Core\Authorization\Voter\Vote;
 use Symfony\Component\Security\Core\Authorization\Voter\Voter;
 
 /**
- * @extends Voter<'OWNER', Memory|MemoryFact|MemoryTheme|ScheduledTask|Calendar|Feed|Project|UserDevice|WebSession|Conversation|GeneratedMedia|MessageAttachment|Notification>
+ * @extends Voter<'OWNER', Memory|MemoryFact|MemoryFactArchive|MemoryTheme|ScheduledTask|Calendar|Feed|Project|UserDevice|WebSession|Conversation|GeneratedMedia|MessageAttachment|Notification>
  */
 final class OwnerVoter extends Voter
 {
@@ -42,6 +43,7 @@ final class OwnerVoter extends Voter
         return 'OWNER' === $attribute
             && ($subject instanceof Memory
                 || $subject instanceof MemoryFact
+                || $subject instanceof MemoryFactArchive
                 || $subject instanceof MemoryTheme
                 || $subject instanceof ScheduledTask
                 || $subject instanceof Calendar

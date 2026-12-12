@@ -17,6 +17,7 @@ use App\Entity\Memory;
 use App\Entity\MemoryFact;
 use App\Entity\MemoryTheme;
 use App\Entity\User;
+use App\Enum\ArchiveReason;
 use App\Enum\PrivacyLevel;
 use App\Repository\MemoryFactRepository;
 use App\Repository\MemoryRepository;
@@ -24,7 +25,6 @@ use App\Repository\MemoryThemeRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * Turns the raw inbox into themes without asking a small model to decide anything about the
@@ -76,7 +76,8 @@ readonly class MemoryFiler
         private MemoryFactRepository $factRepository,
         private MemoryLlm $memoryLlm,
         private EntityManagerInterface $entityManager,
-        private TranslatorInterface $translator,
+        private FactArchiver $archiver,
+        private CatchAllThemeFactory $catchAllFactory,
         #[Autowire('%env(int:ADA_MEMORY_MAX_THEMES)%')]
         private int $maxThemes = 30,
         #[Autowire('%env(int:ADA_MEMORY_MIN_FACTS_PER_THEME)%')]
@@ -269,8 +270,10 @@ readonly class MemoryFiler
                 $from->removeFact($factById[$id]);
 
                 // two broad themes may each have kept the same fact about the subject
-                if (self::absorbs($born, $factById[$id])) {
-                    $this->entityManager->remove($factById[$id]);
+                $twin = self::absorbedBy($born, $factById[$id]);
+
+                if (null !== $twin) {
+                    $this->archiver->archive($factById[$id], ArchiveReason::DUPLICATE, $twin->getContent());
 
                     continue;
                 }
@@ -538,7 +541,7 @@ readonly class MemoryFiler
         }
 
         if ([] !== $parked) {
-            $catchAll ??= $this->createCatchAll($user);
+            $catchAll ??= $this->catchAllFactory->create($user);
             $this->park($catchAll, $parked);
         }
 
@@ -667,8 +670,7 @@ readonly class MemoryFiler
             }
 
             foreach ($replaced as $old) {
-                $theme->removeFact($old);
-                $this->entityManager->remove($old);
+                $this->archiver->archive($old, ArchiveReason::SUPERSEDED, (string) $memory->getContent());
             }
 
             $theme->addFact(self::factFrom($memory, $topic, $aboutKnown, $about));
@@ -707,10 +709,10 @@ readonly class MemoryFiler
     }
 
     /**
-     * Whether the theme already says this fact at the same privacy level: a public fact is never
+     * The fact of the theme that already says this one at the same privacy level: a public fact is never
      * absorbed by a private one, which would lose the publication its owner chose.
      */
-    private static function absorbs(MemoryTheme $theme, MemoryFact $fact): bool
+    private static function absorbedBy(MemoryTheme $theme, MemoryFact $fact): ?MemoryFact
     {
         $new = FactMatcher::profile((string) $fact->getContent());
 
@@ -718,11 +720,11 @@ readonly class MemoryFiler
             if ($existing !== $fact
                 && $existing->getPrivacy() === $fact->getPrivacy()
                 && FactMatcher::compare($new, FactMatcher::profile((string) $existing->getContent()))->isKnown()) {
-                return true;
+                return $existing;
             }
         }
 
-        return false;
+        return null;
     }
 
     /**
@@ -860,9 +862,10 @@ readonly class MemoryFiler
 
             foreach ($group['facts'] as $fact) {
                 $catchAll->removeFact($fact);
+                $twin = self::absorbedBy($theme, $fact);
 
-                if (self::absorbs($theme, $fact)) {
-                    $this->entityManager->remove($fact);
+                if (null !== $twin) {
+                    $this->archiver->archive($fact, ArchiveReason::DUPLICATE, $twin->getContent());
                 } else {
                     // $facts carries orphanRemoval: without this, removing it from the catch-all deletes it
                     $this->entityManager->getUnitOfWork()->cancelOrphanRemoval($fact);
@@ -969,8 +972,10 @@ readonly class MemoryFiler
                 foreach ($facts as $fact) {
                     $theme->removeFact($fact);
 
-                    if (self::absorbs($target, $fact)) {
-                        $this->entityManager->remove($fact);
+                    $twin = self::absorbedBy($target, $fact);
+
+                    if (null !== $twin) {
+                        $this->archiver->archive($fact, ArchiveReason::DUPLICATE, $twin->getContent());
 
                         continue;
                     }
@@ -1108,6 +1113,8 @@ readonly class MemoryFiler
     {
         /** @var array<int, MemoryFact> $replaced */
         $replaced = [];
+        /** @var array<int, string> $replacedBy the text that took the place of each, by object id */
+        $replacedBy = [];
         $written = 0;
 
         foreach ($answers as $answer) {
@@ -1149,12 +1156,12 @@ readonly class MemoryFiler
 
             foreach ($sources as $source) {
                 $replaced[spl_object_id($source)] = $source;
+                $replacedBy[spl_object_id($source)] = $answer['text'];
             }
         }
 
         foreach ($replaced as $old) {
-            $theme->removeFact($old);
-            $this->entityManager->remove($old);
+            $this->archiver->archive($old, ArchiveReason::MERGED, $replacedBy[spl_object_id($old)] ?? null);
         }
 
         if ($written > 0) {
@@ -1296,21 +1303,6 @@ readonly class MemoryFiler
         arsort($counts);
 
         return (string) array_key_first($counts);
-    }
-
-    private function createCatchAll(User $user): MemoryTheme
-    {
-        $name = $this->translator->trans('memory.catch_all_name', [], null, $user->getLocale());
-
-        // a theme the user typed by that name must not make the unique constraint fail the night
-        if (null !== $this->themeRepository->findOneByOwnerAndName($user, $name)) {
-            $name .= ' (auto)';
-        }
-
-        $theme = (new MemoryTheme())->setOwner($user)->setName($name)->setCatchAll(true);
-        $this->entityManager->persist($theme);
-
-        return $theme;
     }
 
     /**
