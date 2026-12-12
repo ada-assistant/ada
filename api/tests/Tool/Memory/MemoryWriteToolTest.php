@@ -18,6 +18,7 @@ use App\Entity\Conversation;
 use App\Entity\Memory;
 use App\Entity\MemoryFact;
 use App\Entity\User;
+use App\Enum\MemorySource;
 use App\Enum\PrivacyLevel;
 use App\Repository\MemoryFactRepository;
 use App\Repository\MemoryRepository;
@@ -206,5 +207,21 @@ final class MemoryWriteToolTest extends TestCase
         $em->expects($this->once())->method('persist');
 
         ($this->toolOn($em, $this->createStub(LoggerInterface::class)))('Aime le café');
+    }
+
+    public function testWhatIsSavedIsTiedToItsConversationAsSaved(): void
+    {
+        $this->contextWithUser();
+        $captured = null;
+        $em = $this->createStub(EntityManagerInterface::class);
+        $em->method('persist')->willReturnCallback(static function (object $entity) use (&$captured): void {
+            $captured = $entity;
+        });
+
+        ($this->toolOn($em, $this->createStub(LoggerInterface::class)))('A new fact.');
+
+        self::assertInstanceOf(Memory::class, $captured);
+        self::assertSame(MemorySource::SAVED, $captured->getSource());
+        self::assertSame($this->context->get(), $captured->getConversation());
     }
 }

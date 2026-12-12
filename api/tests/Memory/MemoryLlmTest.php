@@ -228,6 +228,52 @@ final class MemoryLlmTest extends TestCase
         $this->assertSame([], $facts);
     }
 
+    /** "You have a 2017 Golf, right?" / "Yes": the user vouched for the number */
+    public function testANumberTheAssistantStatedAndTheUserConfirmedIsGrounded(): void
+    {
+        $document = "User : j'ai un souci avec ma voiture\nAssistant : c'est bien la Golf de 2017 ?\nUser : Oui, exactement\nAssistant : alors voyons le frein";
+
+        $facts = $this->makeLlm(self::json([['Voiture', 'Possède une Golf de 2017'], ['Voiture', 'Possède une Golf de 2019']]))->extractMemories($document)?->facts;
+
+        $this->assertSame(['Possède une Golf de 2017'], self::contents($facts));
+    }
+
+    public function testANumberTheUserDidNotConfirmWithAShortYesIsNotGrounded(): void
+    {
+        foreach ([
+            "User : ma voiture\nAssistant : c'est la Golf de 2017 ?\nUser : non, une Seat",
+            "User : ma voiture\nAssistant : c'est la Golf de 2017 ?\nUser : oui mais elle est rouge et plus vieille",
+            "User : ma voiture\nAssistant : c'est la Golf de 2017 ?",
+        ] as $document) {
+            $this->assertSame([], $this->makeLlm(self::json([['Voiture', 'Possède une Golf de 2017']]))->extractMemories($document)?->facts, $document);
+        }
+    }
+
+    public function testTheExtractionTellsTheModelWhatWasAlreadyNotedInThisConversation(): void
+    {
+        $captured = $this->captureCall(
+            static fn (MemoryLlm $llm) => $llm->extractMemories('the transcript', null, [], ['Possède une Golf de 2017', 'A une fille']),
+            '{"facts": []}',
+        );
+
+        self::assertStringStartsWith("ALREADY NOTED during this conversation (do not repeat these):\n- Possède une Golf de 2017\n- A une fille\n\nCONVERSATION", $captured['user']);
+
+        $none = $this->captureCall(static fn (MemoryLlm $llm) => $llm->extractMemories('the transcript'), '{"facts": []}');
+        self::assertStringNotContainsString('ALREADY NOTED', $none['user']);
+    }
+
+    public function testTheExtractionShowsTheWholeIndexEntryOfEachTheme(): void
+    {
+        $summary = str_repeat('Les voitures de Chloé, ', 20).'et un projet de passage à l\'électrique';
+
+        $system = $this->captureCall(
+            static fn (MemoryLlm $llm) => $llm->extractMemories('transcript', null, [['name' => 'Voiture', 'summary' => $summary]]),
+            '{"facts": []}',
+        )['system'] ?? '';
+
+        self::assertStringContainsString('passage à l\'électrique', $system);
+    }
+
     /** the filters must leave a trace: a conversation whose facts were all dropped is not "nothing to remember" */
     public function testAFactDroppedByTheFiltersIsReportedWithItsReason(): void
     {
@@ -365,7 +411,8 @@ final class MemoryLlmTest extends TestCase
         self::assertStringContainsString('Fait du vélo avec sa fille', $system);
         self::assertStringNotContainsString('Cycles with his daughter', $system);
         self::assertStringContainsString('never invent', mb_strtolower($system));
-        self::assertStringContainsString('at most 60 words', $system);
+        self::assertStringContainsString('at most 90 words', $system);
+        self::assertStringContainsString('where a project stands', $system);
         self::assertStringContainsString('One fact per subject', $system);
         self::assertStringContainsString('{"facts": [], "reason": "..."}', $system);
         self::assertStringContainsString('one short sentence in French', $system);

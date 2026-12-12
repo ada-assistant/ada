@@ -289,6 +289,7 @@ final class AdaConfig
 
         $models = [];
         $utilityName = $this->utilityModelName();
+        $memoryName = $this->memoryModelName();
         // the one model of each non-text output (image, audio, video), as utility is for internal tasks
         $outputNames = [];
 
@@ -403,6 +404,16 @@ final class AdaConfig
             }
         }
 
+        if (null !== $memoryName) {
+            if (!isset($models[$memoryName])) {
+                throw new \RuntimeException(\sprintf('Ada config: "advanced.memory.model" references unknown model "%s" (not defined in "models").', $memoryName));
+            }
+
+            if (self::OUTPUT_TEXT !== $models[$memoryName]['output']) {
+                throw new \RuntimeException(\sprintf('Ada config: "advanced.memory.model" references "%s" whose "modalities.output" is "%s": memory tasks write text.', $memoryName, $models[$memoryName]['output']));
+            }
+        }
+
         return $models;
     }
 
@@ -433,6 +444,22 @@ final class AdaConfig
         }
 
         return [$cost, (float) $multiplier];
+    }
+
+    private function memoryModelName(): ?string
+    {
+        $advanced = \is_array($this->data['advanced'] ?? null) ? $this->data['advanced'] : [];
+        $memory = $advanced['memory'] ?? null;
+
+        if (!\is_array($memory) || !\array_key_exists('model', $memory)) {
+            return null;
+        }
+
+        if (!\is_string($memory['model']) || '' === $memory['model']) {
+            throw new \RuntimeException('Ada config: "advanced.memory.model" must name an entry of "models".');
+        }
+
+        return $memory['model'];
     }
 
     private function utilityModelName(): ?string
@@ -491,6 +518,20 @@ final class AdaConfig
         }
 
         return null;
+    }
+
+    /**
+     * The model the memory pipeline runs on — extraction, integration, the written notes, the working
+     * summary: the one named by "advanced.memory.model", else the utility model. Long-term memory is
+     * better served by a capable model than titles are, hence a model of its own.
+     *
+     * @return ModelConfig|null null only when neither a memory model, a utility model nor any agent tier exists
+     */
+    public function memoryModel(): ?array
+    {
+        $name = $this->memoryModelName();
+
+        return null === $name ? $this->utilityModel() : ($this->models()[$name] ?? null);
     }
 
     /**

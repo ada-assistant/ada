@@ -99,6 +99,7 @@ readonly class MemoryLlm
     private const string TRANSIENT_START = '/^(?:cherche|recherche|compare|ach[eè]te|looking for|is looking|is buying|compares?|(?:veut|souhaite|voudrait|wants? to|plans? to|is planning to)\s+(?:acheter|trouver|buy|find))\b/iu';
 
     public function __construct(
+        #[Autowire(service: 'app.memory_llm')]
         private UtilityLlm $utilityLlm,
         private TranscriptRenderer $transcriptRenderer,
         #[Autowire('%kernel.default_locale%')]
@@ -169,16 +170,18 @@ readonly class MemoryLlm
      * @param string                                     $document one conversation's raw excerpt
      * @param string|null                                $locale   the owner's locale, null for the installation's
      * @param list<array{name: string, summary: string}> $themes   the owner's existing themes, so a fact reuses their names
+     * @param list<string>                               $noted    what memory_save already recorded from this conversation, which is not to be said again
      *
      * @return Extraction|null null when the call broke down or its answer could not be read —
      *                         distinct from an empty extraction ("nothing new worth remembering"),
      *                         because the caller advances a watermark on the second and must not on
      *                         the first
      */
-    public function extractMemories(string $document, ?string $locale = null, array $themes = []): ?Extraction
+    public function extractMemories(string $document, ?string $locale = null, array $themes = [], array $noted = []): ?Extraction
     {
+        $already = [] === $noted ? '' : "ALREADY NOTED during this conversation (do not repeat these):\n".implode("\n", array_map(static fn (string $n): string => '- '.$n, $noted))."\n\n";
         $prompt = <<<PROMPT
-            CONVERSATION (raw transcript):
+            {$already}CONVERSATION (raw transcript):
             {$document}
             PROMPT;
 
@@ -282,7 +285,9 @@ readonly class MemoryLlm
             $lines = array_map(
                 static function (array $theme): string {
                     $name = trim((string) preg_replace('/\s+/u', ' ', $theme['name']));
-                    $gist = mb_substr(trim((string) preg_replace('/\s+/u', ' ', $theme['summary'])), 0, self::THEME_GIST_CHARS);
+                    // the whole index entry, not its first words: the model decides from it whether a
+                    // fact is already covered, and a cut sentence covers nothing
+                    $gist = trim((string) preg_replace('/\s+/u', ' ', $theme['summary']));
 
                     return '' === $gist ? '- '.$name : \sprintf('- %s: %s', $name, $gist);
                 },
@@ -306,11 +311,11 @@ readonly class MemoryLlm
             - request: what the user was asking or doing, in a few words (the question, the task, the
               problem, the purchase), or empty. Write it BEFORE the fact: this is where the problem of the
               day goes, so that it stays out of the fact.
-            - fact: one or two sentences in {$language}, at most 60 words, starting with a verb and never
+            - fact: one to three sentences in {$language}, at most 90 words, starting with a verb and never
               with "The user", "He" or "She". It never repeats the request. It carries its context: since when, what for, who is
-              concerned, the reason behind a choice. "Owns a car" is too thin to be worth keeping; say
-              which one, since when, what it is used for, when the conversation says it. When it is about
-              someone else, say who ("His wife...", "Her daughter...").
+              concerned, the reason behind a choice, where a project stands. "Owns a car" is too thin to be
+              worth keeping; say which one, since when, what it is used for, when the conversation says it.
+              When it is about someone else, say who ("His wife...", "Her daughter...").
             - One fact per subject: gather everything lasting the conversation shows about it.
             - reason: leave it empty when you list facts. When you list none, one short sentence in {$language}
               saying why (for instance a general question that shows nothing about their own situation).
@@ -356,29 +361,45 @@ readonly class MemoryLlm
     }
 
     /**
-     * The user's own lines of the transcript, the only place a fact about them can come from. A
-     * message keeps its own line breaks when rendered, so a block is read from its "User : " opener
-     * up to the next "Assistant : " one: keeping only the prefixed lines lost every number a pasted
-     * list or a second paragraph carried, and the facts built on them with it.
+     * The text a number of a fact may come from: the user's own lines, and the assistant's line right
+     * before a short "yes" of the user's, which confirms what it said ("You have a 2017 Golf, right?" /
+     * "Yes"). A message keeps its own line breaks when rendered, so a block is read from its "User : "
+     * opener up to the next "Assistant : " one: keeping only the prefixed lines lost every number a
+     * pasted list or a second paragraph carried, and the facts built on them with it.
      */
     private static function userText(string $document): string
     {
-        $kept = [];
-        $user = false;
+        /** @var list<array{bool, string}> $blocks whether it is the user's, and its text */
+        $blocks = [];
 
         foreach (explode("\n", $document) as $line) {
             if (str_starts_with($line, 'User : ')) {
-                $user = true;
+                $blocks[] = [true, substr($line, 7)];
             } elseif (str_starts_with($line, 'Assistant : ')) {
-                $user = false;
+                $blocks[] = [false, substr($line, 12)];
+            } elseif ([] !== $blocks) {
+                $blocks[\count($blocks) - 1][1] .= "\n".$line;
             }
+        }
 
-            if ($user) {
-                $kept[] = $line;
+        $kept = [];
+
+        foreach ($blocks as $i => [$isUser, $text]) {
+            if ($isUser || (isset($blocks[$i + 1]) && $blocks[$i + 1][0] && self::isConfirmation($blocks[$i + 1][1]))) {
+                $kept[] = $text;
             }
         }
 
         return mb_strtolower(implode("\n", $kept));
+    }
+
+    /** a few words that say yes: only those are trusted to vouch for the assistant's line before them */
+    private static function isConfirmation(string $text): bool
+    {
+        $text = trim($text);
+
+        return 1 === preg_match('/^(?:oui|yes|yep|yeah|exactement|exactly|correct|d[\'’]accord|ok|okay|c[\'’]est ça|that[\'’]s right|tout à fait|absolument)\b/iu', $text)
+            && \count(preg_split('/\s+/u', $text) ?: []) <= 4;
     }
 
     /**

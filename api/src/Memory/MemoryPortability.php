@@ -16,6 +16,7 @@ namespace App\Memory;
 use App\Entity\Memory;
 use App\Entity\MemoryFact;
 use App\Entity\User;
+use App\Enum\MemorySource;
 use App\Enum\PrivacyLevel;
 use App\Repository\MemoryRepository;
 use App\Repository\MemoryThemeRepository;
@@ -123,6 +124,7 @@ final readonly class MemoryPortability
                     ->setContent($content)
                     // only the user publishes a fact, one at a time, from /memory
                     ->setPrivacy(PrivacyLevel::PRIVATE)
+                    ->setSource(MemorySource::IMPORTED)
                     ->setTopic(null === $topic || '' === trim($topic) ? null : mb_substr(trim($topic), 0, self::MAX_TOPIC_LENGTH))
                     ->setObservedAt(self::day($fact['observed_at'] ?? null)),
             );

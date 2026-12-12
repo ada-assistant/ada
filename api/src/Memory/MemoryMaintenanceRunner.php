@@ -17,9 +17,11 @@ use App\Entity\ChatMessage;
 use App\Entity\Conversation;
 use App\Entity\Memory;
 use App\Entity\User;
+use App\Enum\MemorySource;
 use App\Enum\PrivacyLevel;
 use App\Repository\ChatMessageRepository;
 use App\Repository\ConversationRepository;
+use App\Repository\MemoryRepository;
 use App\Repository\MemoryThemeRepository;
 use App\Repository\UserRepository;
 use Doctrine\ORM\EntityManagerInterface;
@@ -65,6 +67,7 @@ final readonly class MemoryMaintenanceRunner
         private int $extractionsPerNight = 5,
         private ?MemoryMaintenanceGuard $guard = null,
         private ?MemoryThemeRepository $themeRepository = null,
+        private ?MemoryRepository $memoryRepository = null,
     ) {
     }
 
@@ -357,7 +360,9 @@ final readonly class MemoryMaintenanceRunner
         bool $dryRun,
         array $themes,
     ): ?Extraction {
-        $extraction = $this->memoryLlm->extractMemories($transcript, $user->getLocale(), $themes);
+        // what memory_save already put in the inbox from this very conversation: said once, not twice
+        $noted = array_map(static fn (Memory $m): string => (string) $m->getContent(), $this->memoryRepository?->findSavedInConversation($conversation) ?? []);
+        $extraction = $this->memoryLlm->extractMemories($transcript, $user->getLocale(), $themes, $noted);
 
         // a breakdown is not "nothing new": stamping the watermark here would mark this
         // conversation as mined while the model never got to read it, and nothing ever looks at it
@@ -373,6 +378,8 @@ final readonly class MemoryMaintenanceRunner
                     ->setContent($fact->content)
                     ->setTopic($fact->topic)
                     ->setObservedAt($observedAt)
+                    ->setSource(MemorySource::EXTRACTED)
+                    ->setConversation($conversation)
                     ->setPrivacy(PrivacyLevel::PRIVATE),
             );
         }

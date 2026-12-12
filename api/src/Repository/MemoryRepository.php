@@ -13,8 +13,10 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
+use App\Entity\Conversation;
 use App\Entity\Memory;
 use App\Entity\User;
+use App\Enum\MemorySource;
 use App\Enum\PrivacyLevel;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
@@ -63,6 +65,23 @@ class MemoryRepository extends ServiceEntityRepository
         }
 
         return $qb->getQuery()->getResult();
+    }
+
+    /**
+     * What the assistant already saved during a conversation and the nightly pass has not filed yet.
+     *
+     * @return list<Memory>
+     */
+    public function findSavedInConversation(Conversation $conversation): array
+    {
+        return $this->createQueryBuilder('m')
+            ->andWhere('m.conversation = :conversation')
+            ->andWhere('m.source = :source')
+            ->setParameter('conversation', $conversation)
+            ->setParameter('source', MemorySource::SAVED->value)
+            ->orderBy('m.id', \SortDirection::Ascending)
+            ->getQuery()
+            ->getResult();
     }
 
     /**

@@ -105,6 +105,14 @@ services:
             $platform: ~
             $model: ~
 
+    # the memory pipeline's LLM: the same class on "advanced.memory.model" (the utility model when none
+    # is named), wired by the same pass
+    app.memory_llm:
+        class: App\Ai\Tier\UtilityLlm
+        arguments:
+            $platform: ~
+            $model: ~
+
     # one MediaEndpoint per kind of generated media: $baseUrl/$apiKey/$model/$options/$path/$quotaCost/$quotaMultiplier are injected
     # by AdaMediaModelPass from the "models" entry whose "modalities.output" is "image"|"audio"|"video" in
     # config.json; the null defaults keep it inert when there is none

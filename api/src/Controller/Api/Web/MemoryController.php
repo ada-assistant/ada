@@ -99,7 +99,7 @@ final class MemoryController extends AbstractController
         return $this->json(new MemoryResource(
             array_map(fn (MemoryTheme $theme): MemoryThemeResource => $this->presenter->theme($theme, $archived[$theme->getName()] ?? 0), $this->themeRepository->findByOwner($user)),
             $memoryRepository->countByOwner($user, PrivacyLevel::cases()),
-            $privacyPolicy->utilityLevel()->value,
+            $privacyPolicy->memoryLevel()->value,
             array_map($this->presenter->topic(...), OnboardingTopic::cases()),
         ));
     }

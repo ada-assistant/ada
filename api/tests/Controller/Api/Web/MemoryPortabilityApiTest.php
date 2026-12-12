@@ -17,6 +17,7 @@ use App\Entity\Memory;
 use App\Entity\MemoryFact;
 use App\Entity\MemoryTheme;
 use App\Entity\User;
+use App\Enum\MemorySource;
 use App\Enum\PrivacyLevel;
 use App\Factory\UserFactory;
 use App\Repository\MemoryRepository;
@@ -73,6 +74,7 @@ final class MemoryPortabilityApiTest extends WebTestCase
         self::assertSame([PrivacyLevel::PRIVATE], array_values(array_unique(array_map(static fn (Memory $m): PrivacyLevel => $m->getPrivacy(), $rows), \SORT_REGULAR)));
         // a theme names the topic of its facts, the catch-all does not, and a day in the future is no day
         self::assertSame(['Voiture', null, 'Travail'], array_map(static fn (Memory $m): ?string => $m->getTopic(), $rows));
+        self::assertSame([MemorySource::IMPORTED], array_values(array_unique(array_map(static fn (Memory $m): MemorySource => $m->getSource(), $rows), \SORT_REGULAR)));
         self::assertSame(['2026-11-05', null, null], array_map(static fn (Memory $m): ?string => $m->getObservedAt()?->format('Y-m-d'), $rows));
     }
 

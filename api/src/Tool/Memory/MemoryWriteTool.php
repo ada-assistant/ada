@@ -15,6 +15,7 @@ namespace App\Tool\Memory;
 
 use App\Ai\ConversationContext;
 use App\Entity\Memory;
+use App\Enum\MemorySource;
 use App\Enum\PolicyDecision;
 use App\Enum\PrivacyLevel;
 use App\Enum\ToolDisclosure;
@@ -74,7 +75,9 @@ final readonly class MemoryWriteTool
             ->setOwner($owner)
             ->setContent($content)
             ->setObservedAt(new \DateTimeImmutable())
-            ->setPrivacy(PrivacyLevel::PRIVATE);
+            ->setPrivacy(PrivacyLevel::PRIVATE)
+            ->setSource(MemorySource::SAVED)
+            ->setConversation($this->conversationContext->get());
 
         $this->entityManager->persist($memory);
         $this->entityManager->flush();

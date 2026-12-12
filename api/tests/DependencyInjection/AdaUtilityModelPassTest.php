@@ -125,4 +125,31 @@ final class AdaUtilityModelPassTest extends TestCase
 
         self::assertSame([], $definition->getArguments());
     }
+
+    public function testTheMemoryPipelineGetsItsOwnModelAndTheUtilityOneIsLeftAlone(): void
+    {
+        $container = new ContainerBuilder();
+        $container->setParameter('ada.utility_model', $this->modelRow());
+        $container->setParameter('ada.memory_model', $this->modelRow(['platform' => 'big', 'model' => 'qwen3-30b', 'options' => []]));
+        $container->setDefinition(UtilityLlm::class, new Definition(UtilityLlm::class));
+        $container->setDefinition('app.memory_llm', new Definition(UtilityLlm::class));
+
+        (new AdaUtilityModelPass())->process($container);
+
+        self::assertSame('glm-5.2', $container->getDefinition(UtilityLlm::class)->getArgument('$model'));
+        self::assertSame('qwen3-30b', $container->getDefinition('app.memory_llm')->getArgument('$model'));
+        self::assertEquals(new Reference('ai.platform.generic.big'), $container->getDefinition('app.memory_llm')->getArgument('$platform'));
+    }
+
+    public function testAMissingMemoryParameterLeavesTheMemoryServiceAlone(): void
+    {
+        $container = new ContainerBuilder();
+        $container->setParameter('ada.utility_model', $this->modelRow());
+        $container->setDefinition(UtilityLlm::class, new Definition(UtilityLlm::class));
+        $container->setDefinition('app.memory_llm', new Definition(UtilityLlm::class));
+
+        (new AdaUtilityModelPass())->process($container);
+
+        self::assertSame([], $container->getDefinition('app.memory_llm')->getArguments());
+    }
 }
