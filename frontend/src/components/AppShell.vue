@@ -195,7 +195,7 @@ async function onTouchEnd(event: TouchEvent): Promise<void> {
     cancelDrag()
     if (dx > window.innerWidth / 3 || (velocity > VELOCITY_THRESHOLD && dx > 0)) {
       haptic('light')
-      if (shell.backTo.value) void goUp(router, shell.backTo.value)
+      if (shell.backTo.value) void goUp(router, shell.backTo.value, { animate: false })
     }
     return
   }

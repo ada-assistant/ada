@@ -86,4 +86,12 @@ describe('pageScroll', () => {
     expect(router.currentRoute.value.fullPath).toBe('/c')
     expect(history.state.back).toBe('/a')
   })
+
+  it('goes up silently when asked for a swipe', async () => {
+    await router.push('/a')
+    await router.push('/b')
+    await goUp(router, '/a', { animate: false })
+    await settle()
+    expect(router.currentRoute.value.fullPath).toBe('/a')
+  })
 })
