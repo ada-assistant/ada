@@ -82,4 +82,45 @@ describe('usePush', () => {
     expect(subscription.unsubscribe).toHaveBeenCalled()
     expect(push.subscribed.value).toBe(false)
   })
+  describe('resync', () => {
+    const KEY = 'AQID'
+    const bound = (bytes: number[]) => ({ ...subscription, options: { applicationServerKey: new Uint8Array(bytes).buffer } })
+
+    it('tells the server again about a subscription the browser kept', async () => {
+      stubBrowser()
+      ;(Notification as unknown as { permission: string }).permission = 'granted'
+      pushManager.getSubscription.mockResolvedValue(bound([1, 2, 3]))
+      const push = usePush()
+
+      await push.resync(KEY)
+
+      expect(pushManager.subscribe).not.toHaveBeenCalled()
+      const [request] = vi.mocked(fetch).mock.calls[0] as [Request]
+      expect(new URL(request.url).pathname).toBe('/api/web/push/subscribe')
+      expect(push.subscribed.value).toBe(true)
+    })
+
+    it('replaces a subscription made for another VAPID key', async () => {
+      stubBrowser()
+      ;(Notification as unknown as { permission: string }).permission = 'granted'
+      pushManager.getSubscription.mockResolvedValue(bound([9, 9, 9]))
+
+      await usePush().resync(KEY)
+
+      expect(subscription.unsubscribe).toHaveBeenCalledTimes(1)
+      expect(pushManager.subscribe).toHaveBeenCalledTimes(1)
+      expect(fetch).toHaveBeenCalledTimes(1)
+    })
+
+    it('never asks for a permission nor subscribes a browser that is not', async () => {
+      stubBrowser()
+      await usePush().resync(KEY)
+      ;(Notification as unknown as { permission: string }).permission = 'granted'
+      await usePush().resync(KEY)
+
+      expect(Notification.requestPermission).not.toHaveBeenCalled()
+      expect(pushManager.subscribe).not.toHaveBeenCalled()
+      expect(fetch).not.toHaveBeenCalled()
+    })
+  })
 })

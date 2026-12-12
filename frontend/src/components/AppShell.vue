@@ -7,6 +7,8 @@ import OfflineBanner from '@/components/OfflineBanner.vue'
 import PasskeyPrompt from '@/components/prompts/PasskeyPrompt.vue'
 import Sidebar from '@/components/sidebar/Sidebar.vue'
 import { useMercure, mercure } from '@/composables/useMercure'
+import { usePush } from '@/composables/usePush'
+import { log } from '@/lib/log'
 import { useShell } from '@/composables/useShell'
 import { useShortcut, useShortcuts } from '@/composables/useShortcuts'
 import { useTrans } from '@/composables/useTrans'
@@ -30,6 +32,7 @@ const inbox = useInboxStore()
 const shell = useShell()
 const router = useRouter()
 const { subscribe, onReopen } = useMercure()
+const { resync: resyncPush } = usePush()
 
 useViewport()
 useZoomLock()
@@ -64,6 +67,8 @@ onMounted(() => {
   removeShortcuts = useShortcuts().install()
   connect()
   void sidebar.load()
+  const vapidKey = auth.session?.vapid_public_key
+  if (vapidKey) void resyncPush(vapidKey).catch((error: unknown) => log.warn('Bringing the push subscription back in step failed', {}, error))
   unsubscribe = [subscribe((event) => sidebar.apply(event)), subscribe((event) => inbox.apply(event)), onReopen(resync)]
   document.addEventListener('visibilitychange', onVisibility)
 })
