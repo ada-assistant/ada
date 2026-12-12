@@ -80,4 +80,29 @@ class MemoryFactArchiveRepository extends ServiceEntityRepository
             ->getQuery()
             ->getResult();
     }
+
+    public function lastId(User $owner): int
+    {
+        return (int) $this->createQueryBuilder('a')
+            ->select('MAX(a.id)')
+            ->andWhere('a.owner = :owner')
+            ->setParameter('owner', $owner)
+            ->getQuery()
+            ->getSingleScalarResult();
+    }
+
+    /**
+     * @return list<MemoryFactArchive> oldest first
+     */
+    public function findAfterId(User $owner, int $id): array
+    {
+        return $this->createQueryBuilder('a')
+            ->andWhere('a.owner = :owner')
+            ->andWhere('a.id > :id')
+            ->setParameter('owner', $owner)
+            ->setParameter('id', $id)
+            ->orderBy('a.id', \SortDirection::Ascending)
+            ->getQuery()
+            ->getResult();
+    }
 }

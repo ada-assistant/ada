@@ -132,6 +132,44 @@ final class FactMatcher
         return $best;
     }
 
+    /**
+     * Whether a text written to replace several facts carries each of their numbers and each of their
+     * proper nouns, and invents none: the check a model's rewriting passes before it is believed.
+     *
+     * @param list<string> $sources
+     */
+    public static function preservesDetails(string $merged, array $sources): bool
+    {
+        $numbers = [];
+        $nouns = [];
+
+        foreach ($sources as $source) {
+            $numbers = [...$numbers, ...self::profile($source)->numbers];
+            $nouns = [...$nouns, ...self::properNounWords($source)];
+        }
+
+        $numbers = array_values(array_unique($numbers));
+        sort($numbers);
+        $nouns = array_values(array_unique($nouns));
+        sort($nouns);
+
+        return $numbers === self::profile($merged)->numbers && $nouns === self::properNounWords($merged);
+    }
+
+    /**
+     * The capitalised words that do not open a sentence, lowercased, sorted.
+     *
+     * @return list<string>
+     */
+    private static function properNounWords(string $text): array
+    {
+        preg_match_all('/(?<=[^\s.!?:]\s)\p{Lu}[\p{L}\p{N}\'’-]*/u', $text, $m);
+        $words = array_values(array_unique(array_map(mb_strtolower(...), $m[0])));
+        sort($words);
+
+        return $words;
+    }
+
     private static function similarity(FactProfile $a, FactProfile $b): float
     {
         $union = \count(array_unique([...$a->stems, ...$b->stems]));

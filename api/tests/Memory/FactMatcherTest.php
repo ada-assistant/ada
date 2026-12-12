@@ -74,4 +74,20 @@ final class FactMatcherTest extends TestCase
         self::assertFalse(MatchVerdict::CLOSE->isKnown());
         self::assertFalse(MatchVerdict::DISTINCT->isRelated());
     }
+
+    public function testAMergedTextMustCarryEveryNumberAndNameOfItsSourcesAndInventNone(): void
+    {
+        $sources = ['Possède une Golf de 2017', 'Roule en Seat Ateca depuis 2021'];
+
+        self::assertTrue(FactMatcher::preservesDetails('Possède une Golf de 2017 et roule en Seat Ateca depuis 2021', $sources));
+        self::assertFalse(FactMatcher::preservesDetails('Possède une Golf et roule en Seat Ateca depuis 2021', $sources));
+        self::assertFalse(FactMatcher::preservesDetails('Possède une Golf de 2017 et roule en Seat Ateca depuis 2022', $sources));
+        self::assertFalse(FactMatcher::preservesDetails('Possède une Golf de 2017 et roule en Seat depuis 2021', $sources));
+        self::assertFalse(FactMatcher::preservesDetails('Possède une Golf de 2017 et roule en Seat Ateca à Lyon depuis 2021', $sources));
+    }
+
+    public function testACapitalisedWordOpeningASentenceIsNotAName(): void
+    {
+        self::assertTrue(FactMatcher::preservesDetails('Possède une Golf. Utilise Lightroom', ['Possède une Golf', 'Utilise Lightroom']));
+    }
 }

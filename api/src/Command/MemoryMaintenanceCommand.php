@@ -54,17 +54,27 @@ final readonly class MemoryMaintenanceCommand
         bool $resummarize = false,
         #[Option(description: 'Repair the themes: facts filed under another subject move out, every subject is asked again (spellings that disagreed), recurring subjects get their theme; nothing is extracted')]
         bool $relabel = false,
-        #[Option(description: 'Repair the themes: rewrite the facts of every theme that repeat each other into fewer; nothing is extracted')]
+        #[Option(description: 'Deduplicate the whole account: the same fact twice, related facts brought into one theme, repeating facts rewritten into fewer (everything removed is archived and can be restored); with --dry-run, print the plan and write nothing')]
+        bool $dedupe = false,
+        #[Option(description: 'Alias of --dedupe')]
         bool $condense = false,
     ): int {
+        $dedupe = $dedupe || $condense;
+
         if ($resummarize && ($dryRun || $full || $untilDone)) {
             $io->error('--resummarize only rewrites the theme summaries: it cannot be combined with --dry-run, --full or --until-done.');
 
             return Command::FAILURE;
         }
 
-        if (($relabel || $condense) && ($resummarize || $dryRun || $full || $untilDone)) {
-            $io->error('--relabel and --condense only repair the themes: they cannot be combined with --resummarize, --dry-run, --full or --until-done.');
+        if (($relabel || $dedupe) && ($resummarize || $full || $untilDone)) {
+            $io->error('--relabel and --dedupe only repair the themes: they cannot be combined with --resummarize, --full or --until-done.');
+
+            return Command::FAILURE;
+        }
+
+        if ($relabel && $dryRun) {
+            $io->error('--relabel writes as it goes: only --dedupe can be a dry run.');
 
             return Command::FAILURE;
         }
@@ -99,9 +109,17 @@ final readonly class MemoryMaintenanceCommand
             }
         }
 
-        if ($relabel || $condense) {
-            $done = $this->runner->regroup($user, $relabel, $condense);
-            $io->success(\sprintf('%d theme(s) created, %d LLM call(s), %d theme summar%s rewritten.', $done['themes'], $done['calls'], $done['summaries'], 1 === $done['summaries'] ? 'y' : 'ies'));
+        if ($relabel || $dedupe) {
+            $done = $this->runner->regroup($user, $relabel, $dedupe, $dryRun);
+
+            if ($dryRun) {
+                $this->printPlan($io, $done['plan']);
+                $io->success(\sprintf('Dry run: %d fact(s) would be archived, %d LLM call(s); nothing was written.', $done['archived'], $done['calls']));
+
+                return Command::SUCCESS;
+            }
+
+            $io->success(\sprintf('%d theme(s) created, %d fact(s) archived, %d moved, %d LLM call(s), %d theme summar%s rewritten.', $done['themes'], $done['archived'], $done['moved'], $done['calls'], $done['summaries'], 1 === $done['summaries'] ? 'y' : 'ies'));
 
             return Command::SUCCESS;
         }
@@ -126,6 +144,36 @@ final readonly class MemoryMaintenanceCommand
         $io->success($dryRun ? 'Dry run complete; nothing was written.' : 'Memory maintenance complete.');
 
         return Command::SUCCESS;
+    }
+
+    /**
+     * @param list<array{theme: string, reason: string, content: string, replaced_by: string|null}> $plan
+     */
+    private function printPlan(SymfonyStyle $io, array $plan): void
+    {
+        if ([] === $plan) {
+            $io->writeln('Nothing would be archived.');
+
+            return;
+        }
+
+        $themes = [];
+
+        foreach ($plan as $row) {
+            $themes[$row['theme']][] = $row;
+        }
+
+        foreach ($themes as $theme => $rows) {
+            $io->section((string) $theme);
+
+            foreach ($rows as $row) {
+                $io->writeln(\sprintf('  [%s] %s', $row['reason'], $row['content']));
+
+                if (null !== $row['replaced_by']) {
+                    $io->writeln(\sprintf('      → %s', $row['replaced_by']));
+                }
+            }
+        }
     }
 
     /**

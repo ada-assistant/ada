@@ -562,44 +562,59 @@ final class MemoryLlmTest extends TestCase
         self::assertStringContainsString('French', $captured['system'] ?? '');
     }
 
-    public function testReconciliationParsesOneDecisionPerNewFact(): void
+    public function testIntegrationReadsDropsAndMerges(): void
     {
-        $decisions = $this->makeLlm('{"decisions": [{"n": 1, "action": "add"}, {"n": 2, "action": "Skip"}, {"n": 3, "action": "replace", "ids": [12, "x", 14]}]}')
-            ->reconcileFacts('Voiture', [12 => 'Possède une Seat', 14 => 'A un garage'], ['a', 'b', 'c']);
+        $answer = '```json'."\n".'{"ops": [{"drop": "n2", "same_as": [12, "n1"]}, {"merge": [13, "N3", 13, "x"], "text": " Possède   une Golf. "}, {"keep": "n1"}, "junk"]}'."\n".'```';
 
-        $this->assertSame([
-            0 => ['action' => 'add', 'ids' => []],
-            1 => ['action' => 'skip', 'ids' => []],
-            2 => ['action' => 'replace', 'ids' => [12, 14]],
-        ], $decisions);
+        $plan = $this->makeLlm($answer)->integrateTheme('Voiture', [12 => '(2026-01) a', 13 => '(2026-02) b'], ['n1' => 'c', 'n2' => 'd', 'n3' => 'e']);
+
+        self::assertSame([
+            ['op' => 'drop', 'target' => 'n2', 'same_as' => [12, 'n1']],
+            ['op' => 'merge', 'from' => [13, 'n3'], 'text' => 'Possède une Golf.'],
+        ], $plan);
     }
 
-    public function testReconciliationIgnoresGarbledEntries(): void
+    public function testIntegrationDiscardsWhatIsNotAnOperation(): void
     {
-        $decisions = $this->makeLlm("```json\n{\"decisions\": [{\"n\": 9, \"action\": \"skip\"}, {\"n\": 1, \"action\": \"delete\"}, {\"n\": 1, \"action\": \"skip\"}, {\"n\": 1, \"action\": \"add\"}, \"junk\"]}\n```")
-            ->reconcileFacts('Voiture', [1 => 'x'], ['a']);
+        $answer = json_encode(['ops' => [
+            ['drop' => 'n1'],
+            ['drop' => 'n1', 'same_as' => []],
+            ['drop' => 'zzz', 'same_as' => [1]],
+            ['merge' => [1], 'text' => 'Alone'],
+            ['merge' => [1, 2], 'text' => ''],
+            ['merge' => [1, 2], 'text' => str_repeat('x', 601)],
+            ['merge' => [1, 2]],
+        ]], \JSON_THROW_ON_ERROR);
 
-        // the first valid entry for a fact wins; an unknown action or index is absent
-        $this->assertSame([0 => ['action' => 'skip', 'ids' => []]], $decisions);
+        self::assertSame([], $this->makeLlm($answer)->integrateTheme('Voiture', [1 => 'a', 2 => 'b'], []));
     }
 
     #[DataProvider('unreadableProvider')]
-    public function testReconciliationAnUnreadableAnswerIsABreakdown(string $response): void
+    public function testIntegrationAnUnreadableAnswerIsABreakdown(string $response): void
     {
-        $this->assertNull($this->makeLlm($response)->reconcileFacts('Voiture', [1 => 'x'], ['a']));
+        self::assertNull($this->makeLlm($response)->integrateTheme('Voiture', [1 => 'x'], ['n1' => 'a']));
     }
 
-    public function testReconciliationPromptListsTheExistingIdsAndTheNumberedNewFacts(): void
+    public function testIntegrationPromptShowsTheIdsTheNewFactsAndTheOwnersLanguage(): void
     {
         $captured = $this->captureCall(
-            static fn (MemoryLlm $llm) => $llm->reconcileFacts('Voiture', [12 => 'Possède une Seat'], ['Roule en Tesla']),
-            '{"decisions": []}',
+            static fn (MemoryLlm $llm) => $llm->integrateTheme('Voiture', [12 => '(2026-01) Possède une Seat'], ['n1' => 'Roule en Tesla'], 'fr'),
+            '{"ops": []}',
         );
 
         self::assertStringContainsString('THEME: Voiture', $captured['user']);
-        self::assertStringContainsString('[12] Possède une Seat', $captured['user']);
-        self::assertStringContainsString('1. Roule en Tesla', $captured['user']);
-        self::assertStringContainsString('When in doubt, answer "add"', $captured['system'] ?? '');
+        self::assertStringContainsString('[12] (2026-01) Possède une Seat', $captured['user']);
+        self::assertStringContainsString('NEW FACTS:', $captured['user']);
+        self::assertStringContainsString('[n1] Roule en Tesla', $captured['user']);
+        self::assertStringContainsString('in French', $captured['system'] ?? '');
+        self::assertStringContainsString('When in doubt, change', $captured['system'] ?? '');
+    }
+
+    public function testIntegrationOfAThemeWithNothingNewHasNoNewFactsSection(): void
+    {
+        $captured = $this->captureCall(static fn (MemoryLlm $llm) => $llm->integrateTheme('Voiture', [1 => 'a', 2 => 'b'], []), '{"ops": []}');
+
+        self::assertStringNotContainsString('NEW FACTS', $captured['user']);
     }
 
     public function testThemeAssignmentParsesOneThemePerFact(): void
@@ -665,46 +680,6 @@ final class MemoryLlmTest extends TestCase
 
         $without = $this->captureCall(static fn (MemoryLlm $llm) => $llm->subjectsOf(['a']), '1: NONE');
         self::assertStringNotContainsString('KNOWN SUBJECTS', $without['user']);
-    }
-
-    public function testCondensingReadsTheFactsTheModelRewritesAndWhatEachOneReplaces(): void
-    {
-        $answer = '```json'."\n".'{"facts": [{"text": "Possède une Golf de 2017 au frein à main détendu.", "from": [1, 2, 2]}]}'."\n".'```';
-
-        $condensed = $this->makeLlm($answer)->condenseFacts('Golf', ['Possède une Golf de 2017', 'Possède une Golf de 2017 au frein à main détendu']);
-
-        self::assertSame([['text' => 'Possède une Golf de 2017 au frein à main détendu.', 'from' => [0, 1]]], $condensed);
-    }
-
-    public function testCondensingDropsWhatCannotBeTrustedAndKeepsTheRest(): void
-    {
-        $answer = json_encode(['facts' => [
-            ['text' => 'Alone', 'from' => [1]],
-            ['text' => '', 'from' => [1, 2]],
-            ['text' => str_repeat('x', 601), 'from' => [1, 2]],
-            ['text' => 'Unknown numbers', 'from' => [1, 7, 8]],
-            ['text' => 'Fine', 'from' => ['1', 1, 2]],
-            'garbage',
-        ]], \JSON_THROW_ON_ERROR);
-
-        self::assertSame([['text' => 'Fine', 'from' => [0, 1]]], $this->makeLlm($answer)->condenseFacts('Golf', ['a', 'b', 'c']));
-    }
-
-    public function testCondensingAnUnreadableAnswerIsABreakdown(): void
-    {
-        self::assertNull($this->makeLlm('')->condenseFacts('Golf', ['a', 'b']));
-        self::assertNull($this->makeLlm('no facts here')->condenseFacts('Golf', ['a', 'b']));
-    }
-
-    public function testCondensingPromptNamesTheSubjectTheFactsAndTheOwnersLanguage(): void
-    {
-        $captured = $this->captureCall(
-            static fn (MemoryLlm $llm) => $llm->condenseFacts('Volkswagen Golf', ['Possède une Golf', 'Golf de 2017'], 'fr'),
-            '{"facts": []}',
-        );
-
-        self::assertStringContainsString("SUBJECT: Volkswagen Golf\n\nFACTS:\n1. Possède une Golf\n2. Golf de 2017", $captured['user']);
-        self::assertStringContainsString('in French', $captured['system'] ?? '');
     }
 
     public function testSummaryIsCollapsedToOneLineAndCapped(): void

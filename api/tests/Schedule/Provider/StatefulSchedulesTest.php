@@ -31,7 +31,7 @@ final class StatefulSchedulesTest extends KernelTestCase
     public static function schedules(): iterable
     {
         yield 'tasks' => [ScheduledTaskSchedule::class, 2];
-        yield 'memory' => [MemoryMaintenanceSchedule::class, 5];
+        yield 'memory' => [MemoryMaintenanceSchedule::class, 6];
     }
 
     /**

@@ -15,10 +15,12 @@ namespace App\Memory;
 
 use App\Entity\Memory;
 use App\Entity\MemoryFact;
+use App\Entity\MemoryFactArchive;
 use App\Entity\MemoryTheme;
 use App\Entity\User;
 use App\Enum\ArchiveReason;
 use App\Enum\PrivacyLevel;
+use App\Repository\MemoryFactArchiveRepository;
 use App\Repository\MemoryFactRepository;
 use App\Repository\MemoryRepository;
 use App\Repository\MemoryThemeRepository;
@@ -51,17 +53,11 @@ readonly class MemoryFiler
 
     private const int SUBJECT_BATCH_SIZE = 15;
 
-    /** facts of one theme shown to the model when it reconciles new ones with them: the most recent */
-    private const int MAX_FACTS_TO_RECONCILE = 80;
-
     /** facts parked in the catch-all offered to the model per pass: the newest, the oldest strays never leave */
     private const int MAX_TIDY_PER_PASS = 30;
 
     /** subjects already in use shown to the model when it labels facts, the most frequent first */
     private const int MAX_KNOWN_SUBJECTS = 40;
-
-    /** subject groups rewritten per nightly pass: each is a model call */
-    private const int MAX_CONDENSE_PER_PASS = 10;
 
     /** facts labelled in one manual relabel: the nightly cap does not apply to a backlog */
     private const int RELABEL_LIMIT = 5000;
@@ -78,6 +74,8 @@ readonly class MemoryFiler
         private EntityManagerInterface $entityManager,
         private FactArchiver $archiver,
         private CatchAllThemeFactory $catchAllFactory,
+        private ThemeIntegrator $integrator,
+        private MemoryFactArchiveRepository $archive,
         #[Autowire('%env(int:ADA_MEMORY_MAX_THEMES)%')]
         private int $maxThemes = 30,
         #[Autowire('%env(int:ADA_MEMORY_MIN_FACTS_PER_THEME)%')]
@@ -119,27 +117,30 @@ readonly class MemoryFiler
         $result['calls'] += $this->labelSubjects($user);
         $result['themes'] += $this->splitSubjects($user);
 
-        // last: it rewrites the themes this pass just changed, whatever moved into them
-        $result['calls'] += $this->rewriteRepeats($user);
-
         return $result;
     }
 
     /**
-     * The repair pass behind `ada:memory:maintenance --relabel --condense`: strays out of the broad
+     * The repair pass behind `ada:memory:maintenance --relabel --dedupe`: strays out of the broad
      * themes, optionally every subject asked again (the spellings of an old pass disagreed), the
-     * subjects that now recur given their theme, and optionally every theme rewritten without
-     * repetition, stale or not.
+     * subjects that now recur given their theme, and optionally the whole account deduplicated. A dry
+     * run only deduplicates, and writes nothing.
      *
-     * @return array{themes: int, calls: int}
+     * @return array{themes: int, calls: int, archived: int, moved: int, plan: list<array{theme: string, reason: string, content: string, replaced_by: string|null}>}
      */
-    public function regroup(User $user, bool $relabel, bool $condense): array
+    public function regroup(User $user, bool $relabel, bool $dedupe, bool $dryRun = false): array
     {
+        $report = ['themes' => 0, 'calls' => 0, 'archived' => 0, 'moved' => 0, 'plan' => []];
+
         if ($this->maxThemes <= 0) {
-            return ['themes' => 0, 'calls' => 0];
+            return $report;
         }
 
-        $themes = $this->rerouteStrays($user);
+        if ($dryRun) {
+            return ['themes' => 0] + $this->dedupe($user, true);
+        }
+
+        $report['themes'] = $this->rerouteStrays($user);
 
         if ($relabel) {
             foreach ($this->factRepository->findByOwner($user, PrivacyLevel::cases()) as $fact) {
@@ -149,14 +150,165 @@ readonly class MemoryFiler
             $this->entityManager->flush();
         }
 
-        $calls = $this->labelSubjects($user, $relabel ? self::RELABEL_LIMIT : null);
-        $themes += $this->splitSubjects($user);
+        $report['calls'] = $this->labelSubjects($user, $relabel ? self::RELABEL_LIMIT : null);
+        $report['themes'] += $this->splitSubjects($user);
 
-        if ($condense) {
-            $calls += $this->rewriteRepeats($user, true);
+        if ($dedupe) {
+            $done = $this->dedupe($user);
+            $report['calls'] += $done['calls'];
+            $report['archived'] = $done['archived'];
+            $report['moved'] = $done['moved'];
         }
 
-        return ['themes' => $themes, 'calls' => $calls];
+        return $report;
+    }
+
+    /**
+     * Retroactive deduplication of a whole account, in three steps: the facts a word comparison
+     * settles (the same fact twice, anywhere, at one level; the same text published and private keeps
+     * the published one), the related facts brought into the theme of the oldest of them, and one
+     * model plan per theme and per group of resembling facts. Everything removed goes to the archive.
+     * A dry run does all of it inside a transaction it rolls back, and returns what was archived.
+     *
+     * @return array{calls: int, archived: int, moved: int, plan: list<array{theme: string, reason: string, content: string, replaced_by: string|null}>}
+     */
+    public function dedupe(User $user, bool $dryRun = false): array
+    {
+        $connection = $this->entityManager->getConnection();
+
+        if ($dryRun) {
+            $connection->beginTransaction();
+        }
+
+        try {
+            $before = $this->archive->lastId($user);
+            $moved = $this->settleAccount($user);
+            $this->entityManager->flush();
+
+            $calls = 0;
+
+            foreach ($this->themeRepository->findByOwner($user) as $theme) {
+                $calls += $this->integrator->integrate($theme, []);
+            }
+
+            foreach ($this->themeRepository->findByOwner($user) as $theme) {
+                if (!$theme->isCatchAll() && $theme->getFacts()->isEmpty()) {
+                    $this->entityManager->remove($theme);
+                }
+            }
+
+            $this->entityManager->flush();
+
+            $archived = $this->archive->findAfterId($user, $before);
+
+            return [
+                'calls' => $calls,
+                'archived' => \count($archived),
+                'moved' => $moved,
+                'plan' => $dryRun ? array_map(static fn (MemoryFactArchive $a): array => [
+                    'theme' => $a->getThemeName(),
+                    'reason' => $a->getReason()->value,
+                    'content' => $a->getContent(),
+                    'replaced_by' => $a->getReplacedBy(),
+                ], $archived) : [],
+            ];
+        } finally {
+            if ($dryRun) {
+                $connection->rollBack();
+                $this->entityManager->clear();
+            }
+        }
+    }
+
+    /**
+     * What words alone settle across the whole account, oldest fact first: a later fact that an
+     * earlier one already says goes to the archive, one that is only related moves to the earlier
+     * one's theme ("Other" never attracts a fact, and gives its own away).
+     *
+     * @return int facts moved
+     */
+    private function settleAccount(User $user): int
+    {
+        /** @var list<MemoryFact> $facts */
+        $facts = [];
+
+        foreach ($this->themeRepository->findByOwner($user) as $theme) {
+            foreach ($theme->getFacts() as $fact) {
+                $facts[] = $fact;
+            }
+        }
+
+        usort($facts, static fn (MemoryFact $a, MemoryFact $b): int => [$a->getCreatedAt(), $a->getId()] <=> [$b->getCreatedAt(), $b->getId()]);
+
+        /** @var list<FactProfile> $profiles */
+        $profiles = [];
+        /** @var list<MemoryFact> $placed */
+        $placed = [];
+        $moved = 0;
+
+        foreach ($facts as $fact) {
+            $profile = FactMatcher::profile((string) $fact->getContent());
+            $nearest = FactMatcher::nearest($profile, $profiles);
+
+            if (null === $nearest) {
+                $profiles[] = $profile;
+                $placed[] = $fact;
+
+                continue;
+            }
+
+            [$i, $verdict] = $nearest;
+            $older = $placed[$i];
+
+            if ($fact->getPrivacy() !== $older->getPrivacy()) {
+                // never merged across levels, except the very same text: the one the user published stays
+                if (FactSync::normalize((string) $fact->getContent()) === FactSync::normalize((string) $older->getContent())) {
+                    if (PrivacyLevel::PUBLIC === $fact->getPrivacy()) {
+                        $this->archiver->archive($older, ArchiveReason::DUPLICATE, $fact->getContent());
+                        $profiles[$i] = $profile;
+                        $placed[$i] = $fact;
+                    } else {
+                        $this->archiver->archive($fact, ArchiveReason::DUPLICATE, $older->getContent());
+                    }
+
+                    continue;
+                }
+
+                $profiles[] = $profile;
+                $placed[] = $fact;
+
+                continue;
+            }
+
+            if ($verdict->isKnown()) {
+                $this->archiver->archive($fact, ArchiveReason::DUPLICATE, $older->getContent());
+
+                continue;
+            }
+
+            $from = $fact->getTheme();
+            $home = $older->getTheme();
+
+            if (null !== $from && null !== $home && $from !== $home && !$home->isCatchAll()) {
+                $from->removeFact($fact);
+                $this->entityManager->getUnitOfWork()->cancelOrphanRemoval($fact);
+                $home->addFact($fact);
+                $fact->setTopic(mb_substr((string) $home->getName(), 0, self::TOPIC_MAX_CHARS));
+                $from->factsChanged();
+                $home->factsChanged();
+                ++$moved;
+            }
+
+            $profiles[] = $profile;
+            $placed[] = $fact;
+        }
+
+        foreach ($this->themeRepository->findByOwner($user) as $theme) {
+            // a theme that lost a fact to the archive is not what its summary says any more
+            $theme->factsChanged(false);
+        }
+
+        return $moved;
     }
 
     /**
@@ -537,12 +689,12 @@ readonly class MemoryFiler
         }
 
         foreach ($assigned as $group) {
-            $calls += $this->merge($group['theme'], $group['items']);
+            $calls += $this->integrator->integrate($group['theme'], $group['items']);
         }
 
         if ([] !== $parked) {
             $catchAll ??= $this->catchAllFactory->create($user);
-            $this->park($catchAll, $parked);
+            $calls += $this->integrator->integrate($catchAll, array_map(static fn (array $p): array => [$p[0], $p[1], false, null], $parked));
         }
 
         // flush BEFORE emptying the inbox: a failed flush must never consume content
@@ -629,86 +781,6 @@ readonly class MemoryFiler
     }
 
     /**
-     * Adds facts to a theme, dropping what it already says and replacing what the new one makes
-     * more precise. Words settle the obvious cases without a model: a new fact whose words are all
-     * in an existing one adds nothing, and one that contains every word of an existing fact is that
-     * fact with more detail. What words cannot settle is put to the model in one call per theme,
-     * and its answer is validated here — a replacement is honoured only for a fact this theme holds
-     * at the same privacy level, and an unreadable answer or a failed call adds. A duplicate is
-     * harmless, a lost fact is not.
-     *
-     * @param list<array{Memory, string, bool, string|null}> $items
-     *
-     * @return int LLM calls made
-     */
-    private function merge(MemoryTheme $theme, array $items): int
-    {
-        $calls = 0;
-        $decisions = $this->reconcile($theme, $items, $calls);
-        $changed = false;
-
-        foreach ($items as $i => [$memory, $topic, $aboutKnown, $about]) {
-            if ('skip' === ($decisions[$i]['action'] ?? null)) {
-                continue;
-            }
-
-            [$known, $replaced] = self::wordVerdict($theme, $memory);
-
-            if ($known) {
-                continue;
-            }
-
-            if ('replace' === ($decisions[$i]['action'] ?? null)) {
-                foreach ($theme->getFacts() as $existing) {
-                    if (null !== $existing->getId()
-                        && \in_array($existing->getId(), $decisions[$i]['ids'], true)
-                        && $existing->getPrivacy() === $memory->getPrivacy()
-                        && !\in_array($existing, $replaced, true)) {
-                        $replaced[] = $existing;
-                    }
-                }
-            }
-
-            foreach ($replaced as $old) {
-                $this->archiver->archive($old, ArchiveReason::SUPERSEDED, (string) $memory->getContent());
-            }
-
-            $theme->addFact(self::factFrom($memory, $topic, $aboutKnown, $about));
-            $changed = true;
-        }
-
-        if ($changed) {
-            $theme->factsChanged();
-        }
-
-        return $calls;
-    }
-
-    /**
-     * @return array{bool, list<MemoryFact>} whether the theme already says this fact, and the facts it
-     *                                       makes more precise (same privacy level only)
-     */
-    private static function wordVerdict(MemoryTheme $theme, Memory $memory): array
-    {
-        $new = FactMatcher::profile((string) $memory->getContent());
-        $replaced = [];
-
-        foreach ($theme->getFacts() as $existing) {
-            $verdict = FactMatcher::compare($new, FactMatcher::profile((string) $existing->getContent()));
-
-            if ($verdict->isKnown()) {
-                return [true, []];
-            }
-
-            if ($existing->getPrivacy() === $memory->getPrivacy() && MatchVerdict::COVERS === $verdict) {
-                $replaced[] = $existing;
-            }
-        }
-
-        return [false, $replaced];
-    }
-
-    /**
      * The fact of the theme that already says this one at the same privacy level: a public fact is never
      * absorbed by a private one, which would lose the publication its owner chose.
      */
@@ -725,65 +797,6 @@ readonly class MemoryFiler
         }
 
         return null;
-    }
-
-    /**
-     * @param list<FactProfile> $pool
-     */
-    private static function saysAlready(FactProfile $new, array $pool): bool
-    {
-        $nearest = FactMatcher::nearest($new, $pool);
-
-        return null !== $nearest && $nearest[1]->isKnown();
-    }
-
-    /**
-     * Asks the model about the new facts words could not settle, all in one call. Nothing to ask for
-     * a theme with no stored fact yet (a brand-new one has nothing to be reconciled with).
-     *
-     * @param list<array{Memory, string, bool, string|null}> $items
-     *
-     * @return array<int, array{action: string, ids: list<int>}> by index in $items
-     */
-    private function reconcile(MemoryTheme $theme, array $items, int &$calls): array
-    {
-        $undecided = [];
-
-        foreach ($items as $i => [$memory]) {
-            [$known, $replaced] = self::wordVerdict($theme, $memory);
-
-            if (!$known && [] === $replaced) {
-                $undecided[$i] = (string) $memory->getContent();
-            }
-        }
-
-        $existing = [];
-
-        foreach ($theme->getFacts() as $fact) {
-            if (null !== $fact->getId()) {
-                $existing[$fact->getId()] = (string) $fact->getContent();
-            }
-        }
-
-        if ([] === $undecided || [] === $existing) {
-            return [];
-        }
-
-        $answers = $this->memoryLlm->reconcileFacts((string) $theme->getName(), \array_slice($existing, -self::MAX_FACTS_TO_RECONCILE, null, true), array_values($undecided));
-        ++$calls;
-
-        if (null === $answers) {
-            return [];
-        }
-
-        $positions = array_keys($undecided);
-        $decisions = [];
-
-        foreach ($answers as $position => $decision) {
-            $decisions[$positions[$position]] = $decision;
-        }
-
-        return $decisions;
     }
 
     /**
@@ -1000,215 +1013,6 @@ readonly class MemoryFiler
     }
 
     /**
-     * Rewrites the facts about one subject that repeat each other into fewer: six conversations about
-     * a car each restated its model and year. Only themes whose facts changed in this pass (all of
-     * them with $all), a bounded number of groups a night. The model proposes, PHP disposes
-     * (applyCondensed): a fact is replaced only by one that carries its every number, adds none and is
-     * shorter than what it replaces; whatever is not covered stays.
-     *
-     * @return int LLM calls made
-     */
-    private function rewriteRepeats(User $user, bool $all = false): int
-    {
-        $calls = 0;
-        $changed = false;
-
-        foreach ($this->themeRepository->findByOwner($user) as $theme) {
-            if ($theme->isCatchAll() || (!$all && !$theme->isSummaryStale())) {
-                continue;
-            }
-
-            foreach ($this->condensable($theme) as [$subject, $facts]) {
-                if (!$all && $calls >= self::MAX_CONDENSE_PER_PASS) {
-                    break 2;
-                }
-
-                $answers = $this->memoryLlm->condenseFacts($subject, self::contents($facts), $user->getLocale());
-                ++$calls;
-
-                if (null !== $answers && $this->applyCondensed($theme, $facts, $answers)) {
-                    $changed = true;
-                }
-            }
-        }
-
-        if ($changed) {
-            $this->entityManager->flush();
-        }
-
-        return $calls;
-    }
-
-    /**
-     * The groups of a theme worth rewriting: facts about one subject at one privacy level, two at
-     * least. A subject theme is one group per level; a broad one is grouped by what its facts are about.
-     *
-     * @return list<array{string, list<MemoryFact>}> the subject and the facts
-     */
-    private function condensable(MemoryTheme $theme): array
-    {
-        /** @var array<string, list<MemoryFact>> $byLevel */
-        $byLevel = [];
-
-        foreach ($theme->getFacts() as $fact) {
-            $byLevel[$fact->getPrivacy()->value][] = $fact;
-        }
-
-        $isSubjectTheme = null !== self::subjectOf($theme);
-        $groups = [];
-
-        foreach ($byLevel as $facts) {
-            if ($isSubjectTheme) {
-                $groups[] = [(string) $theme->getName(), $facts];
-
-                continue;
-            }
-
-            /** @var list<array{names: list<string>, facts: list<MemoryFact>}> $bySubject */
-            $bySubject = [];
-
-            foreach ($facts as $fact) {
-                $about = trim((string) $fact->getAbout());
-
-                if ('' === $about) {
-                    continue;
-                }
-
-                $matched = null;
-
-                foreach ($bySubject as $i => $group) {
-                    foreach ($group['names'] as $name) {
-                        if (FactSync::sameSubject($about, $name)) {
-                            $matched = $i;
-
-                            break 2;
-                        }
-                    }
-                }
-
-                if (null === $matched) {
-                    $bySubject[] = ['names' => [], 'facts' => []];
-                    $matched = \count($bySubject) - 1;
-                }
-
-                $bySubject[$matched]['names'][] = $about;
-                $bySubject[$matched]['facts'][] = $fact;
-            }
-
-            foreach ($bySubject as $group) {
-                $names = $group['names'];
-                usort($names, static fn (string $a, string $b): int => mb_strlen($b) <=> mb_strlen($a));
-                $groups[] = [$names[0], $group['facts']];
-            }
-        }
-
-        return array_values(array_filter($groups, static fn (array $group): bool => \count($group[1]) >= 2));
-    }
-
-    /**
-     * @param list<MemoryFact>                           $facts   the group the model was shown, in the order it numbered them
-     * @param list<array{text: string, from: list<int>}> $answers
-     */
-    private function applyCondensed(MemoryTheme $theme, array $facts, array $answers): bool
-    {
-        /** @var array<int, MemoryFact> $replaced */
-        $replaced = [];
-        /** @var array<int, string> $replacedBy the text that took the place of each, by object id */
-        $replacedBy = [];
-        $written = 0;
-
-        foreach ($answers as $answer) {
-            $sources = [];
-
-            foreach ($answer['from'] as $i) {
-                if (isset($facts[$i])) {
-                    $sources[$i] = $facts[$i];
-                }
-            }
-
-            $sources = array_values($sources);
-
-            if (\count($sources) < 2 || \count(array_unique(array_map(static fn (MemoryFact $f): string => $f->getPrivacy()->value, $sources))) > 1) {
-                continue;
-            }
-
-            $contents = self::contents($sources);
-
-            // shorter than what it replaces, and the very numbers of what it replaces: neither an
-            // invented figure nor a lost one (a model read "90x190" as an age)
-            if (mb_strlen($answer['text']) >= array_sum(array_map(mb_strlen(...), $contents))
-                || self::numbersOf([$answer['text']]) !== self::numbersOf($contents)) {
-                continue;
-            }
-
-            $observed = array_filter(array_map(static fn (MemoryFact $f): ?\DateTimeImmutable => $f->getObservedAt(), $sources));
-            $about = self::mostCommon(array_map(static fn (MemoryFact $f): ?string => $f->getAbout(), $sources));
-
-            $theme->addFact(
-                (new MemoryFact())
-                    ->setContent($answer['text'])
-                    ->setPrivacy($sources[0]->getPrivacy())
-                    ->setTopic(self::mostCommon(array_map(static fn (MemoryFact $f): ?string => $f->getTopic(), $sources)))
-                    ->setAbout($about, true)
-                    ->setObservedAt([] === $observed ? null : max($observed)),
-            );
-            ++$written;
-
-            foreach ($sources as $source) {
-                $replaced[spl_object_id($source)] = $source;
-                $replacedBy[spl_object_id($source)] = $answer['text'];
-            }
-        }
-
-        foreach ($replaced as $old) {
-            $this->archiver->archive($old, ArchiveReason::MERGED, $replacedBy[spl_object_id($old)] ?? null);
-        }
-
-        if ($written > 0) {
-            $theme->factsChanged();
-            $this->logger?->info('Overlapping facts of a theme were rewritten.', ['owner_id' => $theme->getOwner()?->getId(), 'facts_before' => \count($replaced), 'facts_after' => $written]);
-        }
-
-        return $written > 0;
-    }
-
-    /**
-     * @param list<string> $texts
-     *
-     * @return list<string> the distinct numbers written in these texts, sorted
-     */
-    private static function numbersOf(array $texts): array
-    {
-        preg_match_all('/\d+/', implode(' ', $texts), $m);
-        $numbers = array_values(array_unique($m[0]));
-        sort($numbers);
-
-        return $numbers;
-    }
-
-    /**
-     * @param list<string|null> $values
-     */
-    private static function mostCommon(array $values): ?string
-    {
-        $counts = [];
-
-        foreach ($values as $value) {
-            if (null !== $value && '' !== trim($value)) {
-                $counts[$value] = ($counts[$value] ?? 0) + 1;
-            }
-        }
-
-        if ([] === $counts) {
-            return null;
-        }
-
-        arsort($counts);
-
-        return (string) array_key_first($counts);
-    }
-
-    /**
      * @param list<string> $known
      *
      * @return list<string> $subject in front, spelled once whatever its case
@@ -1222,44 +1026,6 @@ readonly class MemoryFiler
         $kept = array_filter($known, static fn (string $s): bool => 0 !== strcasecmp($s, $subject));
 
         return \array_slice([$subject, ...array_values($kept)], 0, self::MAX_KNOWN_SUBJECTS);
-    }
-
-    /** the stored fact an inbox row becomes, its subject set only when the model was asked */
-    private static function factFrom(Memory $memory, string $topic, bool $aboutKnown, ?string $about): MemoryFact
-    {
-        return (new MemoryFact())
-            ->setContent((string) $memory->getContent())
-            ->setPrivacy($memory->getPrivacy())
-            ->setTopic(mb_substr($topic, 0, self::TOPIC_MAX_CHARS))
-            ->setObservedAt($memory->getObservedAt())
-            ->setAbout($about, $aboutKnown);
-    }
-
-    /**
-     * @param list<array{Memory, string|null}> $parked
-     */
-    private function park(MemoryTheme $catchAll, array $parked): void
-    {
-        $pool = array_values(array_map(static fn (MemoryFact $f): FactProfile => FactMatcher::profile((string) $f->getContent()), $catchAll->getFacts()->toArray()));
-
-        foreach ($parked as [$memory, $topic]) {
-            $profile = FactMatcher::profile((string) $memory->getContent());
-
-            if (self::saysAlready($profile, $pool)) {
-                continue;
-            }
-
-            $pool[] = $profile;
-            $catchAll->addFact(
-                (new MemoryFact())
-                    ->setContent((string) $memory->getContent())
-                    ->setPrivacy($memory->getPrivacy())
-                    ->setTopic(null === $topic ? null : mb_substr($topic, 0, self::TOPIC_MAX_CHARS))
-                    ->setObservedAt($memory->getObservedAt()),
-            );
-        }
-
-        $catchAll->factsChanged();
     }
 
     /**

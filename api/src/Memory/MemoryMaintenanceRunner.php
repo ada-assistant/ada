@@ -189,14 +189,15 @@ final readonly class MemoryMaintenanceRunner
     /**
      * Repairs what the nightly pass left scattered: facts filed under another subject, subjects
      * spelled two ways, facts that repeat each other. Nothing is extracted; the summaries of what
-     * changed are written at the end.
+     * changed are written at the end. A dry run only deduplicates and writes nothing: its plan lists
+     * what would go to the archive.
      *
-     * @return array{themes: int, calls: int, summaries: int}
+     * @return array{themes: int, calls: int, summaries: int, archived: int, moved: int, plan: list<array{theme: string, reason: string, content: string, replaced_by: string|null}>}
      */
-    public function regroup(?User $only = null, bool $relabel = false, bool $condense = false): array
+    public function regroup(?User $only = null, bool $relabel = false, bool $dedupe = false, bool $dryRun = false): array
     {
         $userIds = null !== $only ? [(int) $only->getId()] : $this->userRepository->findAllIds();
-        $report = ['themes' => 0, 'calls' => 0, 'summaries' => 0];
+        $report = ['themes' => 0, 'calls' => 0, 'summaries' => 0, 'archived' => 0, 'moved' => 0, 'plan' => []];
 
         foreach ($userIds as $userId) {
             $user = $this->userRepository->find($userId);
@@ -212,10 +213,13 @@ final readonly class MemoryMaintenanceRunner
             }
 
             try {
-                $done = $this->filer->regroup($user, $relabel, $condense);
+                $done = $this->filer->regroup($user, $relabel, $dedupe, $dryRun);
                 $report['themes'] += $done['themes'];
                 $report['calls'] += $done['calls'];
-                $report['summaries'] += $this->filer->summarize($user, null);
+                $report['archived'] += $done['archived'];
+                $report['moved'] += $done['moved'];
+                $report['plan'] = [...$report['plan'], ...$done['plan']];
+                $report['summaries'] += $dryRun ? 0 : $this->filer->summarize($user, null);
             } catch (\Throwable $e) {
                 $this->logger?->error('Memory regrouping failed for a user; skipping.', ['owner_id' => $userId, 'exception' => $e]);
 

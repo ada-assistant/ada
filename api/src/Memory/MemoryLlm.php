@@ -529,75 +529,118 @@ readonly class MemoryLlm
     }
 
     /**
-     * What the model decides about each new fact of a theme that already holds some: nothing to add
-     * (the theme already says it), a more precise or more recent version of existing facts (which it
-     * replaces), or a plain addition. Only what a word comparison could not settle gets here. The
-     * ids come back as the model wrote them and are validated by the caller, who owns what is
-     * deleted: an answer naming a fact the theme does not hold simply adds.
+     * The plan for tidying one theme: which new facts only repeat what the theme already says, and
+     * which facts (stored or new) say the same thing together and should become one. Existing facts
+     * come with their id and month, new ones are numbered n1, n2… . The plan only proposes: every
+     * operation names its sources and the caller checks each against the words of the facts before
+     * applying it (and keeps what it refuses), so an unreadable or wrong answer changes nothing.
      *
-     * @param array<int, string> $existing the theme's facts, id => content
-     * @param list<string>       $new
+     * @param array<int, string>    $existing the theme's facts, id => "(YYYY-MM) content"
+     * @param array<string, string> $new      the facts waiting to enter it, "n1" => content
      *
-     * @return array<int, array{action: string, ids: list<int>}>|null by 0-based index of the new fact (a garbled
-     *                                                                entry is absent); null when the call broke down
+     * @return list<array{op: 'drop', target: int|string, same_as: list<int|string>}|array{op: 'merge', from: list<int|string>, text: string}>|null
+     *                                                                                                                                              null when the call broke down or the answer could not be read; an empty list is a valid
+     *                                                                                                                                              plan ("nothing to change")
      */
-    public function reconcileFacts(string $theme, array $existing, array $new): ?array
+    public function integrateTheme(string $theme, array $existing, array $new, ?string $locale = null): ?array
     {
+        $language = $this->language($locale);
+
         $known = [];
         foreach ($existing as $id => $content) {
             $known[] = \sprintf('[%d] %s', $id, $content);
         }
 
-        $numbered = [];
-        foreach ($new as $i => $content) {
-            $numbered[] = ($i + 1).'. '.$content;
+        $waiting = [];
+        foreach ($new as $token => $content) {
+            $waiting[] = \sprintf('[%s] %s', $token, $content);
         }
 
         $system = <<<PROMPT
-            You keep a user's personal memory. A theme already holds some facts, each with an id.
-            Decide what to do with each new numbered fact:
-            - "skip": an existing fact already says the same thing, the new one adds nothing.
-            - "replace": the new fact says the same thing as one or several existing facts but is more
-              precise, more complete or more recent (an update, a correction). List their ids.
-            - "add": anything else, including a fact that merely belongs to the same subject.
-            When in doubt, answer "add": a duplicate is harmless, a lost fact is not. Never replace a fact
-            that says something the new one does not.
+            You tidy one theme of a user's personal memory. The theme holds facts, each with an id in
+            brackets; new facts, numbered n1, n2…, may be waiting to enter it. Facts can say the same
+            thing in other words, or repeat each other with more or less detail.
 
-            Answer with JSON only:
-            {"decisions": [{"n": 1, "action": "add"}, {"n": 2, "action": "skip"}, {"n": 3, "action": "replace", "ids": [12]}]}
+            Answer with a plan, one operation per fact you change. A fact you do not mention is kept as
+            it is.
+            - {"drop": "n2", "same_as": [12]}: this fact says nothing that the facts of same_as (ids or
+              n-numbers of facts that stay) do not already say.
+            - {"merge": [12, 15, "n3"], "text": "…"}: these facts repeat each other. Replace them with ONE
+              fact in {$language}: one or two sentences opening on a verb, without a grammatical subject,
+              that says everything they say (every name, number, date and reason) and nothing else.
+
+            Rules:
+            - Never drop or merge a fact that says something the others do not. When in doubt, change
+              nothing: a duplicate is harmless, a lost fact is not.
+            - Facts about different matters stay different facts.
+            - Copy names and numbers exactly; never add, compute or convert one.
+            - A fact appears in at most one operation.
+
+            Answer with JSON only: {"ops": [{"drop": "n2", "same_as": [12]}, {"merge": [13, "n1"], "text": "…"}]}
             PROMPT;
 
-        $prompt = "THEME: {$theme}\n\nEXISTING FACTS:\n".implode("\n", $known)."\n\nNEW FACTS:\n".implode("\n", $numbered);
+        $prompt = "THEME: {$theme}\n\nFACTS:\n".([] === $known ? '(none)' : implode("\n", $known))
+            .([] === $waiting ? '' : "\n\nNEW FACTS:\n".implode("\n", $waiting));
 
-        $response = trim($this->utilityLlm->invoke($prompt, 60 * \count($new) + 100, $system, $this->options));
+        $response = trim($this->utilityLlm->invoke($prompt, min(3000, 100 * (\count($existing) + \count($new)) + 300), $system, $this->options));
         $data = '' === $response ? null : self::decodeJson($response);
-        $items = null === $data ? null : ($data['decisions'] ?? (array_is_list($data) ? $data : null));
+        $items = null === $data ? null : ($data['ops'] ?? (array_is_list($data) ? $data : null));
 
         if (!\is_array($items)) {
-            $this->logger?->warning('Memory reconciliation returned nothing usable; the new facts are added as they are.', ['facts' => \count($new), 'answer_chars' => mb_strlen($response)]);
+            $this->logger?->warning('Memory integration returned nothing usable; the theme is left as it is.', ['facts' => \count($existing), 'new' => \count($new), 'answer_chars' => mb_strlen($response)]);
 
             return null;
         }
 
-        $decisions = [];
+        $plan = [];
 
         foreach ($items as $item) {
-            if (!\is_array($item) || !\is_int($item['n'] ?? null) || !\is_string($item['action'] ?? null)) {
+            if (!\is_array($item)) {
                 continue;
             }
 
-            $index = $item['n'] - 1;
-            $action = strtolower(trim($item['action']));
+            if (isset($item['drop']) && \is_array($item['same_as'] ?? null)) {
+                $target = self::factToken($item['drop']);
+                $sources = array_values(array_filter(array_map(self::factToken(...), $item['same_as']), static fn (int|string|null $t): bool => null !== $t));
 
-            if ($index < 0 || $index >= \count($new) || isset($decisions[$index]) || !\in_array($action, ['add', 'skip', 'replace'], true)) {
+                if (null !== $target && [] !== $sources) {
+                    $plan[] = ['op' => 'drop', 'target' => $target, 'same_as' => $sources];
+                }
+
                 continue;
             }
 
-            $ids = \is_array($item['ids'] ?? null) ? array_values(array_filter($item['ids'], \is_int(...))) : [];
-            $decisions[$index] = ['action' => $action, 'ids' => $ids];
+            if (\is_array($item['merge'] ?? null) && \is_string($item['text'] ?? null)) {
+                $from = array_values(array_unique(array_filter(array_map(self::factToken(...), $item['merge']), static fn (int|string|null $t): bool => null !== $t), \SORT_REGULAR));
+                $text = trim((string) preg_replace('/\s+/u', ' ', $item['text']));
+
+                if (\count($from) >= 2 && '' !== $text && mb_strlen($text) <= self::MAX_FACT_CHARS) {
+                    $plan[] = ['op' => 'merge', 'from' => $from, 'text' => $text];
+                }
+            }
         }
 
-        return $decisions;
+        return $plan;
+    }
+
+    /** an existing fact's id, or a new fact's "n3"; anything else is not a fact the model was shown */
+    private static function factToken(mixed $raw): int|string|null
+    {
+        if (\is_int($raw)) {
+            return $raw;
+        }
+
+        if (!\is_string($raw)) {
+            return null;
+        }
+
+        $raw = strtolower(trim($raw, " \t[]"));
+
+        if (1 === preg_match('/^n\d+$/', $raw)) {
+            return $raw;
+        }
+
+        return 1 === preg_match('/^\d+$/', $raw) ? (int) $raw : null;
     }
 
     /**
@@ -807,79 +850,6 @@ readonly class MemoryLlm
         }
 
         return $subjects;
-    }
-
-    /**
-     * Rewrites the facts about one subject into as few as say the same, without the repetition: six
-     * conversations about a car each restated "owns a 2017 Golf" with one more detail. Every fact it
-     * returns names the numbers of the facts it replaces; the caller checks them (the numbers in the
-     * text, what is replaced, the privacy level) and keeps whatever is not covered. Facts of this
-     * shape only, like the extraction: one or two sentences, opening on a verb.
-     *
-     * @param list<string> $facts
-     * @param string|null  $locale the owner's locale, null for the installation's
-     *
-     * @return list<array{text: string, from: list<int>}>|null `from` holds 0-based fact indexes, at least two of them; null when the call broke down or the answer is unreadable
-     */
-    public function condenseFacts(string $subject, array $facts, ?string $locale = null): ?array
-    {
-        $language = $this->language($locale);
-
-        $numbered = [];
-        foreach ($facts as $i => $fact) {
-            $numbered[] = ($i + 1).'. '.$fact;
-        }
-
-        $system = <<<PROMPT
-            You tidy a user's personal memory. These numbered facts are all about the same subject and
-            several of them repeat each other. Rewrite them into as few facts as possible, in {$language}:
-            - no repetition: say each thing once;
-            - keep every distinct detail (names, numbers, dates, causes, what was tried), never add one;
-            - one or two sentences a fact, opening on a verb and without a grammatical subject;
-            - two facts about different matters (a defect and a plan) stay two facts.
-            Each fact you write lists the numbers of the facts it replaces, at least two. A fact that
-            repeats nothing is left out of your answer and stays as it is.
-
-            Answer with JSON only:
-            {"facts": [{"text": "Possède une Volkswagen Golf de 2017 …", "from": [1, 3, 4]}]}
-            PROMPT;
-
-        $prompt = "SUBJECT: {$subject}\n\nFACTS:\n".implode("\n", $numbered);
-
-        $response = trim($this->utilityLlm->invoke($prompt, 250 * \count($facts) + 100, $system, $this->options));
-        $data = '' === $response ? null : self::decodeJson($response);
-        $items = null === $data ? null : ($data['facts'] ?? (array_is_list($data) ? $data : null));
-
-        if (!\is_array($items)) {
-            $this->logger?->warning('Memory condensing returned nothing usable; the facts stay as they are.', ['facts' => \count($facts), 'answer_chars' => mb_strlen($response)]);
-
-            return null;
-        }
-
-        $condensed = [];
-
-        foreach ($items as $item) {
-            if (!\is_array($item) || !\is_string($item['text'] ?? null) || !\is_array($item['from'] ?? null)) {
-                continue;
-            }
-
-            $text = trim((string) preg_replace('/\s+/u', ' ', $item['text']));
-            $from = [];
-
-            foreach ($item['from'] as $n) {
-                if (\is_int($n) && $n >= 1 && $n <= \count($facts)) {
-                    $from[$n - 1] = $n - 1;
-                }
-            }
-
-            if ('' === $text || mb_strlen($text) > self::MAX_FACT_CHARS || \count($from) < 2) {
-                continue;
-            }
-
-            $condensed[] = ['text' => $text, 'from' => array_values($from)];
-        }
-
-        return $condensed;
     }
 
     /**

@@ -13,8 +13,10 @@ declare(strict_types=1);
 
 namespace App\Memory;
 
+use App\Entity\Memory;
 use App\Entity\MemoryFact;
 use App\Entity\MemoryFactArchive;
+use App\Entity\MemoryTheme;
 use App\Enum\ArchiveReason;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -51,5 +53,28 @@ final readonly class FactArchiver
 
         $theme?->removeFact($fact);
         $this->entityManager->remove($fact);
+    }
+
+    /**
+     * An inbox row the model judged redundant never became a fact; it is archived all the same, since
+     * the judgement may be wrong. The caller deletes the row.
+     */
+    public function archiveInbox(Memory $memory, MemoryTheme $theme, ArchiveReason $reason, ?string $replacedBy = null): void
+    {
+        $owner = $theme->getOwner();
+
+        if (null === $owner) {
+            return;
+        }
+
+        $this->entityManager->persist(new MemoryFactArchive(
+            $owner,
+            (string) $theme->getName(),
+            (string) $memory->getContent(),
+            $memory->getPrivacy(),
+            $memory->getObservedAt(),
+            $reason,
+            null === $replacedBy ? null : mb_substr($replacedBy, 0, self::MAX_REPLACED_BY_CHARS),
+        ));
     }
 }
