@@ -290,6 +290,22 @@ final class ThemeIntegratorTest extends KernelTestCase
         self::assertCount(1, $seen[1]);
     }
 
+    public function testAPrivateFactAPublicOneAlreadySaysIsNotAddedButTheReverseIsNot(): void
+    {
+        $theme = $this->theme(['Possède une Golf de 2017 achetée neuve']);
+        $theme->getFacts()->first()->setPrivacy(PrivacyLevel::PUBLIC);
+        $theme->addFact((new MemoryFact())->setContent('Habite à Nantes depuis 2020')->setPrivacy(PrivacyLevel::PRIVATE));
+        $this->em->flush();
+
+        $this->integrator(null)->integrate($theme, [
+            $this->item('Possède une Golf de 2017', PrivacyLevel::PRIVATE),
+            $this->item('Habite à Nantes', PrivacyLevel::PUBLIC),
+        ]);
+
+        // the private copy of a public fact adds nothing; a public one never vanishes into a private fact
+        self::assertSame(['Possède une Golf de 2017 achetée neuve', 'Habite à Nantes depuis 2020', 'Habite à Nantes'], $this->contents($theme));
+    }
+
     public function testAThemeWithNoGroupOfResemblingFactsCostsNoCall(): void
     {
         $theme = $this->theme(['Possède une Golf', 'Habite à Nantes', 'Aime le café']);

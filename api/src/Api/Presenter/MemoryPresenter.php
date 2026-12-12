@@ -21,6 +21,7 @@ use App\Entity\MemoryFact;
 use App\Entity\MemoryFactArchive;
 use App\Entity\MemoryTheme;
 use App\Enum\OnboardingTopic;
+use App\Enum\PrivacyLevel;
 use App\Memory\MemoryFiler;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
@@ -41,6 +42,10 @@ final readonly class MemoryPresenter
             MemoryFiler::subjectOf($theme),
             array_map($this->fact(...), $theme->getFacts()->toArray()),
             $archived,
+            $theme->synthesisFor(PrivacyLevel::PRIVATE),
+            $theme->synthesisFor(PrivacyLevel::PUBLIC),
+            !$theme->isCatchAll() && $theme->isSynthesisStale() && !$theme->getFacts()->isEmpty(),
+            $theme->getSynthesisUpdatedAt()?->format(\DATE_ATOM),
         );
     }
 

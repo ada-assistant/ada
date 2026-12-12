@@ -5778,6 +5778,25 @@
                     "archived_count": {
                         "type": "integer",
                         "default": 0
+                    },
+                    "synthesis": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "public_synthesis": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "synthesis_stale": {
+                        "type": "boolean",
+                        "default": false
+                    },
+                    "synthesis_updated_at": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
                     }
                 },
                 "type": "object"

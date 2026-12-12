@@ -2045,6 +2045,14 @@ export interface components {
             facts: components["schemas"]["MemoryFactResource"][];
             /** @default 0 */
             archived_count: number;
+            /** @default null */
+            synthesis: string | null;
+            /** @default null */
+            public_synthesis: string | null;
+            /** @default false */
+            synthesis_stale: boolean;
+            /** @default null */
+            synthesis_updated_at: string | null;
         };
         OnboardingTopicResource: {
             id: string;

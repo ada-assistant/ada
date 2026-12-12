@@ -50,9 +50,10 @@ final class MemoryPortabilityApiTest extends WebTestCase
         $export = $this->api($this->client, 'GET', '/api/web/memory/export');
         $headers = $this->client->getResponse()->headers;
 
-        self::assertSame(1, $export['version']);
-        self::assertSame([['name' => 'Voiture', 'catch_all' => false, 'facts' => [['content' => 'Possède une Seat Ateca depuis 2021.', 'privacy' => 'public', 'topic' => 'Voiture', 'observed_at' => '2026-11-05']]]], $export['themes']);
+        self::assertSame(2, $export['version']);
+        self::assertSame([['name' => 'Voiture', 'catch_all' => false, 'synthesis' => null, 'facts' => [['content' => 'Possède une Seat Ateca depuis 2021.', 'privacy' => 'public', 'topic' => 'Voiture', 'about' => null, 'observed_at' => '2026-11-05']]]], $export['themes']);
         self::assertSame(['Travaille à Lyon.'], array_column($export['inbox'], 'content'));
+        self::assertSame(['extracted'], array_column($export['inbox'], 'source'));
         self::assertStringStartsWith('attachment; filename=ada-memory-', (string) $headers->get('Content-Disposition'));
         self::assertSame('nosniff', $headers->get('X-Content-Type-Options'));
     }
@@ -122,9 +123,37 @@ final class MemoryPortabilityApiTest extends WebTestCase
         self::assertSame(['imported' => 1, 'skipped' => 0], $this->api($this->client, 'POST', '/api/web/memory/import', $export));
     }
 
+    public function testAVersionTwoFileCarriesTheNoteAndTheSubjectsButAnImportIgnoresThem(): void
+    {
+        $theme = $this->theme($this->user, 'Voiture', ['Possède une Seat Ateca depuis 2021.', 'Roule en Seat le week-end.']);
+        $theme->getFacts()->first()->setAbout('Seat Ateca');
+        $theme->writeSummaries('Les voitures.', null)->writeSynthesis('Roule en Seat Ateca depuis 2021.', null);
+        self::getContainer()->get(EntityManagerInterface::class)->flush();
+
+        $export = $this->api($this->client, 'GET', '/api/web/memory/export');
+
+        self::assertSame('Roule en Seat Ateca depuis 2021.', $export['themes'][0]['synthesis']);
+        self::assertSame(['Seat Ateca', null], array_column($export['themes'][0]['facts'], 'about'));
+
+        // an import never writes a theme or a note: the facts enter the inbox, whatever the file says
+        $this->client->loginUser(UserFactory::createOne());
+        self::assertSame(['imported' => 2, 'skipped' => 0], $this->api($this->client, 'POST', '/api/web/memory/import', $export));
+        self::assertCount(2, $this->inboxRows());
+    }
+
+    public function testANoteThatNoLongerDescribesItsFactsIsNotExported(): void
+    {
+        $theme = $this->theme($this->user, 'Voiture', ['Possède une Seat Ateca depuis 2021.']);
+        $theme->writeSummaries('Les voitures.', null)->writeSynthesis('A note.', null);
+        $theme->factsChanged(false);
+        self::getContainer()->get(EntityManagerInterface::class)->flush();
+
+        self::assertNull($this->api($this->client, 'GET', '/api/web/memory/export')['themes'][0]['synthesis']);
+    }
+
     public function testAFileThatIsNotAnExportIsRefused(): void
     {
-        foreach ([['version' => 2, 'themes' => []], ['themes' => []], ['version' => 1, 'themes' => 'x'], ['version' => 1, 'themes' => [['name' => 'A', 'facts' => 'x']]], []] as $file) {
+        foreach ([['version' => 3, 'themes' => []], ['themes' => []], ['version' => 1, 'themes' => 'x'], ['version' => 1, 'themes' => [['name' => 'A', 'facts' => 'x']]], []] as $file) {
             $problem = $this->api($this->client, 'POST', '/api/web/memory/import', $file);
 
             self::assertResponseStatusCodeSame(422);
@@ -148,7 +177,7 @@ final class MemoryPortabilityApiTest extends WebTestCase
     /**
      * @param list<string> $facts
      */
-    private function theme(User $owner, string $name, array $facts): void
+    private function theme(User $owner, string $name, array $facts): MemoryTheme
     {
         $theme = (new MemoryTheme())->setOwner($owner)->setName($name);
         foreach ($facts as $content) {
@@ -157,6 +186,8 @@ final class MemoryPortabilityApiTest extends WebTestCase
         $em = self::getContainer()->get(EntityManagerInterface::class);
         $em->persist($theme);
         $em->flush();
+
+        return $theme;
     }
 
     private function inbox(string $content): void

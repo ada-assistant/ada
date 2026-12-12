@@ -99,14 +99,20 @@ final readonly class ThemeIntegrator
             $profile = FactMatcher::profile((string) $item[0]->getContent());
             $superseded = [];
 
-            foreach ($existing as $fact) {
-                $verdict = FactMatcher::compare($profile, FactMatcher::profile((string) $fact->getContent()));
-
-                if ($verdict->isKnown()) {
-                    continue 2;
+            // a fact the theme already says is not added, at whatever level it says it: said openly
+            // covers said privately, never the other way round
+            foreach ($theme->getFacts() as $fact) {
+                if ($fact->getPrivacy() !== $level && PrivacyLevel::PUBLIC !== $fact->getPrivacy()) {
+                    continue;
                 }
 
-                if (MatchVerdict::COVERS === $verdict) {
+                if (FactMatcher::compare($profile, FactMatcher::profile((string) $fact->getContent()))->isKnown()) {
+                    continue 2;
+                }
+            }
+
+            foreach ($existing as $fact) {
+                if (MatchVerdict::COVERS === FactMatcher::compare($profile, FactMatcher::profile((string) $fact->getContent()))) {
                     $superseded[] = $fact;
                 }
             }

@@ -3113,6 +3113,62 @@ Collez l’URL se terminant par .ics, ou un lien webcal://.</target>
                 <source>memory.theme.summary_pending</source>
                 <target>Résumé en attente : il est écrit au prochain passage de la mémoire.</target>
             </trans-unit>
+            <trans-unit id="memory.details">
+                <source>memory.details</source>
+                <target>Faits ({count})</target>
+            </trans-unit>
+            <trans-unit id="memory.synthesis.written">
+                <source>memory.synthesis.written</source>
+                <target>Rédigée le {date}</target>
+            </trans-unit>
+            <trans-unit id="memory.synthesis.updating">
+                <source>memory.synthesis.updating</source>
+                <target>La fiche est en cours de réécriture à partir des derniers faits ; ils sont listés ci-dessous.</target>
+            </trans-unit>
+            <trans-unit id="memory.synthesis.public_label">
+                <source>memory.synthesis.public_label</source>
+                <target>Lue par les modèles publics :</target>
+            </trans-unit>
+            <trans-unit id="memory.archive.open">
+                <source>memory.archive.open</source>
+                <target>{count, plural, one {Fusion récente (#)} other {Fusions récentes (#)}}</target>
+            </trans-unit>
+            <trans-unit id="memory.archive.back">
+                <source>memory.archive.back</source>
+                <target>Retour aux faits</target>
+            </trans-unit>
+            <trans-unit id="memory.archive.hint">
+                <source>memory.archive.hint</source>
+                <target>Les faits fusionnés par la mémoire sont conservés un temps. Restaurez celui qui l’a été par erreur.</target>
+            </trans-unit>
+            <trans-unit id="memory.archive.empty">
+                <source>memory.archive.empty</source>
+                <target>Rien n’a été fusionné dans ce thème.</target>
+            </trans-unit>
+            <trans-unit id="memory.archive.kept_as">
+                <source>memory.archive.kept_as</source>
+                <target>Conservé sous la forme : {text}</target>
+            </trans-unit>
+            <trans-unit id="memory.archive.restore">
+                <source>memory.archive.restore</source>
+                <target>Restaurer</target>
+            </trans-unit>
+            <trans-unit id="memory.archive.reason.duplicate">
+                <source>memory.archive.reason.duplicate</source>
+                <target>Doublon</target>
+            </trans-unit>
+            <trans-unit id="memory.archive.reason.merged">
+                <source>memory.archive.reason.merged</source>
+                <target>Fusionné</target>
+            </trans-unit>
+            <trans-unit id="memory.archive.reason.superseded">
+                <source>memory.archive.reason.superseded</source>
+                <target>Remplacé par un fait plus précis</target>
+            </trans-unit>
+            <trans-unit id="memory.flash.restored">
+                <source>memory.flash.restored</source>
+                <target>Fait restauré</target>
+            </trans-unit>
             <trans-unit id="memory.make_all_public">
                 <source>memory.make_all_public</source>
                 <target>Tout rendre public</target>
