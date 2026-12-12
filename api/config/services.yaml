@@ -10,6 +10,8 @@ parameters:
     ada.default_media_dir: '%kernel.project_dir%/var/media'
     # where generated images, sounds and videos are kept (ADA_MEDIA_DIR overrides it)
     ada.media_dir: '%env(default:ada.default_media_dir:ADA_MEDIA_DIR)%'
+    # the release the image was built from: Sentry's release when SENTRY_RELEASE is not set
+    ada.version: '%env(default::ADA_VERSION)%'
 
 services:
     # default configuration for services in *this* file
