@@ -6,14 +6,13 @@ import FormSection from '@/components/ui/FormSection.vue'
 import Input from '@/components/ui/Input.vue'
 import { useAutosave } from '@/composables/useAutosave'
 import { useForm } from '@/composables/useForm'
-import { useReauth } from '@/composables/useReauth'
 import { useTrans } from '@/composables/useTrans'
+import { withReauth } from '@/lib/reauth'
 import { useAuthStore } from '@/stores/auth'
 
 const { t } = useTrans()
 const auth = useAuthStore()
 const form = useForm()
-const reauth = useReauth('/profile')
 const user = auth.session!.user
 const values = reactive({ first_name: user.first_name ?? '', last_name: user.last_name ?? '', email: user.email ?? '' })
 type Name = keyof typeof values
@@ -25,13 +24,8 @@ const autosaves = Object.fromEntries(
       initial: values[name],
       success: t('toast.profile_saved'),
       save: async (value) => {
-        try {
-          await call(api.PATCH('/api/web/me', { body: { [name]: value } as never }))
-        } catch (e) {
-          // a new e-mail address needs a recent sign-in: the field goes back to the saved one meanwhile
-          await reauth(e)
-          throw e
-        }
+        // a new e-mail address needs a recent sign-in; closing the dialog puts the field back (useAutosave)
+        await withReauth(() => call(api.PATCH('/api/web/me', { body: { [name]: value } as never })))
         await auth.load()
       },
       onInvalid: (violations) => (form.errors = violations),

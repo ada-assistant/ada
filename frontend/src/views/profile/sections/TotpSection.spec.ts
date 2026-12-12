@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import { answerReauth, reauthState } from '@/lib/reauth'
 import TotpSection from './TotpSection.vue'
 
 vi.mock('@/composables/useConfirm', () => ({ confirm: vi.fn(async () => true) }))
@@ -54,7 +55,10 @@ describe('TotpSection', () => {
       }),
     )
   })
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => {
+    answerReauth(false)
+    vi.unstubAllGlobals()
+  })
 
   it('sets the app up with a QR code, then shows the recovery codes once', async () => {
     const { wrapper } = await mountSection()
@@ -92,15 +96,22 @@ describe('TotpSection', () => {
     expect(wrapper.find('[data-totp-recovery]').exists()).toBe(false)
   })
 
-  it('sends a stale login through the login form before setting the app up', async () => {
+  it('confirms the identity in a dialog before setting the app up, then shows the setup', async () => {
+    const setup = answers['POST /api/web/me/totp/setup']
     answers['POST /api/web/me/totp/setup'] = reauthRequired
     const { wrapper, router } = await mountSection()
 
     await button(wrapper, 'profile.totp.setup')?.trigger('click')
     await flushPromises()
+    expect(reauthState.open).toBe(true)
+    expect(wrapper.find('[data-totp-setup]').exists()).toBe(false)
 
-    expect(router.currentRoute.value.name).toBe('login')
-    expect(router.currentRoute.value.query).toEqual({ reauth: '1', redirect: '/profile#security' })
+    answers['POST /api/web/me/totp/setup'] = setup
+    answerReauth(true)
+    await flushPromises()
+
+    expect(wrapper.find('[data-totp-setup]').exists()).toBe(true)
+    expect(router.currentRoute.value.name).toBe('profile')
   })
 
   it('issues new recovery codes and disables the app', async () => {

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
 import { ApiError, api, call } from '@/api/client'
 import Button from '@/components/ui/Button.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
@@ -16,6 +15,7 @@ import { confirm } from '@/composables/useConfirm'
 import { guarded, useRequest } from '@/composables/useRequest'
 import { useTrans } from '@/composables/useTrans'
 import { formatDate } from '@/lib/dates'
+import { ReauthCancelled, withReauth } from '@/lib/reauth'
 import { timeAgo } from '@/lib/timeAgo'
 import { useToastStore } from '@/stores/toasts'
 
@@ -25,8 +25,6 @@ type Settings = { trust: 'read_only' | 'always_ask' | null; allow_public_tiers: 
 const { t, locale } = useTrans()
 const toasts = useToastStore()
 const { data, loading, reload } = useRequest(() => call(api.GET('/api/web/devices')))
-const router = useRouter()
-const route = useRoute()
 const editing = ref<number | null>(null)
 const configuring = ref<number | null>(null)
 const draft = ref('')
@@ -58,16 +56,17 @@ async function rename(id: number): Promise<void> {
   }
 }
 
-// widening what a device may do needs a recent login: bounce to the form once, then straight back here
+// widening what a device may do needs a recent login: confirmed in a dialog, then the change runs again
 async function saveSettings(id: number, body: Settings): Promise<void> {
   try {
-    await call(api.PATCH('/api/web/devices/{id}/settings', { ...path(id), body }))
+    await withReauth(() => call(api.PATCH('/api/web/devices/{id}/settings', { ...path(id), body })))
   } catch (e) {
-    if (!(e instanceof ApiError)) throw e
-    if (e.status === 403 && e.code === 'reauth_required') {
-      await router.push({ name: 'login', query: { reauth: '1', redirect: route.fullPath.split('#')[0] + '#devices' } })
+    if (e instanceof ReauthCancelled) {
+      // the control goes back to what is saved
+      await reload()
       return
     }
+    if (!(e instanceof ApiError)) throw e
     toasts.error(e.message)
     await reload()
     return

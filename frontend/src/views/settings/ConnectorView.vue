@@ -20,8 +20,8 @@ import SkeletonText from '@/components/ui/SkeletonText.vue'
 import StatList from '@/components/ui/StatList.vue'
 import { guarded, useRequest } from '@/composables/useRequest'
 import { useConnectorActions } from '@/composables/useConnectorActions'
-import { useReauth } from '@/composables/useReauth'
 import { useTrans } from '@/composables/useTrans'
+import { withReauth } from '@/lib/reauth'
 import { knownOauthError, withPermissions, type Permission } from '@/lib/connectors'
 import { relativeInSentence, syncReason } from '@/lib/sourceSync'
 import { useToastStore } from '@/stores/toasts'
@@ -32,7 +32,6 @@ type Change = { tools: Record<string, Permission>; readOnlyDefault?: Permission;
 const { t, locale } = useTrans()
 const route = useRoute()
 const router = useRouter()
-const reauth = useReauth(route.fullPath)
 const toasts = useToastStore()
 const actions = useConnectorActions()
 const id = computed(() => String(route.params.id))
@@ -90,22 +89,18 @@ function change(change: Change): void {
       read_only_default: change.readOnlyDefault ?? current.read_only_default,
       write_default: change.writeDefault ?? current.write_default,
     }
-    let stale = false
+    // asking less often before a tool runs needs a recent sign-in
     const ok = await guarded(async () => {
-      try {
-        data.value = await call(
+      data.value = await withReauth(() =>
+        call(
           api.PUT('/api/web/connectors/{id}/permissions', {
             params: { path: { id: id.value } },
             body: { tools: change.tools, read_only_default: change.readOnlyDefault ?? null, write_default: change.writeDefault ?? null },
           }),
-        )
-      } catch (e) {
-        // asking less often before a tool runs needs a recent sign-in
-        if (!(await reauth(e))) throw e
-        stale = true
-      }
+        ),
+      )
     })
-    if (!ok || stale) data.value = current
+    if (!ok) data.value = current
   }
   queue = queue.then(run, run)
 }
