@@ -47,6 +47,33 @@ afterEach(() => {
 })
 
 describe('mercure connection', () => {
+  it('does not reach for a hub on another origin, and says which host is misconfigured', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const mercure = await load()
+
+    mercure.connect('https://elsewhere.example/.well-known/mercure', ['user/1'], [], async () => undefined)
+
+    expect(FakeEventSource.instances).toHaveLength(0)
+    expect(error).toHaveBeenCalledWith(expect.stringContaining('ADA_DOMAIN'), expect.objectContaining({ hub_host: 'elsewhere.example' }))
+  })
+
+  it('survives a browser that refuses to open the stream', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    vi.stubGlobal(
+      'EventSource',
+      class {
+        static CLOSED = 2
+        constructor() {
+          throw new DOMException('The operation is insecure.', 'SecurityError')
+        }
+      },
+    )
+    const mercure = await load()
+
+    expect(() => mercure.connect('/.well-known/mercure', ['user/1'], [], async () => undefined)).not.toThrow()
+    expect(error).toHaveBeenCalledWith('The realtime stream could not be opened', {}, expect.any(DOMException))
+  })
+
   it('opens one credentialed EventSource carrying every topic', async () => {
     const mercure = await load()
     mercure.connect('/.well-known/mercure', ['user/1'], ['user/1/conversation/:id/events'], async () => undefined)
