@@ -1695,12 +1695,23 @@ export interface components {
             max_files: number;
             max_total_bytes: number;
         };
+        SsoProviderResource: {
+            id: string;
+            label: string;
+            icon: string;
+        };
+        SignInMethodsResource: {
+            password: boolean;
+            passkey: boolean;
+            sso: components["schemas"]["SsoProviderResource"][];
+        };
         SessionResource: {
             user: components["schemas"]["UserResource"];
             passkey_prompt_eligible: boolean;
             mercure: components["schemas"]["MercureResource"];
             uploads: components["schemas"]["UploadLimitsResource"];
             notifications_unread: number;
+            sign_in_methods: components["schemas"]["SignInMethodsResource"];
             /** @default null */
             vapid_public_key: string | null;
         };
@@ -2169,11 +2180,6 @@ export interface components {
         PaletteResource: {
             conversations: components["schemas"]["ConversationSummaryResource"][];
             projects: components["schemas"]["PaletteProjectResource"][];
-        };
-        SsoProviderResource: {
-            id: string;
-            label: string;
-            icon: string;
         };
         SsoProviderListResource: {
             providers: components["schemas"]["SsoProviderResource"][];

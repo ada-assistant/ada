@@ -51,7 +51,9 @@ final readonly class TotpChallengeListener
             return;
         }
 
-        $this->tokenStorage->setToken(null);
+        // abandoning the code of a re-authentication must leave the session as it was (stale, but there)
+        $previous = $event->getPreviousToken();
+        $this->tokenStorage->setToken($previous?->getUser() instanceof User && $previous->getUser()->getId() === $user->getId() ? $previous : null);
         $this->challenge->start($event->getRequest(), $user);
         $event->setResponse(new JsonResponse(['user' => null, 'two_factor' => true]));
         $event->stopPropagation();

@@ -4477,13 +4477,55 @@
                 },
                 "type": "object"
             },
+            "SsoProviderResource": {
+                "required": [
+                    "id",
+                    "label",
+                    "icon"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "icon": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "SignInMethodsResource": {
+                "required": [
+                    "password",
+                    "passkey",
+                    "sso"
+                ],
+                "properties": {
+                    "password": {
+                        "type": "boolean"
+                    },
+                    "passkey": {
+                        "type": "boolean"
+                    },
+                    "sso": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SsoProviderResource"
+                        }
+                    }
+                },
+                "type": "object"
+            },
             "SessionResource": {
                 "required": [
                     "user",
                     "passkey_prompt_eligible",
                     "mercure",
                     "uploads",
-                    "notifications_unread"
+                    "notifications_unread",
+                    "sign_in_methods"
                 ],
                 "properties": {
                     "user": {
@@ -4500,6 +4542,9 @@
                     },
                     "notifications_unread": {
                         "type": "integer"
+                    },
+                    "sign_in_methods": {
+                        "$ref": "#/components/schemas/SignInMethodsResource"
                     },
                     "vapid_public_key": {
                         "type": "string",
@@ -6377,25 +6422,6 @@
                         "items": {
                             "$ref": "#/components/schemas/PaletteProjectResource"
                         }
-                    }
-                },
-                "type": "object"
-            },
-            "SsoProviderResource": {
-                "required": [
-                    "id",
-                    "label",
-                    "icon"
-                ],
-                "properties": {
-                    "id": {
-                        "type": "string"
-                    },
-                    "label": {
-                        "type": "string"
-                    },
-                    "icon": {
-                        "type": "string"
                     }
                 },
                 "type": "object"
