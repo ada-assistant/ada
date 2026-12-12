@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { setLocale } from '@/composables/useTrans'
+import { log } from '@/lib/log'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toasts'
 import SecuritySection from './SecuritySection.vue'
@@ -231,6 +232,18 @@ describe('SecuritySection', () => {
     await flushPromises()
 
     expect(router.currentRoute.value.query).toEqual({ reauth: '1', redirect: '/profile#security' })
+  })
+
+  it('says a passkey could not be added and reports what the browser refused', async () => {
+    const warn = vi.spyOn(log, 'warn').mockImplementation(() => undefined)
+    const { w } = await render({ email: 'ada@example.com' })
+
+    // the stubbed options are empty: the ceremony itself fails, as it does on a wrong relying party
+    await w.findAll('button').find((b) => b.text() === 'Add')!.trigger('click')
+    await flushPromises()
+
+    expect(w.find('[role="alert"]').text()).toBe('Could not add this passkey. Please try again.')
+    expect(warn).toHaveBeenCalledWith('Adding a passkey failed', expect.objectContaining({ name: expect.any(String) }), expect.anything())
   })
 
   it('says in the language of the person that the last way to sign in stays', async () => {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { WebAuthnError } from '@simplewebauthn/browser'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, ApiError, call } from '@/api/client'
@@ -17,6 +18,7 @@ import { useForm } from '@/composables/useForm'
 import { guarded, useRequest } from '@/composables/useRequest'
 import { useTrans } from '@/composables/useTrans'
 import { formatDate } from '@/lib/dates'
+import { log } from '@/lib/log'
 import { keepScroll } from '@/lib/pageScroll'
 import { knownSsoError } from '@/lib/sso'
 import { timeAgo } from '@/lib/timeAgo'
@@ -184,7 +186,11 @@ async function add(): Promise<void> {
   } catch (e) {
     // a new way to sign in is only taken from somebody who signed in a moment ago
     if (staleSession(e)) await reauthenticate()
-    else if (!isCeremonyAborted(e)) passkeyError.value = true
+    else if (!isCeremonyAborted(e)) {
+      passkeyError.value = true
+      // the browser's own refusal (relying party, no authenticator, a dismissed sheet) never reaches the API
+      log.warn('Adding a passkey failed', { name: e instanceof Error ? e.name : typeof e, code: e instanceof WebAuthnError ? e.code : undefined, status: e instanceof ApiError ? e.status : undefined }, e)
+    }
   }
 }
 
