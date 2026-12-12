@@ -9,14 +9,52 @@ The server, the web interface and the `ada` command-line client are released tog
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-12
+
+### Added
+
+- Memory deduplication: the nightly pass and `ada:memory:maintenance --dedupe` merge facts that say the same
+  thing. What a merge removes is archived and can be restored from the theme's "recent merges"
+  (`advanced.memory.archive_days`); `ada:memory:audit` reports the duplicates of an account.
+- A written note per memory theme, served by `memory_read` and shown on the theme page
+  (`advanced.memory.synthesis_chars`).
+- A model of its own for the memory (`advanced.memory.model`, the utility model by default), and richer
+  notes extracted from conversations without repeating what was already saved.
+- A guided interview in place of the fixed onboarding topics, to let the assistant get to know you.
+- An optional weekly reflection (`advanced.memory.dream`, off by default, `ada:memory:dream --dry-run`):
+  it notices a fact the nightly pass missed, a fact that changed or a habit that keeps coming back. What it
+  infers is marked "inferred" and enters the inbox as private.
+- Errors of the web interface reach your Sentry project through Ada, with readable stack traces from the
+  `ada-sourcemaps.tar.gz` of each release.
+- The `ada` client tells the terminal whether it is working, waiting for you or done (OSC 7501), for the
+  terminals and multiplexers that show it per tab.
+- Pages of the web interface slide when the app itself navigates.
+
 ### Changed
 
 - **The production stack no longer terminates TLS.** `compose.prod.yaml` serves plain HTTP on one port
   (`ADA_PORT`, 8080 by default) for the reverse proxy of your choice, instead of obtaining its own
   certificate on ports 80 and 443. Moving from 0.1.0 means replacing the compose file and putting a
-  proxy in front: see [Updating](docs/updating.md#from-010). `.env.prod.example` is gone, the
+  proxy in front: see [Upgrade to 0.2](UPGRADE.md#upgrade-to-02). `.env.prod.example` is gone, the
   installation guide writes `.env` with its secrets in one command and saves the compose file as
   `compose.yaml`, so that no command needs `-f`.
+- A redesigned login page, which opens the passkey prompt when the last sign-in used one.
+- A sensitive change asks you to confirm your identity in a dialog instead of sending you to the login
+  page.
+
+### Fixed
+
+- A malformed chunk in the AI stream replays the turn, or keeps the partial answer, instead of failing it.
+- A failed passkey registration is now visible.
+- The interface no longer stays on its loading screen when the realtime stream cannot be opened.
+- The web push subscription is brought back in step with the server at start.
+
+### Security
+
+- The job queue is signed, and a worker refuses a job it cannot verify. Update while no conversation is
+  running: see [Upgrade to 0.2](UPGRADE.md#upgrade-to-02).
+- A blocked user is signed out of a web session that is already open.
+- `glob`, `minimatch` and `postcss-selector-parser` are updated to their patched versions.
 
 ## [0.1.0] - 2026-12-11
 
@@ -47,5 +85,6 @@ First public release.
 - A production image and `compose.prod.yaml`, database migrations, and the guides to install, update
   and back up an installation.
 
-[Unreleased]: https://github.com/ada-assistant/ada/compare/0.1.0...HEAD
+[Unreleased]: https://github.com/ada-assistant/ada/compare/0.2.0...HEAD
+[0.2.0]: https://github.com/ada-assistant/ada/compare/0.1.0...0.2.0
 [0.1.0]: https://github.com/ada-assistant/ada/releases/tag/0.1.0
