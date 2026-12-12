@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/api/client'
+import { ReauthCancelled } from '@/lib/reauth'
 import { useToastStore } from '@/stores/toasts'
 import { useAutosave } from './useAutosave'
 
@@ -33,6 +34,16 @@ describe('useAutosave', () => {
     const autosave = useAutosave({ initial: '', save, success: 'ok' })
     await Promise.all([autosave.commit('1'), autosave.commit('2')])
     expect(order).toEqual(['start 1', 'end 1', 'start 2', 'end 2'])
+  })
+
+  it('puts the previous value back without a toast when the re-authentication dialog is closed', async () => {
+    const onRevert = vi.fn()
+    const autosave = useAutosave({ initial: 'a', save: () => Promise.reject(new ReauthCancelled()), success: 'Saved.', onRevert })
+
+    expect(await autosave.commit('b')).toBe('failed')
+
+    expect(onRevert).toHaveBeenCalledWith('a')
+    expect(useToastStore().items).toEqual([])
   })
 
   it('hands a 422 to the caller and keeps the value unsaved', async () => {

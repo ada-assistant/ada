@@ -1,4 +1,5 @@
 import { ApiError } from '@/api/client'
+import { ReauthCancelled } from '@/lib/reauth'
 import { useToastStore } from '@/stores/toasts'
 
 interface AutosaveOptions<T> {
@@ -28,6 +29,11 @@ export function useAutosave<T>(options: AutosaveOptions<T>) {
       try {
         await options.save(value)
       } catch (e) {
+        // the person closed the re-authentication dialog: the control goes back, silently
+        if (e instanceof ReauthCancelled) {
+          options.onRevert?.(previous)
+          return 'failed'
+        }
         if (!(e instanceof ApiError)) throw e
         if (e.status === 422) {
           options.onInvalid?.(e.violations)

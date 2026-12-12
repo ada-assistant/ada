@@ -8,9 +8,9 @@ import ItemList from '@/components/ui/ItemList.vue'
 import ItemRow from '@/components/ui/ItemRow.vue'
 import RowListSkeleton from '@/components/ui/skeleton/RowListSkeleton.vue'
 import { confirm } from '@/composables/useConfirm'
-import { useReauth } from '@/composables/useReauth'
 import { useRequest } from '@/composables/useRequest'
 import { useTrans } from '@/composables/useTrans'
+import { ReauthCancelled, withReauth } from '@/lib/reauth'
 import { timeAgo } from '@/lib/timeAgo'
 import { useToastStore } from '@/stores/toasts'
 
@@ -18,7 +18,6 @@ type WebSession = components['schemas']['WebSessionResource']
 
 const { t } = useTrans()
 const toasts = useToastStore()
-const reauth = useReauth('/profile#security')
 const { data, loading, reload } = useRequest(() => call(api.GET('/api/web/me/sessions')))
 const others = computed(() => (data.value?.sessions ?? []).some((session) => !session.current))
 
@@ -26,12 +25,12 @@ const title = (session: WebSession) => [session.browser, session.os].filter(Bool
 const icon = (session: WebSession) => (session.os === 'iPhone' || session.os === 'Android' ? 'lucide:smartphone' : session.os === 'iPad' ? 'lucide:tablet' : 'lucide:monitor')
 const meta = (session: WebSession) => [t(`profile.sessions.method.${session.method}`), session.ip, session.current ? '' : t('profile.device.last_active', { when: timeAgo(session.last_seen_at) })].filter(Boolean).join(' · ')
 
-// closing a session needs a recent sign-in: through the login form once, then straight back here
+// closing a session needs a recent sign-in: confirmed in a dialog, then the action runs again
 async function fresh(action: () => Promise<unknown>, done: string): Promise<void> {
   try {
-    await action()
+    await withReauth(action)
   } catch (e) {
-    if (await reauth(e)) return
+    if (e instanceof ReauthCancelled) return
     if (!(e instanceof ApiError)) throw e
     toasts.error(e.message)
     return

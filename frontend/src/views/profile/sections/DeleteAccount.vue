@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { api, ApiError, call } from '@/api/client'
+import { api, call } from '@/api/client'
 import Button from '@/components/ui/Button.vue'
 import Field from '@/components/ui/Field.vue'
 import Input from '@/components/ui/Input.vue'
 import { useForm } from '@/composables/useForm'
 import { useTrans } from '@/composables/useTrans'
+import { withReauth } from '@/lib/reauth'
 import { useAuthStore } from '@/stores/auth'
 
 const { t } = useTrans()
@@ -29,18 +30,8 @@ function close(): void {
 
 async function remove(): Promise<void> {
   if (!confirmed.value) return
-  let reauth = false
-  const done = await form.submit(async () => {
-    try {
-      await call(api.DELETE('/api/web/me', { body: { password: values.password } }))
-    } catch (e) {
-      if (!(e instanceof ApiError && e.status === 403 && e.code === 'reauth_required')) throw e
-      reauth = true
-    }
-  })
-  if (reauth) {
-    await router.push({ name: 'login', query: { reauth: '1', redirect: '/profile#security' } })
-  } else if (done) {
+  const done = await form.submit(() => withReauth(() => call(api.DELETE('/api/web/me', { body: { password: values.password } }))))
+  if (done) {
     auth.clear()
     await router.push({ name: 'login' })
   }
