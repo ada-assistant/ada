@@ -18,6 +18,7 @@ import { guarded, useRequest } from '@/composables/useRequest'
 import { useTrans } from '@/composables/useTrans'
 import { formatDate } from '@/lib/dates'
 import { keepScroll } from '@/lib/pageScroll'
+import { ReauthCancelled, withReauth } from '@/lib/reauth'
 import { knownSsoError } from '@/lib/sso'
 import { timeAgo } from '@/lib/timeAgo'
 import { useAuthStore } from '@/stores/auth'
@@ -179,12 +180,11 @@ async function remove(id: number): Promise<void> {
 async function add(): Promise<void> {
   passkeyError.value = false
   try {
-    await registerPasskey()
+    // a new way to sign in is only taken from somebody who signed in a moment ago
+    await withReauth(registerPasskey)
     await reload()
   } catch (e) {
-    // a new way to sign in is only taken from somebody who signed in a moment ago
-    if (staleSession(e)) await reauthenticate()
-    else if (!isCeremonyAborted(e)) passkeyError.value = true
+    if (!isCeremonyAborted(e) && !(e instanceof ReauthCancelled)) passkeyError.value = true
   }
 }
 

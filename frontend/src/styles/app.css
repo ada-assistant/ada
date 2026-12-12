@@ -648,6 +648,7 @@ button, a, [role="button"], input, textarea, select, label { touch-action: manip
            Plain px on purpose — custom properties do not reliably reach ::backdrop in WebKit. */
         .confirm-dialog::backdrop,
         .command-palette::backdrop,
+        .reauth-dialog::backdrop,
         .sheet::backdrop {
             top: 5px;
         }
@@ -977,6 +978,29 @@ button, a, [role="button"], input, textarea, select, label { touch-action: manip
     font-family: inherit;
     font-size: var(--text-3xs);
     line-height: 1;
+}
+
+.reauth-dialog {
+    margin: 10dvh auto auto;
+    width: min(26rem, calc(100vw - 2rem));
+    max-width: none;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-card);
+    background: transparent;
+    color: inherit;
+}
+.reauth-dialog::backdrop {
+    background: var(--color-scrim);
+}
+.reauth-dialog[open] {
+    animation: confirm-dialog-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.reauth-dialog-panel {
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+    padding: 1.25rem;
+    box-shadow: var(--shadow-dialog);
 }
 
 .confirm-dialog {
