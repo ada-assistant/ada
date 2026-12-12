@@ -797,7 +797,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/web/memory/onboarding": {
+    "/api/web/memory/interview": {
         parameters: {
             query?: never;
             header?: never;
@@ -806,7 +806,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["post_api_web_memory_onboarding"];
+        post: operations["post_api_web_memory_interview"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1570,11 +1570,6 @@ export interface components {
         MemoryFactRequest: {
             content: string;
         };
-        /** @enum {string} */
-        OnboardingTopic: "preferences" | "communication" | "work" | "routine" | "interests" | "goals" | "sources" | "personal";
-        OnboardingRequest: {
-            topic: components["schemas"]["OnboardingTopic"];
-        };
         PasskeyRenameRequest: {
             /** @default null */
             label: string | null;
@@ -2054,17 +2049,10 @@ export interface components {
             /** @default null */
             synthesis_updated_at: string | null;
         };
-        OnboardingTopicResource: {
-            id: string;
-            label: string;
-            description: string;
-            icon: string;
-        };
         MemoryResource: {
             themes: components["schemas"]["MemoryThemeResource"][];
             inbox_count: number;
             utility_privacy: string;
-            topics: components["schemas"]["OnboardingTopicResource"][];
         };
         MemoryArchiveResource: {
             id: number;
@@ -4104,20 +4092,16 @@ export interface operations {
             };
         };
     };
-    post_api_web_memory_onboarding: {
+    post_api_web_memory_interview: {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["OnboardingRequest"];
-            };
-        };
+        requestBody?: never;
         responses: {
-            /** @description The conversation that interviews the user on the topic */
+            /** @description A conversation in which the assistant interviews the user, guided by what its memory lacks */
             201: {
                 headers: {
                     [name: string]: unknown;

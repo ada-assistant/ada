@@ -30,12 +30,10 @@ use App\Dto\Web\MemoryFactCreateRequest;
 use App\Dto\Web\MemoryFactRequest;
 use App\Dto\Web\MemoryThemePatchRequest;
 use App\Dto\Web\MemoryThemeRequest;
-use App\Dto\Web\OnboardingRequest;
 use App\Entity\MemoryFact;
 use App\Entity\MemoryFactArchive;
 use App\Entity\MemoryTheme;
 use App\Entity\User;
-use App\Enum\OnboardingTopic;
 use App\Enum\PrivacyLevel;
 use App\Media\InertFile;
 use App\Memory\ArchiveRestorer;
@@ -100,7 +98,6 @@ final class MemoryController extends AbstractController
             array_map(fn (MemoryTheme $theme): MemoryThemeResource => $this->presenter->theme($theme, $archived[$theme->getName()] ?? 0), $this->themeRepository->findByOwner($user)),
             $memoryRepository->countByOwner($user, PrivacyLevel::cases()),
             $privacyPolicy->memoryLevel()->value,
-            array_map($this->presenter->topic(...), OnboardingTopic::cases()),
         ));
     }
 
@@ -258,11 +255,12 @@ final class MemoryController extends AbstractController
         return $this->json($this->themeResource($theme, $user));
     }
 
-    #[Route('/onboarding', name: 'onboarding', methods: ['POST'])]
-    #[OA\Response(response: 201, description: 'The conversation that interviews the user on the topic', content: new OA\JsonContent(ref: new Model(type: ConversationRefResource::class)))]
-    public function onboarding(#[MapRequestPayload] OnboardingRequest $payload, MessageSubmitter $messageSubmitter, TranslatorInterface $translator, #[CurrentUser] User $user): JsonResponse
+    #[Route('/interview', name: 'interview', methods: ['POST'])]
+    #[OA\Response(response: 201, description: 'A conversation in which the assistant interviews the user, guided by what its memory lacks', content: new OA\JsonContent(ref: new Model(type: ConversationRefResource::class)))]
+    public function interview(MessageSubmitter $messageSubmitter, TranslatorInterface $translator, #[CurrentUser] User $user): JsonResponse
     {
-        $conversation = $messageSubmitter->startConversation($payload->topic->prompt()->trans($translator), $user);
+        // the opening line is the owner's, in their language: the playbook itself is in the system prompt
+        $conversation = $messageSubmitter->startConversation($translator->trans('memory.interview.opening', [], null, $user->getLocale()), $user, interview: true);
 
         return $this->json(new ConversationRefResource($conversation->getUuid()->toRfc4122()), Response::HTTP_CREATED);
     }

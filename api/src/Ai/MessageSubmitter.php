@@ -49,8 +49,13 @@ final readonly class MessageSubmitter
     /**
      * @param list<PreparedAttachment> $attachments
      */
-    public function startConversation(string $content, ?User $owner, ?string $tier = null, ?Project $project = null, ?string $reasoning = null, ?CliOrigin $cli = null, array $attachments = [], bool $temporary = false): Conversation
+    public function startConversation(string $content, ?User $owner, ?string $tier = null, ?Project $project = null, ?string $reasoning = null, ?CliOrigin $cli = null, array $attachments = [], bool $temporary = false, bool $interview = false): Conversation
     {
+        // an interview feeds the long-term memory, which neither a temporary conversation nor the CLI has
+        if ($interview && ($temporary || $cli instanceof CliOrigin)) {
+            throw new \LogicException('An interview cannot be temporary or run from the CLI.');
+        }
+
         $conversation = new Conversation();
         // set before the flush and the dispatch: the worker may pick the message up at once, and a
         // turn that starts without its device would run without the CLI's tools
@@ -61,6 +66,7 @@ final readonly class MessageSubmitter
             $conversation->setAgentDefinition($cli->prompt, $cli->context);
         }
         $conversation->setTemporary($temporary);
+        $conversation->setInterview($interview);
         $conversation->setModel($tier);
         $conversation->setReasoning($reasoning);
         // shown until GenerateConversationTitleHandler replaces it — avoids a blank "New

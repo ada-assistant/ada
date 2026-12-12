@@ -10,7 +10,6 @@ const memory = () => ({
   ],
   inbox_count: 0,
   utility_privacy: 'private',
-  topics: [],
 })
 
 let calls: Array<{ method: string; path: string; body: unknown }>

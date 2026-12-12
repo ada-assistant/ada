@@ -2218,22 +2218,12 @@
                 }
             }
         },
-        "/api/web/memory/onboarding": {
+        "/api/web/memory/interview": {
             "post": {
-                "operationId": "post_api_web_memory_onboarding",
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/OnboardingRequest"
-                            }
-                        }
-                    }
-                },
+                "operationId": "post_api_web_memory_interview",
                 "responses": {
                     "201": {
-                        "description": "The conversation that interviews the user on the topic",
+                        "description": "A conversation in which the assistant interviews the user, guided by what its memory lacks",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -4009,30 +3999,6 @@
                 },
                 "type": "object"
             },
-            "OnboardingTopic": {
-                "type": "string",
-                "enum": [
-                    "preferences",
-                    "communication",
-                    "work",
-                    "routine",
-                    "interests",
-                    "goals",
-                    "sources",
-                    "personal"
-                ]
-            },
-            "OnboardingRequest": {
-                "required": [
-                    "topic"
-                ],
-                "properties": {
-                    "topic": {
-                        "$ref": "#/components/schemas/OnboardingTopic"
-                    }
-                },
-                "type": "object"
-            },
             "PasskeyRenameRequest": {
                 "properties": {
                     "label": {
@@ -5801,35 +5767,11 @@
                 },
                 "type": "object"
             },
-            "OnboardingTopicResource": {
-                "required": [
-                    "id",
-                    "label",
-                    "description",
-                    "icon"
-                ],
-                "properties": {
-                    "id": {
-                        "type": "string"
-                    },
-                    "label": {
-                        "type": "string"
-                    },
-                    "description": {
-                        "type": "string"
-                    },
-                    "icon": {
-                        "type": "string"
-                    }
-                },
-                "type": "object"
-            },
             "MemoryResource": {
                 "required": [
                     "themes",
                     "inbox_count",
-                    "utility_privacy",
-                    "topics"
+                    "utility_privacy"
                 ],
                 "properties": {
                     "themes": {
@@ -5843,12 +5785,6 @@
                     },
                     "utility_privacy": {
                         "type": "string"
-                    },
-                    "topics": {
-                        "type": "array",
-                        "items": {
-                            "$ref": "#/components/schemas/OnboardingTopicResource"
-                        }
                     }
                 },
                 "type": "object"

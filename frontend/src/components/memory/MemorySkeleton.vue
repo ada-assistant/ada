@@ -6,7 +6,7 @@ import SkeletonText from '@/components/ui/SkeletonText.vue'
 import { useTrans } from '@/composables/useTrans'
 import { cn } from '@/lib/cn'
 
-// the two columns of the page: the themes (with the onboarding card, whose title and help are static) and the open theme's facts
+// the two columns of the page: the themes (with the interview card, whose title and help are static) and the open theme's facts
 defineProps<{ desktop: boolean }>()
 const { t } = useTrans()
 const themes = ['w-2/3', 'w-1/2', 'w-3/5', 'w-4/5', 'w-2/5', 'w-1/2']
@@ -26,11 +26,9 @@ const facts = [['w-full', 'w-2/3'], ['w-5/6'], ['w-full', 'w-1/2'], ['w-3/4'], [
         </ul>
       </div>
       <div class="rounded-xl bg-fill p-3.5">
-        <p class="text-body-sm font-semibold text-ink">{{ t('memory.onboarding.title') }}</p>
-        <p class="mt-1 mb-3 text-caption text-ink-secondary">{{ t('memory.onboarding.help') }}</p>
-        <div class="flex flex-wrap gap-2">
-          <Skeleton v-for="i in 3" :key="i" class="h-8 w-24 rounded-lg bg-fill-strong" />
-        </div>
+        <p class="text-body-sm font-semibold text-ink">{{ t('memory.interview.title') }}</p>
+        <p class="mt-1 mb-3 text-caption text-ink-secondary">{{ t('memory.interview.help') }}</p>
+        <Skeleton class="h-9 w-36 rounded-lg bg-fill-strong" />
       </div>
     </aside>
 

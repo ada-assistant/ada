@@ -7,7 +7,6 @@ import { normalize } from '@/lib/text'
 export type MemoryTheme = components['schemas']['MemoryThemeResource']
 export type MemoryFact = components['schemas']['MemoryFactResource']
 export type Privacy = components['schemas']['PrivacyLevel']
-export type Topic = components['schemas']['OnboardingTopicResource']
 export type ArchivedFact = components['schemas']['MemoryArchiveResource']
 
 export interface FactMatch {
@@ -22,14 +21,12 @@ const idPath = (id: number | null | undefined) => ({ params: { path: { id: Strin
 
 export const useMemoryStore = defineStore('memory', () => {
   const themes = ref<MemoryTheme[]>([])
-  const topics = ref<Topic[]>([])
   const utilityPrivacy = ref<string>('private')
   const loaded = ref(false)
 
   async function load(): Promise<void> {
     const data = await call(api.GET('/api/web/memory'))
     themes.value = catchAllLast(data.themes)
-    topics.value = data.topics
     utilityPrivacy.value = data.utility_privacy
     loaded.value = true
   }
@@ -144,7 +141,6 @@ export const useMemoryStore = defineStore('memory', () => {
 
   return {
     themes,
-    topics,
     utilityPrivacy,
     loaded,
     count: computed(() => themes.value.length),

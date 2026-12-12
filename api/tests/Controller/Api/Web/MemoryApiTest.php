@@ -62,7 +62,6 @@ final class MemoryApiTest extends WebTestCase
         self::assertSame('private', $data['themes'][0]['facts'][0]['privacy']);
         self::assertSame(1, $data['inbox_count']);
         self::assertContains($data['utility_privacy'], ['public', 'private']);
-        self::assertContains('work', array_column($data['topics'], 'id'));
     }
 
     public function testAThemeIsCreatedWithPrivateFacts(): void
@@ -303,22 +302,34 @@ final class MemoryApiTest extends WebTestCase
         self::assertResponseStatusCodeSame(422);
     }
 
-    public function testOnboardingStartsAConversationAndRefusesAnUnknownTopic(): void
+    public function testTheInterviewStartsAnInterviewConversationOpenedInTheOwnersLanguage(): void
     {
         $client = self::createClient();
-        $user = UserFactory::createOne();
+        $user = UserFactory::createOne()->setLocale('fr');
         $client->loginUser($user);
 
-        $data = $this->api($client, 'POST', '/api/web/memory/onboarding', ['topic' => 'work']);
+        $data = $this->api($client, 'POST', '/api/web/memory/interview');
 
         self::assertResponseStatusCodeSame(201);
         $em = self::getContainer()->get(EntityManagerInterface::class);
         $conversation = $em->getRepository(Conversation::class)->findOneBy(['owner' => $user]);
         self::assertSame($conversation->getUuid()->toRfc4122(), $data['uuid']);
+        self::assertTrue($conversation->isInterview());
+        self::assertFalse($conversation->isTemporary());
+        $first = $em->getRepository(\App\Entity\ChatMessage::class)->findOneBy(['conversation' => $conversation]);
+        self::assertStringContainsString('Faisons connaissance', (string) $first?->getContent());
+    }
 
-        $data = $this->api($client, 'POST', '/api/web/memory/onboarding', ['topic' => 'nope']);
-        self::assertResponseStatusCodeSame(422);
-        self::assertSame(['topic'], array_column($data['violations'], 'propertyPath'));
+    public function testTheInterviewNeedsASessionAndTheFixedTopicsAreGone(): void
+    {
+        $client = self::createClient();
+        $this->api($client, 'POST', '/api/web/memory/interview');
+        self::assertResponseStatusCodeSame(401);
+
+        $client->loginUser(UserFactory::createOne());
+        $this->api($client, 'POST', '/api/web/memory/onboarding', ['topic' => 'work']);
+        self::assertResponseStatusCodeSame(404);
+        self::assertArrayNotHasKey('topics', $this->api($client, 'GET', '/api/web/memory'));
     }
 
     /**

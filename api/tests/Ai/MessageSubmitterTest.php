@@ -184,6 +184,36 @@ final class MessageSubmitterTest extends KernelTestCase
         self::assertNull($cli->getUserInstructions());
     }
 
+    public function testAnInterviewIsFlaggedBeforeItsTurnAndIsStoredAsOne(): void
+    {
+        $user = UserFactory::createOne();
+
+        $conversation = $this->submitter->startConversation("Let's get to know each other", $user, interview: true);
+
+        self::assertTrue($conversation->isInterview());
+        self::assertQueuedMessageCount(1, 'chat');
+        self::assertFalse($this->submitter->startConversation('hello', $user)->isInterview());
+        $this->entityManager->clear();
+        self::assertTrue($this->entityManager->find(Conversation::class, $conversation->getId())?->isInterview());
+    }
+
+    public function testAnInterviewNeverFeedsATemporaryConversationNorTheCli(): void
+    {
+        $user = UserFactory::createOne();
+        $device = (new UserDevice())->setUser($user)->setName('MacBook')->setSlug('macbook')->setPlatform('darwin')->setTokenHash('h');
+        $this->entityManager->persist($device);
+        $this->entityManager->flush();
+
+        try {
+            $this->submitter->startConversation('hello', $user, temporary: true, interview: true);
+            self::fail('A temporary interview must be refused.');
+        } catch (\LogicException) {
+        }
+
+        $this->expectException(\LogicException::class);
+        $this->submitter->startConversation('hello', $user, cli: new CliOrigin($device, 'You are a terminal agent.', null), interview: true);
+    }
+
     public function testAConversationStartedFromADeviceIsACliOneWithItsDeviceSetBeforeTheDispatch(): void
     {
         $user = UserFactory::createOne();

@@ -16,21 +16,14 @@ namespace App\Api\Presenter;
 use App\Api\Resource\MemoryArchiveResource;
 use App\Api\Resource\MemoryFactResource;
 use App\Api\Resource\MemoryThemeResource;
-use App\Api\Resource\OnboardingTopicResource;
 use App\Entity\MemoryFact;
 use App\Entity\MemoryFactArchive;
 use App\Entity\MemoryTheme;
-use App\Enum\OnboardingTopic;
 use App\Enum\PrivacyLevel;
 use App\Memory\MemoryFiler;
-use Symfony\Contracts\Translation\TranslatorInterface;
 
 final readonly class MemoryPresenter
 {
-    public function __construct(private TranslatorInterface $translator)
-    {
-    }
-
     public function theme(MemoryTheme $theme, int $archived = 0): MemoryThemeResource
     {
         return new MemoryThemeResource(
@@ -63,16 +56,6 @@ final readonly class MemoryPresenter
             $archived->getReason()->value,
             $archived->getReplacedBy(),
             $archived->getArchivedAt()->format(\DATE_ATOM),
-        );
-    }
-
-    public function topic(OnboardingTopic $topic): OnboardingTopicResource
-    {
-        return new OnboardingTopicResource(
-            $topic->value,
-            $topic->label()->trans($this->translator),
-            $topic->description()->trans($this->translator),
-            $topic->icon(),
         );
     }
 }

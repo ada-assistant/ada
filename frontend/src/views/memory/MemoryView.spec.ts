@@ -4,6 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { createMemoryHistory, createRouter } from 'vue-router'
 import Breadcrumb from '@/components/ui/Breadcrumb.vue'
 import { setLocale } from '@/composables/useTrans'
+import { useToastStore } from '@/stores/toasts'
 import MemoryView from './MemoryView.vue'
 
 const memory = () => ({
@@ -13,10 +14,10 @@ const memory = () => ({
   ],
   inbox_count: 0,
   utility_privacy: 'private',
-  topics: [{ id: 'work', label: 'Work', description: '', icon: 'lucide:briefcase' }],
 })
 
 let calls: Array<{ method: string; path: string; body: unknown }>
+let interviewReply: { status: number; body: unknown }
 
 function stubFetch(): void {
   vi.stubGlobal(
@@ -29,6 +30,7 @@ function stubFetch(): void {
       let status = 200
       let payload: unknown = {}
       if (path === '/api/web/memory') payload = memory()
+      else if (path === '/api/web/memory/interview') ({ status, body: payload } = interviewReply)
       else if (request.method === 'POST' && path.endsWith('/facts')) {
         status = 201
         payload = { id: 99, content: (body as { content: string }).content, privacy: (body as { privacy: string }).privacy }
@@ -57,6 +59,7 @@ describe('MemoryView', () => {
   beforeAll(() => setLocale('en'))
   beforeEach(() => {
     calls = []
+    interviewReply = { status: 201, body: { uuid: 'new' } }
     setActivePinia(createPinia())
     stubFetch()
   })
@@ -87,6 +90,31 @@ describe('MemoryView', () => {
     const second = await setup('/memory?theme=2')
     expect(second.wrapper.find('h2').text()).toBe('Family')
     expect(second.wrapper.text()).toContain('Has a daughter')
+  })
+
+  it('offers one guided interview in place of fixed subjects, and opens the conversation it starts', async () => {
+    const { wrapper, router } = await setup()
+    const start = wrapper.findAll('aside button').filter((b) => b.text().includes('Get to know me'))
+    expect(start).toHaveLength(1)
+    expect(wrapper.text()).not.toContain('Pick a subject')
+
+    interviewReply = { status: 201, body: { uuid: 'abc-123' } }
+    await start[0]!.trigger('click')
+    await flushPromises()
+
+    expect(calls.find((c) => c.path === '/api/web/memory/interview')).toMatchObject({ method: 'POST' })
+    expect(router.currentRoute.value.fullPath).toBe('/chat/abc-123')
+  })
+
+  it('stays on the page and says why when the interview cannot start', async () => {
+    const { wrapper, router } = await setup()
+    interviewReply = { status: 500, body: { detail: 'Boom' } }
+
+    await wrapper.findAll('aside button').find((b) => b.text().includes('Get to know me'))!.trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.path).toBe('/memory')
+    expect(useToastStore().items.map((item) => item.message)).toContain('Boom')
   })
 
   it('opens another theme from the list, keeping the choice in the URL', async () => {

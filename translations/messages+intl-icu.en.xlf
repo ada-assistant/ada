@@ -518,102 +518,6 @@
 
 
             <!-- Onboarding topics -->
-            <trans-unit id="enum.onboarding.preferences.label">
-                <source>enum.onboarding.preferences.label</source>
-                <target>Response preferences</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.preferences.description">
-                <source>enum.onboarding.preferences.description</source>
-                <target>How detailed and in what format I like answers</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.preferences.prompt">
-                <source>enum.onboarding.preferences.prompt</source>
-                <target>I'd like you to learn how I prefer to receive answers so you can tailor your responses from now on. Ask me how much detail I usually want, whether I prefer bullet points or prose, how long your replies should typically be, whether I like examples, and whether I want markdown formatting or plain text. Ask your questions and remember my preferences.</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.communication.label">
-                <source>enum.onboarding.communication.label</source>
-                <target>Communication &amp; tone</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.communication.description">
-                <source>enum.onboarding.communication.description</source>
-                <target>How to address me, tone, language, reminders</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.communication.prompt">
-                <source>enum.onboarding.communication.prompt</source>
-                <target>I'd like you to get to know how I like to communicate. Ask me how I want to be addressed, the tone I prefer (formal or casual), the language or languages you should use with me, whether I like emojis, and whether I want reminders or a short summary at the end of long conversations. Ask your questions and keep my answers in mind from now on.</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.work.label">
-                <source>enum.onboarding.work.label</source>
-                <target>Work &amp; projects</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.work.description">
-                <source>enum.onboarding.work.description</source>
-                <target>My role, field, current projects and tools</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.work.prompt">
-                <source>enum.onboarding.work.prompt</source>
-                <target>Help me tell you about my work so you can assist me better. Ask me about my job or role, the field or industry I work in, the projects I'm currently working on, and the tools or software I use day to day. Ask your questions and remember the lasting facts.</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.routine.label">
-                <source>enum.onboarding.routine.label</source>
-                <target>Habits &amp; organization</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.routine.description">
-                <source>enum.onboarding.routine.description</source>
-                <target>My hours, time zone, routines, recurring tasks</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.routine.prompt">
-                <source>enum.onboarding.routine.prompt</source>
-                <target>I'd like you to learn about my daily habits so you can be more useful day to day. Ask me about my usual working hours and time zone, the city or country I'm based in, any recurring tasks I do each week, and things I'd like you to help me track or remember regularly. Ask your questions and keep my answers in mind.</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.interests.label">
-                <source>enum.onboarding.interests.label</source>
-                <target>Interests &amp; hobbies</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.interests.description">
-                <source>enum.onboarding.interests.description</source>
-                <target>Topics and activities I care about</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.interests.prompt">
-                <source>enum.onboarding.interests.prompt</source>
-                <target>I'd like you to get to know what I'm interested in so our conversations are more relevant. Ask me about topics I follow closely, hobbies or activities I enjoy, things I like to read or watch, and any communities or fields I'm part of. Ask your questions and remember what matters to me.</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.goals.label">
-                <source>enum.onboarding.goals.label</source>
-                <target>Goals</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.goals.description">
-                <source>enum.onboarding.goals.description</source>
-                <target>What I'm trying to achieve, short and long term</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.goals.prompt">
-                <source>enum.onboarding.goals.prompt</source>
-                <target>I'd like to tell you what I'm working towards so you can help me get there. Ask me about my main goals right now, anything I'm trying to learn or improve, longer-term ambitions, and things I'm trying to avoid or change. Ask your questions and keep my goals in mind.</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.sources.label">
-                <source>enum.onboarding.sources.label</source>
-                <target>Trusted sources &amp; tools</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.sources.description">
-                <source>enum.onboarding.sources.description</source>
-                <target>Apps and data sources I prefer (weather, news…)</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.sources.prompt">
-                <source>enum.onboarding.sources.prompt</source>
-                <target>I'd like you to know which tools and sources I trust so you can use them when helping me. Ask me which apps or services I use for weather, news, email, calendar, travel, finance, or anything else relevant, and whether I have preferences for how you fetch or present that information. Ask your questions and remember my preferences.</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.personal.label">
-                <source>enum.onboarding.personal.label</source>
-                <target>Personal context</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.personal.description">
-                <source>enum.onboarding.personal.description</source>
-                <target>Where I'm based, languages I speak, my situation</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.personal.prompt">
-                <source>enum.onboarding.personal.prompt</source>
-                <target>I'd like to give you some personal context so you can assist me more accurately. Ask me where I'm based (city, country, time zone), the languages I speak, my general life situation (student, professional, parent…), and anything else about my background that would help you help me better. Ask your questions and remember what I share.</target>
-            </trans-unit>
 
             <!-- ═══════════════════════════════════════════════════════════════
                  FORMS
@@ -3171,6 +3075,22 @@ Paste the URL ending in .ics, or a webcal:// link.</target>
                 <source>memory.flash.restored</source>
                 <target>Fact restored</target>
             </trans-unit>
+            <trans-unit id="memory.interview.title">
+                <source>memory.interview.title</source>
+                <target>Get to know each other</target>
+            </trans-unit>
+            <trans-unit id="memory.interview.help">
+                <source>memory.interview.help</source>
+                <target>Start a conversation where the assistant asks you questions, guided by what it does not know about you yet. What it learns is saved here, where you can read and edit it.</target>
+            </trans-unit>
+            <trans-unit id="memory.interview.start">
+                <source>memory.interview.start</source>
+                <target>Get to know me</target>
+            </trans-unit>
+            <trans-unit id="memory.interview.opening">
+                <source>memory.interview.opening</source>
+                <target>Let's get to know each other: ask me questions so you can help me better.</target>
+            </trans-unit>
             <trans-unit id="memory.make_all_public">
                 <source>memory.make_all_public</source>
                 <target>Make all public</target>
@@ -3198,14 +3118,6 @@ Paste the URL ending in .ics, or a webcal:// link.</target>
             <trans-unit id="memory.no_private">
                 <source>memory.no_private</source>
                 <target>No private fact in this theme.</target>
-            </trans-unit>
-            <trans-unit id="memory.onboarding.title">
-                <source>memory.onboarding.title</source>
-                <target>Get to know each other</target>
-            </trans-unit>
-            <trans-unit id="memory.onboarding.help">
-                <source>memory.onboarding.help</source>
-                <target>Pick a subject: Ada asks a few questions and keeps the essentials.</target>
             </trans-unit>
             <trans-unit id="memory.theme.delete">
                 <source>memory.theme.delete</source>
