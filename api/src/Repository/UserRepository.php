@@ -66,6 +66,21 @@ class UserRepository extends ServiceEntityRepository implements PasswordUpgrader
     }
 
     /**
+     * Targeted UPDATE: a flush of the entity would re-stamp what the pass has no business touching.
+     */
+    public function markDreamed(int $userId, \DateTimeImmutable $at): void
+    {
+        $this->createQueryBuilder('u')
+            ->update()
+            ->set('u.lastDreamAt', ':at')
+            ->where('u.id = :id')
+            ->setParameter('at', $at)
+            ->setParameter('id', $userId)
+            ->getQuery()
+            ->execute();
+    }
+
+    /**
      * @return list<User>
      */
     public function findAllOrderedByCreatedAt(): array

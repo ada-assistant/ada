@@ -5702,6 +5702,10 @@
                     },
                     "privacy": {
                         "type": "string"
+                    },
+                    "derived": {
+                        "type": "boolean",
+                        "default": false
                     }
                 },
                 "type": "object"

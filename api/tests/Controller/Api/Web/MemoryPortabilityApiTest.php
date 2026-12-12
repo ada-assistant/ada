@@ -51,7 +51,7 @@ final class MemoryPortabilityApiTest extends WebTestCase
         $headers = $this->client->getResponse()->headers;
 
         self::assertSame(2, $export['version']);
-        self::assertSame([['name' => 'Voiture', 'catch_all' => false, 'synthesis' => null, 'facts' => [['content' => 'Possède une Seat Ateca depuis 2021.', 'privacy' => 'public', 'topic' => 'Voiture', 'about' => null, 'observed_at' => '2026-11-05']]]], $export['themes']);
+        self::assertSame([['name' => 'Voiture', 'catch_all' => false, 'synthesis' => null, 'facts' => [['content' => 'Possède une Seat Ateca depuis 2021.', 'privacy' => 'public', 'topic' => 'Voiture', 'about' => null, 'observed_at' => '2026-11-05', 'derived' => false]]]], $export['themes']);
         self::assertSame(['Travaille à Lyon.'], array_column($export['inbox'], 'content'));
         self::assertSame(['extracted'], array_column($export['inbox'], 'source'));
         self::assertStringStartsWith('attachment; filename=ada-memory-', (string) $headers->get('Content-Disposition'));

@@ -84,20 +84,6 @@ readonly class MemoryLlm
      */
     private const string TOPIC_HINTS = 'Famille, Santé, Alimentation, Voiture, Logement, Équipement, Informatique, Photographie, Animaux, Jardin, Travail, Loisirs, Voyages';
 
-    /** spelled-out numbers a fact may use for a digit the user wrote in letters, and the other way round */
-    private const array NUMBER_WORDS = [
-        1 => ['un', 'une', 'one'], 2 => ['deux', 'two'], 3 => ['trois', 'three'], 4 => ['quatre', 'four'],
-        5 => ['cinq', 'five'], 6 => ['six'], 7 => ['sept', 'seven'], 8 => ['huit', 'eight'],
-        9 => ['neuf', 'nine'], 10 => ['dix', 'ten'], 11 => ['onze', 'eleven'], 12 => ['douze', 'twelve'],
-    ];
-
-    /**
-     * What a fact never starts with: a purchase or a search in progress is not a lasting state, and
-     * the model writes them anyway. A plan verb only counts in front of a purchase ("Veut acheter"):
-     * a stated project or position ("Veut comprendre l'entraînement de modèles") is a fact.
-     */
-    private const string TRANSIENT_START = '/^(?:cherche|recherche|compare|ach[eè]te|looking for|is looking|is buying|compares?|(?:veut|souhaite|voudrait|wants? to|plans? to|is planning to)\s+(?:acheter|trouver|buy|find))\b/iu';
-
     public function __construct(
         #[Autowire(service: 'app.memory_llm')]
         private UtilityLlm $utilityLlm,
@@ -220,12 +206,12 @@ readonly class MemoryLlm
             return new Extraction([], [], $trimmed, true, $decoded['reason']);
         }
 
-        $userText = self::userText($document);
+        $userText = Grounding::userText($document);
         $facts = [];
         $dropped = $decoded['dropped'];
 
         foreach ($decoded['facts'] as $fact) {
-            if (self::numbersAreGrounded($fact->content, $userText)) {
+            if (Grounding::numbersAreGrounded($fact->content, $userText)) {
                 $facts[] = $fact;
             } else {
                 $dropped[] = ['fact' => $fact, 'reason' => Extraction::UNGROUNDED_NUMBER];
@@ -316,7 +302,9 @@ readonly class MemoryLlm
               concerned, the reason behind a choice, where a project stands. "Owns a car" is too thin to be
               worth keeping; say which one, since when, what it is used for, when the conversation says it.
               When it is about someone else, say who ("His wife...", "Her daughter...").
-            - One fact per subject: gather everything lasting the conversation shows about it.
+            - One fact per subject: gather everything lasting the conversation shows about it. When it shows
+              that something changed (a move, a new car, a new job), write it as a change ("Est passé de X à
+              Y"), not only as the new state.
             - reason: leave it empty when you list facts. When you list none, one short sentence in {$language}
               saying why (for instance a general question that shows nothing about their own situation).
               A theme above that already covers the subject is never a reason: duplicates are handled later.
@@ -358,83 +346,6 @@ readonly class MemoryLlm
               gives at least one.
             - If there is nothing to keep, answer {"facts": [], "reason": "..."} with the reason.
             PROMPT;
-    }
-
-    /**
-     * The text a number of a fact may come from: the user's own lines, and the assistant's line right
-     * before a short "yes" of the user's, which confirms what it said ("You have a 2017 Golf, right?" /
-     * "Yes"). A message keeps its own line breaks when rendered, so a block is read from its "User : "
-     * opener up to the next "Assistant : " one: keeping only the prefixed lines lost every number a
-     * pasted list or a second paragraph carried, and the facts built on them with it.
-     */
-    private static function userText(string $document): string
-    {
-        /** @var list<array{bool, string}> $blocks whether it is the user's, and its text */
-        $blocks = [];
-
-        foreach (explode("\n", $document) as $line) {
-            if (str_starts_with($line, 'User : ')) {
-                $blocks[] = [true, substr($line, 7)];
-            } elseif (str_starts_with($line, 'Assistant : ')) {
-                $blocks[] = [false, substr($line, 12)];
-            } elseif ([] !== $blocks) {
-                $blocks[\count($blocks) - 1][1] .= "\n".$line;
-            }
-        }
-
-        $kept = [];
-
-        foreach ($blocks as $i => [$isUser, $text]) {
-            if ($isUser || (isset($blocks[$i + 1]) && $blocks[$i + 1][0] && self::isConfirmation($blocks[$i + 1][1]))) {
-                $kept[] = $text;
-            }
-        }
-
-        return mb_strtolower(implode("\n", $kept));
-    }
-
-    /** a few words that say yes: only those are trusted to vouch for the assistant's line before them */
-    private static function isConfirmation(string $text): bool
-    {
-        $text = trim($text);
-
-        return 1 === preg_match('/^(?:oui|yes|yep|yeah|exactement|exactly|correct|d[\'’]accord|ok|okay|c[\'’]est ça|that[\'’]s right|tout à fait|absolument)\b/iu', $text)
-            && \count(preg_split('/\s+/u', $text) ?: []) <= 4;
-    }
-
-    /**
-     * A small model reads "(90x190)" as a nine-year-old. Every number in a fact has to be one the
-     * user wrote, as digits or as a word; a fact with an invented one is dropped rather than
-     * corrected, since the rest of it is probably as unreliable.
-     */
-    private static function numbersAreGrounded(string $fact, string $userText): bool
-    {
-        preg_match_all('/\d+/', $fact, $m);
-
-        if ([] === $m[0]) {
-            return true;
-        }
-
-        preg_match_all('/\d+/', $userText, $written);
-        $written = array_map('intval', $written[0]);
-
-        foreach ($m[0] as $number) {
-            $number = (int) $number;
-
-            if (\in_array($number, $written, true)) {
-                continue;
-            }
-
-            $words = self::NUMBER_WORDS[$number] ?? [];
-
-            if ([] !== $words && 1 === preg_match('/\b(?:'.implode('|', $words).')\b/u', $userText)) {
-                continue;
-            }
-
-            return false;
-        }
-
-        return true;
     }
 
     /**
@@ -522,7 +433,7 @@ readonly class MemoryLlm
                 '' === $topic ? null : mb_substr($topic, 0, self::MAX_THEME_NAME_CHARS),
             );
 
-            if (1 === preg_match(self::TRANSIENT_START, $text)) {
+            if (1 === preg_match(Grounding::TRANSIENT_START, $text)) {
                 $dropped[] = ['fact' => $fact, 'reason' => Extraction::TRANSIENT];
             } else {
                 $facts[] = $fact;
@@ -642,6 +553,91 @@ readonly class MemoryLlm
         }
 
         return $plan;
+    }
+
+    /**
+     * The reflection: read several recent conversations together with what the memory already holds,
+     * and say what is new, what changed and what keeps coming back. The model only proposes — every
+     * operation names its sources, and the caller checks each against the user's own words and the
+     * stored facts before writing anything.
+     *
+     * @param array<string, string> $conversations "c1" => the rendered end of one conversation
+     * @param array<int, string>    $facts         the facts the memory holds, id => "Theme — (YYYY-MM) content"
+     *
+     * @return list<array{op: 'add', text: string, from: string}|array{op: 'correct', id: int, text: string, from: string}|array{op: 'pattern', text: string, ids: list<int>}>|null null when the call broke down or the answer could not be read
+     */
+    public function dream(array $conversations, array $facts, ?string $locale = null): ?array
+    {
+        $language = $this->language($locale);
+
+        $system = <<<PROMPT
+            You reflect on what a personal memory holds about one user, the way a person sorts their
+            memories after a while. You are given the facts already kept (each with an id) and several
+            recent conversations (c1, c2…). Look at them together and propose, only when the user's own
+            words establish it:
+            - "add": a lasting fact about the user that the conversations show and the known facts do not
+              hold. Give the conversation it comes from.
+            - "correct": a known fact that a conversation now contradicts or has moved on from (a new car,
+              a move, a change of job). Give its id, the new fact, and the conversation.
+            - "pattern": something that keeps coming back across the known facts, stated as a careful
+              observation. Cite at least three of the facts, by id.
+
+            A fact is one or two sentences in {$language}, at most 60 words, opening on a verb, with its
+            context (since when, what for, who). Write a change as a change ("Est passé de X à Y").
+
+            Rules:
+            - Only what the user said or the known facts hold. Never invent, never guess a number.
+            - Never a search, a purchase or a task in progress; never what only the assistant said.
+            - When in doubt, leave it out: most reflections find little, and nothing is a good answer.
+            - Do not repeat a known fact.
+
+            Answer with JSON only:
+            {"ops": [{"add": "…", "from": "c2"}, {"correct": 12, "text": "…", "from": "c1"}, {"pattern": "…", "from": [12, 15, 18]}]}
+            PROMPT;
+
+        $known = [];
+        foreach ($facts as $id => $line) {
+            $known[] = \sprintf('[%d] %s', $id, $line);
+        }
+
+        $blocks = [];
+        foreach ($conversations as $token => $transcript) {
+            $blocks[] = "=== {$token} ===\n{$transcript}";
+        }
+
+        $prompt = "KNOWN FACTS:\n".([] === $known ? '(none)' : implode("\n", $known))."\n\nCONVERSATIONS:\n".implode("\n\n", $blocks);
+
+        $response = trim($this->utilityLlm->invoke($prompt, 1500, $system, $this->options));
+        $data = '' === $response ? null : self::decodeJson($response);
+        $items = null === $data ? null : ($data['ops'] ?? (array_is_list($data) ? $data : null));
+
+        if (!\is_array($items)) {
+            $this->logger?->warning('The memory reflection returned nothing usable; nothing is written.', ['conversations' => \count($conversations), 'answer_chars' => mb_strlen($response)]);
+
+            return null;
+        }
+
+        $ops = [];
+
+        foreach ($items as $item) {
+            if (!\is_array($item)) {
+                continue;
+            }
+
+            $clean = static fn (mixed $text): string => \is_string($text) ? mb_substr(trim((string) preg_replace('/\s+/u', ' ', $text)), 0, self::MAX_FACT_CHARS + 1) : '';
+            $from = \is_string($item['from'] ?? null) ? strtolower(trim($item['from'])) : null;
+
+            if (isset($item['add']) && null !== $from) {
+                $ops[] = ['op' => 'add', 'text' => $clean($item['add']), 'from' => $from];
+            } elseif (isset($item['correct']) && is_numeric($item['correct']) && null !== $from) {
+                $ops[] = ['op' => 'correct', 'id' => (int) $item['correct'], 'text' => $clean($item['text'] ?? null), 'from' => $from];
+            } elseif (isset($item['pattern']) && \is_array($item['from'] ?? null)) {
+                $ids = array_values(array_unique(array_map('intval', array_filter($item['from'], 'is_numeric'))));
+                $ops[] = ['op' => 'pattern', 'text' => $clean($item['pattern']), 'ids' => $ids];
+            }
+        }
+
+        return $ops;
     }
 
     /** an existing fact's id, or a new fact's "n3"; anything else is not a fact the model was shown */
@@ -911,6 +907,7 @@ readonly class MemoryLlm
             repetition. Tell the current situation first, then what changed or what is planned. When a
             later fact corrects an earlier one, keep the later; mention the change only if it matters.
             Facts come with the month they were said: use it to order them, never to compute a duration.
+            A fact marked (inferred) was deduced, not said: word it as a likelihood ("seems to"), never as a certainty.
 
             Rules:
             - Only what the facts say: no advice, no guess, no detail they do not give.

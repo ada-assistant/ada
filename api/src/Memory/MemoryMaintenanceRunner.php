@@ -35,15 +35,6 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  */
 final readonly class MemoryMaintenanceRunner
 {
-    // one conversation's slice: enough to carry a long exchange, sized for the utility model's window.
-    // The per-message caps are asymmetric on purpose — the facts are in what the user writes, and
-    // the prompt only reads the assistant's lines to disambiguate. At a shared cap, a chatty
-    // assistant ate the whole budget and evicted the very messages this pass exists to mine.
-    private const int MAX_MESSAGES_PER_CONVERSATION = 40;
-    private const int MAX_CHARS_PER_USER_MESSAGE = 2_000;
-    private const int MAX_CHARS_PER_ASSISTANT_MESSAGE = 400;
-    private const int MAX_CHARS_PER_CONVERSATION = 12_000;
-
     // whatever a single user's per-pass budget (advanced.memory.extractions_per_night) does not
     // cover keeps its watermark and is picked up the next night. One conversation per call, so it
     // is also the conversation budget.
@@ -421,56 +412,10 @@ final readonly class MemoryMaintenanceRunner
     }
 
     /**
-     * Greedy selection rather than a substring of the rendered whole: truncating the final string
-     * would drop the tail while still marking its ids consolidated — silent data loss. What does not
-     * fit keeps its place and comes back the next night.
-     *
      * @return array{string, int|null, \DateTimeImmutable|null} rendered transcript, the id of the last message it covers and that message's date
      */
     private function window(Conversation $conversation, int $since): array
     {
-        $messages = $this->chatMessageRepository->findNonErrorAfterId($conversation, $since);
-
-        /** @var list<ChatMessage> $selected */
-        $selected = [];
-        $chars = 0;
-        $untilId = null;
-        $observedAt = null;
-
-        foreach ($messages as $message) {
-            if (\count($selected) >= self::MAX_MESSAGES_PER_CONVERSATION) {
-                break;
-            }
-
-            // through the renderer, never re-derived here: see TranscriptRenderer::lengthOf()
-            $length = $this->transcriptRenderer->lengthOf(
-                $message,
-                self::MAX_CHARS_PER_USER_MESSAGE,
-                self::MAX_CHARS_PER_ASSISTANT_MESSAGE,
-            );
-
-            if ([] !== $selected && $chars + $length > self::MAX_CHARS_PER_CONVERSATION) {
-                break;
-            }
-
-            $selected[] = $message;
-            $chars += $length;
-            $untilId = (int) $message->getId();
-            $observedAt = $message->getCreatedAt() ?? $observedAt;
-        }
-
-        if ([] === $selected) {
-            return ['', null, null];
-        }
-
-        return [
-            $this->transcriptRenderer->render(
-                $selected,
-                self::MAX_CHARS_PER_USER_MESSAGE,
-                self::MAX_CHARS_PER_ASSISTANT_MESSAGE,
-            ),
-            $untilId,
-            $observedAt,
-        ];
+        return (new ConversationWindow($this->chatMessageRepository, $this->transcriptRenderer))->window($conversation, $since);
     }
 }

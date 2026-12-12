@@ -216,7 +216,7 @@ final readonly class MemoryReadTool
         }
 
         // dated by month, so an old fact can be told from a recent one
-        $lines = array_map(static fn (MemoryFact $f): string => (null === $f->getObservedAt() ? '' : '('.$f->getObservedAt()->format('Y-m').') ').$f->getContent(), $facts);
+        $lines = array_map(static fn (MemoryFact $f): string => (null === $f->getObservedAt() ? '' : '('.$f->getObservedAt()->format('Y-m').') ').($f->isDerived() ? '(inferred) ' : '').$f->getContent(), $facts);
         $presented['facts'] = $lines;
 
         if (null === $budget) {

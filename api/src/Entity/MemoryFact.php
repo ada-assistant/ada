@@ -64,6 +64,11 @@ class MemoryFact
     #[ORM\Column(options: ['default' => false])]
     private bool $aboutKnown = false;
 
+    // inferred by the dream pass from several conversations rather than said by the user: shown as
+    // such, and hedged in the written note
+    #[ORM\Column(options: ['default' => false])]
+    private bool $derived = false;
+
     // the day the user said it, carried over from the inbox row: see Memory::$observedAt
     #[ORM\Column(type: Types::DATE_IMMUTABLE, nullable: true)]
     private ?\DateTimeImmutable $observedAt = null;
@@ -142,6 +147,18 @@ class MemoryFact
     {
         $this->about = $known ? $about : null;
         $this->aboutKnown = $known;
+
+        return $this;
+    }
+
+    public function isDerived(): bool
+    {
+        return $this->derived;
+    }
+
+    public function setDerived(bool $derived): static
+    {
+        $this->derived = $derived;
 
         return $this;
     }

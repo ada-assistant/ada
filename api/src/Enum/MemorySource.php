@@ -22,4 +22,6 @@ enum MemorySource: string
     case EXTRACTED = 'extracted';
     /** it came in with an imported file */
     case IMPORTED = 'imported';
+    /** the dream pass inferred it from several conversations */
+    case DREAMED = 'dreamed';
 }

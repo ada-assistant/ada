@@ -44,7 +44,7 @@ final readonly class MemoryPresenter
 
     public function fact(MemoryFact $fact): MemoryFactResource
     {
-        return new MemoryFactResource($fact->getId(), (string) $fact->getContent(), $fact->getPrivacy()->value);
+        return new MemoryFactResource($fact->getId(), (string) $fact->getContent(), $fact->getPrivacy()->value, $fact->isDerived());
     }
 
     public function archived(MemoryFactArchive $archived): MemoryArchiveResource

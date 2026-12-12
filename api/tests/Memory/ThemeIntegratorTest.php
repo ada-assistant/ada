@@ -306,6 +306,30 @@ final class ThemeIntegratorTest extends KernelTestCase
         self::assertSame(['Possède une Golf de 2017 achetée neuve', 'Habite à Nantes depuis 2020', 'Habite à Nantes'], $this->contents($theme));
     }
 
+    public function testAnInferredSouvenirBecomesAnInferredFactAndAStatedOneDoesNot(): void
+    {
+        $theme = $this->theme([]);
+        $inferred = $this->item('Semble faire de la course à pied une habitude');
+        $inferred[0]->setSource(\App\Enum\MemorySource::DREAMED);
+        $stated = $this->item('Habite à Nantes');
+
+        $this->integrator(null)->integrate($theme, [$inferred, $stated]);
+
+        self::assertSame([true, false], array_values(array_map(static fn (MemoryFact $f): bool => $f->isDerived(), $theme->getFacts()->toArray())));
+    }
+
+    public function testAMergeIsInferredOnlyWhenEverythingItGathersWas(): void
+    {
+        $theme = $this->theme(['Possède une Golf de 2017 grise', 'Possède une Golf de 2017 diesel']);
+        $theme->getFacts()->first()->setDerived(true);
+        $this->em->flush();
+        $ids = [$this->id($theme, 0), $this->id($theme, 1)];
+
+        $this->integrator([['op' => 'merge', 'from' => $ids, 'text' => 'Possède une Golf de 2017 grise diesel']])->integrate($theme, []);
+
+        self::assertFalse($theme->getFacts()->first()->isDerived());
+    }
+
     public function testAThemeWithNoGroupOfResemblingFactsCostsNoCall(): void
     {
         $theme = $this->theme(['Possède une Golf', 'Habite à Nantes', 'Aime le café']);

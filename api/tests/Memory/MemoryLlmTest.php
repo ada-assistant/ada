@@ -795,4 +795,60 @@ final class MemoryLlmTest extends TestCase
             self::assertStringContainsString('in English', $system);
         }
     }
+
+    public function testTheReflectionReadsAddsCorrectionsAndPatterns(): void
+    {
+        $answer = '```json'."\n".json_encode(['ops' => [
+            ['add' => '  Court le   dimanche ', 'from' => 'C2'],
+            ['correct' => '12', 'text' => 'Possède une Seat', 'from' => 'c1'],
+            ['pattern' => 'Semble aimer rouler', 'from' => [12, '15', 15, 'x', 18]],
+            ['add' => 'No source'],
+            ['correct' => 'nope', 'text' => 'x', 'from' => 'c1'],
+            'junk',
+        ]], \JSON_THROW_ON_ERROR)."\n".'```';
+
+        $plan = $this->makeLlm($answer)->dream(['c1' => 'a', 'c2' => 'b'], [12 => 'Voiture — x']);
+
+        self::assertSame([
+            ['op' => 'add', 'text' => 'Court le dimanche', 'from' => 'c2'],
+            ['op' => 'correct', 'id' => 12, 'text' => 'Possède une Seat', 'from' => 'c1'],
+            ['op' => 'pattern', 'text' => 'Semble aimer rouler', 'ids' => [12, 15, 18]],
+        ], $plan);
+    }
+
+    #[DataProvider('unreadableProvider')]
+    public function testAnUnreadableReflectionIsABreakdown(string $response): void
+    {
+        self::assertNull($this->makeLlm($response)->dream(['c1' => 'a'], []));
+    }
+
+    public function testNothingToProposeIsAValidReflection(): void
+    {
+        self::assertSame([], $this->makeLlm('{"ops": []}')->dream(['c1' => 'a'], []));
+    }
+
+    public function testTheReflectionPromptShowsTheFactsTheConversationsAndWhatIsAskedOfTheModel(): void
+    {
+        $captured = $this->captureCall(
+            static fn (MemoryLlm $llm) => $llm->dream(['c1' => 'User : je roule en Seat', 'c2' => 'User : encore la Seat'], [12 => 'Voiture — (2026-01) Possède une Golf'], 'fr'),
+            '{"ops": []}',
+        );
+
+        self::assertStringContainsString('[12] Voiture — (2026-01) Possède une Golf', $captured['user']);
+        self::assertStringContainsString("=== c1 ===\nUser : je roule en Seat", $captured['user']);
+        self::assertStringContainsString("=== c2 ===\nUser : encore la Seat", $captured['user']);
+        $system = $captured['system'] ?? '';
+        self::assertStringContainsString('in French', $system);
+        self::assertStringContainsString('"correct"', $system);
+        self::assertStringContainsString('at least three', $system);
+        self::assertStringContainsString('When in doubt, leave it out', $system);
+        self::assertStringContainsString('Est passé de X à Y', $system);
+    }
+
+    public function testTheExtractionAlsoWritesWhatChangedAsAChange(): void
+    {
+        $system = $this->captureCall(static fn (MemoryLlm $llm) => $llm->extractMemories('transcript'), '{"facts": []}')['system'] ?? '';
+
+        self::assertStringContainsString('write it as a change', $system);
+    }
 }

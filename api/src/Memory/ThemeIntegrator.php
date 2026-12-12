@@ -17,6 +17,7 @@ use App\Entity\Memory;
 use App\Entity\MemoryFact;
 use App\Entity\MemoryTheme;
 use App\Enum\ArchiveReason;
+use App\Enum\MemorySource;
 use App\Enum\PrivacyLevel;
 use Psr\Log\LoggerInterface;
 
@@ -171,6 +172,7 @@ final readonly class ThemeIntegrator
                     ->setPrivacy($memory->getPrivacy())
                     ->setTopic(null === $topic || '' === $topic ? null : mb_substr($topic, 0, self::TOPIC_MAX_CHARS))
                     ->setObservedAt($memory->getObservedAt())
+                    ->setDerived(MemorySource::DREAMED === $memory->getSource())
                     ->setAbout($about, $aboutKnown),
             );
             $changed = true;
@@ -345,6 +347,8 @@ final readonly class ThemeIntegrator
                 ->setPrivacy($level)
                 ->setTopic(self::mostCommon($topics))
                 ->setAbout(self::mostCommon($abouts), [] !== array_filter($abouts))
+                // inferred only if everything it gathers was: a stated fact in the mix makes it stated
+                ->setDerived([] === array_filter($facts, static fn (MemoryFact $f): bool => !$f->isDerived()) && [] === array_filter($inbox, static fn (Memory $m): bool => MemorySource::DREAMED !== $m->getSource()))
                 ->setObservedAt([] === $dates ? null : max($dates)),
         );
 

@@ -19,7 +19,7 @@ const theme = (facts: MemoryTheme['facts'], extra: Partial<MemoryTheme> = {}): M
   synthesis_updated_at: null,
   ...extra,
 })
-const publicFact = { id: 10, content: 'Builds Symfony apps', privacy: 'public' } as const
+const publicFact = { id: 10, content: 'Builds Symfony apps', privacy: 'public', derived: false } as const
 
 // the menu's panel only renders once opened: a pass-through keeps its items reachable
 const menuStubs = { CardMenu: { template: '<div><slot /></div>' }, MenuItem: { emits: ['click'], template: '<button @click="$emit(\'click\')"><slot /></button>' } }
@@ -82,7 +82,7 @@ describe('ThemePanel', () => {
     })
 
     it('opens the facts when the filter asks for the private ones, which a note does not list', () => {
-      const w = panel([{ id: 11, content: 'Café lover', privacy: 'private' }], true, note)
+      const w = panel([{ id: 11, content: 'Café lover', privacy: 'private', derived: false }], true, note)
 
       expect(w.findAllComponents({ name: 'FactRow' })).toHaveLength(1)
     })

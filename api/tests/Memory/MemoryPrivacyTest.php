@@ -243,6 +243,22 @@ final class MemoryPrivacyTest extends KernelTestCase
         self::assertSame(['(2026-03) Runs 5k twice a week', 'Undergoing treatment for anxiety'], $stale['facts']);
     }
 
+    public function testMemoryReadMarksAnInferredFact(): void
+    {
+        [$user, $conversation] = $this->fixture();
+        $health = self::getContainer()->get(MemoryThemeRepository::class)->findOneByOwnerAndName($user, 'Health');
+        $health->getFacts()->first()->setDerived(true);
+        $this->em->flush();
+
+        $context = new ConversationContext();
+        $context->set($conversation);
+
+        /** @var array<string, mixed> $data */
+        $data = json_decode(($this->readTool($context, $this->privacyPolicy($context, PrivacyLevel::PRIVATE)))('Health'), true);
+
+        self::assertSame(['(inferred) Runs 5k twice a week', 'Undergoing treatment for anxiety'], $data['facts']);
+    }
+
     public function testMemoryReadOnAMixedThemeUnderAPublicTierOmitsThePrivateFact(): void
     {
         [, $conversation] = $this->fixture();

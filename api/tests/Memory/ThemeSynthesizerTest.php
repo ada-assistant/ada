@@ -104,6 +104,19 @@ final class ThemeSynthesizerTest extends KernelTestCase
         self::assertNotNull($theme->getSynthesisUpdatedAt());
     }
 
+    public function testAnInferredFactIsMarkedSoTheNoteHedgesIt(): void
+    {
+        $theme = $this->theme([['Court le dimanche', PrivacyLevel::PRIVATE, null], ['Semble sportif', PrivacyLevel::PRIVATE, null]]);
+        $theme->getFacts()->last()->setDerived(true);
+        $this->em->flush();
+        $asked = [];
+
+        $this->synthesizer(['index' => 'Sport.', 'synthesis' => 'Court.'], $asked)->synthesize($this->user, null);
+
+        self::assertSame('(inferred) Semble sportif', $asked[0][1]);
+        self::assertSame('Court le dimanche', $asked[0][0]);
+    }
+
     public function testThePublicPairIsWrittenFromThePublicFactsAlone(): void
     {
         $this->theme([

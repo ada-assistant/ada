@@ -29,8 +29,8 @@ use Doctrine\ORM\EntityManagerInterface;
  * version 2 also carries each theme's written note and the subject of each fact, for whoever reads
  * the file: an import ignores both.
  *
- * @phpstan-type ExportedFact array{content: string, privacy: string, topic: string|null, about: string|null, observed_at: string|null}
- * @phpstan-type ExportedSouvenir array{content: string, privacy: string, topic: string|null, about: string|null, observed_at: string|null, source: string}
+ * @phpstan-type ExportedFact array{content: string, privacy: string, topic: string|null, about: string|null, observed_at: string|null, derived: bool}
+ * @phpstan-type ExportedSouvenir array{content: string, privacy: string, topic: string|null, about: string|null, observed_at: string|null, derived: bool, source: string}
  */
 final readonly class MemoryPortability
 {
@@ -60,7 +60,7 @@ final readonly class MemoryPortability
                 'catch_all' => $theme->isCatchAll(),
                 // for reading: only an up-to-date note, never one that describes facts since changed
                 'synthesis' => $theme->synthesisFor(PrivacyLevel::PRIVATE),
-                'facts' => array_values($theme->getFacts()->map(static fn (MemoryFact $fact): array => self::fact((string) $fact->getContent(), $fact->getPrivacy(), $fact->getTopic(), $fact->getAbout(), $fact->getObservedAt()))->toArray()),
+                'facts' => array_values($theme->getFacts()->map(static fn (MemoryFact $fact): array => self::fact((string) $fact->getContent(), $fact->getPrivacy(), $fact->getTopic(), $fact->getAbout(), $fact->getObservedAt(), $fact->isDerived()))->toArray()),
             ];
         }
 
@@ -69,7 +69,7 @@ final readonly class MemoryPortability
             'exported_at' => ($now ?? new \DateTimeImmutable())->format(\DATE_ATOM),
             'themes' => $themes,
             'inbox' => array_map(
-                static fn (Memory $memory): array => self::fact((string) $memory->getContent(), $memory->getPrivacy(), $memory->getTopic(), null, $memory->getObservedAt()) + ['source' => $memory->getSource()->value],
+                static fn (Memory $memory): array => self::fact((string) $memory->getContent(), $memory->getPrivacy(), $memory->getTopic(), null, $memory->getObservedAt(), MemorySource::DREAMED === $memory->getSource()) + ['source' => $memory->getSource()->value],
                 $this->inbox->findByOwner($user, PrivacyLevel::cases()),
             ),
         ];
@@ -163,9 +163,9 @@ final readonly class MemoryPortability
     /**
      * @return ExportedFact
      */
-    private static function fact(string $content, PrivacyLevel $privacy, ?string $topic, ?string $about, ?\DateTimeImmutable $observedAt): array
+    private static function fact(string $content, PrivacyLevel $privacy, ?string $topic, ?string $about, ?\DateTimeImmutable $observedAt, bool $derived): array
     {
-        return ['content' => $content, 'privacy' => $privacy->value, 'topic' => $topic, 'about' => $about, 'observed_at' => $observedAt?->format('Y-m-d')];
+        return ['content' => $content, 'privacy' => $privacy->value, 'topic' => $topic, 'about' => $about, 'observed_at' => $observedAt?->format('Y-m-d'), 'derived' => $derived];
     }
 
     private static function day(mixed $value): ?\DateTimeImmutable

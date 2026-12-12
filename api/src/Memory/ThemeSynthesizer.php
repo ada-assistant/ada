@@ -143,7 +143,8 @@ final readonly class ThemeSynthesizer
             return ['index' => rtrim((string) $facts[0]->getContent(), '.').'.', 'synthesis' => null];
         }
 
-        $lines = array_map(static fn (MemoryFact $f): string => (null === $f->getObservedAt() ? '' : '('.$f->getObservedAt()->format('Y-m').') ').$f->getContent(), $facts);
+        // an inferred fact is marked so the note hedges it instead of stating it as said
+        $lines = array_map(static fn (MemoryFact $f): string => (null === $f->getObservedAt() ? '' : '('.$f->getObservedAt()->format('Y-m').') ').($f->isDerived() ? '(inferred) ' : '').$f->getContent(), $facts);
         $written = $this->memoryLlm->writeTheme($name, $lines, $user->getLocale(), $user->getFirstName(), $this->maxChars);
 
         if (null === $written) {

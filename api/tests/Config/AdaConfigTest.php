@@ -720,6 +720,40 @@ final class AdaConfigTest extends TestCase
     }
 
     // ──────────────────────────────────────────────────────────────
+    //  advanced.memory.dream
+    // ──────────────────────────────────────────────────────────────
+
+    public function testTheDreamIsConfiguredThroughEnvVars(): void
+    {
+        $env = $this->config('{"advanced": {"memory": {"dream": {"enabled": true, "every_days": 3, "conversations": 5}}}}')->toEnvVars();
+
+        self::assertSame('1', $env['ADA_MEMORY_DREAM_ENABLED']);
+        self::assertSame('3', $env['ADA_MEMORY_DREAM_EVERY_DAYS']);
+        self::assertSame('5', $env['ADA_MEMORY_DREAM_CONVERSATIONS']);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function invalidDreamSections(): iterable
+    {
+        yield 'not an object' => ['true', 'must be a JSON object'];
+        yield 'a list' => ['[1]', 'must be a JSON object'];
+        yield 'enabled not a boolean' => ['{"enabled": "yes"}', 'must be true or false'];
+        yield 'zero days' => ['{"every_days": 0}', 'every_days" must be a whole number'];
+        yield 'conversations not a number' => ['{"conversations": "many"}', 'conversations" must be a whole number'];
+    }
+
+    #[DataProvider('invalidDreamSections')]
+    public function testAMalformedDreamSectionIsRefused(string $dream, string $message): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage($message);
+
+        $this->config('{"advanced": {"memory": {"dream": '.$dream.'}}}')->toEnvVars();
+    }
+
+    // ──────────────────────────────────────────────────────────────
     //  advanced.memory.model
     // ──────────────────────────────────────────────────────────────
 
@@ -1307,6 +1341,9 @@ final class AdaConfigTest extends TestCase
         self::assertSame('5', $env['ADA_MEMORY_EXTRACTIONS_PER_NIGHT']);
         self::assertSame('30', $env['ADA_MEMORY_ARCHIVE_DAYS']);
         self::assertSame('1500', $env['ADA_MEMORY_SYNTHESIS_CHARS']);
+        self::assertSame('0', $env['ADA_MEMORY_DREAM_ENABLED']);
+        self::assertSame('7', $env['ADA_MEMORY_DREAM_EVERY_DAYS']);
+        self::assertSame('15', $env['ADA_MEMORY_DREAM_CONVERSATIONS']);
         self::assertSame('0.08', $env['ADA_STREAMING_FLUSH_INTERVAL']);
         self::assertSame('4096', $env['ADA_MAX_OUTPUT_TOKENS']);
         self::assertSame('10', $env['ADA_MAX_TOOL_CALLS']);

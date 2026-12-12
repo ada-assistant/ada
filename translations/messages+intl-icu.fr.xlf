@@ -3089,6 +3089,14 @@ Collez l’URL se terminant par .ics, ou un lien webcal://.</target>
                 <source>memory.interview.opening</source>
                 <target>Faisons connaissance : pose-moi des questions pour mieux m'aider.</target>
             </trans-unit>
+            <trans-unit id="memory.fact.derived">
+                <source>memory.fact.derived</source>
+                <target>Déduit</target>
+            </trans-unit>
+            <trans-unit id="memory.fact.derived_hint">
+                <source>memory.fact.derived_hint</source>
+                <target>Déduit de plusieurs conversations plutôt que dit par vous. Modifiez-le ou supprimez-le s’il est faux.</target>
+            </trans-unit>
             <trans-unit id="memory.make_all_public">
                 <source>memory.make_all_public</source>
                 <target>Tout rendre public</target>

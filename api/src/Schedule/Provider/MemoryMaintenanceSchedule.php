@@ -19,6 +19,7 @@ use App\Message\PurgeMemoryArchive;
 use App\Message\PurgeOldNotifications;
 use App\Message\PurgeTemporaryConversations;
 use App\Message\RunDailyMemoryMaintenance;
+use App\Message\RunMemoryDream;
 use Symfony\Component\Scheduler\Attribute\AsSchedule;
 use Symfony\Component\Scheduler\RecurringMessage;
 use Symfony\Component\Scheduler\Schedule;
@@ -38,6 +39,7 @@ final readonly class MemoryMaintenanceSchedule implements ScheduleProviderInterf
             ->add(RecurringMessage::cron('47 3 * * *', new PurgeExpiredDeviceRpcCalls()))
             ->add(RecurringMessage::cron('53 3 * * *', new PurgeOldNotifications()))
             ->add(RecurringMessage::cron('59 3 * * *', new PurgeMemoryArchive()))
+            ->add(RecurringMessage::cron('30 4 * * 0', new RunMemoryDream()))
             ->add(RecurringMessage::cron('17 * * * *', new PurgeTemporaryConversations()));
     }
 }

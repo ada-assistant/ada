@@ -2029,6 +2029,8 @@ export interface components {
             id?: number | null;
             content: string;
             privacy: string;
+            /** @default false */
+            derived: boolean;
         };
         MemoryThemeResource: {
             id?: number | null;

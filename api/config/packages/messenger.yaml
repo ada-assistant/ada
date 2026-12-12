@@ -37,6 +37,7 @@ framework:
             App\Message\GenerateConversationTitle: background
             App\Message\RunDailyMemoryMaintenance: background
             App\Message\RefreshMemoryTheme: background
+            App\Message\RunMemoryDream: background
             App\Message\PurgeExpiredDeviceAuthorizations: background
             App\Message\PurgeExpiredDeviceRpcCalls: background
             App\Message\PurgeTemporaryConversations: background
