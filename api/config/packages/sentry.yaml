@@ -22,6 +22,8 @@ sentry:
             - 'Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException'
             - 'Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException'
             - 'Symfony\Component\Security\Core\Exception\AccessDeniedException'
+            # an answer the client is meant to act on (`reauth_required`, `last_login_method`…), not a fault
+            - 'App\Api\Problem\ApiProblemException'
 
     messenger:
         enabled: true
