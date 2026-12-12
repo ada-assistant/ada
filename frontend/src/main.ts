@@ -7,6 +7,7 @@ import { useSwUpdate } from '@/composables/useSwUpdate'
 import { setLocale } from '@/composables/useTrans'
 import { loadIcons } from '@/lib/icons'
 import { installPageScroll } from '@/lib/pageScroll'
+import { installPageTransition } from '@/lib/pageTransition'
 import { log } from '@/lib/log'
 import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/stores/theme'
@@ -19,6 +20,7 @@ const app = createApp(App).use(pinia).use(router)
 
 installErrorReporting(app, router)
 installPageScroll(router)
+installPageTransition(router)
 
 const auth = useAuthStore(pinia)
 setUnauthenticatedHandler(() => {

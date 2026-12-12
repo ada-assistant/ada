@@ -215,6 +215,35 @@ input[type="datetime-local"] {
     }
 }
 
+/* ---- Page slide (lib/pageTransition.ts) ----
+   Only #main-content is captured, never the root: iOS rejects an animated element on the status bar rows.
+   The opaque background keeps a capture from showing the other page through. */
+@media (pointer: coarse) and (prefers-reduced-motion: no-preference) {
+    :root { view-transition-name: none; }
+    #main-content {
+        view-transition-name: page;
+        background-color: var(--color-surface);
+    }
+    ::view-transition-group(page) {
+        overflow: clip;
+        animation-duration: 280ms;
+        animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+    }
+    ::view-transition-old(page),
+    ::view-transition-new(page) {
+        animation: none;
+        mix-blend-mode: normal;
+    }
+    html[data-nav="forward"]::view-transition-old(page) { animation: page-recede 280ms cubic-bezier(0.32, 0.72, 0, 1) both; }
+    html[data-nav="forward"]::view-transition-new(page) { animation: page-enter 280ms cubic-bezier(0.32, 0.72, 0, 1) both; z-index: 1; }
+    html[data-nav="back"]::view-transition-old(page) { animation: page-leave 280ms cubic-bezier(0.32, 0.72, 0, 1) both; z-index: 1; }
+    html[data-nav="back"]::view-transition-new(page) { animation: page-return 280ms cubic-bezier(0.32, 0.72, 0, 1) both; }
+}
+@keyframes page-enter  { from { transform: translateX(100%); } }
+@keyframes page-recede { to   { transform: translateX(-25%); } }
+@keyframes page-leave  { to   { transform: translateX(100%); } }
+@keyframes page-return { from { transform: translateX(-25%); } }
+
 
 /* ---- Typing cursor (shown during streaming) ---- */
 @keyframes blink {
