@@ -853,54 +853,73 @@ readonly class MemoryLlm
     }
 
     /**
-     * The index entry of a theme — what the system prompt carries instead of the facts, which
-     * memory_read serves. It says what the theme covers and its notable specifics ("Les voitures de
-     * Chloé : une Seat Ateca au quotidien et un projet de passage à l'électrique"), and never restates
-     * the facts one by one: a condensed list grew with the theme until a theme of seventeen facts had
-     * seventeen facts for a summary. Names, numbers and dates are copied, never computed. Plain text,
-     * capped here because a model overruns the limits it is told about.
+     * A theme of the memory, written twice: the index entry the system prompt carries instead of the
+     * facts, and a synthesis, the theme as a note that reads like a page rather than a log. The index
+     * says what the theme covers and its notable specifics ("Les voitures de Chloé : une Seat Ateca
+     * au quotidien et un projet de passage à l'électrique") and never restates the facts one by one;
+     * the synthesis tells the current situation first, then what changed. Names, numbers and dates
+     * are copied, never computed. Both are plain text; the index is capped here because a model
+     * overruns the limits it is told about, the synthesis is checked by the caller against its facts.
      *
-     * @param list<string> $facts
+     * @param list<string> $facts     oldest first, each "(YYYY-MM) content" when the day it was said is known
      * @param string|null  $locale    the owner's locale, null for the installation's
-     * @param string|null  $firstName how the sentence names the user, null to leave them unnamed
+     * @param string|null  $firstName how the index names the user, null to leave them unnamed
+     *
+     * @return array{index: string, synthesis: string}|null null when the call broke down or no index could be read; an empty synthesis is a synthesis the caller will not use
      */
-    public function summarizeTheme(string $name, array $facts, ?string $locale = null, ?string $firstName = null): ?string
+    public function writeTheme(string $name, array $facts, ?string $locale = null, ?string $firstName = null, int $maxChars = 1500): ?array
     {
         $language = $this->language($locale);
         $firstName = null !== $firstName && '' !== trim($firstName) ? trim($firstName) : null;
 
         $naming = null !== $firstName
-            ? "Name the user as \"{$firstName}\".\nExample: {$firstName}'s woodworking: furniture built from reclaimed oak in a garage workshop, and a preference for hand tools over machines"
-            : "Do not name the user.\nExample: Woodworking: furniture built from reclaimed oak in a garage workshop, and a preference for hand tools over machines";
+            ? "Name the user as \"{$firstName}\".\n    Example: {$firstName}'s woodworking: furniture built from reclaimed oak in a garage workshop, and a preference for hand tools over machines"
+            : "Do not name the user.\n    Example: Woodworking: furniture built from reclaimed oak in a garage workshop, and a preference for hand tools over machines";
+        $words = max(80, (int) ($maxChars / 7));
 
         $system = <<<PROMPT
-            You write the index entry of a theme in a user's memory.
+            You write one theme of a user's personal memory, in {$language}, in two parts.
 
-            Write one or two sentences in {$language}, at most 40 words in total, saying what this theme
-            covers about the user: the subjects and situations the facts are about, with their notable
-            specifics (a name, a model, a project, a date). {$naming}
+            "index": one or two sentences, at most 40 words in total, saying what this theme covers about
+            the user: the subjects and situations the facts are about, with their notable specifics (a
+            name, a model, a project, a date). It is an index entry, not a summary: never list the facts.
+            {$naming}
+
+            "synthesis": the theme as a short note someone reads to know where things stand, in one to
+            three paragraphs of plain prose (about 80 to {$words} words), with no list, no heading and no
+            repetition. Tell the current situation first, then what changed or what is planned. When a
+            later fact corrects an earlier one, keep the later; mention the change only if it matters.
+            Facts come with the month they were said: use it to order them, never to compute a duration.
 
             Rules:
-            - Bring the facts together; do not list them one by one or copy them.
-            - Copy a name, a number or a date exactly as written in the facts; never compute one (no
-              counting, no totals).
-            - Output only the sentences.
+            - Only what the facts say: no advice, no guess, no detail they do not give.
+            - Copy a name, a number or a date exactly as written in the facts; never compute, convert or
+              add one (no counting, no totals, no ages).
+            - Answer with JSON only: {"index": "…", "synthesis": "…"}
             PROMPT;
 
         $user = "TOPIC: {$name}\n\nFACTS:\n".implode("\n", array_map(static fn (string $f): string => '- '.$f, $facts));
 
-        $response = trim($this->utilityLlm->invoke($user, 250, $system, $this->options));
+        $response = trim($this->utilityLlm->invoke($user, 250 + (int) ($maxChars / 2), $system, $this->options));
+        $data = '' === $response ? null : self::decodeJson($response);
 
-        if ('' === $response) {
-            $this->logger?->warning('Theme summary returned nothing; the internal LLM call may have failed.', ['facts' => \count($facts)]);
+        if (null === $data || !\is_string($data['index'] ?? null) || '' === trim($data['index'])) {
+            $this->logger?->warning('Theme writing returned nothing usable; the internal LLM call may have failed.', ['facts' => \count($facts), 'answer_chars' => mb_strlen($response)]);
 
             return null;
         }
 
-        $response = trim((string) preg_replace('/\s+/u', ' ', $response));
+        $index = trim((string) preg_replace('/\s+/u', ' ', $data['index']));
 
-        return mb_strlen($response) > self::MAX_SUMMARY_CHARS
-            ? rtrim(mb_substr($response, 0, self::MAX_SUMMARY_CHARS), ' ,;:-').'…'
-            : $response;
+        if (mb_strlen($index) > self::MAX_SUMMARY_CHARS) {
+            $index = rtrim(mb_substr($index, 0, self::MAX_SUMMARY_CHARS), ' ,;:-').'…';
+        }
+
+        // paragraphs are the one line break worth keeping
+        $synthesis = \is_string($data['synthesis'] ?? null)
+            ? trim((string) preg_replace(['/[ \t]+/u', '/ ?\n ?/u', '/\n{2,}/u'], [' ', "\n", "\n\n"], $data['synthesis']))
+            : '';
+
+        return ['index' => $index, 'synthesis' => $synthesis];
     }
 }

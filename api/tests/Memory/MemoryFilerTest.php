@@ -27,6 +27,7 @@ use App\Memory\MemoryFiler;
 use App\Memory\MemoryLlm;
 use App\Memory\SubjectSplitter;
 use App\Memory\ThemeIntegrator;
+use App\Memory\ThemeSynthesizer;
 use App\Repository\MemoryFactArchiveRepository;
 use App\Repository\MemoryFactRepository;
 use App\Repository\MemoryRepository;
@@ -76,7 +77,10 @@ final class MemoryFilerTest extends KernelTestCase
 
                 return $answers;
             });
-            $llm->method('summarizeTheme')->willReturnCallback(static fn (string $name, array $facts, ?string $locale = null, ?string $firstName = null): string => 'Summary of '.$name.' ('.\count($facts).') for '.($firstName ?? 'nobody').' in '.($locale ?? 'default'));
+            $llm->method('writeTheme')->willReturnCallback(static fn (string $name, array $facts, ?string $locale = null, ?string $firstName = null): array => [
+                'index' => 'Summary of '.$name.' ('.\count($facts).') for '.($firstName ?? 'nobody').' in '.($locale ?? 'default'),
+                'synthesis' => 'Synthesis of '.$name,
+            ]);
         }
 
         $archiver = new FactArchiver($this->em);
@@ -91,6 +95,7 @@ final class MemoryFilerTest extends KernelTestCase
             new CatchAllThemeFactory(self::getContainer()->get(MemoryThemeRepository::class), $this->em, self::getContainer()->get(TranslatorInterface::class)),
             new ThemeIntegrator($llm, $archiver),
             self::getContainer()->get(MemoryFactArchiveRepository::class),
+            new ThemeSynthesizer(self::getContainer()->get(MemoryThemeRepository::class), $llm, $this->em),
             $maxThemes,
             $minFacts,
             60,
@@ -676,6 +681,10 @@ final class MemoryFilerTest extends KernelTestCase
         self::assertSame('Summary of Work (2) for nobody in default', $work->getSummary());
         self::assertSame('a.', $work->getPublicSummary());
         self::assertFalse($work->isSummaryStale());
+        // the page is written beside the index: a public tier reads nothing of it when one fact is all it may see
+        self::assertSame('Synthesis of Work', $work->getSynthesis());
+        self::assertNull($work->getPublicSynthesis());
+        self::assertFalse($work->isSynthesisStale());
         self::assertNull($themes->findOneByOwnerAndName($user, 'Home')->getPublicSummary());
         $sport = $themes->findOneByOwnerAndName($user, 'Sport');
         self::assertSame($sport->getSummary(), $sport->getPublicSummary());
@@ -696,13 +705,15 @@ final class MemoryFilerTest extends KernelTestCase
         $themes = self::getContainer()->get(MemoryThemeRepository::class);
         self::assertSame('Summary of Work (2) for Chloé in fr', $themes->findOneByOwnerAndName($user, 'Work')->getSummary());
         self::assertSame('Vit dans un appartement.', $themes->findOneByOwnerAndName($user, 'Home')->getSummary());
+        // nothing to write about a lone fact: it is shown as it is
+        self::assertNull($themes->findOneByOwnerAndName($user, 'Home')->getSynthesis());
     }
 
     public function testResummarizeRewritesEverySummaryWhetherStaleOrNot(): void
     {
         $user = UserFactory::createOne();
         $user->setFirstName(null)->setLocale(null);
-        $this->addTheme($user, 'Work', 'a', 'b')->writeSummaries('old wording', null);
+        $this->addTheme($user, 'Work', 'a', 'b')->writeSummaries('old wording', null)->writeSynthesis('old page', null);
         $this->addTheme($user, 'Home', 'c', 'd');
         $this->inbox($user, ['e'], topics: ['Solo']);
         $this->filer(null)->file($user);
@@ -723,10 +734,11 @@ final class MemoryFilerTest extends KernelTestCase
 
         /** @var Stub&MemoryLlm $llm */
         $llm = $this->createStub(MemoryLlm::class);
-        $llm->method('summarizeTheme')->willReturn(null);
+        $llm->method('writeTheme')->willReturn(null);
 
         self::assertSame(0, $this->filer(null, llm: $llm)->summarize($user));
         self::assertTrue($this->theme($user, 'Work')->isSummaryStale());
+        self::assertTrue($this->theme($user, 'Work')->isSynthesisStale());
     }
 
     public function testTheCatchAllThemeIsNeverSummarised(): void
@@ -791,7 +803,7 @@ final class MemoryFilerTest extends KernelTestCase
 
             return $answer;
         });
-        $llm->method('summarizeTheme')->willReturn('Summary');
+        $llm->method('writeTheme')->willReturn(['index' => 'Summary', 'synthesis' => 'Synthesis']);
 
         return $this->filer(null, llm: $llm);
     }

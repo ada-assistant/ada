@@ -193,6 +193,56 @@ final class MemoryPrivacyTest extends KernelTestCase
         self::assertNotContains('Therapy notes', $data['known_themes'], 'the hidden theme must not be named as a hint either');
     }
 
+    public function testMemoryReadServesTheNoteWrittenForTheTierAndOnlyThatOne(): void
+    {
+        [$user, $conversation] = $this->fixture();
+        $health = self::getContainer()->get(MemoryThemeRepository::class)->findOneByOwnerAndName($user, 'Health');
+        $health->writeSynthesis('Runs 5k twice a week and is treated for anxiety.', 'Runs 5k twice a week.');
+        $this->em->flush();
+
+        $context = new ConversationContext();
+        $context->set($conversation);
+
+        /** @var array<string, mixed> $public */
+        $public = json_decode(($this->readTool($context, $this->privacyPolicy($context, PrivacyLevel::PUBLIC)))('Health'), true);
+        /** @var array<string, mixed> $private */
+        $private = json_decode(($this->readTool($context, $this->privacyPolicy($context, PrivacyLevel::PRIVATE)))('Health'), true);
+
+        self::assertSame('Runs 5k twice a week.', $public['synthesis']);
+        self::assertStringNotContainsString('anxiety', (string) json_encode($public));
+        self::assertSame('Runs 5k twice a week and is treated for anxiety.', $private['synthesis']);
+        // a note replaces the facts: they are listed only when asked for
+        self::assertArrayNotHasKey('facts', $public);
+        self::assertArrayNotHasKey('facts', $private);
+    }
+
+    public function testMemoryReadListsTheFactsWhenAskedForOrWhenTheNoteIsMissingOrStale(): void
+    {
+        [$user, $conversation] = $this->fixture();
+        $health = self::getContainer()->get(MemoryThemeRepository::class)->findOneByOwnerAndName($user, 'Health');
+        $health->getFacts()->first()->setObservedAt(new \DateTimeImmutable('2026-03-12'));
+        $health->writeSynthesis('A note.', 'A public note.');
+        $this->em->flush();
+
+        $context = new ConversationContext();
+        $context->set($conversation);
+        $tool = $this->readTool($context, $this->privacyPolicy($context, PrivacyLevel::PRIVATE));
+
+        /** @var array<string, mixed> $asked */
+        $asked = json_decode(($tool)('Health', true), true);
+        self::assertSame('A note.', $asked['synthesis']);
+        self::assertSame(['(2026-03) Runs 5k twice a week', 'Undergoing treatment for anxiety'], $asked['facts']);
+
+        // a fact changed: the note may describe what is no longer true, so it is not served at all
+        $health->factsChanged(false);
+        $this->em->flush();
+
+        /** @var array<string, mixed> $stale */
+        $stale = json_decode(($tool)('Health'), true);
+        self::assertArrayNotHasKey('synthesis', $stale);
+        self::assertSame(['(2026-03) Runs 5k twice a week', 'Undergoing treatment for anxiety'], $stale['facts']);
+    }
+
     public function testMemoryReadOnAMixedThemeUnderAPublicTierOmitsThePrivateFact(): void
     {
         [, $conversation] = $this->fixture();

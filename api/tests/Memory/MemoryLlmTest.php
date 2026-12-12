@@ -682,48 +682,65 @@ final class MemoryLlmTest extends TestCase
         self::assertStringNotContainsString('KNOWN SUBJECTS', $without['user']);
     }
 
-    public function testSummaryIsCollapsedToOneLineAndCapped(): void
+    public function testTheIndexIsCollapsedToOneLineAndCappedAndTheSynthesisKeepsItsParagraphs(): void
     {
-        $summary = $this->makeLlm("Line one.\n\nLine two.")->summarizeTheme('Work', ['a']);
-        $this->assertSame('Line one. Line two.', $summary);
+        $written = $this->makeLlm(json_encode(['index' => "Line one.\n\nLine two.", 'synthesis' => "First   paragraph.\n \n\n\nSecond\tparagraph."], \JSON_THROW_ON_ERROR))->writeTheme('Work', ['a', 'b']);
 
-        $long = $this->makeLlm(str_repeat('word ', 200))->summarizeTheme('Work', ['a']);
-        $this->assertLessThanOrEqual(501, mb_strlen((string) $long));
-        $this->assertStringEndsWith('…', (string) $long);
+        $this->assertSame(['index' => 'Line one. Line two.', 'synthesis' => "First paragraph.\n\nSecond paragraph."], $written);
+
+        $long = $this->makeLlm(json_encode(['index' => str_repeat('word ', 200), 'synthesis' => 'Fine.'], \JSON_THROW_ON_ERROR))->writeTheme('Work', ['a', 'b']);
+        $this->assertLessThanOrEqual(501, mb_strlen((string) $long['index']));
+        $this->assertStringEndsWith('…', (string) $long['index']);
     }
 
-    public function testSummaryAnEmptyResponseIsABreakdown(): void
+    public function testAMissingSynthesisIsEmptyButTheIndexIsStillUsable(): void
     {
-        $this->assertNull($this->makeLlm('')->summarizeTheme('Work', ['a']));
+        $this->assertSame(['index' => 'Index.', 'synthesis' => ''], $this->makeLlm('{"index": "Index."}')->writeTheme('Work', ['a', 'b']));
+    }
+
+    #[DataProvider('unreadableProvider')]
+    public function testWritingAnUnreadableAnswerIsABreakdown(string $response): void
+    {
+        $this->assertNull($this->makeLlm($response)->writeTheme('Work', ['a', 'b']));
+    }
+
+    public function testWritingAnEmptyResponseOrAnEmptyIndexIsABreakdown(): void
+    {
+        $this->assertNull($this->makeLlm('')->writeTheme('Work', ['a', 'b']));
+        $this->assertNull($this->makeLlm('{"index": "  ", "synthesis": "Page."}')->writeTheme('Work', ['a', 'b']));
     }
 
     /**
-     * The summary is the index entry of the theme, not a condensed list of its facts: a theme of
-     * seventeen facts had the seventeen facts for a summary. The prompt pins "what it covers", the
-     * length, "no number" (a 4B counted three daughters out of three ages) and how the user is named.
+     * The index is the entry of the theme, not a condensed list of its facts: a theme of seventeen
+     * facts had the seventeen facts for a summary. The prompt pins "what it covers", the length, "no
+     * number" (a 4B counted three daughters out of three ages) and how the user is named.
      */
-    public function testSummaryPromptAsksForAOneLineIndexEntryNamingTheUser(): void
+    public function testThePromptAsksForAOneLineIndexEntryNamingTheUserAndAPageOfProse(): void
     {
         $captured = $this->captureCall(
-            static fn (MemoryLlm $llm) => $llm->summarizeTheme('Work', ['Uses Symfony'], 'fr', 'Chloé'),
-            'Résumé',
+            static fn (MemoryLlm $llm) => $llm->writeTheme('Work', ['(2026-01) Uses Symfony', '(2026-03) Uses Messenger'], 'fr', 'Chloé', 1500),
+            '{"index": "Résumé", "synthesis": "Page."}',
         );
 
         self::assertStringContainsString('TOPIC: Work', $captured['user']);
-        self::assertStringContainsString('- Uses Symfony', $captured['user']);
+        self::assertStringContainsString("- (2026-01) Uses Symfony\n- (2026-03) Uses Messenger", $captured['user']);
         $system = $captured['system'] ?? '';
-        self::assertStringContainsString('one or two sentences in French, at most 40 words', $system);
+        self::assertStringContainsString('in French', $system);
+        self::assertStringContainsString('at most 40 words in total', $system);
         self::assertStringContainsString('Name the user as "Chloé"', $system);
-        self::assertStringContainsString('never compute one (no', $system);
-        self::assertSame(250, $captured['max_tokens']);
+        self::assertStringContainsString('never compute, convert or', $system);
+        self::assertStringContainsString('one to', $system);
+        self::assertStringContainsString('three paragraphs of plain prose', $system);
+        self::assertStringContainsString('"synthesis"', $system);
+        self::assertSame(1000, $captured['max_tokens']);
     }
 
-    public function testSummaryPromptLeavesTheUserUnnamedWithoutAFirstName(): void
+    public function testThePromptLeavesTheUserUnnamedWithoutAFirstName(): void
     {
         foreach ([null, '  '] as $firstName) {
             $system = $this->captureCall(
-                static fn (MemoryLlm $llm) => $llm->summarizeTheme('Work', ['Uses Symfony'], 'en', $firstName),
-                'Summary',
+                static fn (MemoryLlm $llm) => $llm->writeTheme('Work', ['Uses Symfony', 'Uses Messenger'], 'en', $firstName),
+                '{"index": "Summary", "synthesis": "Page."}',
             )['system'] ?? '';
 
             self::assertStringContainsString('Do not name the user', $system);

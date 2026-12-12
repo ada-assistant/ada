@@ -42,7 +42,7 @@ use Symfony\AI\Agent\Toolbox\Attribute\AsTool;
  * names a theme none of whose facts this tier may read. Naming it would leak the one thing
  * classifying its facts was meant to hide.
  */
-#[AsTool('memory_read', description: 'Load the facts of one or several memory themes (comma-separated), or everything Ada knows.',
+#[AsTool('memory_read', description: 'Read memory themes (comma-separated) as notes, or everything. facts=true adds the detail.',
     metadata: [ToolMetadata::KEY => new ToolMetadata('tool.activity.memory_read', 'lucide:brain', PolicyDecision::ALLOW, ToolDisclosure::ALWAYS, ToolMetadata::WEB_ONLY, temporary: false)])]
 final readonly class MemoryReadTool
 {
@@ -66,8 +66,9 @@ final readonly class MemoryReadTool
      * @param ?string $theme one theme name from the `# Memory` section, or several separated by
      *                       commas; omit to load everything (all themes plus the raw,
      *                       not-yet-consolidated inbox)
+     * @param bool    $facts also list the facts, by month
      */
-    public function __invoke(?string $theme = null): string
+    public function __invoke(?string $theme = null, bool $facts = false): string
     {
         $owner = $this->conversationContext->requireOwner();
         $level = $this->privacyPolicy->effectiveLevel();
@@ -76,15 +77,15 @@ final readonly class MemoryReadTool
         $names = null === $theme ? [] : array_values(array_unique(array_filter(array_map(trim(...), explode(',', $theme)), static fn (string $n): bool => '' !== $n)));
 
         if (1 === \count($names)) {
-            return $this->one($owner, $names[0], $level, $levels);
+            return $this->one($owner, $names[0], $level, $levels, $facts);
         }
 
         if ([] !== $names) {
-            $several = $this->several($owner, \array_slice($names, 0, self::MAX_NAMES), $level, $levels);
+            $several = $this->several($owner, \array_slice($names, 0, self::MAX_NAMES), $level, $levels, $facts);
 
             // a theme whose own name carries a comma ("Famille, amis") was split apart: try it whole
             if ([] === $several['themes'] && null !== $this->themeRepository->findOneByOwnerAndName($owner, trim($theme))) {
-                return $this->one($owner, trim($theme), $level, $levels);
+                return $this->one($owner, trim($theme), $level, $levels, $facts);
             }
 
             $payload = ['themes' => $several['themes'], 'not_found' => $several['not_found']];
@@ -101,12 +102,12 @@ final readonly class MemoryReadTool
 
         $themes = [];
         foreach ($this->themeRepository->findByOwner($owner) as $t) {
-            $facts = $this->factRepository->findByTheme($t, $levels);
-            if ([] === $facts) {
+            $stored = $this->factRepository->findByTheme($t, $levels);
+            if ([] === $stored) {
                 continue;
             }
 
-            $themes[] = $this->present($t, $facts, $level, null);
+            $themes[] = $this->present($t, $stored, $level, null, $facts);
         }
 
         $inbox = array_map(
@@ -120,21 +121,21 @@ final readonly class MemoryReadTool
     /**
      * @param non-empty-list<PrivacyLevel> $levels
      */
-    private function one(User $owner, string $name, PrivacyLevel $level, array $levels): string
+    private function one(User $owner, string $name, PrivacyLevel $level, array $levels, bool $withFacts): string
     {
         $found = $this->themeRepository->findOneByOwnerAndName($owner, $name);
-        $facts = null !== $found ? $this->factRepository->findByTheme($found, $levels) : [];
+        $stored = null !== $found ? $this->factRepository->findByTheme($found, $levels) : [];
 
         // a theme this tier cannot read reports "found: false" exactly as if it did not
         // exist — same treatment whether the name is unknown or every fact in it is hidden
-        if (null === $found || [] === $facts) {
+        if (null === $found || [] === $stored) {
             return ToolOutput::encode([
                 'found' => false,
                 'known_themes' => $this->readableThemeNames($owner, $levels),
             ]);
         }
 
-        return ToolOutput::encode(['found' => true] + $this->present($found, $facts, $level, self::MAX_RESULT_CHARS));
+        return ToolOutput::encode(['found' => true] + $this->present($found, $stored, $level, self::MAX_RESULT_CHARS, $withFacts));
     }
 
     /**
@@ -146,7 +147,7 @@ final readonly class MemoryReadTool
      *
      * @return array{themes: list<array<string, mixed>>, not_found: list<string>}
      */
-    private function several(User $owner, array $names, PrivacyLevel $level, array $levels): array
+    private function several(User $owner, array $names, PrivacyLevel $level, array $levels, bool $withFacts): array
     {
         $themes = [];
         $notFound = [];
@@ -154,15 +155,15 @@ final readonly class MemoryReadTool
 
         foreach ($names as $name) {
             $found = $this->themeRepository->findOneByOwnerAndName($owner, $name);
-            $facts = null !== $found ? $this->factRepository->findByTheme($found, $levels) : [];
+            $stored = null !== $found ? $this->factRepository->findByTheme($found, $levels) : [];
 
-            if (null === $found || [] === $facts || $budget <= 0) {
+            if (null === $found || [] === $stored || $budget <= 0) {
                 $notFound[] = $name;
 
                 continue;
             }
 
-            $presented = $this->present($found, $facts, $level, $budget);
+            $presented = $this->present($found, $stored, $level, $budget, $withFacts);
             $budget -= mb_strlen(ToolOutput::encode($presented));
             $themes[] = $presented;
         }
@@ -188,23 +189,35 @@ final readonly class MemoryReadTool
     }
 
     /**
-     * The summary is the one written for this level — a public tier never reads the one that
-     * covers private facts.
+     * The summary and the note are the ones written for this level — a public tier never reads the one
+     * that covers private facts — and a note that is out of date is not served. The facts are listed
+     * when asked for, and always when there is no note to read instead.
      *
      * @param list<MemoryFact> $facts
      * @param int|null         $budget characters the facts may take, null for no cap
      *
-     * @return array{theme: ?string, updated_at: ?string, summary: ?string, facts: list<string>, truncated?: true}
+     * @return array{theme: ?string, updated_at: ?string, summary: ?string, synthesis?: string, facts?: list<string>, truncated?: true}
      */
-    private function present(MemoryTheme $theme, array $facts, PrivacyLevel $level, ?int $budget): array
+    private function present(MemoryTheme $theme, array $facts, PrivacyLevel $level, ?int $budget, bool $withFacts): array
     {
-        $lines = array_map(static fn (MemoryFact $f): string => (string) $f->getContent(), $facts);
+        $synthesis = $theme->synthesisFor($level);
         $presented = [
             'theme' => $theme->getName(),
             'updated_at' => ($theme->getContentUpdatedAt() ?? $theme->getCreatedAt())?->format('Y-m-d'),
             'summary' => $theme->summaryFor($level),
-            'facts' => $lines,
         ];
+
+        if (null !== $synthesis) {
+            $presented['synthesis'] = $synthesis;
+        }
+
+        if (null !== $synthesis && !$withFacts) {
+            return $presented;
+        }
+
+        // dated by month, so an old fact can be told from a recent one
+        $lines = array_map(static fn (MemoryFact $f): string => (null === $f->getObservedAt() ? '' : '('.$f->getObservedAt()->format('Y-m').') ').$f->getContent(), $facts);
+        $presented['facts'] = $lines;
 
         if (null === $budget) {
             return $presented;
@@ -227,7 +240,7 @@ final readonly class MemoryReadTool
     }
 
     /**
-     * @param array{themes: list<array{theme: ?string, updated_at: ?string, summary: ?string, facts: list<string>}>, recently_noted: list<string>} $payload
+     * @param array{themes: list<array{theme: ?string, updated_at: ?string, summary: ?string, synthesis?: string, facts?: list<string>}>, recently_noted: list<string>} $payload
      */
     private function truncateWhole(array $payload): string
     {

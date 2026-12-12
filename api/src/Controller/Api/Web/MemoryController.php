@@ -44,6 +44,7 @@ use App\Memory\FactMatcher;
 use App\Memory\FactSync;
 use App\Memory\MatchVerdict;
 use App\Memory\MemoryPortability;
+use App\Message\RefreshMemoryTheme;
 use App\Privacy\PrivacyPolicy;
 use App\Repository\MemoryFactArchiveRepository;
 use App\Repository\MemoryRepository;
@@ -58,6 +59,9 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
+use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Component\Messenger\Stamp\DelayStamp;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
@@ -72,6 +76,9 @@ final class MemoryController extends AbstractController
 {
     private const int MAX_IMPORT_BYTES = 1_000_000;
 
+    // a burst of edits writes the note once, a minute after the first of them
+    private const int REFRESH_DELAY_MS = 60_000;
+
     public function __construct(
         private readonly MemoryPresenter $presenter,
         private readonly MemoryThemeRepository $themeRepository,
@@ -79,6 +86,7 @@ final class MemoryController extends AbstractController
         private readonly FactSync $factSync,
         private readonly ViolationFactory $violations,
         private readonly EntityManagerInterface $em,
+        private readonly MessageBusInterface $bus,
     ) {
     }
 
@@ -109,6 +117,7 @@ final class MemoryController extends AbstractController
         $this->factSync->apply($theme, BulletList::split(trim($payload->content)), PrivacyLevel::PRIVATE, PrivacyLevel::cases());
         $theme->factsChanged();
         $this->em->flush();
+        $this->refreshLater($theme);
 
         return $this->json($this->presenter->theme($theme), Response::HTTP_CREATED);
     }
@@ -153,6 +162,7 @@ final class MemoryController extends AbstractController
         }
         $theme->factsChanged(false);
         $this->em->flush();
+        $this->refreshLater($theme);
 
         return $this->json($this->themeResource($theme, $user));
     }
@@ -169,6 +179,7 @@ final class MemoryController extends AbstractController
         $theme->addFact($fact);
         $theme->factsChanged();
         $this->em->flush();
+        $this->refreshLater($theme);
 
         return $this->json($this->presenter->fact($fact), Response::HTTP_CREATED);
     }
@@ -189,6 +200,7 @@ final class MemoryController extends AbstractController
         $fact->setContent($content);
         $fact->getTheme()?->factsChanged();
         $this->em->flush();
+        $this->refreshLater($fact->getTheme());
 
         return $this->json($this->presenter->fact($fact));
     }
@@ -198,10 +210,12 @@ final class MemoryController extends AbstractController
     public function deleteFact(int $id): void
     {
         $fact = $this->ownedFact($id);
-        $fact->getTheme()?->removeFact($fact);
-        $fact->getTheme()?->factsChanged();
+        $theme = $fact->getTheme();
+        $theme?->removeFact($fact);
+        $theme?->factsChanged();
         $this->em->remove($fact);
         $this->em->flush();
+        $this->refreshLater($theme);
     }
 
     #[Route('/facts/{id}/privacy', name: 'fact_privacy', requirements: ['id' => '\d+'], methods: ['PATCH'])]
@@ -213,6 +227,7 @@ final class MemoryController extends AbstractController
         $fact->setPrivacy($payload->privacy);
         $fact->getTheme()?->factsChanged(false);
         $this->em->flush();
+        $this->refreshLater($fact->getTheme());
 
         return $this->json($this->presenter->fact($fact));
     }
@@ -238,6 +253,7 @@ final class MemoryController extends AbstractController
 
         $theme = $restorer->restore($archived);
         $this->em->flush();
+        $this->refreshLater($theme);
 
         return $this->json($this->themeResource($theme, $user));
     }
@@ -291,6 +307,13 @@ final class MemoryController extends AbstractController
             return $this->json(new MemoryImportResource(...$portability->import($user, \is_array($file) ? $file : [])));
         } catch (\JsonException|\InvalidArgumentException) {
             throw new ApiProblemException(Response::HTTP_UNPROCESSABLE_ENTITY, 'invalid_memory_file', $translator->trans('memory.import.invalid'));
+        }
+    }
+
+    private function refreshLater(?MemoryTheme $theme): void
+    {
+        if (null !== $theme?->getId() && !$theme->isCatchAll()) {
+            $this->bus->dispatch(new Envelope(new RefreshMemoryTheme($theme->getId()), [new DelayStamp(self::REFRESH_DELAY_MS)]));
         }
     }
 

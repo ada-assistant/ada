@@ -76,6 +76,7 @@ readonly class MemoryFiler
         private CatchAllThemeFactory $catchAllFactory,
         private ThemeIntegrator $integrator,
         private MemoryFactArchiveRepository $archive,
+        private ThemeSynthesizer $synthesizer,
         #[Autowire('%env(int:ADA_MEMORY_MAX_THEMES)%')]
         private int $maxThemes = 30,
         #[Autowire('%env(int:ADA_MEMORY_MIN_FACTS_PER_THEME)%')]
@@ -458,69 +459,24 @@ readonly class MemoryFiler
     }
 
     /**
-     * Rewrites the summary of every theme whose facts changed since its last one. Separate from
-     * file() because a backlog run files many batches into the same themes: summarising once at the
-     * end costs a fraction of re-summarising after each one.
+     * Writes the index entry and the synthesis of every theme whose facts changed since its last one.
+     * Separate from file() because a backlog run files many batches into the same themes: writing
+     * once at the end costs a fraction of writing after each one.
      *
-     * @param int|null $limit summaries to write at most (null: all of them)
+     * @param int|null $limit themes to write at most (null: all of them)
      *
-     * @return int summaries written
+     * @return int themes written
      */
     public function summarize(User $user, ?int $limit = self::MAX_SUMMARIES_PER_PASS): int
     {
-        $written = 0;
-
-        foreach ($this->themeRepository->findByOwner($user) as $theme) {
-            if (null !== $limit && $written >= $limit) {
-                break;
-            }
-
-            if ($theme->isCatchAll() || !$theme->isSummaryStale()) {
-                continue;
-            }
-
-            $facts = $theme->getFacts()->toArray();
-
-            if ([] === $facts) {
-                continue;
-            }
-
-            $name = (string) $theme->getName();
-            $summary = $this->condense($user, $name, self::contents($facts));
-
-            if (null === $summary) {
-                continue;
-            }
-
-            $public = array_values(array_filter($facts, static fn (MemoryFact $f): bool => PrivacyLevel::PUBLIC === $f->getPrivacy()));
-            $publicSummary = null;
-
-            if ([] !== $public) {
-                $publicSummary = \count($public) === \count($facts) ? $summary : $this->condense($user, $name, self::contents($public));
-
-                // a failed public summary leaves the theme stale: it is retried whole next time
-                // rather than published half-written
-                if (null === $publicSummary) {
-                    continue;
-                }
-            }
-
-            $theme->writeSummaries($summary, $publicSummary);
-            ++$written;
-        }
-
-        if ($written > 0) {
-            $this->entityManager->flush();
-        }
-
-        return $written;
+        return $this->synthesizer->synthesize($user, $limit);
     }
 
     /**
-     * Rewrites every theme summary of a user, whether stale or not: the way to bring summaries
-     * written under an earlier wording up to date (the facts and their dates are untouched).
+     * Rewrites every theme of a user, whether stale or not: the way to bring what was written under
+     * an earlier wording up to date (the facts and their dates are untouched).
      *
-     * @return int summaries written
+     * @return int themes written
      */
     public function resummarize(User $user): int
     {
@@ -531,22 +487,6 @@ readonly class MemoryFiler
         }
 
         return $this->summarize($user, null);
-    }
-
-    /**
-     * A lone fact is its own summary; from two on, the model writes the one-line index entry that
-     * says what the theme covers. Joining the facts while they fitted a budget made the summary of a
-     * theme of seventeen short facts the seventeen facts themselves.
-     *
-     * @param list<string> $facts
-     */
-    private function condense(User $user, string $name, array $facts): ?string
-    {
-        if (1 === \count($facts)) {
-            return rtrim($facts[0], '.').'.';
-        }
-
-        return $this->memoryLlm->summarizeTheme($name, $facts, $user->getLocale(), $user->getFirstName());
     }
 
     /**

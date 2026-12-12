@@ -1253,6 +1253,8 @@ final class AdaConfigTest extends TestCase
         self::assertSame('30', $env['ADA_MEMORY_MAX_THEMES']);
         self::assertSame('2', $env['ADA_MEMORY_MIN_FACTS_PER_THEME']);
         self::assertSame('5', $env['ADA_MEMORY_EXTRACTIONS_PER_NIGHT']);
+        self::assertSame('30', $env['ADA_MEMORY_ARCHIVE_DAYS']);
+        self::assertSame('1500', $env['ADA_MEMORY_SYNTHESIS_CHARS']);
         self::assertSame('0.08', $env['ADA_STREAMING_FLUSH_INTERVAL']);
         self::assertSame('4096', $env['ADA_MAX_OUTPUT_TOKENS']);
         self::assertSame('10', $env['ADA_MAX_TOOL_CALLS']);

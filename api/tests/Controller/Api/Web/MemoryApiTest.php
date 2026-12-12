@@ -21,9 +21,12 @@ use App\Entity\User;
 use App\Enum\PrivacyLevel;
 use App\Factory\UserFactory;
 use App\Memory\BulletList;
+use App\Message\RefreshMemoryTheme;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\Messenger\Stamp\DelayStamp;
+use Symfony\Component\Messenger\Transport\InMemory\InMemoryTransport;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
 #[ResetDatabase]
@@ -223,6 +226,37 @@ final class MemoryApiTest extends WebTestCase
         $this->api($client, 'DELETE', '/api/web/memory/facts/'.$b->getId());
         self::assertResponseStatusCodeSame(204);
         self::assertSame(['a2'], array_column($this->api($client, 'GET', '/api/web/memory')['themes'][0]['facts'], 'content'));
+    }
+
+    public function testEveryEditOfTheFactsQueuesTheRewriteOfTheNoteAMinuteLater(): void
+    {
+        $client = self::createClient();
+        $user = UserFactory::createOne();
+        $client->loginUser($user);
+        $theme = $this->createTheme($user, 'Work', "- Uses Vim\n- Uses Symfony");
+        $base = '/api/web/memory';
+        $facts = array_map(static fn (MemoryFact $f): int => (int) $f->getId(), $theme->getFacts()->toArray());
+
+        $edits = [
+            'add a fact' => ['POST', $base.'/themes/'.$theme->getId().'/facts', ['content' => 'Lives in Lyon']],
+            'reword a fact' => ['PUT', $base.'/facts/'.$facts[0], ['content' => 'Uses Neovim']],
+            'publish a fact' => ['PATCH', $base.'/facts/'.$facts[0].'/privacy', ['privacy' => 'public']],
+            'set the theme private' => ['POST', $base.'/themes/'.$theme->getId().'/privacy', ['privacy' => 'private']],
+            'delete a fact' => ['DELETE', $base.'/facts/'.$facts[1], null],
+        ];
+
+        foreach ($edits as $label => [$method, $uri, $body]) {
+            $this->api($client, $method, $uri, $body);
+            self::assertResponseIsSuccessful($label);
+
+            // the kernel resets its in-memory transports at the start of each request
+            $queued = self::getContainer()->get('messenger.transport.background');
+            self::assertInstanceOf(InMemoryTransport::class, $queued);
+            $refreshes = array_values(array_filter($queued->getSent(), static fn ($e): bool => $e->getMessage() instanceof RefreshMemoryTheme));
+            self::assertCount(1, $refreshes, $label);
+            self::assertSame($theme->getId(), $refreshes[0]->getMessage()->themeId, $label);
+            self::assertSame(60_000, $refreshes[0]->last(DelayStamp::class)?->getDelay(), $label);
+        }
     }
 
     public function testAThemeIsRenamedWithoutItsContent(): void

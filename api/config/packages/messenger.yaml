@@ -36,6 +36,7 @@ framework:
             App\Message\RunScheduledTask: chat
             App\Message\GenerateConversationTitle: background
             App\Message\RunDailyMemoryMaintenance: background
+            App\Message\RefreshMemoryTheme: background
             App\Message\PurgeExpiredDeviceAuthorizations: background
             App\Message\PurgeExpiredDeviceRpcCalls: background
             App\Message\PurgeTemporaryConversations: background
