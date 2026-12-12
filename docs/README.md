@@ -1,7 +1,7 @@
 # Ada documentation
 
 - [Installation](installation.md): host Ada with Docker Compose, back it up.
-- [Updating](updating.md): move to a new release.
+- [Updating](updating.md): move to a new release; [UPGRADE.md](../UPGRADE.md) lists what a version asks of you.
 - [Configuration](configuration/README.md): what is configured where.
   - [`config.json` reference](configuration/config-json.md): platforms, models, agent tiers, web search, single sign-on, tuning.
   - [AI providers and agent tiers](configuration/ai-providers.md): connect a provider, pick the models.
