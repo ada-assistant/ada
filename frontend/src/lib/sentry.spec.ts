@@ -7,6 +7,9 @@ interface Sent {
 
 const sent: Sent[] = []
 
+// the setup file replaces this module for every other spec
+vi.unmock('./sentry')
+
 // the real client and scope, a transport that keeps what it is asked to send
 vi.mock('@sentry/browser', async (original) => ({
   ...(await original<typeof import('@sentry/browser')>()),

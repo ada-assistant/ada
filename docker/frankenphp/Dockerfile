@@ -59,6 +59,12 @@ ENV VITE_APP_RELEASE=${ADA_VERSION}
 RUN mkdir -p /srv/app/api/public && npm run build
 
 
+# the source maps of the web interface and the bundles whose debug ids they carry: never part of the
+# image, exported by the release (`docker build --target sourcemaps --output type=local,dest=<dir>`)
+FROM scratch AS sourcemaps
+COPY --from=frontend /srv/app/frontend/dist-maps /
+
+
 # the production image: the code and the built interface, no development dependency
 FROM base AS prod
 
