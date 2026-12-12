@@ -4,6 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { setLocale } from '@/composables/useTrans'
 import { log } from '@/lib/log'
+import { answerReauth, reauthState } from '@/lib/reauth'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toasts'
 import SecuritySection from './SecuritySection.vue'
@@ -224,14 +225,18 @@ describe('SecuritySection', () => {
     expect(error).not.toHaveBeenCalledWith('English detail')
   })
 
-  it('sends a stale session back to sign in before adding a passkey', async () => {
+  it('asks to confirm the identity in a dialog before adding a passkey, and stays on the page', async () => {
     status = 403
     const { w, router } = await render({ email: 'ada@example.com' })
 
     await w.findAll('button').find((b) => b.text() === 'Add')!.trigger('click')
     await flushPromises()
+    expect(reauthState.open).toBe(true)
+    answerReauth(false)
+    await flushPromises()
 
-    expect(router.currentRoute.value.query).toEqual({ reauth: '1', redirect: '/profile#security' })
+    expect(router.currentRoute.value.query).toEqual({})
+    expect(w.text()).not.toContain('Could not add this passkey')
   })
 
   it('says a passkey could not be added and reports what the browser refused', async () => {

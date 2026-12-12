@@ -20,6 +20,7 @@ import { useTrans } from '@/composables/useTrans'
 import { formatDate } from '@/lib/dates'
 import { log } from '@/lib/log'
 import { keepScroll } from '@/lib/pageScroll'
+import { ReauthCancelled, withReauth } from '@/lib/reauth'
 import { knownSsoError } from '@/lib/sso'
 import { timeAgo } from '@/lib/timeAgo'
 import { useAuthStore } from '@/stores/auth'
@@ -181,16 +182,14 @@ async function remove(id: number): Promise<void> {
 async function add(): Promise<void> {
   passkeyError.value = false
   try {
-    await registerPasskey()
+    // a new way to sign in is only taken from somebody who signed in a moment ago
+    await withReauth(registerPasskey)
     await reload()
   } catch (e) {
-    // a new way to sign in is only taken from somebody who signed in a moment ago
-    if (staleSession(e)) await reauthenticate()
-    else if (!isCeremonyAborted(e)) {
-      passkeyError.value = true
-      // the browser's own refusal (relying party, no authenticator, a dismissed sheet) never reaches the API
-      log.warn('Adding a passkey failed', { name: e instanceof Error ? e.name : typeof e, code: e instanceof WebAuthnError ? e.code : undefined, status: e instanceof ApiError ? e.status : undefined }, e)
-    }
+    if (isCeremonyAborted(e) || e instanceof ReauthCancelled) return
+    passkeyError.value = true
+    // the browser's own refusal (relying party, no authenticator, a dismissed sheet) never reaches the API
+    log.warn('Adding a passkey failed', { name: e instanceof Error ? e.name : typeof e, code: e instanceof WebAuthnError ? e.code : undefined, status: e instanceof ApiError ? e.status : undefined }, e)
   }
 }
 

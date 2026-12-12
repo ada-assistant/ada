@@ -1,6 +1,7 @@
 import { reactive, ref } from 'vue'
 import { ApiError } from '@/api/client'
 import { useTrans } from '@/composables/useTrans'
+import { ReauthCancelled } from '@/lib/reauth'
 
 /** Submission state of a form: a 422 lands per field, anything else in `formError`. */
 export function useForm() {
@@ -22,6 +23,8 @@ export function useForm() {
       await action()
       return true
     } catch (e) {
+      // the person closed the re-authentication dialog: the form stays as it is, without an error
+      if (e instanceof ReauthCancelled) return false
       if (!(e instanceof ApiError)) throw e
       if (e.status === 422) {
         const { _: general, ...fields } = e.violations
