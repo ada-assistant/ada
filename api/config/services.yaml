@@ -213,6 +213,10 @@ when@test:
         # when no Mercure server is running; the test suite only cares about HTTP responses.
         App\Tests\Double\NullMercureHub: ~
 
+        # public so a test can swap in a relay with its own DSN and a mock HTTP client
+        App\Logging\ClientEventRelay:
+            public: true
+
         # an SSO provider the tests drive by hand (off until a test turns it on)
         App\Tests\Double\FakeSsoProvider: ~
         Symfony\Component\Mercure\HubInterface:

@@ -50,6 +50,8 @@ final class CaddyfileSecurityHeadersTest extends TestCase
         self::assertStringContainsString("script-src 'self';", $csp);
         self::assertStringContainsString("frame-ancestors 'none'", $csp);
         self::assertStringContainsString("object-src 'none'", $csp);
+        // the browser's Sentry SDK reports through the API (/api/web/client-envelope), never to another origin
+        self::assertMatchesRegularExpression("/(?:^|; )connect-src 'self'(?:;|$)/", $csp);
         self::assertStringNotContainsString('unsafe-eval', $csp);
         self::assertDoesNotMatchRegularExpression("/script-src[^;]*'unsafe-inline'/", $csp);
     }

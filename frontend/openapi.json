@@ -399,6 +399,16 @@
                 }
             }
         },
+        "/api/web/client-envelope": {
+            "post": {
+                "operationId": "post_api_web_client_envelope",
+                "responses": {
+                    "204": {
+                        "description": "The envelope is accepted, or silently dropped when it is unreadable or the sender reports too often"
+                    }
+                }
+            }
+        },
         "/api/web/client-logs": {
             "post": {
                 "operationId": "post_api_web_client_logs",
