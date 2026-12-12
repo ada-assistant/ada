@@ -21,6 +21,7 @@
   "dependencies": {
     "@iconify-json/lucide": "^1.2.165",
     "@iconify/vue": "^5.0.6",
+    "@sentry/browser": "^11.27.0",
     "@simplewebauthn/browser": "^14.0.0",
     "class-variance-authority": "^0.7.1",
     "dompurify": "^3.5.1",
@@ -35,6 +36,7 @@
     "vue-router": "^5.6.1"
   },
   "devDependencies": {
+    "@sentry/vite-plugin": "^11.27.0",
     "@tailwindcss/typography": "^0.5.20",
     "@tailwindcss/vite": "^4.3.5",
     "@vite-pwa/assets-generator": "^2.0.0",

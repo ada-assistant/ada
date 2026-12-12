@@ -13,7 +13,7 @@ function onWindowError(event: ErrorEvent): void {
   if (IGNORED.test(event.message)) return
   // a failed <img>/<script> load fires on its element and carries no error object
   if (event.error === undefined && event.message === '') return
-  log.error('Uncaught error', { source: event.filename ? event.filename.split('/').pop() : undefined, line: event.lineno }, event.error ?? event.message)
+  log.error('Uncaught error', { source: 'window', file: event.filename ? event.filename.split('/').pop() : undefined, line: event.lineno }, event.error ?? event.message)
 }
 
 function onRejection(event: PromiseRejectionEvent): void {
@@ -27,7 +27,7 @@ function onRejection(event: PromiseRejectionEvent): void {
     log.warn('A lazy chunk failed to load; the SPA is probably older than the deploy', {}, reason)
     return
   }
-  log.error('Unhandled promise rejection', {}, reason)
+  log.error('Unhandled promise rejection', { source: 'promise' }, reason)
 }
 
 /** Wires the global handlers once, at start: Vue, the window, the router and the page lifecycle. */
@@ -38,7 +38,7 @@ export function installErrorReporting(app: App, router: Router): void {
   })
 
   app.config.errorHandler = (error, instance, info) => {
-    log.error('Vue error', { info, component: instance?.$options.name }, error)
+    log.error('Vue error', { source: 'vue', info, component: instance?.$options.name }, error)
   }
   window.addEventListener('error', onWindowError)
   window.addEventListener('unhandledrejection', onRejection)
@@ -48,7 +48,7 @@ export function installErrorReporting(app: App, router: Router): void {
   })
 
   router.onError((error, to) => {
-    log.error('Navigation failed', { to: to.path }, error)
+    log.error('Navigation failed', { source: 'router', to: to.path }, error)
   })
   router.afterEach((to, _from, failure) => {
     // a duplicate (the link of the current page) or a navigation superseded by another is not a failure; a guard saying no is

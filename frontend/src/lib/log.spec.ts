@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { crumb, flush, log, resetLog, setLogLocation } from './log'
+import { capture } from './sentry'
+
+// the SDK is a lazy chunk, replaced here: what matters is what log.ts hands it, and what it does when the chunk fails
+vi.mock('./sentry', () => ({ capture: vi.fn() }))
+const captureMock = vi.mocked(capture)
 
 interface Sent {
   entries: Array<{ level: string; message: string; stack?: string; route?: string; path?: string; context: Record<string, string>; breadcrumbs: string[] }>
@@ -12,6 +17,7 @@ const bodies = (): Sent[] => fetchMock.mock.calls.map(([, init]) => JSON.parse((
 beforeEach(() => {
   vi.useFakeTimers()
   resetLog()
+  captureMock.mockReset()
   fetchMock.mockReset().mockResolvedValue(new Response(null, { status: 204 }))
   vi.stubGlobal('fetch', fetchMock)
   vi.spyOn(console, 'warn').mockImplementation(() => undefined)
@@ -34,9 +40,9 @@ describe('log', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('batches a warning and an error into one post after a short delay', () => {
+  it('batches warnings into one post after a short delay', () => {
     log.warn('slow answer', { status: 200 })
-    log.error('boom', { where: 'composer' }, new TypeError('x is undefined'))
+    log.warn('boom', { where: 'composer' }, new TypeError('x is undefined'))
     expect(fetchMock).not.toHaveBeenCalled()
 
     vi.advanceTimersByTime(2_000)
@@ -48,14 +54,14 @@ describe('log', () => {
     expect(init.keepalive).toBe(true)
     const [warning, error] = bodies()[0].entries
     expect(warning).toMatchObject({ level: 'warning', message: 'slow answer', context: { status: '200' } })
-    expect(error).toMatchObject({ level: 'error', message: 'boom: TypeError: x is undefined', context: { where: 'composer' } })
+    expect(error).toMatchObject({ level: 'warning', message: 'boom: TypeError: x is undefined', context: { where: 'composer' } })
     expect(error.stack).toContain('TypeError')
   })
 
   it('sends the trail that led to an entry, never the entry itself', () => {
     log.info('route chat')
     crumb('POST /api/web/conversations 200')
-    log.error('boom')
+    log.warn('boom')
 
     vi.advanceTimersByTime(2_000)
 
@@ -93,12 +99,12 @@ describe('log', () => {
   })
 
   it('reports the same fault once a minute, not on every render', () => {
-    for (let i = 0; i < 5; i++) log.error('loop')
+    for (let i = 0; i < 5; i++) log.warn('loop')
     vi.advanceTimersByTime(2_000)
     expect(bodies()[0].entries).toHaveLength(1)
 
     vi.advanceTimersByTime(60_000)
-    log.error('loop')
+    log.warn('loop')
     vi.advanceTimersByTime(2_000)
     expect(bodies()[1].entries).toHaveLength(1)
   })
@@ -132,12 +138,12 @@ describe('log', () => {
   it('never throws, nor logs, when the post fails', async () => {
     fetchMock.mockRejectedValue(new Error('offline'))
 
-    log.error('boom')
+    log.warn('boom')
     expect(() => vi.advanceTimersByTime(2_000)).not.toThrow()
     await vi.runAllTimersAsync()
 
     expect(fetchMock).toHaveBeenCalledTimes(1)
-    expect(console.error).toHaveBeenCalledTimes(1)
+    expect(console.warn).toHaveBeenCalledTimes(1)
   })
 
   it('writes warnings and errors to the console', () => {
@@ -146,5 +152,55 @@ describe('log', () => {
 
     expect(console.warn).toHaveBeenCalledWith('careful', {})
     expect(console.error).toHaveBeenCalled()
+  })
+
+  describe('errors', () => {
+    it('hands an error to the SDK with its cause, location and a timed trail, and posts nothing', async () => {
+      setLogLocation(() => ({ route: 'chat', path: '/chat/abc' }))
+      log.info('route chat')
+      const error = new TypeError('x is undefined')
+      log.error('Vue error', { source: 'vue', status: 500 }, error)
+      await vi.dynamicImportSettled()
+      vi.advanceTimersByTime(10_000)
+
+      expect(captureMock).toHaveBeenCalledTimes(1)
+      const [entry] = captureMock.mock.calls[0]
+      expect(entry).toMatchObject({
+        message: 'Vue error',
+        text: 'Vue error: TypeError: x is undefined',
+        error,
+        route: 'chat',
+        path: '/chat/abc',
+        context: { source: 'vue', status: '500' },
+      })
+      expect(entry.breadcrumbs).toEqual([{ text: 'info route chat', at: expect.any(Number) }])
+      expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    it('loads the SDK for an error only, never for a warning', async () => {
+      log.warn('careful')
+      await vi.dynamicImportSettled()
+
+      expect(captureMock).not.toHaveBeenCalled()
+    })
+
+    it('falls back on the API log when the SDK cannot send', async () => {
+      captureMock.mockImplementation(() => {
+        throw new Error('chunk is gone')
+      })
+
+      log.error('boom', { source: 'window' }, new Error('x'))
+      await vi.dynamicImportSettled()
+      vi.advanceTimersByTime(2_000)
+
+      expect(bodies()[0].entries[0]).toMatchObject({ level: 'error', message: 'boom: Error: x', context: { source: 'window' } })
+    })
+
+    it('counts an error against the session cap like any report', async () => {
+      for (let i = 0; i < 30; i++) log.error(`fault ${i}`)
+      await vi.dynamicImportSettled()
+
+      expect(captureMock).toHaveBeenCalledTimes(20)
+    })
   })
 })

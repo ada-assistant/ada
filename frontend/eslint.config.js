@@ -2,7 +2,7 @@ import pluginVue from 'eslint-plugin-vue'
 import tseslint from 'typescript-eslint'
 
 export default tseslint.config(
-  { ignores: ['node_modules', 'coverage', 'src/api/schema.d.ts', 'src/locales'] },
+  { ignores: ['node_modules', 'coverage', 'dist-maps', 'src/api/schema.d.ts', 'src/locales'] },
   ...tseslint.configs.recommended,
   ...pluginVue.configs['flat/recommended'],
   {

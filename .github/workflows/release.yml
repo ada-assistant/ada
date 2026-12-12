@@ -250,6 +250,61 @@ jobs:
         run: docker buildx imagetools inspect "${IMAGE}:${VERSION}"
 
   # ──────────────────────────────────────────────────────────────────────────
+  # The source maps of the web interface, taken from the very build of the image (same bundles, same debug
+  # ids). Attached to the release for any operator's tracker; sent to ours when its secrets exist.
+  # ──────────────────────────────────────────────────────────────────────────
+
+  sourcemaps:
+    name: Build the source maps
+    runs-on: ubuntu-24.04
+    env:
+      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+      SENTRY_URL: ${{ vars.SENTRY_URL }}
+      SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+      SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        id: meta
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/ada
+          tags: |
+            type=semver,pattern={{version}}
+            type=sha,enable=${{ !startsWith(github.ref, 'refs/tags/') }}
+
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        env:
+          DOCKER_BUILD_RECORD_UPLOAD: false
+        with:
+          context: .
+          file: docker/frankenphp/Dockerfile
+          target: sourcemaps
+          outputs: type=local,dest=dist-maps
+          build-args: |
+            ADA_VERSION=${{ steps.meta.outputs.version }}
+          cache-from: type=gha,scope=ada-amd64
+
+      - name: Pack
+        run: |
+          mkdir -p out
+          tar -czf out/ada-sourcemaps.tar.gz -C dist-maps .
+
+      - name: Send the source maps to the tracker
+        if: env.SENTRY_AUTH_TOKEN != '' && env.SENTRY_URL != '' && startsWith(github.ref, 'refs/tags/')
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: npx --yes @sentry/cli@4.8.0 sourcemaps upload --release "$VERSION" dist-maps
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ada-sourcemaps
+          path: out/ada-sourcemaps.tar.gz
+          if-no-files-found: error
+
+  # ──────────────────────────────────────────────────────────────────────────
   # Release — only on a version tag, or a manual dispatch that opted in
   # ──────────────────────────────────────────────────────────────────────────
 
@@ -260,12 +315,14 @@ jobs:
       - static
       - docker
       - docker-merge
+      - sourcemaps
     # docker-merge is skipped outside a tag: always() keeps a dispatched release reachable
     if: |
       always() &&
       needs.phar.result == 'success' &&
       needs.static.result == 'success' &&
       needs.docker.result == 'success' &&
+      needs.sourcemaps.result == 'success' &&
       contains(fromJSON('["success", "skipped"]'), needs.docker-merge.result) &&
       ((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) ||
       (github.event_name == 'workflow_dispatch' && inputs.publish))
@@ -289,7 +346,7 @@ jobs:
       - name: Checksums
         working-directory: dist
         run: |
-          sha256sum ada.phar ada-linux-x86_64 ada-linux-aarch64 ada-macos-x86_64 ada-macos-aarch64 install.sh > SHA256SUMS
+          sha256sum ada.phar ada-linux-x86_64 ada-linux-aarch64 ada-macos-x86_64 ada-macos-aarch64 ada-sourcemaps.tar.gz install.sh > SHA256SUMS
 
       # the section of this version in CHANGELOG.md is the body of the release
       - name: Release notes

@@ -10,6 +10,8 @@ parameters:
     ada.default_media_dir: '%kernel.project_dir%/var/media'
     # where generated images, sounds and videos are kept (ADA_MEDIA_DIR overrides it)
     ada.media_dir: '%env(default:ada.default_media_dir:ADA_MEDIA_DIR)%'
+    # the release the image was built from: Sentry's release when SENTRY_RELEASE is not set
+    ada.version: '%env(default::ADA_VERSION)%'
 
 services:
     # default configuration for services in *this* file
@@ -210,6 +212,10 @@ when@test:
         # Controllers that publish Mercure updates (rename, delete, …) must not fail
         # when no Mercure server is running; the test suite only cares about HTTP responses.
         App\Tests\Double\NullMercureHub: ~
+
+        # public so a test can swap in a relay with its own DSN and a mock HTTP client
+        App\Logging\ClientEventRelay:
+            public: true
 
         # an SSO provider the tests drive by hand (off until a test turns it on)
         App\Tests\Double\FakeSsoProvider: ~

@@ -1,6 +1,7 @@
-// What the SPA says about itself. Breadcrumbs (the last things it did) stay in memory; warnings and
-// errors travel to the API, which writes them to its log and to Sentry — the browser has no
-// reporter of its own, so no DSN and no extra origin in the CSP.
+// What the SPA says about itself. Breadcrumbs (the last things it did) stay in memory. An error goes
+// to Sentry through the SDK (lib/sentry.ts, loaded on the first one, tunnelled by the API: no DSN
+// and no extra origin in the CSP); a warning, and an error the SDK could not send, travel to the
+// API as a plain log entry instead.
 
 export type LogContext = Record<string, string | number | boolean | null | undefined>
 
@@ -23,7 +24,7 @@ const MAX_SENT_PER_SESSION = 20
 const DEDUPE_WINDOW_MS = 60_000
 const FLUSH_DELAY_MS = 2_000
 
-let breadcrumbs: string[] = []
+let breadcrumbs: Array<{ text: string; at: number }> = []
 let queue: Entry[] = []
 let sent = 0
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -39,7 +40,7 @@ export function setLogLocation(provider: () => { route?: string; path: string })
 
 /** A line of the trail sent along with the next warning or error; never leaves the browser on its own. */
 export function crumb(text: string): void {
-  breadcrumbs.push(clip(text, 200))
+  breadcrumbs.push({ text: clip(text, 200), at: Date.now() })
   if (breadcrumbs.length > MAX_BREADCRUMBS) breadcrumbs.shift()
 }
 
@@ -71,7 +72,7 @@ function report(level: Entry['level'], message: string, context: LogContext, err
   }
 
   const { route, path } = where()
-  queue.push({
+  const entry: Entry = {
     level,
     message: text,
     stack,
@@ -79,9 +80,27 @@ function report(level: Entry['level'], message: string, context: LogContext, err
     path: clip(path ?? '', 200),
     release: import.meta.env.VITE_APP_RELEASE ? clip(String(import.meta.env.VITE_APP_RELEASE), 64) : undefined,
     context: flat,
-    breadcrumbs: [...breadcrumbs],
-  })
+    breadcrumbs: breadcrumbs.map((crumb) => crumb.text),
+  }
 
+  if (level === 'warning') {
+    enqueue(entry)
+    return
+  }
+
+  // the SDK is a lazy chunk: a stale deploy or no network makes the import fail, and the report must still leave
+  const trail = [...breadcrumbs]
+  sent++
+  void import('./sentry')
+    .then(({ capture }) => capture({ message: clip(message, 100), text, error, route: entry.route, path: entry.path ?? '', context: flat, breadcrumbs: trail }))
+    .catch(() => {
+      sent--
+      enqueue(entry)
+    })
+}
+
+function enqueue(entry: Entry): void {
+  queue.push(entry)
   if (queue.length >= MAX_BATCH) flush()
   else if (timer === undefined) timer = setTimeout(() => flush(), FLUSH_DELAY_MS)
 }
@@ -134,7 +153,7 @@ export const log = {
   info: (message: string, context: LogContext = {}) => emit('info', message, context),
   /** Something unexpected the user may not notice: goes to the API log, not to Sentry. */
   warn: (message: string, context: LogContext = {}, error?: unknown) => emit('warn', message, context, error),
-  /** A broken screen or flow: reaches Sentry through the API. */
+  /** A broken screen or flow: a Sentry event, tunnelled by the API. */
   error: (message: string, context: LogContext = {}, error?: unknown) => emit('error', message, context, error),
 }
 

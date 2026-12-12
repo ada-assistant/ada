@@ -1,10 +1,12 @@
 import { fileURLToPath } from 'node:url'
+import { sentryVitePlugin } from '@sentry/vite-plugin'
 import tailwindcss from '@tailwindcss/vite'
 import vue from '@vitejs/plugin-vue'
 import { visualizer } from 'rollup-plugin-visualizer'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { cleanBuild } from './scripts/clean-build'
+import { extractSourceMaps } from './scripts/extract-sourcemaps'
 
 // the only place the mount point lives: manifest id/scope/start_url and the service worker follow it
 const base = '/'
@@ -15,6 +17,10 @@ export default defineConfig({
     { name: 'clean-build', apply: 'build', buildStart: cleanBuild },
     vue(),
     tailwindcss(),
+    // debug ids only: no token, no network, nothing uploaded (the release job sends the maps, see docs). The release
+    // the page reports comes from VITE_APP_RELEASE, so nothing more is injected
+    sentryVitePlugin({ telemetry: false, release: { create: false, finalize: false, inject: false }, sourcemaps: { upload: false, delete: false } }),
+    { name: 'extract-sourcemaps', apply: 'build', enforce: 'post', closeBundle: { order: 'post', handler: extractSourceMaps } },
     VitePWA({
       strategies: 'injectManifest',
       srcDir: 'src',
@@ -53,6 +59,8 @@ export default defineConfig({
     outDir: '../api/public',
     emptyOutDir: false,
     assetsDir: 'app',
+    // a debug id ties a bundle to its map; no `sourceMappingURL` comment, the maps never reach public/
+    sourcemap: 'hidden',
   },
   server: {
     host: true,

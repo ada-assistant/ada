@@ -6,7 +6,7 @@ sentry:
 
     options:
         environment: '%kernel.environment%'
-        release: '%env(default::SENTRY_RELEASE)%'
+        release: '%env(default:ada.version:SENTRY_RELEASE)%'
         attach_stacktrace: true
 
         # Ada carries private conversations, OAuth-backed data, and a chat turn
