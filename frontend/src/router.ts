@@ -9,6 +9,8 @@ declare module 'vue-router' {
     public?: boolean
     // translation key of the page name shown in the tab title
     titleKey?: string
+    // level in a branch (listing 0, detail and creation 1, edition 2): the page slides when it changes
+    depth?: number
   }
 }
 
@@ -24,13 +26,13 @@ export const routes: RouteRecordRaw[] = [
   { path: '/chat/:uuid', name: 'chat', component: () => import('@/views/chat/ChatView.vue'), meta: { titleKey: 'sidebar.conversation.default_title' } },
   { path: '/conversations', name: 'conversations', component: () => import('@/views/conversations/ConversationsView.vue'), meta: { titleKey: 'conversation.listing.heading' } },
   { path: '/projects', name: 'projects', component: () => import('@/views/projects/ProjectsView.vue'), meta: { titleKey: 'project.heading' } },
-  { path: '/projects/new', name: 'project-new', component: () => import('@/views/projects/ProjectFormView.vue'), meta: { titleKey: 'project.heading' } },
-  { path: '/projects/:id', name: 'project', component: () => import('@/views/projects/ProjectView.vue'), meta: { titleKey: 'project.heading' } },
-  { path: '/projects/:id/edit', name: 'project-edit', component: () => import('@/views/projects/ProjectFormView.vue'), meta: { titleKey: 'project.heading' } },
+  { path: '/projects/new', name: 'project-new', component: () => import('@/views/projects/ProjectFormView.vue'), meta: { depth: 1, titleKey: 'project.heading' } },
+  { path: '/projects/:id', name: 'project', component: () => import('@/views/projects/ProjectView.vue'), meta: { depth: 1, titleKey: 'project.heading' } },
+  { path: '/projects/:id/edit', name: 'project-edit', component: () => import('@/views/projects/ProjectFormView.vue'), meta: { depth: 2, titleKey: 'project.heading' } },
   { path: '/scheduled-tasks', name: 'scheduled-tasks', component: () => import('@/views/scheduled-tasks/TasksView.vue'), meta: { titleKey: 'scheduled_task.heading' } },
-  { path: '/scheduled-tasks/new', name: 'scheduled-task-new', component: () => import('@/views/scheduled-tasks/TaskFormView.vue'), meta: { titleKey: 'scheduled_task.heading' } },
-  { path: '/scheduled-tasks/:id', name: 'scheduled-task', component: () => import('@/views/scheduled-tasks/TaskView.vue'), meta: { titleKey: 'scheduled_task.heading' } },
-  { path: '/scheduled-tasks/:id/edit', name: 'scheduled-task-edit', component: () => import('@/views/scheduled-tasks/TaskFormView.vue'), meta: { titleKey: 'scheduled_task.heading' } },
+  { path: '/scheduled-tasks/new', name: 'scheduled-task-new', component: () => import('@/views/scheduled-tasks/TaskFormView.vue'), meta: { depth: 1, titleKey: 'scheduled_task.heading' } },
+  { path: '/scheduled-tasks/:id', name: 'scheduled-task', component: () => import('@/views/scheduled-tasks/TaskView.vue'), meta: { depth: 1, titleKey: 'scheduled_task.heading' } },
+  { path: '/scheduled-tasks/:id/edit', name: 'scheduled-task-edit', component: () => import('@/views/scheduled-tasks/TaskFormView.vue'), meta: { depth: 2, titleKey: 'scheduled_task.heading' } },
   { path: '/inbox', redirect: { name: 'notifications' } },
   { path: '/notifications', name: 'notifications', component: () => import('@/views/inbox/InboxView.vue'), meta: { titleKey: 'inbox.heading' } },
   { path: '/memory', name: 'memory', component: () => import('@/views/memory/MemoryView.vue'), meta: { titleKey: 'memory.heading' } },
@@ -49,18 +51,18 @@ export const routes: RouteRecordRaw[] = [
   { path: '/settings/customize', name: 'customize', component: () => import('@/views/settings/CustomizeView.vue'), meta: { titleKey: 'sidebar.section.customize' } },
   // the former listings: kept so a bookmark, a push or a palette entry still lands on the right tab
   { path: '/settings/calendars', name: 'calendars', redirect: { name: 'customize', query: { tab: 'calendars' } } },
-  { path: '/settings/calendars/new', name: 'calendar-new', component: () => import('@/views/settings/CalendarFormView.vue'), meta: { titleKey: 'sidebar.menu.calendars' } },
-  { path: '/settings/calendars/:id', name: 'calendar', component: () => import('@/views/settings/SourceView.vue'), meta: { titleKey: 'sidebar.menu.calendars' } },
-  { path: '/settings/calendars/:id/edit', name: 'calendar-edit', component: () => import('@/views/settings/CalendarFormView.vue'), meta: { titleKey: 'sidebar.menu.calendars' } },
+  { path: '/settings/calendars/new', name: 'calendar-new', component: () => import('@/views/settings/CalendarFormView.vue'), meta: { depth: 1, titleKey: 'sidebar.menu.calendars' } },
+  { path: '/settings/calendars/:id', name: 'calendar', component: () => import('@/views/settings/SourceView.vue'), meta: { depth: 1, titleKey: 'sidebar.menu.calendars' } },
+  { path: '/settings/calendars/:id/edit', name: 'calendar-edit', component: () => import('@/views/settings/CalendarFormView.vue'), meta: { depth: 2, titleKey: 'sidebar.menu.calendars' } },
   { path: '/settings/feeds', name: 'feeds', redirect: { name: 'customize', query: { tab: 'feeds' } } },
-  { path: '/settings/feeds/new', name: 'feed-new', component: () => import('@/views/settings/FeedFormView.vue'), meta: { titleKey: 'sidebar.menu.feeds' } },
-  { path: '/settings/feeds/:id', name: 'feed', component: () => import('@/views/settings/SourceView.vue'), meta: { titleKey: 'sidebar.menu.feeds' } },
-  { path: '/settings/feeds/:id/edit', name: 'feed-edit', component: () => import('@/views/settings/FeedFormView.vue'), meta: { titleKey: 'sidebar.menu.feeds' } },
+  { path: '/settings/feeds/new', name: 'feed-new', component: () => import('@/views/settings/FeedFormView.vue'), meta: { depth: 1, titleKey: 'sidebar.menu.feeds' } },
+  { path: '/settings/feeds/:id', name: 'feed', component: () => import('@/views/settings/SourceView.vue'), meta: { depth: 1, titleKey: 'sidebar.menu.feeds' } },
+  { path: '/settings/feeds/:id/edit', name: 'feed-edit', component: () => import('@/views/settings/FeedFormView.vue'), meta: { depth: 2, titleKey: 'sidebar.menu.feeds' } },
   // the query is kept: an OAuth sign-in that failed comes back here with `?oauth_error=`
   { path: '/settings/connectors', name: 'connectors', redirect: (to) => ({ name: 'customize', query: { ...to.query, tab: 'connectors' } }) },
-  { path: '/settings/connectors/new', name: 'connector-new', component: () => import('@/views/settings/ConnectorFormView.vue'), meta: { titleKey: 'sidebar.menu.connectors' } },
-  { path: '/settings/connectors/:id', name: 'connector', component: () => import('@/views/settings/ConnectorView.vue'), meta: { titleKey: 'sidebar.menu.connectors' } },
-  { path: '/settings/connectors/:id/edit', name: 'connector-edit', component: () => import('@/views/settings/ConnectorFormView.vue'), meta: { titleKey: 'sidebar.menu.connectors' } },
+  { path: '/settings/connectors/new', name: 'connector-new', component: () => import('@/views/settings/ConnectorFormView.vue'), meta: { depth: 1, titleKey: 'sidebar.menu.connectors' } },
+  { path: '/settings/connectors/:id', name: 'connector', component: () => import('@/views/settings/ConnectorView.vue'), meta: { depth: 1, titleKey: 'sidebar.menu.connectors' } },
+  { path: '/settings/connectors/:id/edit', name: 'connector-edit', component: () => import('@/views/settings/ConnectorFormView.vue'), meta: { depth: 2, titleKey: 'sidebar.menu.connectors' } },
 ]
 
 export const router = createRouter({

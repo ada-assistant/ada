@@ -5,7 +5,10 @@ import { nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { useShell } from '@/composables/useShell'
 import { useSidebarStore } from '@/stores/sidebar'
+import { goUp } from '@/lib/pageScroll'
 import AppShell from './AppShell.vue'
+
+vi.mock('@/lib/pageScroll', async (original) => ({ ...(await original<typeof import('@/lib/pageScroll')>()), goUp: vi.fn(async () => undefined) }))
 
 describe('AppShell', () => {
   it('loads the sidebar once mounted: the sidebar itself is only presentational', async () => {
@@ -113,6 +116,28 @@ describe('AppShell', () => {
       await nextTick()
       await nextTick()
       expect(panel.classes().includes('drawer-open')).toBe(stays)
+      wrapper.unmount()
+    })
+
+    it('goes back without playing the slide: the finger already did', async () => {
+      setActivePinia(createPinia())
+      useSidebarStore().load = vi.fn(async () => undefined)
+      vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => undefined, removeEventListener: () => undefined }))
+      const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<i />' } }] })
+      await router.push('/')
+      const stubs = { Sidebar: true, CommandPalette: true, PasskeyPrompt: true, NotificationPrompt: true, OfflineBanner: true }
+      const wrapper = mount(AppShell, { attachTo: document.body, global: { plugins: [router], stubs } })
+      Object.defineProperty(wrapper.find('#sidebar-nav').element, 'offsetWidth', { value: 300 })
+      const shell = useShell()
+      shell.backTo.value = '/list'
+
+      touch('touchstart', 5)
+      touch('touchmove', 40)
+      touch('touchmove', 250)
+      touch('touchend', 250)
+
+      expect(goUp).toHaveBeenCalledWith(router, '/list', { animate: false })
+      shell.backTo.value = null
       wrapper.unmount()
     })
   })
