@@ -40,3 +40,4 @@ webauthn:
                 result_path: '/api/web/profile/passkeys/register'
                 user_entity_guesser: 'Webauthn\Bundle\Security\Guesser\CurrentUserEntityGuesser'
                 hide_existing_credentials: false
+                failure_handler: 'App\Security\Webauthn\PasskeyRegistrationFailureHandler'
