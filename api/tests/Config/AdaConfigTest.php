@@ -720,6 +720,58 @@ final class AdaConfigTest extends TestCase
     }
 
     // ──────────────────────────────────────────────────────────────
+    //  advanced.memory.model
+    // ──────────────────────────────────────────────────────────────
+
+    private const MEMORY_MODEL_SECTION = '
+        "platforms": {"p": {"base_url": "https://x"}, "big": {"base_url": "https://big"}},
+        "models": {
+            "tiny": {"platform": "p", "model": "qwen3-4b", "privacy": "public"},
+            "large": {"platform": "big", "model": "qwen3-30b", "privacy": "private"},
+            "flux": {"platform": "p", "model": "f", "modalities": {"output": ["image"]}}
+        }';
+
+    public function testTheMemoryModelIsTheUtilityModelUnlessAnotherIsNamed(): void
+    {
+        $same = $this->config('{'.self::MEMORY_MODEL_SECTION.', "advanced": {"utility": {"model": "tiny"}}}');
+        $own = $this->config('{'.self::MEMORY_MODEL_SECTION.', "advanced": {"utility": {"model": "tiny"}, "memory": {"model": "large"}}}');
+
+        self::assertSame('qwen3-4b', $same->memoryModel()['model'] ?? null);
+        self::assertSame('qwen3-30b', $own->memoryModel()['model'] ?? null);
+        self::assertSame('big', $own->memoryModel()['platform']);
+        self::assertSame('private', $own->memoryModel()['privacy']);
+        // the titles keep the utility model
+        self::assertSame('qwen3-4b', $own->utilityModel()['model'] ?? null);
+    }
+
+    public function testWithNeitherAMemoryNorAUtilityModelTheDefaultTiersOneIsUsed(): void
+    {
+        $config = $this->config('{"platforms": {"p": {"base_url": "https://x"}}, "models": {"m": {"platform": "p", "model": "a"}}, "agents": {"fast": {"model": "m", "label": "Fast"}}}');
+
+        self::assertSame('a', $config->memoryModel()['model'] ?? null);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function invalidMemoryModels(): iterable
+    {
+        yield 'not a string' => ['3', 'must name an entry of "models"'];
+        yield 'empty' => ['""', 'must name an entry of "models"'];
+        yield 'unknown model' => ['"ghost"', 'unknown model "ghost"'];
+        yield 'image model' => ['"flux"', 'whose "modalities.output" is "image"'];
+    }
+
+    #[DataProvider('invalidMemoryModels')]
+    public function testAMemoryModelThatIsNotATextModelIsRefused(string $model, string $message): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage($message);
+
+        $this->config('{'.self::MEMORY_MODEL_SECTION.', "advanced": {"memory": {"model": '.$model.'}}}')->models();
+    }
+
+    // ──────────────────────────────────────────────────────────────
     //  utilityModel
     // ──────────────────────────────────────────────────────────────
 
@@ -1253,6 +1305,8 @@ final class AdaConfigTest extends TestCase
         self::assertSame('30', $env['ADA_MEMORY_MAX_THEMES']);
         self::assertSame('2', $env['ADA_MEMORY_MIN_FACTS_PER_THEME']);
         self::assertSame('5', $env['ADA_MEMORY_EXTRACTIONS_PER_NIGHT']);
+        self::assertSame('30', $env['ADA_MEMORY_ARCHIVE_DAYS']);
+        self::assertSame('1500', $env['ADA_MEMORY_SYNTHESIS_CHARS']);
         self::assertSame('0.08', $env['ADA_STREAMING_FLUSH_INTERVAL']);
         self::assertSame('4096', $env['ADA_MAX_OUTPUT_TOKENS']);
         self::assertSame('10', $env['ADA_MAX_TOOL_CALLS']);

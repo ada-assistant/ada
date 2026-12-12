@@ -16,6 +16,7 @@ namespace App\Memory;
 use App\Entity\Memory;
 use App\Entity\MemoryFact;
 use App\Entity\User;
+use App\Enum\MemorySource;
 use App\Enum\PrivacyLevel;
 use App\Repository\MemoryRepository;
 use App\Repository\MemoryThemeRepository;
@@ -24,13 +25,18 @@ use Doctrine\ORM\EntityManagerInterface;
 /**
  * The memory as a file its owner keeps, and the way back in. An import never writes a theme: every
  * fact enters the inbox as PRIVATE, whatever the file says, and the nightly pass files it like any
- * other souvenir — the deduplication, `max_themes` and the summaries stay in one place.
+ * other souvenir — the deduplication, `max_themes` and the summaries stay in one place. A file of
+ * version 2 also carries each theme's written note and the subject of each fact, for whoever reads
+ * the file: an import ignores both.
  *
- * @phpstan-type ExportedFact array{content: string, privacy: string, topic: string|null, observed_at: string|null}
+ * @phpstan-type ExportedFact array{content: string, privacy: string, topic: string|null, about: string|null, observed_at: string|null}
+ * @phpstan-type ExportedSouvenir array{content: string, privacy: string, topic: string|null, about: string|null, observed_at: string|null, source: string}
  */
 final readonly class MemoryPortability
 {
-    public const int VERSION = 1;
+    public const int VERSION = 2;
+    // a version 1 file is still read: it only lacks what an import ignores
+    private const array READABLE_VERSIONS = [1, 2];
     public const int MAX_FACTS = 2000;
     public const int MAX_FACT_LENGTH = 1000;
     private const int MAX_TOPIC_LENGTH = 100;
@@ -43,7 +49,7 @@ final readonly class MemoryPortability
     }
 
     /**
-     * @return array{version: int, exported_at: string, themes: list<array{name: string, catch_all: bool, facts: list<ExportedFact>}>, inbox: list<ExportedFact>}
+     * @return array{version: int, exported_at: string, themes: list<array{name: string, catch_all: bool, synthesis: string|null, facts: list<ExportedFact>}>, inbox: list<ExportedSouvenir>}
      */
     public function export(User $user, ?\DateTimeImmutable $now = null): array
     {
@@ -52,7 +58,9 @@ final readonly class MemoryPortability
             $themes[] = [
                 'name' => (string) $theme->getName(),
                 'catch_all' => $theme->isCatchAll(),
-                'facts' => array_values($theme->getFacts()->map(static fn (MemoryFact $fact): array => self::fact((string) $fact->getContent(), $fact->getPrivacy(), $fact->getTopic(), $fact->getObservedAt()))->toArray()),
+                // for reading: only an up-to-date note, never one that describes facts since changed
+                'synthesis' => $theme->synthesisFor(PrivacyLevel::PRIVATE),
+                'facts' => array_values($theme->getFacts()->map(static fn (MemoryFact $fact): array => self::fact((string) $fact->getContent(), $fact->getPrivacy(), $fact->getTopic(), $fact->getAbout(), $fact->getObservedAt()))->toArray()),
             ];
         }
 
@@ -61,7 +69,7 @@ final readonly class MemoryPortability
             'exported_at' => ($now ?? new \DateTimeImmutable())->format(\DATE_ATOM),
             'themes' => $themes,
             'inbox' => array_map(
-                static fn (Memory $memory): array => self::fact((string) $memory->getContent(), $memory->getPrivacy(), $memory->getTopic(), $memory->getObservedAt()),
+                static fn (Memory $memory): array => self::fact((string) $memory->getContent(), $memory->getPrivacy(), $memory->getTopic(), null, $memory->getObservedAt()) + ['source' => $memory->getSource()->value],
                 $this->inbox->findByOwner($user, PrivacyLevel::cases()),
             ),
         ];
@@ -76,7 +84,7 @@ final readonly class MemoryPortability
      */
     public function import(User $user, array $file): array
     {
-        if (self::VERSION !== ($file['version'] ?? null) || !\is_array($file['themes'] ?? null) || !\is_array($file['inbox'] ?? [])) {
+        if (!\in_array($file['version'] ?? null, self::READABLE_VERSIONS, true) || !\is_array($file['themes'] ?? null) || !\is_array($file['inbox'] ?? [])) {
             throw new \InvalidArgumentException('Not a memory export.');
         }
 
@@ -98,16 +106,23 @@ final readonly class MemoryPortability
             throw new \InvalidArgumentException('Too many facts.');
         }
 
-        $known = $this->knownContents($user);
+        $known = $this->knownProfiles($user);
         $imported = $skipped = 0;
         foreach ($candidates as [$fact, $themeTopic]) {
             $content = \is_array($fact) && \is_string($fact['content'] ?? null) ? trim($fact['content']) : '';
-            $key = mb_strtolower($content);
-            if ('' === $content || mb_strlen($content) > self::MAX_FACT_LENGTH || isset($known[$key])) {
+            if ('' === $content || mb_strlen($content) > self::MAX_FACT_LENGTH) {
                 ++$skipped;
                 continue;
             }
-            $known[$key] = true;
+
+            // an old export read back after a condensation would bring every reworded fact in again
+            $profile = FactMatcher::profile($content);
+            $nearest = FactMatcher::nearest($profile, $known);
+            if (null !== $nearest && $nearest[1]->isKnown()) {
+                ++$skipped;
+                continue;
+            }
+            $known[] = $profile;
 
             $topic = \is_string($fact['topic'] ?? null) ? $fact['topic'] : $themeTopic;
             $this->entityManager->persist(
@@ -116,6 +131,7 @@ final readonly class MemoryPortability
                     ->setContent($content)
                     // only the user publishes a fact, one at a time, from /memory
                     ->setPrivacy(PrivacyLevel::PRIVATE)
+                    ->setSource(MemorySource::IMPORTED)
                     ->setTopic(null === $topic || '' === trim($topic) ? null : mb_substr(trim($topic), 0, self::MAX_TOPIC_LENGTH))
                     ->setObservedAt(self::day($fact['observed_at'] ?? null)),
             );
@@ -127,18 +143,18 @@ final readonly class MemoryPortability
     }
 
     /**
-     * @return array<string, true> what the owner's memory already says, word for word
+     * @return list<FactProfile> what the owner's memory already says, whatever the wording
      */
-    private function knownContents(User $user): array
+    private function knownProfiles(User $user): array
     {
         $known = [];
         foreach ($this->themes->findByOwner($user) as $theme) {
             foreach ($theme->getFacts() as $fact) {
-                $known[mb_strtolower(trim((string) $fact->getContent()))] = true;
+                $known[] = FactMatcher::profile((string) $fact->getContent());
             }
         }
         foreach ($this->inbox->findByOwner($user, PrivacyLevel::cases()) as $memory) {
-            $known[mb_strtolower(trim((string) $memory->getContent()))] = true;
+            $known[] = FactMatcher::profile((string) $memory->getContent());
         }
 
         return $known;
@@ -147,9 +163,9 @@ final readonly class MemoryPortability
     /**
      * @return ExportedFact
      */
-    private static function fact(string $content, PrivacyLevel $privacy, ?string $topic, ?\DateTimeImmutable $observedAt): array
+    private static function fact(string $content, PrivacyLevel $privacy, ?string $topic, ?string $about, ?\DateTimeImmutable $observedAt): array
     {
-        return ['content' => $content, 'privacy' => $privacy->value, 'topic' => $topic, 'observed_at' => $observedAt?->format('Y-m-d')];
+        return ['content' => $content, 'privacy' => $privacy->value, 'topic' => $topic, 'about' => $about, 'observed_at' => $observedAt?->format('Y-m-d')];
     }
 
     private static function day(mixed $value): ?\DateTimeImmutable

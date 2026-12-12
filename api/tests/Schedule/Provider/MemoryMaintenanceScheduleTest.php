@@ -26,11 +26,12 @@ final class MemoryMaintenanceScheduleTest extends TestCase
 
         $triggers = array_map(static fn ($m): string => (string) $m->getTrigger(), $messages);
 
-        $this->assertCount(5, $messages);
+        $this->assertCount(6, $messages);
         $this->assertContains('17 * * * *', $triggers);
         $this->assertContains('0 3 * * *', $triggers);
         $this->assertContains('41 3 * * *', $triggers);
         $this->assertContains('47 3 * * *', $triggers);
         $this->assertContains('53 3 * * *', $triggers);
+        $this->assertContains('59 3 * * *', $triggers);
     }
 }

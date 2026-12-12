@@ -331,6 +331,9 @@ The assistant can hand a research that needs many reads to a sub-task, which ret
 | `min_days_per_subject` | `2` | Distinct days those facts must come from. |
 | `subject_labels_per_pass` | `60` | Facts examined for a subject per pass. |
 | `extractions_per_night` | `5` | Conversations read per user each night. Each one is a model call. |
+| `archive_days` | `30` | Days a fact the nightly pass merged away stays restorable from the theme's "recent merges". |
+| `synthesis_chars` | `1500` | Longest written note of a theme. A longer one is refused and written again. |
+| `model` | the utility model | The `models` entry the memory runs on: extraction, filing, the written notes and the working summary. Long-term memory is better served by a capable model than conversation titles are. Like the utility model, it is never gated on its `privacy`; `/memory` states which level it runs at. |
 | `options` | `{"temperature": 0.1}` | Sampling options of the memory calls. For llama.cpp with a Qwen model, `{"temperature": 0.1, "top_p": 0.8, "top_k": 20}` is a good start. |
 
 ### `advanced.device`

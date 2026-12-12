@@ -99,6 +99,7 @@ readonly class MemoryLlm
     private const string TRANSIENT_START = '/^(?:cherche|recherche|compare|ach[eè]te|looking for|is looking|is buying|compares?|(?:veut|souhaite|voudrait|wants? to|plans? to|is planning to)\s+(?:acheter|trouver|buy|find))\b/iu';
 
     public function __construct(
+        #[Autowire(service: 'app.memory_llm')]
         private UtilityLlm $utilityLlm,
         private TranscriptRenderer $transcriptRenderer,
         #[Autowire('%kernel.default_locale%')]
@@ -169,16 +170,18 @@ readonly class MemoryLlm
      * @param string                                     $document one conversation's raw excerpt
      * @param string|null                                $locale   the owner's locale, null for the installation's
      * @param list<array{name: string, summary: string}> $themes   the owner's existing themes, so a fact reuses their names
+     * @param list<string>                               $noted    what memory_save already recorded from this conversation, which is not to be said again
      *
      * @return Extraction|null null when the call broke down or its answer could not be read —
      *                         distinct from an empty extraction ("nothing new worth remembering"),
      *                         because the caller advances a watermark on the second and must not on
      *                         the first
      */
-    public function extractMemories(string $document, ?string $locale = null, array $themes = []): ?Extraction
+    public function extractMemories(string $document, ?string $locale = null, array $themes = [], array $noted = []): ?Extraction
     {
+        $already = [] === $noted ? '' : "ALREADY NOTED during this conversation (do not repeat these):\n".implode("\n", array_map(static fn (string $n): string => '- '.$n, $noted))."\n\n";
         $prompt = <<<PROMPT
-            CONVERSATION (raw transcript):
+            {$already}CONVERSATION (raw transcript):
             {$document}
             PROMPT;
 
@@ -282,7 +285,9 @@ readonly class MemoryLlm
             $lines = array_map(
                 static function (array $theme): string {
                     $name = trim((string) preg_replace('/\s+/u', ' ', $theme['name']));
-                    $gist = mb_substr(trim((string) preg_replace('/\s+/u', ' ', $theme['summary'])), 0, self::THEME_GIST_CHARS);
+                    // the whole index entry, not its first words: the model decides from it whether a
+                    // fact is already covered, and a cut sentence covers nothing
+                    $gist = trim((string) preg_replace('/\s+/u', ' ', $theme['summary']));
 
                     return '' === $gist ? '- '.$name : \sprintf('- %s: %s', $name, $gist);
                 },
@@ -306,11 +311,11 @@ readonly class MemoryLlm
             - request: what the user was asking or doing, in a few words (the question, the task, the
               problem, the purchase), or empty. Write it BEFORE the fact: this is where the problem of the
               day goes, so that it stays out of the fact.
-            - fact: one or two sentences in {$language}, at most 60 words, starting with a verb and never
+            - fact: one to three sentences in {$language}, at most 90 words, starting with a verb and never
               with "The user", "He" or "She". It never repeats the request. It carries its context: since when, what for, who is
-              concerned, the reason behind a choice. "Owns a car" is too thin to be worth keeping; say
-              which one, since when, what it is used for, when the conversation says it. When it is about
-              someone else, say who ("His wife...", "Her daughter...").
+              concerned, the reason behind a choice, where a project stands. "Owns a car" is too thin to be
+              worth keeping; say which one, since when, what it is used for, when the conversation says it.
+              When it is about someone else, say who ("His wife...", "Her daughter...").
             - One fact per subject: gather everything lasting the conversation shows about it.
             - reason: leave it empty when you list facts. When you list none, one short sentence in {$language}
               saying why (for instance a general question that shows nothing about their own situation).
@@ -356,29 +361,45 @@ readonly class MemoryLlm
     }
 
     /**
-     * The user's own lines of the transcript, the only place a fact about them can come from. A
-     * message keeps its own line breaks when rendered, so a block is read from its "User : " opener
-     * up to the next "Assistant : " one: keeping only the prefixed lines lost every number a pasted
-     * list or a second paragraph carried, and the facts built on them with it.
+     * The text a number of a fact may come from: the user's own lines, and the assistant's line right
+     * before a short "yes" of the user's, which confirms what it said ("You have a 2017 Golf, right?" /
+     * "Yes"). A message keeps its own line breaks when rendered, so a block is read from its "User : "
+     * opener up to the next "Assistant : " one: keeping only the prefixed lines lost every number a
+     * pasted list or a second paragraph carried, and the facts built on them with it.
      */
     private static function userText(string $document): string
     {
-        $kept = [];
-        $user = false;
+        /** @var list<array{bool, string}> $blocks whether it is the user's, and its text */
+        $blocks = [];
 
         foreach (explode("\n", $document) as $line) {
             if (str_starts_with($line, 'User : ')) {
-                $user = true;
+                $blocks[] = [true, substr($line, 7)];
             } elseif (str_starts_with($line, 'Assistant : ')) {
-                $user = false;
+                $blocks[] = [false, substr($line, 12)];
+            } elseif ([] !== $blocks) {
+                $blocks[\count($blocks) - 1][1] .= "\n".$line;
             }
+        }
 
-            if ($user) {
-                $kept[] = $line;
+        $kept = [];
+
+        foreach ($blocks as $i => [$isUser, $text]) {
+            if ($isUser || (isset($blocks[$i + 1]) && $blocks[$i + 1][0] && self::isConfirmation($blocks[$i + 1][1]))) {
+                $kept[] = $text;
             }
         }
 
         return mb_strtolower(implode("\n", $kept));
+    }
+
+    /** a few words that say yes: only those are trusted to vouch for the assistant's line before them */
+    private static function isConfirmation(string $text): bool
+    {
+        $text = trim($text);
+
+        return 1 === preg_match('/^(?:oui|yes|yep|yeah|exactement|exactly|correct|d[\'’]accord|ok|okay|c[\'’]est ça|that[\'’]s right|tout à fait|absolument)\b/iu', $text)
+            && \count(preg_split('/\s+/u', $text) ?: []) <= 4;
     }
 
     /**
@@ -529,75 +550,118 @@ readonly class MemoryLlm
     }
 
     /**
-     * What the model decides about each new fact of a theme that already holds some: nothing to add
-     * (the theme already says it), a more precise or more recent version of existing facts (which it
-     * replaces), or a plain addition. Only what a word comparison could not settle gets here. The
-     * ids come back as the model wrote them and are validated by the caller, who owns what is
-     * deleted: an answer naming a fact the theme does not hold simply adds.
+     * The plan for tidying one theme: which new facts only repeat what the theme already says, and
+     * which facts (stored or new) say the same thing together and should become one. Existing facts
+     * come with their id and month, new ones are numbered n1, n2… . The plan only proposes: every
+     * operation names its sources and the caller checks each against the words of the facts before
+     * applying it (and keeps what it refuses), so an unreadable or wrong answer changes nothing.
      *
-     * @param array<int, string> $existing the theme's facts, id => content
-     * @param list<string>       $new
+     * @param array<int, string>    $existing the theme's facts, id => "(YYYY-MM) content"
+     * @param array<string, string> $new      the facts waiting to enter it, "n1" => content
      *
-     * @return array<int, array{action: string, ids: list<int>}>|null by 0-based index of the new fact (a garbled
-     *                                                                entry is absent); null when the call broke down
+     * @return list<array{op: 'drop', target: int|string, same_as: list<int|string>}|array{op: 'merge', from: list<int|string>, text: string}>|null
+     *                                                                                                                                              null when the call broke down or the answer could not be read; an empty list is a valid
+     *                                                                                                                                              plan ("nothing to change")
      */
-    public function reconcileFacts(string $theme, array $existing, array $new): ?array
+    public function integrateTheme(string $theme, array $existing, array $new, ?string $locale = null): ?array
     {
+        $language = $this->language($locale);
+
         $known = [];
         foreach ($existing as $id => $content) {
             $known[] = \sprintf('[%d] %s', $id, $content);
         }
 
-        $numbered = [];
-        foreach ($new as $i => $content) {
-            $numbered[] = ($i + 1).'. '.$content;
+        $waiting = [];
+        foreach ($new as $token => $content) {
+            $waiting[] = \sprintf('[%s] %s', $token, $content);
         }
 
         $system = <<<PROMPT
-            You keep a user's personal memory. A theme already holds some facts, each with an id.
-            Decide what to do with each new numbered fact:
-            - "skip": an existing fact already says the same thing, the new one adds nothing.
-            - "replace": the new fact says the same thing as one or several existing facts but is more
-              precise, more complete or more recent (an update, a correction). List their ids.
-            - "add": anything else, including a fact that merely belongs to the same subject.
-            When in doubt, answer "add": a duplicate is harmless, a lost fact is not. Never replace a fact
-            that says something the new one does not.
+            You tidy one theme of a user's personal memory. The theme holds facts, each with an id in
+            brackets; new facts, numbered n1, n2…, may be waiting to enter it. Facts can say the same
+            thing in other words, or repeat each other with more or less detail.
 
-            Answer with JSON only:
-            {"decisions": [{"n": 1, "action": "add"}, {"n": 2, "action": "skip"}, {"n": 3, "action": "replace", "ids": [12]}]}
+            Answer with a plan, one operation per fact you change. A fact you do not mention is kept as
+            it is.
+            - {"drop": "n2", "same_as": [12]}: this fact says nothing that the facts of same_as (ids or
+              n-numbers of facts that stay) do not already say.
+            - {"merge": [12, 15, "n3"], "text": "…"}: these facts repeat each other. Replace them with ONE
+              fact in {$language}: one or two sentences opening on a verb, without a grammatical subject,
+              that says everything they say (every name, number, date and reason) and nothing else.
+
+            Rules:
+            - Never drop or merge a fact that says something the others do not. When in doubt, change
+              nothing: a duplicate is harmless, a lost fact is not.
+            - Facts about different matters stay different facts.
+            - Copy names and numbers exactly; never add, compute or convert one.
+            - A fact appears in at most one operation.
+
+            Answer with JSON only: {"ops": [{"drop": "n2", "same_as": [12]}, {"merge": [13, "n1"], "text": "…"}]}
             PROMPT;
 
-        $prompt = "THEME: {$theme}\n\nEXISTING FACTS:\n".implode("\n", $known)."\n\nNEW FACTS:\n".implode("\n", $numbered);
+        $prompt = "THEME: {$theme}\n\nFACTS:\n".([] === $known ? '(none)' : implode("\n", $known))
+            .([] === $waiting ? '' : "\n\nNEW FACTS:\n".implode("\n", $waiting));
 
-        $response = trim($this->utilityLlm->invoke($prompt, 60 * \count($new) + 100, $system, $this->options));
+        $response = trim($this->utilityLlm->invoke($prompt, min(3000, 100 * (\count($existing) + \count($new)) + 300), $system, $this->options));
         $data = '' === $response ? null : self::decodeJson($response);
-        $items = null === $data ? null : ($data['decisions'] ?? (array_is_list($data) ? $data : null));
+        $items = null === $data ? null : ($data['ops'] ?? (array_is_list($data) ? $data : null));
 
         if (!\is_array($items)) {
-            $this->logger?->warning('Memory reconciliation returned nothing usable; the new facts are added as they are.', ['facts' => \count($new), 'answer_chars' => mb_strlen($response)]);
+            $this->logger?->warning('Memory integration returned nothing usable; the theme is left as it is.', ['facts' => \count($existing), 'new' => \count($new), 'answer_chars' => mb_strlen($response)]);
 
             return null;
         }
 
-        $decisions = [];
+        $plan = [];
 
         foreach ($items as $item) {
-            if (!\is_array($item) || !\is_int($item['n'] ?? null) || !\is_string($item['action'] ?? null)) {
+            if (!\is_array($item)) {
                 continue;
             }
 
-            $index = $item['n'] - 1;
-            $action = strtolower(trim($item['action']));
+            if (isset($item['drop']) && \is_array($item['same_as'] ?? null)) {
+                $target = self::factToken($item['drop']);
+                $sources = array_values(array_filter(array_map(self::factToken(...), $item['same_as']), static fn (int|string|null $t): bool => null !== $t));
 
-            if ($index < 0 || $index >= \count($new) || isset($decisions[$index]) || !\in_array($action, ['add', 'skip', 'replace'], true)) {
+                if (null !== $target && [] !== $sources) {
+                    $plan[] = ['op' => 'drop', 'target' => $target, 'same_as' => $sources];
+                }
+
                 continue;
             }
 
-            $ids = \is_array($item['ids'] ?? null) ? array_values(array_filter($item['ids'], \is_int(...))) : [];
-            $decisions[$index] = ['action' => $action, 'ids' => $ids];
+            if (\is_array($item['merge'] ?? null) && \is_string($item['text'] ?? null)) {
+                $from = array_values(array_unique(array_filter(array_map(self::factToken(...), $item['merge']), static fn (int|string|null $t): bool => null !== $t), \SORT_REGULAR));
+                $text = trim((string) preg_replace('/\s+/u', ' ', $item['text']));
+
+                if (\count($from) >= 2 && '' !== $text && mb_strlen($text) <= self::MAX_FACT_CHARS) {
+                    $plan[] = ['op' => 'merge', 'from' => $from, 'text' => $text];
+                }
+            }
         }
 
-        return $decisions;
+        return $plan;
+    }
+
+    /** an existing fact's id, or a new fact's "n3"; anything else is not a fact the model was shown */
+    private static function factToken(mixed $raw): int|string|null
+    {
+        if (\is_int($raw)) {
+            return $raw;
+        }
+
+        if (!\is_string($raw)) {
+            return null;
+        }
+
+        $raw = strtolower(trim($raw, " \t[]"));
+
+        if (1 === preg_match('/^n\d+$/', $raw)) {
+            return $raw;
+        }
+
+        return 1 === preg_match('/^\d+$/', $raw) ? (int) $raw : null;
     }
 
     /**
@@ -810,127 +874,73 @@ readonly class MemoryLlm
     }
 
     /**
-     * Rewrites the facts about one subject into as few as say the same, without the repetition: six
-     * conversations about a car each restated "owns a 2017 Golf" with one more detail. Every fact it
-     * returns names the numbers of the facts it replaces; the caller checks them (the numbers in the
-     * text, what is replaced, the privacy level) and keeps whatever is not covered. Facts of this
-     * shape only, like the extraction: one or two sentences, opening on a verb.
+     * A theme of the memory, written twice: the index entry the system prompt carries instead of the
+     * facts, and a synthesis, the theme as a note that reads like a page rather than a log. The index
+     * says what the theme covers and its notable specifics ("Les voitures de Chloé : une Seat Ateca
+     * au quotidien et un projet de passage à l'électrique") and never restates the facts one by one;
+     * the synthesis tells the current situation first, then what changed. Names, numbers and dates
+     * are copied, never computed. Both are plain text; the index is capped here because a model
+     * overruns the limits it is told about, the synthesis is checked by the caller against its facts.
      *
-     * @param list<string> $facts
-     * @param string|null  $locale the owner's locale, null for the installation's
-     *
-     * @return list<array{text: string, from: list<int>}>|null `from` holds 0-based fact indexes, at least two of them; null when the call broke down or the answer is unreadable
-     */
-    public function condenseFacts(string $subject, array $facts, ?string $locale = null): ?array
-    {
-        $language = $this->language($locale);
-
-        $numbered = [];
-        foreach ($facts as $i => $fact) {
-            $numbered[] = ($i + 1).'. '.$fact;
-        }
-
-        $system = <<<PROMPT
-            You tidy a user's personal memory. These numbered facts are all about the same subject and
-            several of them repeat each other. Rewrite them into as few facts as possible, in {$language}:
-            - no repetition: say each thing once;
-            - keep every distinct detail (names, numbers, dates, causes, what was tried), never add one;
-            - one or two sentences a fact, opening on a verb and without a grammatical subject;
-            - two facts about different matters (a defect and a plan) stay two facts.
-            Each fact you write lists the numbers of the facts it replaces, at least two. A fact that
-            repeats nothing is left out of your answer and stays as it is.
-
-            Answer with JSON only:
-            {"facts": [{"text": "Possède une Volkswagen Golf de 2017 …", "from": [1, 3, 4]}]}
-            PROMPT;
-
-        $prompt = "SUBJECT: {$subject}\n\nFACTS:\n".implode("\n", $numbered);
-
-        $response = trim($this->utilityLlm->invoke($prompt, 250 * \count($facts) + 100, $system, $this->options));
-        $data = '' === $response ? null : self::decodeJson($response);
-        $items = null === $data ? null : ($data['facts'] ?? (array_is_list($data) ? $data : null));
-
-        if (!\is_array($items)) {
-            $this->logger?->warning('Memory condensing returned nothing usable; the facts stay as they are.', ['facts' => \count($facts), 'answer_chars' => mb_strlen($response)]);
-
-            return null;
-        }
-
-        $condensed = [];
-
-        foreach ($items as $item) {
-            if (!\is_array($item) || !\is_string($item['text'] ?? null) || !\is_array($item['from'] ?? null)) {
-                continue;
-            }
-
-            $text = trim((string) preg_replace('/\s+/u', ' ', $item['text']));
-            $from = [];
-
-            foreach ($item['from'] as $n) {
-                if (\is_int($n) && $n >= 1 && $n <= \count($facts)) {
-                    $from[$n - 1] = $n - 1;
-                }
-            }
-
-            if ('' === $text || mb_strlen($text) > self::MAX_FACT_CHARS || \count($from) < 2) {
-                continue;
-            }
-
-            $condensed[] = ['text' => $text, 'from' => array_values($from)];
-        }
-
-        return $condensed;
-    }
-
-    /**
-     * The index entry of a theme — what the system prompt carries instead of the facts, which
-     * memory_read serves. It says what the theme covers and its notable specifics ("Les voitures de
-     * Chloé : une Seat Ateca au quotidien et un projet de passage à l'électrique"), and never restates
-     * the facts one by one: a condensed list grew with the theme until a theme of seventeen facts had
-     * seventeen facts for a summary. Names, numbers and dates are copied, never computed. Plain text,
-     * capped here because a model overruns the limits it is told about.
-     *
-     * @param list<string> $facts
+     * @param list<string> $facts     oldest first, each "(YYYY-MM) content" when the day it was said is known
      * @param string|null  $locale    the owner's locale, null for the installation's
-     * @param string|null  $firstName how the sentence names the user, null to leave them unnamed
+     * @param string|null  $firstName how the index names the user, null to leave them unnamed
+     *
+     * @return array{index: string, synthesis: string}|null null when the call broke down or no index could be read; an empty synthesis is a synthesis the caller will not use
      */
-    public function summarizeTheme(string $name, array $facts, ?string $locale = null, ?string $firstName = null): ?string
+    public function writeTheme(string $name, array $facts, ?string $locale = null, ?string $firstName = null, int $maxChars = 1500): ?array
     {
         $language = $this->language($locale);
         $firstName = null !== $firstName && '' !== trim($firstName) ? trim($firstName) : null;
 
         $naming = null !== $firstName
-            ? "Name the user as \"{$firstName}\".\nExample: {$firstName}'s woodworking: furniture built from reclaimed oak in a garage workshop, and a preference for hand tools over machines"
-            : "Do not name the user.\nExample: Woodworking: furniture built from reclaimed oak in a garage workshop, and a preference for hand tools over machines";
+            ? "Name the user as \"{$firstName}\".\n    Example: {$firstName}'s woodworking: furniture built from reclaimed oak in a garage workshop, and a preference for hand tools over machines"
+            : "Do not name the user.\n    Example: Woodworking: furniture built from reclaimed oak in a garage workshop, and a preference for hand tools over machines";
+        $words = max(80, (int) ($maxChars / 7));
 
         $system = <<<PROMPT
-            You write the index entry of a theme in a user's memory.
+            You write one theme of a user's personal memory, in {$language}, in two parts.
 
-            Write one or two sentences in {$language}, at most 40 words in total, saying what this theme
-            covers about the user: the subjects and situations the facts are about, with their notable
-            specifics (a name, a model, a project, a date). {$naming}
+            "index": one or two sentences, at most 40 words in total, saying what this theme covers about
+            the user: the subjects and situations the facts are about, with their notable specifics (a
+            name, a model, a project, a date). It is an index entry, not a summary: never list the facts.
+            {$naming}
+
+            "synthesis": the theme as a short note someone reads to know where things stand, in one to
+            three paragraphs of plain prose (about 80 to {$words} words), with no list, no heading and no
+            repetition. Tell the current situation first, then what changed or what is planned. When a
+            later fact corrects an earlier one, keep the later; mention the change only if it matters.
+            Facts come with the month they were said: use it to order them, never to compute a duration.
 
             Rules:
-            - Bring the facts together; do not list them one by one or copy them.
-            - Copy a name, a number or a date exactly as written in the facts; never compute one (no
-              counting, no totals).
-            - Output only the sentences.
+            - Only what the facts say: no advice, no guess, no detail they do not give.
+            - Copy a name, a number or a date exactly as written in the facts; never compute, convert or
+              add one (no counting, no totals, no ages).
+            - Answer with JSON only: {"index": "…", "synthesis": "…"}
             PROMPT;
 
         $user = "TOPIC: {$name}\n\nFACTS:\n".implode("\n", array_map(static fn (string $f): string => '- '.$f, $facts));
 
-        $response = trim($this->utilityLlm->invoke($user, 250, $system, $this->options));
+        $response = trim($this->utilityLlm->invoke($user, 250 + (int) ($maxChars / 2), $system, $this->options));
+        $data = '' === $response ? null : self::decodeJson($response);
 
-        if ('' === $response) {
-            $this->logger?->warning('Theme summary returned nothing; the internal LLM call may have failed.', ['facts' => \count($facts)]);
+        if (null === $data || !\is_string($data['index'] ?? null) || '' === trim($data['index'])) {
+            $this->logger?->warning('Theme writing returned nothing usable; the internal LLM call may have failed.', ['facts' => \count($facts), 'answer_chars' => mb_strlen($response)]);
 
             return null;
         }
 
-        $response = trim((string) preg_replace('/\s+/u', ' ', $response));
+        $index = trim((string) preg_replace('/\s+/u', ' ', $data['index']));
 
-        return mb_strlen($response) > self::MAX_SUMMARY_CHARS
-            ? rtrim(mb_substr($response, 0, self::MAX_SUMMARY_CHARS), ' ,;:-').'…'
-            : $response;
+        if (mb_strlen($index) > self::MAX_SUMMARY_CHARS) {
+            $index = rtrim(mb_substr($index, 0, self::MAX_SUMMARY_CHARS), ' ,;:-').'…';
+        }
+
+        // paragraphs are the one line break worth keeping
+        $synthesis = \is_string($data['synthesis'] ?? null)
+            ? trim((string) preg_replace(['/[ \t]+/u', '/ ?\n ?/u', '/\n{2,}/u'], [' ', "\n", "\n\n"], $data['synthesis']))
+            : '';
+
+        return ['index' => $index, 'synthesis' => $synthesis];
     }
 }

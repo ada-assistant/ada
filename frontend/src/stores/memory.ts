@@ -8,6 +8,7 @@ export type MemoryTheme = components['schemas']['MemoryThemeResource']
 export type MemoryFact = components['schemas']['MemoryFactResource']
 export type Privacy = components['schemas']['PrivacyLevel']
 export type Topic = components['schemas']['OnboardingTopicResource']
+export type ArchivedFact = components['schemas']['MemoryArchiveResource']
 
 export interface FactMatch {
   theme: MemoryTheme
@@ -126,6 +127,21 @@ export const useMemoryStore = defineStore('memory', () => {
     )
   }
 
+  /** What the memory pass merged away from a theme, newest first. */
+  async function loadArchive(themeId: number): Promise<ArchivedFact[]> {
+    return (await call(api.GET('/api/web/memory/themes/{id}/archive', idPath(themeId)))).archive
+  }
+
+  /** Puts a merged-away fact back; it may land in another theme (the catch-all) when its own is gone. */
+  async function restore(archiveId: number, fromThemeId: number): Promise<MemoryTheme> {
+    const restored = await call(api.POST('/api/web/memory/archive/{id}/restore', idPath(archiveId)))
+    if (theme(restored.id)) replaceTheme(restored)
+    else themes.value = catchAllLast([...themes.value, restored])
+    const source = theme(fromThemeId)
+    if (source && source.id !== restored.id) source.archived_count = Math.max(0, source.archived_count - 1)
+    return restored
+  }
+
   return {
     themes,
     topics,
@@ -144,5 +160,7 @@ export const useMemoryStore = defineStore('memory', () => {
     updateFact,
     toggleFactPrivacy,
     deleteFact,
+    loadArchive,
+    restore,
   }
 })

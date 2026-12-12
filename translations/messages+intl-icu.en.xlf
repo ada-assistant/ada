@@ -3115,6 +3115,62 @@ Paste the URL ending in .ics, or a webcal:// link.</target>
                 <source>memory.theme.summary_pending</source>
                 <target>Summary pending: it is written at the next memory pass.</target>
             </trans-unit>
+            <trans-unit id="memory.details">
+                <source>memory.details</source>
+                <target>Facts ({count})</target>
+            </trans-unit>
+            <trans-unit id="memory.synthesis.written">
+                <source>memory.synthesis.written</source>
+                <target>Written {date}</target>
+            </trans-unit>
+            <trans-unit id="memory.synthesis.updating">
+                <source>memory.synthesis.updating</source>
+                <target>The note is being rewritten from the latest facts; they are listed below.</target>
+            </trans-unit>
+            <trans-unit id="memory.synthesis.public_label">
+                <source>memory.synthesis.public_label</source>
+                <target>Read by public models:</target>
+            </trans-unit>
+            <trans-unit id="memory.archive.open">
+                <source>memory.archive.open</source>
+                <target>{count, plural, one {Recent merge (#)} other {Recent merges (#)}}</target>
+            </trans-unit>
+            <trans-unit id="memory.archive.back">
+                <source>memory.archive.back</source>
+                <target>Back to the facts</target>
+            </trans-unit>
+            <trans-unit id="memory.archive.hint">
+                <source>memory.archive.hint</source>
+                <target>Facts the memory pass merged away are kept for a while. Restore one that was merged by mistake.</target>
+            </trans-unit>
+            <trans-unit id="memory.archive.empty">
+                <source>memory.archive.empty</source>
+                <target>Nothing was merged away from this theme.</target>
+            </trans-unit>
+            <trans-unit id="memory.archive.kept_as">
+                <source>memory.archive.kept_as</source>
+                <target>Kept as: {text}</target>
+            </trans-unit>
+            <trans-unit id="memory.archive.restore">
+                <source>memory.archive.restore</source>
+                <target>Restore</target>
+            </trans-unit>
+            <trans-unit id="memory.archive.reason.duplicate">
+                <source>memory.archive.reason.duplicate</source>
+                <target>Duplicate</target>
+            </trans-unit>
+            <trans-unit id="memory.archive.reason.merged">
+                <source>memory.archive.reason.merged</source>
+                <target>Merged</target>
+            </trans-unit>
+            <trans-unit id="memory.archive.reason.superseded">
+                <source>memory.archive.reason.superseded</source>
+                <target>Replaced by a more precise fact</target>
+            </trans-unit>
+            <trans-unit id="memory.flash.restored">
+                <source>memory.flash.restored</source>
+                <target>Fact restored</target>
+            </trans-unit>
             <trans-unit id="memory.make_all_public">
                 <source>memory.make_all_public</source>
                 <target>Make all public</target>

@@ -2162,6 +2162,62 @@
                 }
             }
         },
+        "/api/web/memory/themes/{id}/archive": {
+            "get": {
+                "operationId": "get_api_web_memory_theme_archive",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "\\d+"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The facts the machine merged away from this theme, newest first; they can be restored",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MemoryArchiveListResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/web/memory/archive/{id}/restore": {
+            "post": {
+                "operationId": "post_api_web_memory_archive_restore",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "\\d+"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The theme the fact went back to: its own, or \"Other\" (private) when that theme is gone",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MemoryThemeResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/web/memory/onboarding": {
             "post": {
                 "operationId": "post_api_web_memory_onboarding",
@@ -5718,6 +5774,29 @@
                         "items": {
                             "$ref": "#/components/schemas/MemoryFactResource"
                         }
+                    },
+                    "archived_count": {
+                        "type": "integer",
+                        "default": 0
+                    },
+                    "synthesis": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "public_synthesis": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "synthesis_stale": {
+                        "type": "boolean",
+                        "default": false
+                    },
+                    "synthesis_updated_at": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
                     }
                 },
                 "type": "object"
@@ -5769,6 +5848,51 @@
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/OnboardingTopicResource"
+                        }
+                    }
+                },
+                "type": "object"
+            },
+            "MemoryArchiveResource": {
+                "required": [
+                    "id",
+                    "content",
+                    "privacy",
+                    "reason",
+                    "archived_at"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "content": {
+                        "type": "string"
+                    },
+                    "privacy": {
+                        "type": "string"
+                    },
+                    "reason": {
+                        "type": "string"
+                    },
+                    "replaced_by": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "archived_at": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "MemoryArchiveListResource": {
+                "required": [
+                    "archive"
+                ],
+                "properties": {
+                    "archive": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/MemoryArchiveResource"
                         }
                     }
                 },

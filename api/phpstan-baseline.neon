@@ -133,6 +133,12 @@ parameters:
 			path: src/Entity/MemoryFact.php
 
 		-
+			message: '#^Property App\\Entity\\MemoryFactArchive\:\:\$id \(int\|null\) is never assigned int so it can be removed from the property type\.$#'
+			identifier: property.unusedType
+			count: 1
+			path: src/Entity/MemoryFactArchive.php
+
+		-
 			message: '#^Property App\\Entity\\MemoryTheme\:\:\$id \(int\|null\) is never assigned int so it can be removed from the property type\.$#'
 			identifier: property.unusedType
 			count: 1

@@ -139,4 +139,51 @@ describe('memory store', () => {
     expect(store.privateCount()).toBe(1)
     expect(store.privateCount([store.themes[1]])).toBe(0)
   })
+
+  it('loads what the memory pass merged away from a theme', async () => {
+    const store = await loaded()
+    respond = (path) => (path === '/api/web/memory/themes/1/archive' ? { status: 200, body: { archive: [{ id: 7, content: 'Possède une Golf', privacy: 'private', reason: 'duplicate', replaced_by: null, archived_at: '2026-12-01T10:00:00+00:00' }] } } : null)
+
+    expect((await store.loadArchive(1)).map((row) => row.content)).toEqual(['Possède une Golf'])
+  })
+
+  it('puts a restored fact back in its theme, as the server answers', async () => {
+    const store = await loaded()
+    store.themes[0].archived_count = 2
+    respond = (path, method) =>
+      method === 'POST' && path === '/api/web/memory/archive/7/restore'
+        ? { status: 200, body: { id: 1, name: 'Work', summary: null, updated_at: null, catch_all: false, facts: [{ id: 99, content: 'Restored', privacy: 'public' }], archived_count: 1 } }
+        : null
+
+    await store.restore(7, 1)
+
+    expect(store.themes).toHaveLength(2)
+    expect(store.theme(1)?.facts.map((f) => f.content)).toEqual(['Restored'])
+    expect(store.theme(1)?.archived_count).toBe(1)
+  })
+
+  it('adds the catch-all when the theme a fact left is gone, and counts one merge less in the source', async () => {
+    const store = await loaded()
+    store.themes[0].archived_count = 1
+    respond = (path, method) =>
+      method === 'POST' && path === '/api/web/memory/archive/7/restore'
+        ? { status: 200, body: { id: 9, name: 'Other', summary: null, updated_at: null, catch_all: true, facts: [{ id: 100, content: 'Restored', privacy: 'private' }], archived_count: 0 } }
+        : null
+
+    await store.restore(7, 1)
+
+    expect(store.themes.map((t) => t.name)).toEqual(['Work', 'Family', 'Other'])
+    expect(store.theme(1)?.archived_count).toBe(0)
+  })
+
+  it('leaves everything as it was when a restore fails', async () => {
+    const store = await loaded()
+    store.themes[0].archived_count = 1
+    failing = true
+
+    await expect(store.restore(7, 1)).rejects.toBeInstanceOf(ApiError)
+
+    expect(store.themes).toHaveLength(2)
+    expect(store.theme(1)?.archived_count).toBe(1)
+  })
 })

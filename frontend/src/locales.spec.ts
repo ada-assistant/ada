@@ -19,6 +19,7 @@ const DYNAMIC = [
   /^form\.scheduled_task\.weekday\./,
   /^enum\.(privacy|schedule_frequency|task_trigger|theme|notification_email)\./,
   /^source\.reason\./,
+  /^memory\.archive\.reason\./,
   /^shortcuts\.(palette|new|help|focus|stop|model|copy|edit_last)$/,
   /^common\.day\./,
   /^connector\.(auth\.|oauth\.error\.)/,
