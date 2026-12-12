@@ -1039,6 +1039,22 @@
                 <source>login.passkey.error</source>
                 <target>Passkey sign-in failed. Try again, or sign in with your password.</target>
             </trans-unit>
+            <trans-unit id="reauth.title">
+                <source>reauth.title</source>
+                <target>Confirm it's you</target>
+            </trans-unit>
+            <trans-unit id="reauth.notice">
+                <source>reauth.notice</source>
+                <target>Enter your password to continue. You will stay on this page.</target>
+            </trans-unit>
+            <trans-unit id="reauth.sso_notice">
+                <source>reauth.sso_notice</source>
+                <target>Your account signs in through an identity provider. Confirm it there to continue: you will come back to this page and can then repeat what you were doing.</target>
+            </trans-unit>
+            <trans-unit id="reauth.submit">
+                <source>reauth.submit</source>
+                <target>Confirm</target>
+            </trans-unit>
             <trans-unit id="login.reauth_notice">
                 <source>login.reauth_notice</source>
                 <target>Confirm it's really you to continue.</target>

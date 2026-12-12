@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import { answerReauth, reauthState } from '@/lib/reauth'
 import DevicesSection from './DevicesSection.vue'
 
 const device = { id: 7, public_id: 'p', name: 'MacBook', slug: 'macbook', platform: 'darwin-arm64', last_seen_at: null, revoked_at: null, trust: 'read_only', allow_public_tiers: false }
@@ -42,7 +43,10 @@ describe('DevicesSection settings', () => {
     setActivePinia(createPinia())
     calls.length = 0
   })
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => {
+    answerReauth(false)
+    vi.unstubAllGlobals()
+  })
 
   it('saves the approval mode on its own', async () => {
     stubApi(() => new Response(JSON.stringify({ ...device, trust: 'always_ask' }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
@@ -56,17 +60,22 @@ describe('DevicesSection settings', () => {
     expect(JSON.parse(patch?.body ?? '{}')).toEqual({ trust: 'always_ask', allow_public_tiers: null })
   })
 
-  it('sends a stale login through the login form and comes back to the devices', async () => {
+  it('confirms the identity in a dialog before widening a device, and stays on the page', async () => {
     stubApi(() => new Response(JSON.stringify({ status: 403, code: 'reauth_required' }), { status: 403, headers: { 'Content-Type': 'application/problem+json' } }))
     const { wrapper, router } = await mountSection()
 
     await wrapper.find('#public-7').setValue(true)
     await flushPromises()
 
-    const route = router.currentRoute.value
-    expect(route.name).toBe('login')
-    expect(route.query.reauth).toBe('1')
-    expect(route.query.redirect).toBe('/profile#devices')
+    expect(reauthState.open).toBe(true)
+    expect(router.currentRoute.value.name).toBe('profile')
     expect(JSON.parse(calls.find((c) => c.method === 'PATCH')?.body ?? '{}')).toEqual({ trust: null, allow_public_tiers: true })
+
+    answerReauth(false)
+    await flushPromises()
+
+    // closing the dialog puts the control back on what is saved
+    expect(calls.filter((c) => c.method === 'GET').length).toBeGreaterThan(1)
+    expect(calls.filter((c) => c.method === 'PATCH')).toHaveLength(1)
   })
 })

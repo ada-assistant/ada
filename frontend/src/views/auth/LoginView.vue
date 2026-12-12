@@ -5,6 +5,7 @@ import { api, call } from '@/api/client'
 import { authenticateWithPasskey, forgetPasskeySignIn, isCeremonyAborted, lastSignInUsedPasskey } from '@/api/passkeys'
 import LoginShowcase from '@/components/auth/LoginShowcase.vue'
 import ThemeToggle from '@/components/auth/ThemeToggle.vue'
+import TotpStep from '@/components/auth/TotpStep.vue'
 import AdaLogo from '@/components/ui/AdaLogo.vue'
 import Button from '@/components/ui/Button.vue'
 import Icon from '@/components/ui/Icon.vue'
@@ -26,8 +27,6 @@ const passkeyError = ref(false)
 const submitting = ref(false)
 // set once the password was accepted for an account with an authenticator app
 const totp = ref(false)
-const recovery = ref(false)
-const code = ref('')
 const reauth = route.query.reauth === '1'
 const providers = ref<{ id: string; label: string; icon: string }[]>([])
 
@@ -51,12 +50,10 @@ async function settle(attempt: () => Promise<LoginOutcome>): Promise<void> {
 }
 
 const submit = () => settle(() => auth.login(username.value, password.value, remember.value))
-const submitCode = () => settle(() => auth.verifyTotp(code.value, remember.value))
+const submitCode = (code: string) => settle(() => auth.verifyTotp(code, remember.value))
 
 function backToPassword(): void {
   totp.value = false
-  recovery.value = false
-  code.value = ''
   password.value = ''
   error.value = null
 }
@@ -147,21 +144,7 @@ onMounted(() => {
           </div>
           <div v-if="error" role="alert" class="mb-5 rounded-lg ring-1 ring-danger-line bg-danger-soft px-4 py-3 text-sm text-danger-ink">{{ error }}</div>
 
-          <form v-if="totp" class="space-y-5" data-totp @submit.prevent="submitCode">
-            <p class="text-sm text-ink-secondary">{{ t(recovery ? 'login.totp.recovery_notice' : 'login.totp.notice') }}</p>
-            <div class="field-row">
-              <label for="inputTotp" class="field-row-label required">{{ t(recovery ? 'login.totp.recovery_field' : 'login.totp.field') }}</label>
-              <div class="field-row-control">
-                <!-- keyed: the browser keeps the numeric keypad of an input it already focused -->
-                <input id="inputTotp" :key="String(recovery)" v-model="code" type="text" required autofocus autocomplete="one-time-code" :inputmode="recovery ? 'text' : 'numeric'" autocapitalize="none" spellcheck="false" class="field-control" />
-              </div>
-            </div>
-            <Button type="submit" class="w-full" :disabled="submitting">{{ t('login.totp.submit') }}</Button>
-            <div class="flex items-center justify-between text-sm">
-              <Button type="button" variant="ghost" size="sm" data-totp-back @click="backToPassword">{{ t('common.back') }}</Button>
-              <Button type="button" variant="ghost" size="sm" data-totp-switch @click="((recovery = !recovery), (code = ''))">{{ t(recovery ? 'login.totp.use_app' : 'login.totp.use_recovery') }}</Button>
-            </div>
-          </form>
+          <TotpStep v-if="totp" :submitting="submitting" @submit="submitCode" @back="backToPassword" />
 
           <template v-else>
             <form class="space-y-5" @submit.prevent="submit">

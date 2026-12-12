@@ -18,6 +18,7 @@ import { guarded, useRequest } from '@/composables/useRequest'
 import { useTrans } from '@/composables/useTrans'
 import { formatDate } from '@/lib/dates'
 import { keepScroll } from '@/lib/pageScroll'
+import { ReauthCancelled, withReauth } from '@/lib/reauth'
 import { knownSsoError } from '@/lib/sso'
 import { timeAgo } from '@/lib/timeAgo'
 import { useAuthStore } from '@/stores/auth'
@@ -51,26 +52,13 @@ function closePassword(): void {
   Object.assign(password, { current_password: '', password: '', confirmation: '' })
 }
 
-// a way to sign in is only added or removed by someone who just proved who they are
-const staleSession = (e: unknown): boolean => e instanceof ApiError && e.status === 403 && e.code === 'reauth_required'
-const reauthenticate = () => router.push({ name: 'login', query: { reauth: '1', redirect: '/profile#security' } })
+// a way to sign in is only added or removed by someone who just proved who they are: the guarded call
+// is wrapped in withReauth, which confirms the identity in a dialog and runs it again
 
 async function changePassword(): Promise<void> {
   if (mismatch.value) return
-  let reauth = false
-  const done = await form.submit(async () => {
-    try {
-      await call(api.POST('/api/web/me/password', { body: { current_password: password.current_password, password: password.password } }))
-    } catch (e) {
-      // a first password has no current one to check: a recent sign-in stands in for it
-      if (!staleSession(e)) throw e
-      reauth = true
-    }
-  })
-  if (reauth) {
-    await reauthenticate()
-    return
-  }
+  // a first password has no current one to check: a recent sign-in stands in for it
+  const done = await form.submit(() => withReauth(() => call(api.POST('/api/web/me/password', { body: { current_password: password.current_password, password: password.password } }))))
   if (!done) return
   closePassword()
   toasts.success(t('toast.password_saved'))
@@ -86,18 +74,11 @@ const linkable = computed(() => (providers.value?.providers ?? []).filter((p) =>
 
 // the person signs in at the provider and comes back here: a full navigation, like the login page's
 async function link(provider: string): Promise<void> {
-  let reauth = false
   let url: string | null = null
   await guarded(async () => {
-    try {
-      url = (await call(api.POST('/api/web/me/identities/{provider}/link', { params: { path: { provider } } }))).authorization_url
-    } catch (e) {
-      if (!staleSession(e)) throw e
-      reauth = true
-    }
+    url = (await withReauth(() => call(api.POST('/api/web/me/identities/{provider}/link', { params: { path: { provider } } })))).authorization_url
   })
-  if (reauth) await reauthenticate()
-  else if (url) window.location.assign(url)
+  if (url) window.location.assign(url)
 }
 
 // the return of an attachment the provider or Ada refused: say why once
@@ -114,19 +95,16 @@ onMounted(() => {
 async function detach(id: number): Promise<void> {
   if (!(await confirm(t('profile.sso.detach_confirm')))) return
   let kept = false
-  let reauth = false
   const done = await guarded(async () => {
     try {
-      await call(api.DELETE('/api/web/me/identities/{id}', { params: { path: { id: String(id) } } }))
+      await withReauth(() => call(api.DELETE('/api/web/me/identities/{id}', { params: { path: { id: String(id) } } })))
     } catch (e) {
       // the server's wording is English: the SPA says it in the person's language
-      if (e instanceof ApiError && e.code === 'last_login_method') kept = true
-      else if (staleSession(e)) reauth = true
-      else throw e
+      if (!(e instanceof ApiError && e.code === 'last_login_method')) throw e
+      kept = true
     }
   })
-  if (reauth) await reauthenticate()
-  else if (kept) toasts.error(t('profile.sso.last_method'))
+  if (kept) toasts.error(t('profile.sso.last_method'))
   else if (done) {
     toasts.success(t('profile.sso.flash.detached'))
     await reloadIdentities()
@@ -158,18 +136,15 @@ async function rename(id: number): Promise<void> {
 async function remove(id: number): Promise<void> {
   if (!(await confirm(t('profile.passkey.delete_confirm')))) return
   let kept = false
-  let reauth = false
   const done = await guarded(async () => {
     try {
-      await call(api.DELETE('/api/web/passkeys/{id}', { params: { path: { id: String(id) } } }))
+      await withReauth(() => call(api.DELETE('/api/web/passkeys/{id}', { params: { path: { id: String(id) } } })))
     } catch (e) {
-      if (e instanceof ApiError && e.code === 'last_login_method') kept = true
-      else if (staleSession(e)) reauth = true
-      else throw e
+      if (!(e instanceof ApiError && e.code === 'last_login_method')) throw e
+      kept = true
     }
   })
-  if (reauth) await reauthenticate()
-  else if (kept) toasts.error(t('profile.sso.last_method'))
+  if (kept) toasts.error(t('profile.sso.last_method'))
   else if (done) {
     toasts.success(t('profile.passkey.flash.deleted'))
     await reload()
@@ -179,12 +154,11 @@ async function remove(id: number): Promise<void> {
 async function add(): Promise<void> {
   passkeyError.value = false
   try {
-    await registerPasskey()
+    // a new way to sign in is only taken from somebody who signed in a moment ago
+    await withReauth(registerPasskey)
     await reload()
   } catch (e) {
-    // a new way to sign in is only taken from somebody who signed in a moment ago
-    if (staleSession(e)) await reauthenticate()
-    else if (!isCeremonyAborted(e)) passkeyError.value = true
+    if (!isCeremonyAborted(e) && !(e instanceof ReauthCancelled)) passkeyError.value = true
   }
 }
 

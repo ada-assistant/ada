@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { setLocale } from '@/composables/useTrans'
+import { answerReauth, reauthState } from '@/lib/reauth'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toasts'
 import SecuritySection from './SecuritySection.vue'
@@ -88,6 +89,7 @@ describe('SecuritySection', () => {
     )
   })
   afterEach(() => {
+    answerReauth(false)
     vi.unstubAllGlobals()
     document.body.innerHTML = ''
   })
@@ -114,7 +116,7 @@ describe('SecuritySection', () => {
     expect(posted[0]).toEqual({ current_password: '', password: 'brand-new-password' })
   })
 
-  it('sends a stale session back to sign in, and comes back to the security section', async () => {
+  it('confirms the identity in a dialog, then saves the password again, without leaving the page', async () => {
     status = 403
     const { w, router } = await render({ email: 'ada@example.com', has_password: false })
 
@@ -123,8 +125,16 @@ describe('SecuritySection', () => {
     await w.find('#confirm_password').setValue('brand-new-password')
     await w.find('form').trigger('submit')
     await flushPromises()
+    expect(reauthState.open).toBe(true)
 
-    expect(router.currentRoute.value.query).toEqual({ reauth: '1', redirect: '/profile#security' })
+    status = 204
+    answerReauth(true)
+    await flushPromises()
+
+    // the session reload that follows may also propose a timezone: only the password posts count
+    expect(posted.filter((body) => (body as { password?: string }).password !== undefined)).toHaveLength(2)
+    expect(router.currentRoute.value.name).toBe('profile')
+    expect(w.find('form').exists()).toBe(false)
   })
 
   it('shows no single sign-on block to an account without any identity', async () => {
@@ -146,15 +156,21 @@ describe('SecuritySection', () => {
     expect(deleted).toEqual(['/api/web/me/identities/7'])
   })
 
-  it('sends a stale session back to sign in before detaching', async () => {
+  it('confirms the identity in a dialog before detaching, then detaches', async () => {
     identities = [{ id: 7, provider: 'authelia', provider_label: 'Authelia', email: null, created_at: null, last_used_at: null }]
     deleteProblem = { status: 403, code: 'reauth_required' }
     const { w, router } = await render({ email: 'ada@example.com' })
 
     await detachButton(w).trigger('click')
     await flushPromises()
+    expect(reauthState.open).toBe(true)
 
-    expect(router.currentRoute.value.query).toEqual({ reauth: '1', redirect: '/profile#security' })
+    deleteProblem = null
+    answerReauth(true)
+    await flushPromises()
+
+    expect(deleted).toEqual(['/api/web/me/identities/7', '/api/web/me/identities/7'])
+    expect(router.currentRoute.value.name).toBe('profile')
   })
 
   it('offers to link a provider the account has no identity at, and leaves for it', async () => {
@@ -174,19 +190,41 @@ describe('SecuritySection', () => {
     expect(assigned).toEqual(['https://idp.example.test/authorize'])
   })
 
-  it('sends a stale session back to sign in before linking', async () => {
+  it('confirms the identity in a dialog before linking, then leaves for the provider', async () => {
     providers = [{ id: 'acme', label: 'Acme', icon: 'lucide:key-round' }]
     status = 403
-    const { w, router } = await render({ email: 'ada@example.com' })
+    const { w } = await render({ email: 'ada@example.com' })
 
     await w
       .findAll('button')
       .find((b) => b.text() === 'Link')!
       .trigger('click')
     await flushPromises()
+    expect(reauthState.open).toBe(true)
+    expect(assigned).toEqual([])
+
+    status = 204
+    answerReauth(true)
+    await flushPromises()
+
+    expect(assigned).toEqual(['https://idp.example.test/authorize'])
+  })
+
+  it('stays where it is when the dialog is closed instead of confirmed', async () => {
+    providers = [{ id: 'acme', label: 'Acme', icon: 'lucide:key-round' }]
+    status = 403
+    const { w } = await render({ email: 'ada@example.com' })
+
+    await w
+      .findAll('button')
+      .find((b) => b.text() === 'Link')!
+      .trigger('click')
+    await flushPromises()
+    answerReauth(false)
+    await flushPromises()
 
     expect(assigned).toEqual([])
-    expect(router.currentRoute.value.query).toEqual({ reauth: '1', redirect: '/profile#security' })
+    expect(linked).toHaveLength(1)
   })
 
   it('says once why an identity could not be attached', async () => {
@@ -198,16 +236,21 @@ describe('SecuritySection', () => {
     expect(router.currentRoute.value.hash).toBe('#security')
   })
 
-  it('sends a stale session back to sign in before deleting a passkey', async () => {
+  it('confirms the identity in a dialog before deleting a passkey, then deletes it', async () => {
     passkeys = [{ id: 3, label: 'Laptop', created_at: null, last_used_at: null }]
     deleteProblem = { status: 403, code: 'reauth_required' }
     const { w, router } = await render({ email: 'ada@example.com' })
 
     await w.find('button[aria-label="Delete"]').trigger('click')
     await flushPromises()
+    expect(reauthState.open).toBe(true)
 
-    expect(deleted).toEqual(['/api/web/passkeys/3'])
-    expect(router.currentRoute.value.query).toEqual({ reauth: '1', redirect: '/profile#security' })
+    deleteProblem = null
+    answerReauth(true)
+    await flushPromises()
+
+    expect(deleted).toEqual(['/api/web/passkeys/3', '/api/web/passkeys/3'])
+    expect(router.currentRoute.value.name).toBe('profile')
   })
 
   it('keeps the passkey that is the last way to sign in, and says so', async () => {
@@ -223,14 +266,18 @@ describe('SecuritySection', () => {
     expect(error).not.toHaveBeenCalledWith('English detail')
   })
 
-  it('sends a stale session back to sign in before adding a passkey', async () => {
+  it('asks to confirm the identity in a dialog before adding a passkey, and stays on the page', async () => {
     status = 403
     const { w, router } = await render({ email: 'ada@example.com' })
 
     await w.findAll('button').find((b) => b.text() === 'Add')!.trigger('click')
     await flushPromises()
+    expect(reauthState.open).toBe(true)
+    answerReauth(false)
+    await flushPromises()
 
-    expect(router.currentRoute.value.query).toEqual({ reauth: '1', redirect: '/profile#security' })
+    expect(router.currentRoute.value.query).toEqual({})
+    expect(w.text()).not.toContain('Could not add this passkey')
   })
 
   it('says in the language of the person that the last way to sign in stays', async () => {

@@ -2133,6 +2133,22 @@ Collez l’URL se terminant par .ics, ou un lien webcal://.</target>
                 <source>notification.device.approved.content</source>
                 <target>{name} ({platform}) vient d’être connecté à votre compte.</target>
             </trans-unit>
+            <trans-unit id="reauth.title">
+                <source>reauth.title</source>
+                <target>Confirmez votre identité</target>
+            </trans-unit>
+            <trans-unit id="reauth.notice">
+                <source>reauth.notice</source>
+                <target>Saisissez votre mot de passe pour continuer. Vous restez sur cette page.</target>
+            </trans-unit>
+            <trans-unit id="reauth.sso_notice">
+                <source>reauth.sso_notice</source>
+                <target>Votre compte se connecte via un fournisseur d'identité. Confirmez-vous chez lui pour continuer : vous reviendrez sur cette page et pourrez refaire ce que vous faisiez.</target>
+            </trans-unit>
+            <trans-unit id="reauth.submit">
+                <source>reauth.submit</source>
+                <target>Confirmer</target>
+            </trans-unit>
             <trans-unit id="login.reauth_notice">
                 <source>login.reauth_notice</source>
                 <target>Confirmez que c’est bien vous pour continuer.</target>

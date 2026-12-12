@@ -20,10 +20,10 @@ import SkeletonText from '@/components/ui/SkeletonText.vue'
 import StatList from '@/components/ui/StatList.vue'
 import Switch from '@/components/ui/Switch.vue'
 import { confirm } from '@/composables/useConfirm'
-import { useReauth } from '@/composables/useReauth'
 import { guarded, useRequest } from '@/composables/useRequest'
 import { useTrans } from '@/composables/useTrans'
 import { monogram } from '@/lib/monogram'
+import { ReauthCancelled, withReauth } from '@/lib/reauth'
 import { formatDate, formatDayTime } from '@/lib/dates'
 import { nextOccurrences, scheduleLabel, upcomingDates } from '@/lib/schedule'
 import { timeAgo } from '@/lib/timeAgo'
@@ -97,14 +97,13 @@ const triggerSource = computed(() => {
 
 // the URL is answered once by the API and kept nowhere: it lives in this page until it is left
 const webhookUrl = ref<string | null>(null)
-const reauth = useReauth(`/scheduled-tasks/${id.value}`)
 
 async function generateWebhook(): Promise<void> {
   if (task.value?.has_webhook_token && !(await confirm(t('scheduled_task.webhook.regenerate_confirm')))) return
   try {
-    webhookUrl.value = (await call(api.POST('/api/web/scheduled-tasks/{id}/webhook-token', params.value))).url
+    webhookUrl.value = (await withReauth(() => call(api.POST('/api/web/scheduled-tasks/{id}/webhook-token', params.value)))).url
   } catch (e) {
-    if (await reauth(e)) return
+    if (e instanceof ReauthCancelled) return
     if (!(e instanceof ApiError)) throw e
     toasts.error(e.message)
     return

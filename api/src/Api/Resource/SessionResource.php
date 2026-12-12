@@ -25,6 +25,8 @@ final readonly class SessionResource
         public UploadLimitsResource $uploads,
         #[SerializedName('notifications_unread')]
         public int $notificationsUnread,
+        #[SerializedName('sign_in_methods')]
+        public SignInMethodsResource $signInMethods,
         #[SerializedName('vapid_public_key')]
         public ?string $vapidPublicKey = null,
     ) {

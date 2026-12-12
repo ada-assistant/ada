@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import type { components } from '@/api/schema'
+import { answerReauth, reauthState } from '@/lib/reauth'
 import SessionsSection from './SessionsSection.vue'
 
 vi.mock('@/composables/useConfirm', () => ({ confirm: vi.fn(async () => true) }))
@@ -52,7 +53,10 @@ describe('SessionsSection', () => {
       }),
     )
   })
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => {
+    answerReauth(false)
+    vi.unstubAllGlobals()
+  })
 
   it('marks the session in use and offers to sign out only the others', async () => {
     const { wrapper } = await mountSection()
@@ -77,14 +81,22 @@ describe('SessionsSection', () => {
     expect(wrapper.findAll('[data-sessions] li')).toHaveLength(1)
   })
 
-  it('sends a stale login through the login form before closing one session', async () => {
+  it('confirms the identity in a dialog before closing one session, then closes it', async () => {
     closeOne = () => json({ status: 403, code: 'reauth_required' }, 403)
     const { wrapper, router } = await mountSection()
 
     await wrapper.findAll('[data-sessions] li')[1].find('button').trigger('click')
     await flushPromises()
+    expect(reauthState.open).toBe(true)
 
-    expect(router.currentRoute.value.query).toEqual({ reauth: '1', redirect: '/profile#security' })
+    closeOne = () => new Response(null, { status: 204 })
+    sessions = [here]
+    answerReauth(true)
+    await flushPromises()
+
+    expect(calls.filter((c) => c.method === 'DELETE')).toHaveLength(2)
+    expect(wrapper.findAll('[data-sessions] li')).toHaveLength(1)
+    expect(router.currentRoute.value.name).toBe('profile')
   })
 
   it('hides "sign out everywhere else" when this is the only session', async () => {
@@ -94,15 +106,17 @@ describe('SessionsSection', () => {
     expect(wrapper.text()).not.toContain('profile.sessions.close_others')
   })
 
-  it('sends a stale login through the login form before closing the others', async () => {
+  it('confirms the identity in a dialog before closing the others, and does nothing when it is closed', async () => {
     revokeOthers = () => json({ status: 403, code: 'reauth_required' }, 403)
     const { wrapper, router } = await mountSection()
 
     await wrapper.findAll('button').find((button) => button.text() === 'profile.sessions.close_others')?.trigger('click')
     await flushPromises()
+    expect(reauthState.open).toBe(true)
+    answerReauth(false)
+    await flushPromises()
 
-    expect(calls).toContainEqual({ method: 'POST', url: '/api/web/me/sessions/revoke-others' })
-    expect(router.currentRoute.value.name).toBe('login')
-    expect(router.currentRoute.value.query).toEqual({ reauth: '1', redirect: '/profile#security' })
+    expect(calls.filter((c) => c.url === '/api/web/me/sessions/revoke-others')).toHaveLength(1)
+    expect(router.currentRoute.value.name).toBe('profile')
   })
 })

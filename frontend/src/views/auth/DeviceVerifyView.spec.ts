@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import { answerReauth, reauthState } from '@/lib/reauth'
 import DeviceVerifyView from './DeviceVerifyView.vue'
 
 function stubReauthRequired(): void {
@@ -21,9 +22,12 @@ describe('DeviceVerifyView', () => {
     setActivePinia(createPinia())
     stubReauthRequired()
   })
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => {
+    answerReauth(false)
+    vi.unstubAllGlobals()
+  })
 
-  it('sends a stale login through the login form and comes back with the typed code', async () => {
+  it('confirms the identity in a dialog and keeps the typed code and the page', async () => {
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [
@@ -38,9 +42,31 @@ describe('DeviceVerifyView', () => {
     await wrapper.find('form').trigger('submit')
     await flushPromises()
 
-    const route = router.currentRoute.value
-    expect(route.name).toBe('login')
-    expect(route.query.reauth).toBe('1')
-    expect(route.query.redirect).toBe('/devices/verify?user_code=WDJB-MJHT')
+    expect(reauthState.open).toBe(true)
+    expect(fetch).toHaveBeenCalledTimes(1)
+    answerReauth(true)
+    await flushPromises()
+
+    // replayed once, refused again: the form says so instead of asking forever
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(reauthState.open).toBe(false)
+    expect(router.currentRoute.value.name).toBe('device-verify')
+    expect((wrapper.find('#userCode').element as HTMLInputElement).value).toBe('WDJB-MJHT')
+  })
+
+  it('leaves the form untouched when the dialog is closed', async () => {
+    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/devices/verify', name: 'device-verify', component: DeviceVerifyView }] })
+    await router.push('/devices/verify')
+    const wrapper = mount(DeviceVerifyView, { global: { plugins: [router], stubs: { PageHeader: true } } })
+
+    await wrapper.find('#userCode').setValue('WDJB-MJHT')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    answerReauth(false)
+    await flushPromises()
+
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('[role=alert]').exists()).toBe(false)
+    expect((wrapper.find('#userCode').element as HTMLInputElement).value).toBe('WDJB-MJHT')
   })
 })

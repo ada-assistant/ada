@@ -17,10 +17,14 @@ use App\Api\Presenter\UserPresenter;
 use App\Api\Resource\LoginResultResource;
 use App\Api\Resource\MercureResource;
 use App\Api\Resource\SessionResource;
+use App\Api\Resource\SignInMethodsResource;
+use App\Api\Resource\SsoProviderResource;
 use App\Attachment\UploadValidator;
 use App\Entity\User;
 use App\Repository\NotificationRepository;
 use App\Repository\PasskeyRepository;
+use App\Repository\UserIdentityRepository;
+use App\Security\Sso\SsoProviderRegistry;
 use Nelmio\ApiDocBundle\Attribute\Model;
 use OpenApi\Attributes as OA;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -48,6 +52,8 @@ final class AuthController extends AbstractController
         private readonly Security $security,
         private readonly UploadValidator $uploadValidator,
         private readonly NotificationRepository $notificationRepository,
+        private readonly UserIdentityRepository $identities,
+        private readonly SsoProviderRegistry $ssoProviders,
         #[Autowire('%env(default::VAPID_PUBLIC_KEY)%')]
         private readonly ?string $vapidPublicKey = null,
     ) {
@@ -102,12 +108,22 @@ final class AuthController extends AbstractController
             new Grant([Grant::ACTION_SUBSCRIBE], ['exact' => $topics, 'urlpattern' => $patterns]),
         ], additionalClaims: ['exp' => new \DateTimeImmutable(self::MERCURE_LIFETIME)]);
 
+        $passkeys = $this->passkeyRepository->findAllForUser($user);
+        $sso = [];
+        foreach ($this->identities->findAllForUser($user) as $identity) {
+            $provider = $this->ssoProviders->get((string) $identity->getProvider());
+            if (null !== $provider) {
+                $sso[] = new SsoProviderResource($provider->id(), $provider->label(), $provider->icon());
+            }
+        }
+
         return $this->json(new SessionResource(
             $this->userPresenter->present($user),
-            [] === $this->passkeyRepository->findAllForUser($user),
+            [] === $passkeys,
             new MercureResource($this->hub->getPublicUrl(), $topics, $patterns),
             $this->uploadValidator->limits(),
             $this->notificationRepository->countUnreadByOwner($user),
+            new SignInMethodsResource($user->hasPassword(), [] !== $passkeys, $sso),
             '' === $this->vapidPublicKey ? null : $this->vapidPublicKey,
         ));
     }

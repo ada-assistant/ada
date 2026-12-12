@@ -42,6 +42,10 @@ export const useAuthStore = defineStore('auth', () => {
     return true
   }
 
+  // the header tells the API the signed-in account is confirming itself, not switching to another
+  const REAUTH_HEADERS = { 'X-Ada-Reauth': '1' }
+  const headersFor = (reauth?: boolean) => (reauth ? REAUTH_HEADERS : undefined)
+
   // a 401 is the form's own error: bad credentials, a wrong code, too many attempts
   async function settle(request: Promise<{ data?: LoginResult; error?: unknown; response: Response }>): Promise<LoginOutcome> {
     try {
@@ -55,13 +59,13 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   /** `totp` when the password was right and the code of the authenticator app is still owed. */
-  function login(username: string, password: string, remember: boolean): Promise<LoginOutcome> {
-    return settle(api.POST('/api/web/login', { body: { username, password, _remember_me: remember } }))
+  function login(username: string, password: string, remember: boolean, options: { reauth?: boolean } = {}): Promise<LoginOutcome> {
+    return settle(api.POST('/api/web/login', { body: { username, password, _remember_me: remember }, headers: headersFor(options.reauth) }))
   }
 
   /** The second step of `login`: six digits of the app, or a recovery code. */
-  function verifyTotp(code: string, remember: boolean): Promise<LoginOutcome> {
-    return settle(api.POST('/api/web/login/totp', { body: { code, _remember_me: remember } }))
+  function verifyTotp(code: string, remember: boolean, options: { reauth?: boolean } = {}): Promise<LoginOutcome> {
+    return settle(api.POST('/api/web/login/totp', { body: { code, _remember_me: remember }, headers: headersFor(options.reauth) }))
   }
 
   async function logout(): Promise<void> {

@@ -1,6 +1,7 @@
 import { onMounted, ref, type Ref } from 'vue'
 import { ApiError } from '@/api/client'
 import { log } from '@/lib/log'
+import { ReauthCancelled } from '@/lib/reauth'
 import { useToastStore } from '@/stores/toasts'
 
 /** Loads a resource on mount: `data` stays null until it arrives, `error` carries a failed load. */
@@ -40,6 +41,8 @@ export async function guarded(action: () => Promise<unknown>): Promise<boolean> 
     await action()
     return true
   } catch (e) {
+    // the person closed the re-authentication dialog: nothing happened, nothing to report
+    if (e instanceof ReauthCancelled) return false
     if (!(e instanceof ApiError)) {
       log.error('A user action failed with something other than an API error', {}, e)
       throw e

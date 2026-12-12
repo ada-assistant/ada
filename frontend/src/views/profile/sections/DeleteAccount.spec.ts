@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import { answerReauth, reauthState } from '@/lib/reauth'
 import { useAuthStore } from '@/stores/auth'
 import DeleteAccount from './DeleteAccount.vue'
 
@@ -49,6 +50,7 @@ describe('DeleteAccount', () => {
     )
   })
   afterEach(() => {
+    answerReauth(false)
     vi.unstubAllGlobals()
     document.body.innerHTML = ''
   })
@@ -89,16 +91,40 @@ describe('DeleteAccount', () => {
     expect(router.currentRoute.value.name).toBe('profile')
   })
 
-  it('asks for a fresh sign-in when the session is too old, and comes back here', async () => {
+  it('confirms the identity in a dialog when the session is too old, then deletes', async () => {
     status = 403
     const { w, router } = await render()
     await fill(w, 'ada@example.com')
 
     await w.find('form').trigger('submit')
     await flushPromises()
-
-    expect(router.currentRoute.value.query).toEqual({ reauth: '1', redirect: '/profile#security' })
+    expect(reauthState.open).toBe(true)
+    expect(router.currentRoute.value.name).toBe('profile')
     expect(useAuthStore().session).not.toBeNull()
+
+    status = 204
+    answerReauth(true)
+    await flushPromises()
+
+    expect(bodies).toHaveLength(2)
+    expect(useAuthStore().session).toBeNull()
+    expect(router.currentRoute.value.name).toBe('login')
+  })
+
+  it('keeps the form and the account when the dialog is closed', async () => {
+    status = 403
+    const { w, router } = await render()
+    await fill(w, 'ada@example.com')
+
+    await w.find('form').trigger('submit')
+    await flushPromises()
+    answerReauth(false)
+    await flushPromises()
+
+    expect(bodies).toHaveLength(1)
+    expect(w.find('form').exists()).toBe(true)
+    expect(w.find('[role=alert]').exists()).toBe(false)
+    expect(router.currentRoute.value.name).toBe('profile')
   })
 
   it('asks no password of an account that has none', async () => {

@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { setLocale } from '@/composables/useTrans'
+import { answerReauth, reauthState } from '@/lib/reauth'
 import TaskView from './TaskView.vue'
 
 vi.mock('@/composables/useConfirm', () => ({ confirm: vi.fn(async () => true) }))
@@ -199,14 +200,17 @@ describe('TaskView triggers', () => {
     expect(again.wrapper.find('[data-webhook-generate]').text()).toBe('Replace the URL')
   })
 
-  it('replacing the URL with an old sign-in goes through the login form and comes back', async () => {
+  it('replacing the URL with an old sign-in asks to confirm the identity in a dialog, on the same page', async () => {
     const { wrapper, router } = await setup(task({ trigger: 'webhook', next_run_at: null, has_webhook_token: true }), {}, () => problem(403, 'reauth_required'))
+    const before = router.currentRoute.value.fullPath
 
     await wrapper.find('[data-webhook-generate]').trigger('click')
     await flushPromises()
+    expect(reauthState.open).toBe(true)
+    answerReauth(false)
+    await flushPromises()
 
-    expect(router.currentRoute.value.name).toBe('login')
-    expect(router.currentRoute.value.query).toEqual({ reauth: '1', redirect: '/scheduled-tasks/4' })
+    expect(router.currentRoute.value.fullPath).toBe(before)
     expect(wrapper.find('[data-webhook-url]').exists()).toBe(false)
   })
 })
