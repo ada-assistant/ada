@@ -30,6 +30,7 @@ use Doctrine\ORM\EntityManagerInterface;
  * the file: an import ignores both.
  *
  * @phpstan-type ExportedFact array{content: string, privacy: string, topic: string|null, about: string|null, observed_at: string|null}
+ * @phpstan-type ExportedSouvenir array{content: string, privacy: string, topic: string|null, about: string|null, observed_at: string|null, source: string}
  */
 final readonly class MemoryPortability
 {
@@ -48,7 +49,7 @@ final readonly class MemoryPortability
     }
 
     /**
-     * @return array{version: int, exported_at: string, themes: list<array{name: string, catch_all: bool, synthesis: string|null, facts: list<ExportedFact>}>, inbox: list<ExportedFact&array{source: string}>}
+     * @return array{version: int, exported_at: string, themes: list<array{name: string, catch_all: bool, synthesis: string|null, facts: list<ExportedFact>}>, inbox: list<ExportedSouvenir>}
      */
     public function export(User $user, ?\DateTimeImmutable $now = null): array
     {
