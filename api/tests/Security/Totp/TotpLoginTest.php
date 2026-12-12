@@ -171,6 +171,27 @@ final class TotpLoginTest extends WebTestCase
         self::assertResponseIsSuccessful();
     }
 
+    public function testAbandoningTheCodeOfAReauthenticationLeavesTheSessionAsItWas(): void
+    {
+        $this->password();
+        $this->code($this->totpCode($this->secret));
+        self::mockTime('+901 seconds');
+
+        $data = $this->api($this->client, 'POST', '/api/web/login', ['username' => 'user@example.com', 'password' => 'password'], ['HTTP_X_ADA_REAUTH' => '1']);
+
+        self::assertTrue($data['two_factor']);
+        $this->api($this->client, 'GET', '/api/web/me');
+        self::assertResponseIsSuccessful();
+        $data = $this->api($this->client, 'POST', '/api/web/me/sessions/revoke-others');
+        self::assertResponseStatusCodeSame(403);
+        self::assertSame('reauth_required', $data['code']);
+
+        $this->api($this->client, 'POST', '/api/web/login/totp', ['code' => $this->totpCode($this->secret)], ['HTTP_X_ADA_REAUTH' => '1']);
+        self::assertResponseIsSuccessful();
+        $this->api($this->client, 'POST', '/api/web/me/sessions/revoke-others');
+        self::assertResponseStatusCodeSame(204);
+    }
+
     public function testAPasswordResetLeavesTheAppInPlace(): void
     {
         $token = self::getContainer()->get(ResetPasswordHelperInterface::class)->generateResetToken($this->user)->getToken();
