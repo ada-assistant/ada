@@ -82,6 +82,8 @@ security:
         - { path: ^/api/cli/device/(code|token)$, roles: PUBLIC_ACCESS }
         # the OAuth return of an MCP connector: a browser navigation that answers with a redirect, never a JSON 401
         - { path: ^/api/web/connectors/oauth/callback$, roles: PUBLIC_ACCESS }
+        # the browser's Sentry tunnel: an error on the login page is worth knowing (anonymous requests have their own limiter)
+        - { path: ^/api/web/client-envelope$, roles: PUBLIC_ACCESS }
         - { path: ^/api/(web|cli), roles: ROLE_USER }
         # the SPA shell and its static files
         - { path: ^/, roles: PUBLIC_ACCESS }

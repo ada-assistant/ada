@@ -157,6 +157,14 @@ framework:
             interval: '1 minute'
             cache_pool: cache.rate_limiter
 
+        # the same for a visitor who is not signed in (an error on the login page), keyed by IP:
+        # a public endpoint that writes to a third party stays tight
+        web_client_envelope_anonymous:
+            policy: sliding_window
+            limit: 5
+            interval: '1 minute'
+            cache_pool: cache.rate_limiter
+
         # a task's webhook: 10 runs an hour per token (the daily ceiling of advanced.triggers is the
         # other guard), keyed by the token's hash and only for a token that exists
         webhook_task:

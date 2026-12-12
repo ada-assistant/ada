@@ -69,6 +69,32 @@ final class SentryDisabledWithoutDsnTest extends KernelTestCase
         self::assertNotNull($hub->getClient());
     }
 
+    public function testTheReleaseFallsBackToTheImageVersion(): void
+    {
+        $previous = [$_SERVER['SENTRY_RELEASE'] ?? null, $_SERVER['ADA_VERSION'] ?? null];
+        $_SERVER['SENTRY_RELEASE'] = '';
+        $_SERVER['ADA_VERSION'] = '9.8.7';
+
+        try {
+            self::bootKernel();
+            self::assertSame('9.8.7', $this->hub()->getClient()?->getOptions()->getRelease());
+            self::ensureKernelShutdown();
+
+            $_SERVER['SENTRY_RELEASE'] = 'custom';
+            self::bootKernel();
+            self::assertSame('custom', $this->hub()->getClient()->getOptions()->getRelease());
+        } finally {
+            self::ensureKernelShutdown();
+            foreach (['SENTRY_RELEASE', 'ADA_VERSION'] as $i => $name) {
+                if (null === $previous[$i]) {
+                    unset($_SERVER[$name]);
+                } else {
+                    $_SERVER[$name] = $previous[$i];
+                }
+            }
+        }
+    }
+
     private function hub(): HubInterface
     {
         $hub = self::getContainer()->get(HubInterface::class);
