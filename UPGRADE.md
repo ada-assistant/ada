@@ -1,0 +1,81 @@
+# Upgrade
+
+What to do, release by release, when an update asks for more than `docker compose pull && docker compose up -d`
+(the generic procedure is in [Updating](docs/updating.md)). [Back up](docs/installation.md#backup) first, and read
+the section of every version you skip, oldest first. A release without a section here needs nothing from you.
+
+The changes themselves are in the [changelog](CHANGELOG.md).
+
+## Upgrade to 0.2
+
+From 0.1.0. Steps 1 and 2 are required, the others are optional.
+
+### 1. TLS moves to a reverse proxy
+
+The stack of 0.1.0 obtained its own certificate and listened on ports 80 and 443. It now serves plain HTTP
+on `ADA_PORT` (8080 by default) and leaves TLS to a reverse proxy.
+
+1. Download the new compose file as `compose.yaml` and delete the old `compose.prod.yaml`: the commands of
+   the documentation no longer carry `-f`. `.env` and `config.json` are unchanged.
+
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/ada-assistant/ada/0.2.0/compose.prod.yaml -o compose.yaml
+   rm compose.prod.yaml
+   ```
+
+2. Put a [reverse proxy](docs/installation.md#reverse-proxy) in front of port 8080 for `ADA_DOMAIN`.
+3. Set `ADA_VERSION=0.2.0` in `.env`, then `docker compose pull && docker compose up -d`.
+4. Remove the two certificate volumes the stack no longer uses (the prefix is your directory name):
+
+   ```bash
+   docker volume rm ada_caddy_data ada_caddy_config
+   ```
+
+Sessions, passkeys and data are kept: the host name does not change. Two optional variables appear:
+`ADA_PORT` (`127.0.0.1:8080` keeps the port off the network) and `TRUSTED_PROXIES` (`private_ranges`, which
+covers a proxy on the host or the Docker network).
+
+### 2. Update while no conversation is running
+
+The queue is now signed with `APP_SECRET`, and a worker refuses a job it cannot verify. A message sent with
+0.1.0 and still unanswered when the new workers start is refused: update while nothing is running, or send
+that message again afterwards.
+
+### 3. Tidy the memory of existing accounts (optional)
+
+The migrations run by themselves. New facts are filed and deduplicated from now on; the memory an account
+built under 0.1.0 can be brought up to the same level once. Each command calls the model, so start with one
+account (`--owner=<email>`, or leave it out for every account).
+
+```bash
+# see what would be merged, nothing is written
+docker compose exec php php bin/console ada:memory:maintenance --owner=<email> --dedupe --dry-run
+# merge it: what is removed goes to the archive, restorable from the theme's "recent merges"
+docker compose exec php php bin/console ada:memory:maintenance --owner=<email> --dedupe
+# write the note of every theme now rather than over the nightly passes
+docker compose exec php php bin/console ada:memory:maintenance --owner=<email> --resummarize
+```
+
+`ada:memory:audit --owner=<email>` reports the duplicates without changing anything.
+
+New optional keys under `advanced.memory` in `config.json` (see the
+[reference](docs/configuration/config-json.md)): `model` (a model of its own for the memory, the utility model
+by default), `archive_days`, `synthesis_chars` and `dream`. The weekly reflection `dream` is off: judge it on a
+real account before enabling it.
+
+```bash
+docker compose exec php php bin/console ada:memory:dream --owner=<email> --dry-run
+```
+
+After editing `config.json`, run `ada:config:validate` then `docker compose restart`.
+
+### 4. Readable errors from the web interface (optional)
+
+The web interface now reports its errors to your `SENTRY_DSN`, through Ada. To get readable stack traces,
+upload the `ada-sourcemaps.tar.gz` of the release once: see
+[Environment variables](docs/configuration/environment.md#readable-stack-traces-for-the-web-interface).
+Nothing changes without a DSN.
+
+### 5. Update the `ada` CLI
+
+The client is released with the server: run `ada --update` on every machine that uses it.

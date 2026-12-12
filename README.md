@@ -73,7 +73,7 @@ The [installation guide](docs/installation.md) explains each step and shows the 
 
 ## Documentation
 
-- **[Installation](docs/installation.md)**, **[updating](docs/updating.md)** and backup.
+- **[Installation](docs/installation.md)**, **[updating](docs/updating.md)** (with the [upgrade notes](UPGRADE.md)) and backup.
 - **[Configuration](docs/configuration/README.md)**: [`config.json`](docs/configuration/config-json.md),
   [AI providers and tiers](docs/configuration/ai-providers.md),
   [environment variables](docs/configuration/environment.md).
