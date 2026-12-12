@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flush, resetLog } from '@/lib/log'
+import { capture } from '@/lib/sentry'
 import { ApiError, api, call, setUnauthenticatedHandler, violationsOf } from './client'
+
+// errors go to the SDK (a lazy chunk, replaced here), warnings to the API's log
+vi.mock('@/lib/sentry', () => ({ capture: vi.fn() }))
 
 function respond(status: number, body: unknown, url = 'https://localhost/api/web/tiers'): void {
   vi.stubGlobal(
@@ -15,6 +19,7 @@ function respond(status: number, body: unknown, url = 'https://localhost/api/web
 
 beforeEach(() => {
   resetLog()
+  vi.mocked(capture).mockReset()
   vi.spyOn(console, 'warn').mockImplementation(() => undefined)
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
 })
@@ -26,13 +31,16 @@ afterEach(() => {
   setUnauthenticatedHandler(() => {})
 })
 
-// what the SPA posted to the API about itself (the stubbed fetch also answers the call under test)
-function reports(): Array<{ level: string; message: string; context: Record<string, string>; breadcrumbs: string[] }> {
+// what the SPA reported about itself, by the SDK (errors) or posted to the API's log (warnings)
+async function reports(): Promise<Array<{ level: string; message: string; context: Record<string, string>; breadcrumbs: string[] }>> {
+  await vi.dynamicImportSettled()
   flush()
   const fetchMock = fetch as unknown as ReturnType<typeof vi.fn>
-  return fetchMock.mock.calls
+  const sdk = vi.mocked(capture).mock.calls.map(([entry]) => ({ level: 'error', message: entry.text, context: entry.context, breadcrumbs: entry.breadcrumbs.map((c) => c.text) }))
+  const relayed = fetchMock.mock.calls
     .filter(([url]) => url === '/api/web/client-logs')
     .flatMap(([, init]) => (JSON.parse((init as RequestInit).body as string) as { entries: never[] }).entries)
+  return [...sdk, ...relayed]
 }
 
 describe('api client', () => {
@@ -85,7 +93,7 @@ describe('api client reporting', () => {
     respond(500, { code: 'server_error' }, 'https://localhost/api/web/conversations/3f2b8c1e-aaaa-bbbb-cccc-1234567890ab/messages/42')
     await call(api.GET('/api/web/tiers')).catch(() => undefined)
 
-    const [entry] = reports()
+    const [entry] = await reports()
     expect(entry).toMatchObject({ level: 'error', message: 'API 500 GET /api/web/conversations/:id/messages/:id', context: { status: '500', code: 'server_error' } })
   })
 
@@ -95,7 +103,7 @@ describe('api client reporting', () => {
     respond(404, { code: 'not_found' })
     await call(api.GET('/api/web/tiers')).catch(() => undefined)
 
-    expect(reports()).toEqual([])
+    expect(await reports()).toEqual([])
   })
 
   it('reports a throttle and a cross-site refusal as warnings', async () => {
@@ -106,7 +114,7 @@ describe('api client reporting', () => {
     respond(403, { code: 'access_denied' })
     await call(api.GET('/api/web/tiers')).catch(() => undefined)
 
-    expect(reports().map((e) => [e.level, e.message])).toEqual([
+    expect((await reports()).map((e) => [e.level, e.message])).toEqual([
       ['warning', 'API throttled GET /api/web/tiers'],
       ['warning', 'API refused GET /api/web/tiers as cross-site'],
     ])
@@ -125,7 +133,7 @@ describe('api client reporting', () => {
     })
     await call(api.GET('/api/web/search/palette', { params: { query: { q: 'x' } } })).catch(() => undefined)
 
-    expect(reports().map((e) => e.message)).toEqual(['API unreachable GET /api/web/tiers: TypeError: Failed to fetch'])
+    expect((await reports()).map((e) => e.message)).toEqual(['API unreachable GET /api/web/tiers: TypeError: Failed to fetch'])
   })
 
   it('keeps a trail of the answers for the next report', async () => {
@@ -134,7 +142,7 @@ describe('api client reporting', () => {
     respond(500, null)
     await call(api.GET('/api/web/tiers')).catch(() => undefined)
 
-    expect(reports()[0].breadcrumbs).toContain('GET /api/web/tiers 200')
+    expect((await reports())[0].breadcrumbs).toContain('GET /api/web/tiers 200')
   })
 })
 
