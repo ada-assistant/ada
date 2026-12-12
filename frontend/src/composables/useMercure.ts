@@ -19,6 +19,12 @@ class MercureConnection {
     const url = new URL(hubUrl, location.origin)
     for (const topic of topics) url.searchParams.append('match', topic)
     for (const pattern of patterns) url.searchParams.append('match_urlpattern', pattern)
+    // one origin by contract (the CSP allows no other): a hub elsewhere means the deployment's public
+    // host name is not the one in the address bar, and Safari throws on the attempt
+    if (url.origin !== location.origin) {
+      log.error('The realtime hub is on another origin than the app; check ADA_DOMAIN', { hub_host: url.host, app_host: location.host })
+      return
+    }
     if (this.url === url.toString() && this.source?.readyState !== EventSource.CLOSED) return
 
     this.close()
@@ -28,7 +34,14 @@ class MercureConnection {
 
   private open(refreshSession: () => Promise<unknown>): void {
     if (!this.url) return
-    const source = new EventSource(this.url, { withCredentials: true })
+    let source: EventSource
+    try {
+      source = new EventSource(this.url, { withCredentials: true })
+    } catch (error) {
+      // the shell opens the stream while it mounts: without it the app still works, without live updates
+      log.error('The realtime stream could not be opened', {}, error)
+      return
+    }
     this.source = source
 
     source.onopen = () => {
