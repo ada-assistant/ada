@@ -15,6 +15,7 @@ namespace App\Tests\DependencyInjection;
 
 use App\Ai\Streaming\EmptyAnswerRescuer;
 use App\Ai\Tier\UtilityLlm;
+use App\Memory\MemoryLlm;
 use Psr\Container\ContainerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
@@ -38,6 +39,15 @@ final class UtilityModelKernelSmokeTest extends KernelTestCase
 
         // instantiating it is the assertion: the platform Reference has to resolve
         self::assertInstanceOf(UtilityLlm::class, self::getContainer()->get(UtilityLlm::class));
+    }
+
+    public function testTheMemoryPipelineResolvesItsOwnLlmOnADeclaredPlatform(): void
+    {
+        self::bootKernel();
+
+        // the same model as the utility one unless config names another: either way the Reference resolves
+        self::assertInstanceOf(UtilityLlm::class, self::getContainer()->get('app.memory_llm'));
+        self::assertInstanceOf(MemoryLlm::class, self::getContainer()->get(MemoryLlm::class));
     }
 
     public function testTheRescuerFindsATierPlatformUnderTheKeyItLooksUp(): void

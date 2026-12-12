@@ -516,102 +516,6 @@
 
 
             <!-- Onboarding topics -->
-            <trans-unit id="enum.onboarding.preferences.label">
-                <source>enum.onboarding.preferences.label</source>
-                <target>Préférences de réponse</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.preferences.description">
-                <source>enum.onboarding.preferences.description</source>
-                <target>Le niveau de détail et le format de réponse que je préfère</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.preferences.prompt">
-                <source>enum.onboarding.preferences.prompt</source>
-                <target>Je voudrais que tu apprennes comment je préfère recevoir les réponses afin d’adapter tes réponses à partir de maintenant. Demande-moi le niveau de détail que je souhaite habituellement, si je préfère les listes à puces ou la prose, la longueur habituelle de tes réponses, si j’aime les exemples, et si je veux du formatage Markdown ou du texte brut. Pose tes questions et mémorise mes préférences.</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.communication.label">
-                <source>enum.onboarding.communication.label</source>
-                <target>Communication &amp; ton</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.communication.description">
-                <source>enum.onboarding.communication.description</source>
-                <target>Comment s’adresser à moi, le ton, la langue, les rappels</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.communication.prompt">
-                <source>enum.onboarding.communication.prompt</source>
-                <target>Je voudrais que tu apprennes comment j’aime communiquer. Demande-moi comment je veux être adressé(e), le ton que je préfère (formel ou décontracté), la ou les langues à utiliser avec moi, si j’aime les emojis, et si je veux des rappels ou un bref résumé à la fin des longues conversations. Pose tes questions et garde mes réponses à l’esprit à partir de maintenant.</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.work.label">
-                <source>enum.onboarding.work.label</source>
-                <target>Travail &amp; projets</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.work.description">
-                <source>enum.onboarding.work.description</source>
-                <target>Mon rôle, mon domaine, mes projets en cours et mes outils</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.work.prompt">
-                <source>enum.onboarding.work.prompt</source>
-                <target>Aide-moi à te parler de mon travail pour que tu puisses mieux m’assister. Demande-moi mon poste ou mon rôle, le domaine ou l’industrie dans lequel je travaille, les projets sur lesquels je travaille actuellement, et les outils ou logiciels que j’utilise au quotidien. Pose tes questions et mémorise les informations durables.</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.routine.label">
-                <source>enum.onboarding.routine.label</source>
-                <target>Habitudes &amp; organisation</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.routine.description">
-                <source>enum.onboarding.routine.description</source>
-                <target>Mes horaires, fuseau horaire, routines, tâches récurrentes</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.routine.prompt">
-                <source>enum.onboarding.routine.prompt</source>
-                <target>Je voudrais que tu apprennes mes habitudes quotidiennes pour être plus utile au jour le jour. Demande-moi mes horaires de travail habituels et mon fuseau horaire, la ville ou le pays où je me trouve, les tâches récurrentes que j’effectue chaque semaine, et les choses que je voudrais que tu m’aides à suivre ou à mémoriser régulièrement. Pose tes questions et garde mes réponses à l’esprit.</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.interests.label">
-                <source>enum.onboarding.interests.label</source>
-                <target>Centres d’intérêt &amp; loisirs</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.interests.description">
-                <source>enum.onboarding.interests.description</source>
-                <target>Sujets et activités qui m’importent</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.interests.prompt">
-                <source>enum.onboarding.interests.prompt</source>
-                <target>Je voudrais que tu apprennes ce qui m’intéresse pour que nos conversations soient plus pertinentes. Demande-moi les sujets que je suis de près, les loisirs ou activités que j’apprécie, les choses que j’aime lire ou regarder, et les communautés ou domaines dont je fais partie. Pose tes questions et souviens-toi de ce qui compte pour moi.</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.goals.label">
-                <source>enum.onboarding.goals.label</source>
-                <target>Objectifs</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.goals.description">
-                <source>enum.onboarding.goals.description</source>
-                <target>Ce que je cherche à accomplir, à court et à long terme</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.goals.prompt">
-                <source>enum.onboarding.goals.prompt</source>
-                <target>Je voudrais te dire vers quoi je travaille pour que tu puisses m’aider à y parvenir. Demande-moi mes principaux objectifs actuels, ce que j’essaie d’apprendre ou d’améliorer, mes ambitions à long terme, et les choses que j’essaie d’éviter ou de changer. Pose tes questions et garde mes objectifs à l’esprit.</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.sources.label">
-                <source>enum.onboarding.sources.label</source>
-                <target>Sources &amp; outils de confiance</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.sources.description">
-                <source>enum.onboarding.sources.description</source>
-                <target>Applications et sources de données que je préfère (météo, actualités…)</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.sources.prompt">
-                <source>enum.onboarding.sources.prompt</source>
-                <target>Je voudrais que tu saches quels outils et sources je fais confiance pour que tu puisses les utiliser quand tu m’aides. Demande-moi quelles applications ou services j’utilise pour la météo, l’actualité, les e-mails, le calendrier, les voyages, les finances, ou tout autre sujet pertinent, et si j’ai des préférences sur la façon dont tu récupères ou présentes ces informations. Pose tes questions et mémorise mes préférences.</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.personal.label">
-                <source>enum.onboarding.personal.label</source>
-                <target>Contexte personnel</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.personal.description">
-                <source>enum.onboarding.personal.description</source>
-                <target>Où je me trouve, les langues que je parle, ma situation</target>
-            </trans-unit>
-            <trans-unit id="enum.onboarding.personal.prompt">
-                <source>enum.onboarding.personal.prompt</source>
-                <target>Je voudrais te donner un contexte personnel pour que tu puisses m’aider plus précisément. Demande-moi où je me trouve (ville, pays, fuseau horaire), les langues que je parle, ma situation de vie générale (étudiant(e), professionnel(le), parent…), et tout autre élément de mon parcours qui t’aiderait à mieux m’aider. Pose tes questions et souviens-toi de ce que je partage.</target>
-            </trans-unit>
 
             <!-- ═══════════════════════════════════════════════════════════════
                  FORMS
@@ -3113,6 +3017,86 @@ Collez l’URL se terminant par .ics, ou un lien webcal://.</target>
                 <source>memory.theme.summary_pending</source>
                 <target>Résumé en attente : il est écrit au prochain passage de la mémoire.</target>
             </trans-unit>
+            <trans-unit id="memory.details">
+                <source>memory.details</source>
+                <target>Faits ({count})</target>
+            </trans-unit>
+            <trans-unit id="memory.synthesis.written">
+                <source>memory.synthesis.written</source>
+                <target>Rédigée le {date}</target>
+            </trans-unit>
+            <trans-unit id="memory.synthesis.updating">
+                <source>memory.synthesis.updating</source>
+                <target>La fiche est en cours de réécriture à partir des derniers faits ; ils sont listés ci-dessous.</target>
+            </trans-unit>
+            <trans-unit id="memory.synthesis.public_label">
+                <source>memory.synthesis.public_label</source>
+                <target>Lue par les modèles publics :</target>
+            </trans-unit>
+            <trans-unit id="memory.archive.open">
+                <source>memory.archive.open</source>
+                <target>{count, plural, one {Fusion récente (#)} other {Fusions récentes (#)}}</target>
+            </trans-unit>
+            <trans-unit id="memory.archive.back">
+                <source>memory.archive.back</source>
+                <target>Retour aux faits</target>
+            </trans-unit>
+            <trans-unit id="memory.archive.hint">
+                <source>memory.archive.hint</source>
+                <target>Les faits fusionnés par la mémoire sont conservés un temps. Restaurez celui qui l’a été par erreur.</target>
+            </trans-unit>
+            <trans-unit id="memory.archive.empty">
+                <source>memory.archive.empty</source>
+                <target>Rien n’a été fusionné dans ce thème.</target>
+            </trans-unit>
+            <trans-unit id="memory.archive.kept_as">
+                <source>memory.archive.kept_as</source>
+                <target>Conservé sous la forme : {text}</target>
+            </trans-unit>
+            <trans-unit id="memory.archive.restore">
+                <source>memory.archive.restore</source>
+                <target>Restaurer</target>
+            </trans-unit>
+            <trans-unit id="memory.archive.reason.duplicate">
+                <source>memory.archive.reason.duplicate</source>
+                <target>Doublon</target>
+            </trans-unit>
+            <trans-unit id="memory.archive.reason.merged">
+                <source>memory.archive.reason.merged</source>
+                <target>Fusionné</target>
+            </trans-unit>
+            <trans-unit id="memory.archive.reason.superseded">
+                <source>memory.archive.reason.superseded</source>
+                <target>Remplacé par un fait plus précis</target>
+            </trans-unit>
+            <trans-unit id="memory.flash.restored">
+                <source>memory.flash.restored</source>
+                <target>Fait restauré</target>
+            </trans-unit>
+            <trans-unit id="memory.interview.title">
+                <source>memory.interview.title</source>
+                <target>Faire connaissance</target>
+            </trans-unit>
+            <trans-unit id="memory.interview.help">
+                <source>memory.interview.help</source>
+                <target>Lancez une conversation où l'assistant vous pose des questions, guidé par ce qu'il ne sait pas encore de vous. Ce qu'il apprend est enregistré ici, où vous pouvez le relire et le modifier.</target>
+            </trans-unit>
+            <trans-unit id="memory.interview.start">
+                <source>memory.interview.start</source>
+                <target>Faire connaissance</target>
+            </trans-unit>
+            <trans-unit id="memory.interview.opening">
+                <source>memory.interview.opening</source>
+                <target>Faisons connaissance : pose-moi des questions pour mieux m'aider.</target>
+            </trans-unit>
+            <trans-unit id="memory.fact.derived">
+                <source>memory.fact.derived</source>
+                <target>Déduit</target>
+            </trans-unit>
+            <trans-unit id="memory.fact.derived_hint">
+                <source>memory.fact.derived_hint</source>
+                <target>Déduit de plusieurs conversations plutôt que dit par vous. Modifiez-le ou supprimez-le s’il est faux.</target>
+            </trans-unit>
             <trans-unit id="memory.make_all_public">
                 <source>memory.make_all_public</source>
                 <target>Tout rendre public</target>
@@ -3140,14 +3124,6 @@ Collez l’URL se terminant par .ics, ou un lien webcal://.</target>
             <trans-unit id="memory.no_private">
                 <source>memory.no_private</source>
                 <target>Aucun fait privé dans ce thème.</target>
-            </trans-unit>
-            <trans-unit id="memory.onboarding.title">
-                <source>memory.onboarding.title</source>
-                <target>Faire connaissance</target>
-            </trans-unit>
-            <trans-unit id="memory.onboarding.help">
-                <source>memory.onboarding.help</source>
-                <target>Choisissez un sujet : Ada vous pose quelques questions et retient l’essentiel.</target>
             </trans-unit>
             <trans-unit id="memory.theme.delete">
                 <source>memory.theme.delete</source>

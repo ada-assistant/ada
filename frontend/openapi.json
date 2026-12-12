@@ -2172,22 +2172,68 @@
                 }
             }
         },
-        "/api/web/memory/onboarding": {
-            "post": {
-                "operationId": "post_api_web_memory_onboarding",
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/OnboardingRequest"
+        "/api/web/memory/themes/{id}/archive": {
+            "get": {
+                "operationId": "get_api_web_memory_theme_archive",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "\\d+"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The facts the machine merged away from this theme, newest first; they can be restored",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MemoryArchiveListResource"
+                                }
                             }
                         }
                     }
-                },
+                }
+            }
+        },
+        "/api/web/memory/archive/{id}/restore": {
+            "post": {
+                "operationId": "post_api_web_memory_archive_restore",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "\\d+"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The theme the fact went back to: its own, or \"Other\" (private) when that theme is gone",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MemoryThemeResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/web/memory/interview": {
+            "post": {
+                "operationId": "post_api_web_memory_interview",
                 "responses": {
                     "201": {
-                        "description": "The conversation that interviews the user on the topic",
+                        "description": "A conversation in which the assistant interviews the user, guided by what its memory lacks",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -3963,30 +4009,6 @@
                 },
                 "type": "object"
             },
-            "OnboardingTopic": {
-                "type": "string",
-                "enum": [
-                    "preferences",
-                    "communication",
-                    "work",
-                    "routine",
-                    "interests",
-                    "goals",
-                    "sources",
-                    "personal"
-                ]
-            },
-            "OnboardingRequest": {
-                "required": [
-                    "topic"
-                ],
-                "properties": {
-                    "topic": {
-                        "$ref": "#/components/schemas/OnboardingTopic"
-                    }
-                },
-                "type": "object"
-            },
             "PasskeyRenameRequest": {
                 "properties": {
                     "label": {
@@ -5690,6 +5712,10 @@
                     },
                     "privacy": {
                         "type": "string"
+                    },
+                    "derived": {
+                        "type": "boolean",
+                        "default": false
                     }
                 },
                 "type": "object"
@@ -5728,29 +5754,29 @@
                         "items": {
                             "$ref": "#/components/schemas/MemoryFactResource"
                         }
-                    }
-                },
-                "type": "object"
-            },
-            "OnboardingTopicResource": {
-                "required": [
-                    "id",
-                    "label",
-                    "description",
-                    "icon"
-                ],
-                "properties": {
-                    "id": {
-                        "type": "string"
                     },
-                    "label": {
-                        "type": "string"
+                    "archived_count": {
+                        "type": "integer",
+                        "default": 0
                     },
-                    "description": {
-                        "type": "string"
+                    "synthesis": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
                     },
-                    "icon": {
-                        "type": "string"
+                    "public_synthesis": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "synthesis_stale": {
+                        "type": "boolean",
+                        "default": false
+                    },
+                    "synthesis_updated_at": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
                     }
                 },
                 "type": "object"
@@ -5759,8 +5785,7 @@
                 "required": [
                     "themes",
                     "inbox_count",
-                    "utility_privacy",
-                    "topics"
+                    "utility_privacy"
                 ],
                 "properties": {
                     "themes": {
@@ -5774,11 +5799,50 @@
                     },
                     "utility_privacy": {
                         "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "MemoryArchiveResource": {
+                "required": [
+                    "id",
+                    "content",
+                    "privacy",
+                    "reason",
+                    "archived_at"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "integer"
                     },
-                    "topics": {
+                    "content": {
+                        "type": "string"
+                    },
+                    "privacy": {
+                        "type": "string"
+                    },
+                    "reason": {
+                        "type": "string"
+                    },
+                    "replaced_by": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "archived_at": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "MemoryArchiveListResource": {
+                "required": [
+                    "archive"
+                ],
+                "properties": {
+                    "archive": {
                         "type": "array",
                         "items": {
-                            "$ref": "#/components/schemas/OnboardingTopicResource"
+                            "$ref": "#/components/schemas/MemoryArchiveResource"
                         }
                     }
                 },

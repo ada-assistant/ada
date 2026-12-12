@@ -97,8 +97,8 @@ async function submitCreate(): Promise<void> {
   await select(created.id)
 }
 
-async function onboard(topic: string): Promise<void> {
-  const ref = await call(api.POST('/api/web/memory/onboarding', { body: { topic: topic as never } })).catch((e) => {
+async function startInterview(): Promise<void> {
+  const ref = await call(api.POST('/api/web/memory/interview')).catch((e) => {
     toasts.error(e.message)
     return null
   })
@@ -192,13 +192,11 @@ watch(
           </div>
 
           <div class="rounded-xl bg-fill p-3.5">
-            <p class="text-body-sm font-semibold text-ink">{{ t('memory.onboarding.title') }}</p>
-            <p class="mt-1 mb-3 text-caption text-ink-secondary">{{ t('memory.onboarding.help') }}</p>
-            <div class="flex flex-wrap gap-2">
-              <Button v-for="topic in store.topics" :key="topic.id" variant="secondary" @click="onboard(topic.id)">
-                <Icon :name="topic.icon" class="h-3.5 w-3.5 shrink-0" />{{ topic.label }}
-              </Button>
-            </div>
+            <p class="text-body-sm font-semibold text-ink">{{ t('memory.interview.title') }}</p>
+            <p class="mt-1 mb-3 text-caption text-ink-secondary">{{ t('memory.interview.help') }}</p>
+            <Button variant="secondary" @click="startInterview">
+              <Icon name="lucide:sparkles" class="h-3.5 w-3.5 shrink-0" />{{ t('memory.interview.start') }}
+            </Button>
           </div>
         </aside>
 

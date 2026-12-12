@@ -31,6 +31,19 @@ final readonly class MemoryThemeResource
         // the recurring subject this theme was born from ("Seat Ateca"), null for a broad theme
         public ?string $subject,
         public array $facts,
+        // facts the machine merged away and the owner may still restore
+        #[SerializedName('archived_count')]
+        public int $archivedCount = 0,
+        // the theme written as prose, from its facts: absent while it is out of date, never half-fresh
+        public ?string $synthesis = null,
+        // what a model that may read only public facts is given in its place
+        #[SerializedName('public_synthesis')]
+        public ?string $publicSynthesis = null,
+        // true while a theme with facts has no up-to-date note: it is being written again
+        #[SerializedName('synthesis_stale')]
+        public bool $synthesisStale = false,
+        #[SerializedName('synthesis_updated_at')]
+        public ?string $synthesisUpdatedAt = null,
     ) {
     }
 }

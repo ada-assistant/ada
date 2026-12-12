@@ -59,6 +59,20 @@ class MemoryTheme
     #[ORM\Column(options: ['default' => true])]
     private bool $summaryStale = true;
 
+    // the theme written as a page of prose, regenerated from its facts: one for tiers that may read
+    // everything, one from the public facts only. Never the source of truth, never served stale.
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $synthesis = null;
+
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $publicSynthesis = null;
+
+    #[ORM\Column(options: ['default' => true])]
+    private bool $synthesisStale = true;
+
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $synthesisUpdatedAt = null;
+
     // the single "Other" theme where a fact waits until enough of its kind exist to deserve a theme
     #[ORM\Column(options: ['default' => false])]
     private bool $catchAll = false;
@@ -137,15 +151,64 @@ class MemoryTheme
         return $this->summaryStale;
     }
 
+    public function getSynthesis(): ?string
+    {
+        return $this->synthesis;
+    }
+
+    public function getPublicSynthesis(): ?string
+    {
+        return $this->publicSynthesis;
+    }
+
+    /** the page matching what the given level may read; a stale one is served to nobody */
+    public function synthesisFor(PrivacyLevel $level): ?string
+    {
+        if ($this->synthesisStale) {
+            return null;
+        }
+
+        return PrivacyLevel::PRIVATE === $level ? $this->synthesis : $this->publicSynthesis;
+    }
+
+    public function writeSynthesis(?string $synthesis, ?string $publicSynthesis): static
+    {
+        $this->synthesis = $synthesis;
+        $this->publicSynthesis = $publicSynthesis;
+        $this->synthesisStale = false;
+        $this->synthesisUpdatedAt = new \DateTimeImmutable();
+
+        return $this;
+    }
+
+    public function isSynthesisStale(): bool
+    {
+        return $this->synthesisStale;
+    }
+
+    public function getSynthesisUpdatedAt(): ?\DateTimeImmutable
+    {
+        return $this->synthesisUpdatedAt;
+    }
+
+    /** whether anything this theme shows of its facts (the index, the page) is out of date */
+    public function needsWriting(): bool
+    {
+        return $this->summaryStale || $this->synthesisStale;
+    }
+
     /**
-     * Called by anything that adds, edits, removes or reclassifies a fact. The public summary is
-     * dropped on the spot rather than regenerated later: until then it may still describe a fact
-     * that was just made private or deleted, and a public tier must never read it.
+     * Called by anything that adds, edits, removes or reclassifies a fact. The public summary and the
+     * public synthesis are dropped on the spot rather than regenerated later: until then they may
+     * still describe a fact that was just made private or deleted, and a public tier must never read
+     * them. The private page is not served either while it is stale.
      */
     public function factsChanged(bool $content = true): static
     {
         $this->summaryStale = true;
         $this->publicSummary = null;
+        $this->synthesisStale = true;
+        $this->publicSynthesis = null;
 
         if ($content) {
             $this->contentUpdatedAt = new \DateTimeImmutable();

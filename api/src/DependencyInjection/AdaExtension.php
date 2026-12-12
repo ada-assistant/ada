@@ -50,6 +50,11 @@ final class AdaExtension extends Extension implements PrependExtensionInterface
         if (null !== $utility) {
             $referencedPlatforms[] = $utility['platform'];
         }
+        // and so may the memory model, which has a platform of its own when one is configured
+        $memory = $config->memoryModel();
+        if (null !== $memory) {
+            $referencedPlatforms[] = $memory['platform'];
+        }
 
         $container->prependExtensionConfig('ai', [
             'platform' => $this->platformConfig(array_values(array_unique($referencedPlatforms))),
@@ -95,6 +100,11 @@ final class AdaExtension extends Extension implements PrependExtensionInterface
         // read directly by App\Privacy\PrivacyPolicy — no utility model configured is the
         // fail-closed default (PUBLIC), same as an absent "privacy" key on a model
         $container->setParameter('ada.utility_model_privacy', $utilityModel['privacy'] ?? PrivacyLevel::PUBLIC->value);
+
+        // the memory pipeline's own model, the utility one unless "advanced.memory.model" names another
+        $memoryModel = $config->memoryModel();
+        $container->setParameter('ada.memory_model', self::escapeParameterValue($memoryModel));
+        $container->setParameter('ada.memory_model_privacy', $memoryModel['privacy'] ?? PrivacyLevel::PUBLIC->value);
 
         // null runs delegated sub-tasks on the default tier; App\Tool\Delegate\DelegateTaskTool resolves it
         $container->setParameter('ada.subagent_tier', $config->subagentTier() ?? '');

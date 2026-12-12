@@ -43,6 +43,11 @@ final class AdaConfig
         'ADA_MEMORY_SUBJECT_LABELS_PER_PASS' => '60',
         'ADA_MEMORY_INLINE_SUMMARY_CHARS' => '300',
         'ADA_MEMORY_EXTRACTIONS_PER_NIGHT' => '5',
+        'ADA_MEMORY_ARCHIVE_DAYS' => '30',
+        'ADA_MEMORY_SYNTHESIS_CHARS' => '1500',
+        'ADA_MEMORY_DREAM_ENABLED' => '0',
+        'ADA_MEMORY_DREAM_EVERY_DAYS' => '7',
+        'ADA_MEMORY_DREAM_CONVERSATIONS' => '15',
         'ADA_MEMORY_OPTIONS' => '{"temperature":0.1}',
         'ADA_STREAMING_FLUSH_INTERVAL' => '0.08',
         'ADA_MAX_OUTPUT_TOKENS' => '4096',
@@ -287,6 +292,7 @@ final class AdaConfig
 
         $models = [];
         $utilityName = $this->utilityModelName();
+        $memoryName = $this->memoryModelName();
         // the one model of each non-text output (image, audio, video), as utility is for internal tasks
         $outputNames = [];
 
@@ -401,6 +407,16 @@ final class AdaConfig
             }
         }
 
+        if (null !== $memoryName) {
+            if (!isset($models[$memoryName])) {
+                throw new \RuntimeException(\sprintf('Ada config: "advanced.memory.model" references unknown model "%s" (not defined in "models").', $memoryName));
+            }
+
+            if (self::OUTPUT_TEXT !== $models[$memoryName]['output']) {
+                throw new \RuntimeException(\sprintf('Ada config: "advanced.memory.model" references "%s" whose "modalities.output" is "%s": memory tasks write text.', $memoryName, $models[$memoryName]['output']));
+            }
+        }
+
         return $models;
     }
 
@@ -431,6 +447,55 @@ final class AdaConfig
         }
 
         return [$cost, (float) $multiplier];
+    }
+
+    /**
+     * The reflection pass's settings: off unless asked for, because what it writes can only be judged
+     * on a real account (ada:memory:dream --dry-run) before it runs by itself.
+     *
+     * @return array<string, mixed>
+     */
+    private function memoryDream(): array
+    {
+        $advanced = \is_array($this->data['advanced'] ?? null) ? $this->data['advanced'] : [];
+        $memory = \is_array($advanced['memory'] ?? null) ? $advanced['memory'] : [];
+
+        if (!\array_key_exists('dream', $memory)) {
+            return [];
+        }
+
+        $dream = $memory['dream'];
+        if (!\is_array($dream) || ($dream && array_is_list($dream))) {
+            throw new \RuntimeException('Ada config: "advanced.memory.dream" must be a JSON object such as {"enabled": true, "every_days": 7}.');
+        }
+
+        if (\array_key_exists('enabled', $dream) && !\is_bool($dream['enabled'])) {
+            throw new \RuntimeException('Ada config: "advanced.memory.dream.enabled" must be true or false.');
+        }
+
+        foreach (['every_days', 'conversations'] as $key) {
+            if (\array_key_exists($key, $dream) && (!\is_int($dream[$key]) || $dream[$key] < 1)) {
+                throw new \RuntimeException(\sprintf('Ada config: "advanced.memory.dream.%s" must be a whole number, 1 or more.', $key));
+            }
+        }
+
+        return $dream;
+    }
+
+    private function memoryModelName(): ?string
+    {
+        $advanced = \is_array($this->data['advanced'] ?? null) ? $this->data['advanced'] : [];
+        $memory = $advanced['memory'] ?? null;
+
+        if (!\is_array($memory) || !\array_key_exists('model', $memory)) {
+            return null;
+        }
+
+        if (!\is_string($memory['model']) || '' === $memory['model']) {
+            throw new \RuntimeException('Ada config: "advanced.memory.model" must name an entry of "models".');
+        }
+
+        return $memory['model'];
     }
 
     private function utilityModelName(): ?string
@@ -489,6 +554,20 @@ final class AdaConfig
         }
 
         return null;
+    }
+
+    /**
+     * The model the memory pipeline runs on — extraction, integration, the written notes, the working
+     * summary: the one named by "advanced.memory.model", else the utility model. Long-term memory is
+     * better served by a capable model than titles are, hence a model of its own.
+     *
+     * @return ModelConfig|null null only when neither a memory model, a utility model nor any agent tier exists
+     */
+    public function memoryModel(): ?array
+    {
+        $name = $this->memoryModelName();
+
+        return null === $name ? $this->utilityModel() : ($this->models()[$name] ?? null);
     }
 
     /**
@@ -857,6 +936,7 @@ final class AdaConfig
     {
         $advanced = \is_array($this->data['advanced'] ?? null) ? $this->data['advanced'] : [];
         $memory = \is_array($advanced['memory'] ?? null) ? $advanced['memory'] : [];
+        $dream = $this->memoryDream();
         $subagent = $this->subagent();
         $device = \is_array($advanced['device'] ?? null) ? $advanced['device'] : [];
         $attachments = \is_array($advanced['attachments'] ?? null) ? $advanced['attachments'] : [];
@@ -874,6 +954,11 @@ final class AdaConfig
             'ADA_MEMORY_SUBJECT_LABELS_PER_PASS' => $this->str($memory['subject_labels_per_pass'] ?? null),
             'ADA_MEMORY_INLINE_SUMMARY_CHARS' => $this->str($memory['inline_summary_chars'] ?? null),
             'ADA_MEMORY_EXTRACTIONS_PER_NIGHT' => $this->str($memory['extractions_per_night'] ?? null),
+            'ADA_MEMORY_ARCHIVE_DAYS' => $this->str($memory['archive_days'] ?? null),
+            'ADA_MEMORY_SYNTHESIS_CHARS' => $this->str($memory['synthesis_chars'] ?? null),
+            'ADA_MEMORY_DREAM_ENABLED' => true === ($dream['enabled'] ?? null) ? '1' : '',
+            'ADA_MEMORY_DREAM_EVERY_DAYS' => $this->str($dream['every_days'] ?? null),
+            'ADA_MEMORY_DREAM_CONVERSATIONS' => $this->str($dream['conversations'] ?? null),
             'ADA_MEMORY_OPTIONS' => $this->json($memory['options'] ?? null),
             'ADA_STREAMING_FLUSH_INTERVAL' => $this->str($advanced['streaming_flush_interval'] ?? null),
             'ADA_MAX_OUTPUT_TOKENS' => $this->str($advanced['max_output_tokens'] ?? null),

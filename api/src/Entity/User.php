@@ -57,6 +57,10 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, Equatab
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $passwordChangedAt = null;
 
+    // when the dream pass last read this person's conversations: written by a targeted UPDATE, never through the entity
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $lastDreamAt = null;
+
     #[ORM\Column]
     private bool $isBlocked = false;
 
@@ -188,6 +192,11 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, Equatab
     public function getPasswordChangedAt(): ?\DateTimeImmutable
     {
         return $this->passwordChangedAt;
+    }
+
+    public function getLastDreamAt(): ?\DateTimeImmutable
+    {
+        return $this->lastDreamAt;
     }
 
     public function setPasswordChangedAt(?\DateTimeImmutable $passwordChangedAt): static

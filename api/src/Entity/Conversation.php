@@ -64,6 +64,11 @@ class Conversation
     #[ORM\Column(options: ['default' => false])]
     private bool $temporary = false;
 
+    // a guided "get to know me" interview, fixed at creation: the prompt carries the interview
+    // playbook for the whole conversation (InterviewInputProcessor). Never CLI, never temporary.
+    #[ORM\Column(options: ['default' => false])]
+    private bool $interview = false;
+
     // the agent tier name (config.json "agents.<name>"); null resolves to the default tier at read time
     #[ORM\Column(nullable: true)]
     private ?string $model = null;
@@ -513,6 +518,18 @@ class Conversation
     public function isTemporary(): bool
     {
         return $this->temporary;
+    }
+
+    public function isInterview(): bool
+    {
+        return $this->interview;
+    }
+
+    public function setInterview(bool $interview): static
+    {
+        $this->interview = $interview;
+
+        return $this;
     }
 
     public function setTemporary(bool $temporary): static

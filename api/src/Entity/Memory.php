@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace App\Entity;
 
 use App\Entity\Trait\TimestampableTrait;
+use App\Enum\MemorySource;
 use App\Enum\PrivacyLevel;
 use App\Repository\MemoryRepository;
 use Doctrine\DBAL\Types\Types;
@@ -57,6 +58,15 @@ class Memory
     // conversation that may be deleted; null for a fact typed by hand
     #[ORM\Column(type: Types::DATE_IMMUTABLE, nullable: true)]
     private ?\DateTimeImmutable $observedAt = null;
+
+    // where the souvenir came from, so a conversation's own memory_save notes are not extracted again
+    #[ORM\Column(length: 10, enumType: MemorySource::class, options: ['default' => 'extracted'])]
+    private MemorySource $source = MemorySource::EXTRACTED;
+
+    // the conversation it was noted or extracted in; it never keeps one alive
+    #[ORM\ManyToOne(targetEntity: Conversation::class)]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+    private ?Conversation $conversation = null;
 
     public function getId(): ?int
     {
@@ -119,6 +129,30 @@ class Memory
     public function setObservedAt(?\DateTimeImmutable $observedAt): static
     {
         $this->observedAt = $observedAt;
+
+        return $this;
+    }
+
+    public function getSource(): MemorySource
+    {
+        return $this->source;
+    }
+
+    public function setSource(MemorySource $source): static
+    {
+        $this->source = $source;
+
+        return $this;
+    }
+
+    public function getConversation(): ?Conversation
+    {
+        return $this->conversation;
+    }
+
+    public function setConversation(?Conversation $conversation): static
+    {
+        $this->conversation = $conversation;
 
         return $this;
     }

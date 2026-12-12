@@ -245,6 +245,34 @@ class ConversationRepository extends ServiceEntityRepository
     }
 
     /**
+     * The conversations of a person worth reading together: web chats, not temporary, active since
+     * a date (all of them with none), the most recent first.
+     *
+     * @return list<Conversation>
+     */
+    public function findActiveSince(User $owner, ?\DateTimeImmutable $since, int $limit): array
+    {
+        $qb = $this->createQueryBuilder('c')
+            ->andWhere('c.owner = :owner')
+            ->andWhere('c.type = :type')
+            ->andWhere('c.surface = :surface')
+            ->andWhere('c.temporary = false')
+            ->setParameter('owner', $owner)
+            ->setParameter('type', ConversationType::CHAT)
+            ->setParameter('surface', ConversationSurface::WEB)
+            ->orderBy('c.lastActivityAt', \SortDirection::Descending)
+            ->setMaxResults($limit);
+
+        if (null !== $since) {
+            $qb->andWhere('c.lastActivityAt > :since')->setParameter('since', $since);
+        } else {
+            $qb->andWhere('c.lastActivityAt IS NOT NULL');
+        }
+
+        return $qb->getQuery()->getResult();
+    }
+
+    /**
      * Same targeted-UPDATE approach as persistReadMark(), for an unrelated reason: this one is not
      * about updatedAt any more (that no longer drives "Recents" or isUnread() — see
      * Conversation::$lastActivityAt). It bypasses flush() because the caller must not set these on

@@ -18,6 +18,7 @@ use App\Entity\Conversation;
 use App\Entity\Memory;
 use App\Entity\MemoryTheme;
 use App\Entity\User;
+use App\Enum\MemorySource;
 use App\Enum\PrivacyLevel;
 use App\Memory\Extraction;
 use App\Memory\LabelledFact;
@@ -501,6 +502,41 @@ final class MemoryMaintenanceRunnerTest extends TestCase
 
             $this->makeRunner($userRepo, $convRepo, $msgRepo, $llm, $filer, $em)->run(dryRun: $dryRun, full: true);
         }
+    }
+
+    /** memory_save already put it in the inbox: the extraction is told, and what it finds is tied to the conversation */
+    #[AllowMockObjectsWithoutExpectations]
+    public function testWhatMemorySaveAlreadyNotedIsPassedToTheExtractionAndWhatItFindsKeepsItsOrigin(): void
+    {
+        [$userRepo, $memRepo, $convRepo, $msgRepo, $llm, $filer, $em] = $this->makeMocks();
+
+        $user = new User();
+        $conversation = (new Conversation())->setOwner($user);
+        $memRepo->method('findSavedInConversation')->willReturnCallback(static fn (Conversation $c): array => $c === $conversation ? [
+            (new Memory())->setContent('Possède une Golf de 2017'),
+            (new Memory())->setContent('A une fille'),
+        ] : []);
+
+        $userRepo->method('findAllIds')->willReturn([1]);
+        $userRepo->method('find')->willReturn($user);
+        $convRepo->method('findConsolidationCandidates')->willReturn([$conversation]);
+        $msgRepo->method('sumContentLengthAfterId')->willReturn(1_000);
+        $msgRepo->method('findNonErrorAfterId')->willReturn([self::makeMessage(1, 'user', str_repeat('a', 250))]);
+        $llm->expects($this->once())->method('extractMemories')
+            ->with($this->anything(), $this->anything(), $this->anything(), ['Possède une Golf de 2017', 'A une fille'])
+            ->willReturn(Extraction::of([new LabelledFact('Fact A', 'Famille')]));
+
+        $persisted = [];
+        $em->method('persist')->willReturnCallback(static function (object $o) use (&$persisted): void {
+            $persisted[] = $o;
+        });
+
+        (new MemoryMaintenanceRunner($userRepo, $convRepo, $msgRepo, $llm, new TranscriptRenderer(), $filer, $em, memoryRepository: $memRepo))->run();
+
+        $memories = array_values(array_filter($persisted, static fn (object $o): bool => $o instanceof Memory));
+        $this->assertCount(1, $memories);
+        $this->assertSame(MemorySource::EXTRACTED, $memories[0]->getSource());
+        $this->assertSame($conversation, $memories[0]->getConversation());
     }
 
     /** the model reuses a theme's name only if it is told which themes exist — "Other" is not a subject */

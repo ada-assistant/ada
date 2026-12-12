@@ -39,7 +39,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  * not — not a second access-control boundary layered on top of the per-message classification
  * above: requiring a private utility model before those tasks would work at all would make the
  * whole memory system unusable for an install that cannot afford to self-host one. utilityLevel()
- * exists only for *disclosure* (the /memory page states plainly which model handles those tasks
+ * and memoryLevel() exist only for *disclosure* (the /memory page states plainly which model handles those tasks
  * and at what level, so the user can judge for themselves) — never as a condition that skips or
  * degrades a task.
  */
@@ -53,6 +53,8 @@ final readonly class PrivacyPolicy
         ConfiguredTiers $configuredTiers,
         #[Autowire('%ada.utility_model_privacy%')]
         private string $utilityModelPrivacy = 'public',
+        #[Autowire('%ada.memory_model_privacy%')]
+        private ?string $memoryModelPrivacy = null,
     ) {
         $this->activeTier = new ActiveTierResolver($conversationContext, $subagentScope, $configuredTiers);
     }
@@ -60,6 +62,12 @@ final readonly class PrivacyPolicy
     public function utilityLevel(): PrivacyLevel
     {
         return PrivacyLevel::fromConfig($this->utilityModelPrivacy);
+    }
+
+    /** the level of the model the memory pipeline runs on, the utility model's unless another is configured */
+    public function memoryLevel(): PrivacyLevel
+    {
+        return PrivacyLevel::fromConfig($this->memoryModelPrivacy ?? $this->utilityModelPrivacy);
     }
 
     public function effectiveLevel(): PrivacyLevel

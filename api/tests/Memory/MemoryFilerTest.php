@@ -15,13 +15,20 @@ namespace App\Tests\Memory;
 
 use App\Entity\Memory;
 use App\Entity\MemoryFact;
+use App\Entity\MemoryFactArchive;
 use App\Entity\MemoryTheme;
 use App\Entity\User;
+use App\Enum\ArchiveReason;
 use App\Enum\PrivacyLevel;
 use App\Factory\UserFactory;
+use App\Memory\CatchAllThemeFactory;
+use App\Memory\FactArchiver;
 use App\Memory\MemoryFiler;
 use App\Memory\MemoryLlm;
 use App\Memory\SubjectSplitter;
+use App\Memory\ThemeIntegrator;
+use App\Memory\ThemeSynthesizer;
+use App\Repository\MemoryFactArchiveRepository;
 use App\Repository\MemoryFactRepository;
 use App\Repository\MemoryRepository;
 use App\Repository\MemoryThemeRepository;
@@ -70,8 +77,13 @@ final class MemoryFilerTest extends KernelTestCase
 
                 return $answers;
             });
-            $llm->method('summarizeTheme')->willReturnCallback(static fn (string $name, array $facts, ?string $locale = null, ?string $firstName = null): string => 'Summary of '.$name.' ('.\count($facts).') for '.($firstName ?? 'nobody').' in '.($locale ?? 'default'));
+            $llm->method('writeTheme')->willReturnCallback(static fn (string $name, array $facts, ?string $locale = null, ?string $firstName = null): array => [
+                'index' => 'Summary of '.$name.' ('.\count($facts).') for '.($firstName ?? 'nobody').' in '.($locale ?? 'default'),
+                'synthesis' => 'Synthesis of '.$name,
+            ]);
         }
+
+        $archiver = new FactArchiver($this->em);
 
         return new MemoryFiler(
             self::getContainer()->get(MemoryRepository::class),
@@ -79,7 +91,11 @@ final class MemoryFilerTest extends KernelTestCase
             self::getContainer()->get(MemoryFactRepository::class),
             $llm,
             $this->em,
-            self::getContainer()->get(TranslatorInterface::class),
+            $archiver,
+            new CatchAllThemeFactory(self::getContainer()->get(MemoryThemeRepository::class), $this->em, self::getContainer()->get(TranslatorInterface::class)),
+            new ThemeIntegrator($llm, $archiver),
+            self::getContainer()->get(MemoryFactArchiveRepository::class),
+            new ThemeSynthesizer(self::getContainer()->get(MemoryThemeRepository::class), $llm, $this->em),
             $maxThemes,
             $minFacts,
             60,
@@ -155,8 +171,8 @@ final class MemoryFilerTest extends KernelTestCase
 
         self::assertSame(2, $result['filed']);
         self::assertSame(1, $result['themes']);
-        // the one call is the subject question asked after filing, not a filing decision
-        self::assertSame(1, $result['calls']);
+        // the integration of the first batch of the new theme, and the subject question asked after filing
+        self::assertSame(2, $result['calls']);
         self::assertSame(['Cycles with his daughter', 'Rides a gravel bike'], $this->factsOf($this->theme($user, 'Cyclisme')));
         self::assertSame(0, self::getContainer()->get(MemoryRepository::class)->countByOwner($user, PrivacyLevel::cases()));
     }
@@ -231,8 +247,8 @@ final class MemoryFilerTest extends KernelTestCase
 
         $result = $this->filer([0 => 'Animaux', 1 => 'animaux'])->file($user);
 
-        // one call to label the topics, one to ask the subjects
-        self::assertSame(2, $result['calls']);
+        // one call to label the topics, one to integrate the new theme, one to ask the subjects
+        self::assertSame(3, $result['calls']);
         self::assertSame(1, $result['themes']);
         self::assertSame(['Has a cat', 'Has a dog'], $this->factsOf($this->theme($user, 'Animaux')));
     }
@@ -366,13 +382,13 @@ final class MemoryFilerTest extends KernelTestCase
     }
 
     /**
-     * @param array<int, array{action: string, ids: list<int>}>|null $reconcile what the model decides about the new facts a word comparison could not settle
-     * @param array<int, string>|null                                $assign    where it sends the facts parked in the catch-all
+     * @param list<array<string, mixed>>|null $plan   what the model proposes when it integrates a theme (null: the call breaks down)
+     * @param array<int, string>|null         $assign where it sends the facts parked in the catch-all
      */
-    private function scriptedFiler(?array $reconcile = null, ?array $assign = null, int $minFacts = 2, int $maxThemes = 30): MemoryFiler
+    private function scriptedFiler(?array $plan = null, ?array $assign = null, int $minFacts = 2, int $maxThemes = 30): MemoryFiler
     {
         $llm = $this->createStub(MemoryLlm::class);
-        $llm->method('reconcileFacts')->willReturn($reconcile);
+        $llm->method('integrateTheme')->willReturn($plan);
         $llm->method('assignThemes')->willReturn($assign);
 
         return $this->filer(null, $minFacts, $maxThemes, $llm);
@@ -397,101 +413,6 @@ final class MemoryFilerTest extends KernelTestCase
         return [];
     }
 
-    public function testTheModelCanSkipAFactTheThemeAlreadySays(): void
-    {
-        $user = UserFactory::createOne();
-        $this->addTheme($user, 'Voiture', 'Possède une Seat Ateca achetée neuve');
-        $this->inbox($user, ['Roule en SUV compact'], topics: ['Voiture']);
-
-        $result = $this->scriptedFiler([0 => ['action' => 'skip', 'ids' => []]])->file($user);
-
-        self::assertSame(['Possède une Seat Ateca achetée neuve'], $this->factsOf($this->theme($user, 'Voiture')));
-        // the reconciliation, and the one that asks what the new fact is about
-        self::assertSame(2, $result['calls']);
-    }
-
-    public function testTheModelCanReplaceAFactTheThemeHolds(): void
-    {
-        $user = UserFactory::createOne();
-        $theme = $this->addTheme($user, 'Voiture', 'Possède une Seat Ateca', 'A un garage');
-        $old = $this->idOf($theme);
-        $this->inbox($user, ['Roule en Tesla Model 3 depuis mars'], topics: ['Voiture']);
-
-        $this->scriptedFiler([0 => ['action' => 'replace', 'ids' => [$old]]])->file($user);
-
-        self::assertEqualsCanonicalizing(['A un garage', 'Roule en Tesla Model 3 depuis mars'], $this->factsOf($this->theme($user, 'Voiture')));
-    }
-
-    /** the model proposes, PHP checks: an id the theme does not hold deletes nothing */
-    public function testAReplacementNamingAFactOfAnotherThemeAddsInstead(): void
-    {
-        $user = UserFactory::createOne();
-        $this->addTheme($user, 'Voiture', 'Possède une Seat Ateca');
-        $other = $this->addTheme($user, 'Jardin', 'A un potager');
-        $foreign = $this->idOf($other);
-        $this->inbox($user, ['Roule en Tesla Model 3 depuis mars'], topics: ['Voiture']);
-
-        $this->scriptedFiler([0 => ['action' => 'replace', 'ids' => [$foreign, 999_999]]])->file($user);
-
-        self::assertEqualsCanonicalizing(['Possède une Seat Ateca', 'Roule en Tesla Model 3 depuis mars'], $this->factsOf($this->theme($user, 'Voiture')));
-        self::assertSame(['A un potager'], $this->factsOf($this->theme($user, 'Jardin')));
-    }
-
-    /** a fact the owner published is never replaced by a private one, whatever the model says */
-    public function testAReplacementAcrossPrivacyLevelsAddsInstead(): void
-    {
-        $user = UserFactory::createOne();
-        $theme = $this->addTheme($user, 'Voiture', 'Possède une Seat Ateca');
-        $theme->getFacts()->first()->setPrivacy(PrivacyLevel::PUBLIC);
-        $this->em->flush();
-        $public = $this->idOf($theme);
-        $this->inbox($user, ['Roule en Tesla Model 3 depuis mars'], topics: ['Voiture']);
-
-        $this->scriptedFiler([0 => ['action' => 'replace', 'ids' => [$public]]])->file($user);
-
-        self::assertEqualsCanonicalizing(['Possède une Seat Ateca', 'Roule en Tesla Model 3 depuis mars'], $this->factsOf($this->theme($user, 'Voiture')));
-    }
-
-    public function testAFailedReconciliationAddsTheFact(): void
-    {
-        $user = UserFactory::createOne();
-        $this->addTheme($user, 'Voiture', 'Possède une Seat Ateca');
-        $this->inbox($user, ['Roule en Tesla Model 3 depuis mars'], topics: ['Voiture']);
-
-        $result = $this->scriptedFiler(null)->file($user);
-
-        self::assertEqualsCanonicalizing(['Possède une Seat Ateca', 'Roule en Tesla Model 3 depuis mars'], $this->factsOf($this->theme($user, 'Voiture')));
-        self::assertSame(2, $result['calls']);
-    }
-
-    /** words settle the obvious: a fact an existing one already says is never put to the model */
-    public function testTheModelIsNotAskedAboutAFactWordsAlreadySettle(): void
-    {
-        $user = UserFactory::createOne();
-        $this->addTheme($user, 'Voiture', 'Possède une Seat Ateca achetée neuve');
-        $this->inbox($user, ['Possède une Seat Ateca'], topics: ['Voiture']);
-
-        $llm = $this->createMock(MemoryLlm::class);
-        $llm->expects($this->never())->method('reconcileFacts');
-
-        $this->filer(null, 2, 30, $llm)->file($user);
-
-        self::assertSame(['Possède une Seat Ateca achetée neuve'], $this->factsOf($this->theme($user, 'Voiture')));
-    }
-
-    public function testTheModelIsNotAskedToReconcileWithAThemeThatHasNoFactYet(): void
-    {
-        $user = UserFactory::createOne();
-        $this->inbox($user, ['Possède une Seat Ateca', 'Roule en SUV compact'], topics: ['Voiture', 'Voiture']);
-
-        $llm = $this->createMock(MemoryLlm::class);
-        $llm->expects($this->never())->method('reconcileFacts');
-
-        $this->filer(null, 2, 30, $llm)->file($user);
-
-        self::assertCount(2, $this->theme($user, 'Voiture')->getFacts());
-    }
-
     public function testAFactParkedInTheCatchAllMovesToTheThemeTheModelNames(): void
     {
         $user = UserFactory::createOne();
@@ -502,8 +423,8 @@ final class MemoryFilerTest extends KernelTestCase
 
         self::assertEqualsCanonicalizing(['Possède une Seat Ateca', 'Fait le plein de la Seat tous les dimanches'], $this->factsOf($this->theme($user, 'Voiture')));
         self::assertSame([], $this->catchAllFacts($user));
-        // the tidy-up, the one that asks what the moved fact is about, and the rewrite of two facts about the Seat
-        self::assertSame(3, $result['calls']);
+        // the tidy-up, and the one that asks what the moved fact is about
+        self::assertSame(2, $result['calls']);
         self::assertTrue($this->theme($user, 'Voiture')->isSummaryStale());
     }
 
@@ -586,8 +507,8 @@ final class MemoryFilerTest extends KernelTestCase
 
         $result = $this->filer(null, subjects: ['Possède une Seat Ateca' => 'Seat Ateca', 'A une fille' => null, 'A un chat' => null])->file($user);
 
-        // one call to tidy the catch-all ("Voiture" is alone, so it is parked), one for the subjects
-        self::assertSame(2, $result['calls']);
+        // the first batch of "Famille", one call to tidy the catch-all ("Voiture" is alone, so it is parked), one for the subjects
+        self::assertSame(3, $result['calls']);
         $facts = [];
         foreach (self::getContainer()->get(MemoryThemeRepository::class)->findByOwner($user) as $theme) {
             foreach ($theme->getFacts() as $fact) {
@@ -760,6 +681,10 @@ final class MemoryFilerTest extends KernelTestCase
         self::assertSame('Summary of Work (2) for nobody in default', $work->getSummary());
         self::assertSame('a.', $work->getPublicSummary());
         self::assertFalse($work->isSummaryStale());
+        // the page is written beside the index: a public tier reads nothing of it when one fact is all it may see
+        self::assertSame('Synthesis of Work', $work->getSynthesis());
+        self::assertNull($work->getPublicSynthesis());
+        self::assertFalse($work->isSynthesisStale());
         self::assertNull($themes->findOneByOwnerAndName($user, 'Home')->getPublicSummary());
         $sport = $themes->findOneByOwnerAndName($user, 'Sport');
         self::assertSame($sport->getSummary(), $sport->getPublicSummary());
@@ -780,13 +705,15 @@ final class MemoryFilerTest extends KernelTestCase
         $themes = self::getContainer()->get(MemoryThemeRepository::class);
         self::assertSame('Summary of Work (2) for Chloé in fr', $themes->findOneByOwnerAndName($user, 'Work')->getSummary());
         self::assertSame('Vit dans un appartement.', $themes->findOneByOwnerAndName($user, 'Home')->getSummary());
+        // nothing to write about a lone fact: it is shown as it is
+        self::assertNull($themes->findOneByOwnerAndName($user, 'Home')->getSynthesis());
     }
 
     public function testResummarizeRewritesEverySummaryWhetherStaleOrNot(): void
     {
         $user = UserFactory::createOne();
         $user->setFirstName(null)->setLocale(null);
-        $this->addTheme($user, 'Work', 'a', 'b')->writeSummaries('old wording', null);
+        $this->addTheme($user, 'Work', 'a', 'b')->writeSummaries('old wording', null)->writeSynthesis('old page', null);
         $this->addTheme($user, 'Home', 'c', 'd');
         $this->inbox($user, ['e'], topics: ['Solo']);
         $this->filer(null)->file($user);
@@ -807,10 +734,11 @@ final class MemoryFilerTest extends KernelTestCase
 
         /** @var Stub&MemoryLlm $llm */
         $llm = $this->createStub(MemoryLlm::class);
-        $llm->method('summarizeTheme')->willReturn(null);
+        $llm->method('writeTheme')->willReturn(null);
 
         self::assertSame(0, $this->filer(null, llm: $llm)->summarize($user));
         self::assertTrue($this->theme($user, 'Work')->isSummaryStale());
+        self::assertTrue($this->theme($user, 'Work')->isSynthesisStale());
     }
 
     public function testTheCatchAllThemeIsNeverSummarised(): void
@@ -848,12 +776,12 @@ final class MemoryFilerTest extends KernelTestCase
     }
 
     /**
-     * @param array<string, string|null>                      $subjects  what the model answers for the subject of a fact, by content
-     * @param list<list<string>>                              $asked     every list of known subjects the model was shown
-     * @param list<array{0: string, 1: list<string>}>         $condensed subject and facts the model was asked to rewrite
-     * @param list<array{text: string, from: list<int>}>|null $answer    what it proposes (null: the call breaks down)
+     * @param array<string, string|null>                                              $subjects   what the model answers for the subject of a fact, by content
+     * @param list<list<string>>                                                      $asked      every list of known subjects the model was shown
+     * @param list<array{0: string, 1: array<int, string>, 2: array<string, string>}> $integrated theme, facts and new facts the model was asked to integrate
+     * @param list<array<string, mixed>>|null                                         $answer     what it proposes (null: the call breaks down)
      */
-    private function condensingFiler(?array $answer, array $subjects = [], array &$asked = [], array &$condensed = []): MemoryFiler
+    private function condensingFiler(?array $answer, array $subjects = [], array &$asked = [], array &$integrated = []): MemoryFiler
     {
         /** @var Stub&MemoryLlm $llm */
         $llm = $this->createStub(MemoryLlm::class);
@@ -870,12 +798,12 @@ final class MemoryFilerTest extends KernelTestCase
 
             return $answers;
         });
-        $llm->method('condenseFacts')->willReturnCallback(static function (string $subject, array $facts) use ($answer, &$condensed): ?array {
-            $condensed[] = [$subject, $facts];
+        $llm->method('integrateTheme')->willReturnCallback(static function (string $theme, array $existing, array $new) use ($answer, &$integrated): ?array {
+            $integrated[] = [$theme, $existing, $new];
 
             return $answer;
         });
-        $llm->method('summarizeTheme')->willReturn('Summary');
+        $llm->method('writeTheme')->willReturn(['index' => 'Summary', 'synthesis' => 'Synthesis']);
 
         return $this->filer(null, llm: $llm);
     }
@@ -977,117 +905,6 @@ final class MemoryFilerTest extends KernelTestCase
         self::assertCount(4, $this->theme($user, 'Équipements')->getFacts());
     }
 
-    public function testFactsThatRepeatEachOtherAreRewrittenIntoOne(): void
-    {
-        $user = UserFactory::createOne();
-        $this->themeWith($user, 'Voiture', [
-            ['content' => 'Possède une Volkswagen Golf de 2017 dont le frein à main est détendu', 'topic' => 'Voiture', 'about' => 'Volkswagen Golf', 'day' => 10],
-            ['content' => 'Possède une Volkswagen Golf de 2017 dont le bouton de vitre est défectueux', 'topic' => 'Voiture', 'about' => 'Volkswagen Golf', 'day' => 12],
-            ['content' => 'Possède une Seat Ateca', 'topic' => 'Voiture', 'about' => 'Seat Ateca', 'day' => 11],
-        ]);
-        $merged = 'Possède une Volkswagen Golf de 2017 au frein à main détendu et au bouton de vitre défectueux';
-
-        $condensed = [];
-        $calls = $this->condensingFiler([['text' => $merged, 'from' => [0, 1]]], [], condensed: $condensed)->file($user)['calls'];
-
-        self::assertSame(1, $calls);
-        self::assertSame('Volkswagen Golf', $condensed[0][0]);
-        self::assertCount(2, $condensed[0][1]);
-        $voiture = $this->theme($user, 'Voiture');
-        self::assertSame(['Possède une Seat Ateca', $merged], $this->factsOf($voiture));
-        $fact = $voiture->getFacts()->last();
-        self::assertSame('Volkswagen Golf', $fact->getAbout());
-        self::assertTrue($fact->isAboutKnown());
-        self::assertSame('Voiture', $fact->getTopic());
-        self::assertSame('2026-01-12', $fact->getObservedAt()?->format('Y-m-d'));
-        self::assertTrue($voiture->isSummaryStale());
-    }
-
-    public function testAThemeWhoseFactsDidNotChangeIsNotRewritten(): void
-    {
-        $user = UserFactory::createOne();
-        $theme = $this->themeWith($user, 'Voiture', [
-            ['content' => 'Possède une Golf de 2017', 'about' => 'Golf'],
-            ['content' => 'Possède une Golf de 2017 diesel', 'about' => 'Golf'],
-        ]);
-        $theme->writeSummaries('Les voitures', null);
-        $this->em->flush();
-
-        $condensed = [];
-        $calls = $this->condensingFiler([], condensed: $condensed)->file($user)['calls'];
-
-        self::assertSame(0, $calls);
-        self::assertSame([], $condensed);
-    }
-
-    /**
-     * @return iterable<string, array{list<array{text: string, from: list<int>}>|null}>
-     */
-    public static function untrustedRewrites(): iterable
-    {
-        yield 'an invented number' => [[['text' => 'Possède une Golf de 2015', 'from' => [0, 1]]]];
-        yield 'a number lost' => [[['text' => 'Possède une Golf', 'from' => [0, 1]]]];
-        yield 'longer than what it replaces' => [[['text' => 'Possède une Volkswagen Golf de 2017 '.str_repeat('très ', 30), 'from' => [0, 1]]]];
-        yield 'a single source' => [[['text' => 'Golf 2017', 'from' => [0]]]];
-        yield 'a fact the group does not hold' => [[['text' => 'Golf 2017', 'from' => [0, 9]]]];
-        yield 'a breakdown' => [null];
-    }
-
-    /**
-     * @param list<array{text: string, from: list<int>}>|null $answer
-     */
-    #[\PHPUnit\Framework\Attributes\DataProvider('untrustedRewrites')]
-    public function testARewritePHPCannotTrustChangesNothing(?array $answer): void
-    {
-        $user = UserFactory::createOne();
-        $this->themeWith($user, 'Voiture', [
-            ['content' => 'Possède une Volkswagen Golf de 2017 dont le frein à main est détendu', 'about' => 'Volkswagen Golf'],
-            ['content' => 'Possède une Volkswagen Golf de 2017 dont le bouton de vitre est défectueux', 'about' => 'Volkswagen Golf'],
-        ]);
-
-        $this->condensingFiler($answer)->file($user);
-
-        self::assertCount(2, $this->theme($user, 'Voiture')->getFacts());
-    }
-
-    public function testAFactTheRewriteDoesNotCoverStaysAndFactsOfAnotherPrivacyLevelAreNeverMixed(): void
-    {
-        $user = UserFactory::createOne();
-        $this->themeWith($user, 'Voiture', [
-            ['content' => 'Possède une Golf de 2017 diesel', 'about' => 'Golf'],
-            ['content' => 'Possède une Golf de 2017 en manuelle', 'about' => 'Golf'],
-            ['content' => 'Possède une Golf de 2017 gris métal', 'about' => 'Golf'],
-            ['content' => 'Possède une Golf de 2017 publique', 'about' => 'Golf', 'privacy' => PrivacyLevel::PUBLIC],
-        ]);
-        $merged = 'Possède une Golf de 2017 diesel en manuelle';
-
-        $condensed = [];
-        $this->condensingFiler([['text' => $merged, 'from' => [0, 1]]], condensed: $condensed)->file($user);
-
-        // the public fact is a group of one: it is never shown to the model with the private ones
-        self::assertCount(1, $condensed);
-        self::assertCount(3, $condensed[0][1]);
-        $facts = $this->theme($user, 'Voiture')->getFacts()->toArray();
-        self::assertEqualsCanonicalizing(['Possède une Golf de 2017 gris métal', 'Possède une Golf de 2017 publique', $merged], array_map(static fn (MemoryFact $f): string => (string) $f->getContent(), $facts));
-        foreach ($facts as $fact) {
-            self::assertSame('Possède une Golf de 2017 publique' === $fact->getContent() ? PrivacyLevel::PUBLIC : PrivacyLevel::PRIVATE, $fact->getPrivacy());
-        }
-    }
-
-    public function testAtMostTenGroupsAreRewrittenInANight(): void
-    {
-        $user = UserFactory::createOne();
-
-        for ($i = 1; $i <= 12; ++$i) {
-            $this->themeWith($user, 'Thème '.$i, [
-                ['content' => 'Possède l\'objet '.$i.' neuf', 'about' => 'Objet '.$i],
-                ['content' => 'Possède l\'objet '.$i.' rouge', 'about' => 'Objet '.$i],
-            ]);
-        }
-
-        self::assertSame(10, $this->condensingFiler([])->file($user)['calls']);
-    }
-
     public function testTheModelIsShownTheSubjectsAlreadyInUseAndTheOnesItJustNamed(): void
     {
         $user = UserFactory::createOne();
@@ -1135,27 +952,237 @@ final class MemoryFilerTest extends KernelTestCase
         self::assertSame(['Possède une Seat Ateca'], $this->factsOf($this->theme($user, 'Voiture')));
     }
 
-    public function testRegroupingCanRewriteEveryThemeStaleOrNot(): void
-    {
-        $user = UserFactory::createOne();
-        $theme = $this->themeWith($user, 'Voiture', [
-            ['content' => 'Possède une Golf de 2017 diesel', 'about' => 'Golf'],
-            ['content' => 'Possède une Golf de 2017 en manuelle', 'about' => 'Golf'],
-        ]);
-        $theme->writeSummaries('Les voitures', null);
-        $this->em->flush();
-        $merged = 'Possède une Golf de 2017 diesel en manuelle';
-
-        $this->condensingFiler([['text' => $merged, 'from' => [0, 1]]])->regroup($user, false, true);
-
-        self::assertSame([$merged], $this->factsOf($this->theme($user, 'Voiture')));
-    }
-
     public function testTheKeyIgnoresAccentsCasePunctuationAndAPluralS(): void
     {
         self::assertSame(MemoryFiler::key('Santé'), MemoryFiler::key(' sante '));
         self::assertSame(MemoryFiler::key('Hobbies'), MemoryFiler::key('Hobbie'));
         self::assertSame(MemoryFiler::key('Famille & amis'), MemoryFiler::key('famille amis'));
         self::assertNotSame(MemoryFiler::key('Work'), MemoryFiler::key('Home'));
+    }
+
+    public function testAFactThatDeniesAStoredOneIsNotTakenForItsDuplicate(): void
+    {
+        $user = UserFactory::createOne();
+        $this->addTheme($user, 'Goûts', "N'aime pas le café");
+        $this->inbox($user, ['Aime le café'], topics: ['Goûts']);
+
+        $this->filer([])->file($user);
+
+        self::assertSame(["N'aime pas le café", 'Aime le café'], $this->factsOf($this->theme($user, 'Goûts')));
+    }
+
+    public function testAFactJoinsItsTwinWhateverTopicTheModelChose(): void
+    {
+        $user = UserFactory::createOne();
+        $this->addTheme($user, 'Voiture', 'Possède une Golf de 2017');
+        $this->inbox($user, ['Possède une Golf de 2017 qui a 120 000 km'], topics: ['Équipement']);
+
+        $this->filer([])->file($user);
+
+        self::assertNull($this->theme($user, 'Équipement'));
+        self::assertSame(['Possède une Golf de 2017 qui a 120 000 km'], $this->factsOf($this->theme($user, 'Voiture')));
+    }
+
+    public function testAParaphraseOfAFactInAnotherThemeIsNotFiledTwice(): void
+    {
+        $user = UserFactory::createOne();
+        $this->addTheme($user, 'Voiture', 'Possède une Golf de 2017 qui a 120 000 km');
+        $this->inbox($user, ['Possède une Golf de 2017'], topics: ['Équipement']);
+
+        $this->filer([])->file($user);
+
+        self::assertSame(['Possède une Golf de 2017 qui a 120 000 km'], $this->factsOf($this->theme($user, 'Voiture')));
+        self::assertNull($this->theme($user, 'Équipement'));
+        self::assertSame(0, self::getContainer()->get(MemoryRepository::class)->countByOwner($user, PrivacyLevel::cases()));
+    }
+
+    public function testAParkedFactThatRewordsAParkedOneIsDropped(): void
+    {
+        $user = UserFactory::createOne();
+        $this->inbox($user, ['A une fille de 4 ans', 'A une fille de 4 ans.', 'A une petite fille de 4 ans'], topics: ['Other', 'Other', 'Other']);
+
+        $this->filer([])->file($user);
+
+        // the reworded copy is dropped, the sentence that says more is kept next to what it extends
+        self::assertSame(['A une fille de 4 ans', 'A une petite fille de 4 ans'], $this->factsOf($this->theme($user, 'Other')));
+    }
+
+    public function testAFactThatAMoreCompleteOneReplacesGoesToTheArchive(): void
+    {
+        $user = UserFactory::createOne();
+        $this->addTheme($user, 'Voiture', 'Possède une Golf');
+        $this->inbox($user, ['Possède une Golf de 2017 qui a 120 000 km'], topics: ['Voiture']);
+
+        $this->filer([])->file($user);
+
+        self::assertSame(['Possède une Golf de 2017 qui a 120 000 km'], $this->factsOf($this->theme($user, 'Voiture')));
+        $archive = $this->em->getRepository(MemoryFactArchive::class)->findAll();
+        self::assertCount(1, $archive);
+        self::assertSame('Possède une Golf', $archive[0]->getContent());
+        self::assertSame(ArchiveReason::SUPERSEDED, $archive[0]->getReason());
+        self::assertSame('Possède une Golf de 2017 qui a 120 000 km', $archive[0]->getReplacedBy());
+        self::assertSame('Voiture', $archive[0]->getThemeName());
+    }
+
+    public function testTheModelCanDropAFactTheThemeAlreadySaysAndItGoesToTheArchive(): void
+    {
+        $user = UserFactory::createOne();
+        $theme = $this->addTheme($user, 'Voiture', 'Possède une Seat Ateca achetée neuve');
+        $this->inbox($user, ['Roule en Seat Ateca neuve'], topics: ['Voiture']);
+
+        $result = $this->scriptedFiler([['op' => 'drop', 'target' => 'n1', 'same_as' => [$this->idOf($theme)]]])->file($user);
+
+        self::assertSame(['Possède une Seat Ateca achetée neuve'], $this->factsOf($this->theme($user, 'Voiture')));
+        // the integration, and the one that asks what the stored fact is about
+        self::assertSame(2, $result['calls']);
+        $archive = $this->em->getRepository(MemoryFactArchive::class)->findAll();
+        self::assertSame(['Roule en Seat Ateca neuve'], array_map(static fn (MemoryFactArchive $a): string => $a->getContent(), $archive));
+        self::assertSame(ArchiveReason::DUPLICATE, $archive[0]->getReason());
+    }
+
+    public function testTheModelCanMergeAStoredFactWithANewOne(): void
+    {
+        $user = UserFactory::createOne();
+        $theme = $this->addTheme($user, 'Voiture', 'Possède une Seat Ateca', 'A un garage');
+        $this->inbox($user, ['Roule en Seat Ateca depuis mars'], topics: ['Voiture']);
+
+        $this->scriptedFiler([['op' => 'merge', 'from' => [$this->idOf($theme), 'n1'], 'text' => 'Possède et roule en Seat Ateca depuis mars']])->file($user);
+
+        self::assertEqualsCanonicalizing(['A un garage', 'Possède et roule en Seat Ateca depuis mars'], $this->factsOf($this->theme($user, 'Voiture')));
+        self::assertCount(2, $this->em->getRepository(MemoryFactArchive::class)->findAll());
+    }
+
+    /** the model proposes, PHP checks: a fact of another theme is not this theme's to merge */
+    public function testAMergeNamingAFactOfAnotherThemeAddsInstead(): void
+    {
+        $user = UserFactory::createOne();
+        $this->addTheme($user, 'Voiture', 'Possède une Seat Ateca');
+        $other = $this->addTheme($user, 'Jardin', 'A un potager');
+        $this->inbox($user, ['Roule en Seat Ateca depuis mars'], topics: ['Voiture']);
+
+        $this->scriptedFiler([['op' => 'merge', 'from' => [$this->idOf($other), 'n1'], 'text' => 'Roule en Seat Ateca']])->file($user);
+
+        self::assertEqualsCanonicalizing(['Possède une Seat Ateca', 'Roule en Seat Ateca depuis mars'], $this->factsOf($this->theme($user, 'Voiture')));
+        self::assertSame(['A un potager'], $this->factsOf($this->theme($user, 'Jardin')));
+        self::assertSame([], $this->em->getRepository(MemoryFactArchive::class)->findAll());
+    }
+
+    /** a published fact never meets a private one in the same call, whatever the model says */
+    public function testAFactIsNeverMergedAcrossPrivacyLevels(): void
+    {
+        $user = UserFactory::createOne();
+        $theme = $this->addTheme($user, 'Voiture', 'Possède une Seat Ateca');
+        $theme->getFacts()->first()->setPrivacy(PrivacyLevel::PUBLIC);
+        $this->em->flush();
+        $this->inbox($user, ['Roule en Seat Ateca depuis mars'], topics: ['Voiture']);
+
+        $llm = $this->createMock(MemoryLlm::class);
+        $llm->expects($this->never())->method('integrateTheme');
+
+        $this->filer(null, 2, 30, $llm)->file($user);
+
+        self::assertEqualsCanonicalizing(['Possède une Seat Ateca', 'Roule en Seat Ateca depuis mars'], $this->factsOf($this->theme($user, 'Voiture')));
+    }
+
+    public function testAFailedIntegrationAddsTheFact(): void
+    {
+        $user = UserFactory::createOne();
+        $this->addTheme($user, 'Voiture', 'Possède une Seat Ateca');
+        $this->inbox($user, ['Roule en Tesla Model 3 depuis mars'], topics: ['Voiture']);
+
+        $result = $this->scriptedFiler(null)->file($user);
+
+        self::assertEqualsCanonicalizing(['Possède une Seat Ateca', 'Roule en Tesla Model 3 depuis mars'], $this->factsOf($this->theme($user, 'Voiture')));
+        self::assertSame(2, $result['calls']);
+    }
+
+    /** words settle the obvious: a fact an existing one already says is never put to the model */
+    public function testTheModelIsNotAskedAboutAFactWordsAlreadySettle(): void
+    {
+        $user = UserFactory::createOne();
+        $this->addTheme($user, 'Voiture', 'Possède une Seat Ateca achetée neuve');
+        $this->inbox($user, ['Possède une Seat Ateca'], topics: ['Voiture']);
+
+        $llm = $this->createMock(MemoryLlm::class);
+        $llm->expects($this->never())->method('integrateTheme');
+
+        $this->filer(null, 2, 30, $llm)->file($user);
+
+        self::assertSame(['Possède une Seat Ateca achetée neuve'], $this->factsOf($this->theme($user, 'Voiture')));
+    }
+
+    public function testTheFirstBatchOfANewThemeIsTidiedAndItsFactsAreComparedWithEachOther(): void
+    {
+        $user = UserFactory::createOne();
+        $this->inbox($user, ['Possède une Seat Ateca', 'Roule en Seat Ateca depuis mars'], topics: ['Voiture', 'Voiture']);
+
+        $integrated = [];
+        $this->condensingFiler([['op' => 'merge', 'from' => ['n1', 'n2'], 'text' => 'Possède et roule en Seat Ateca depuis mars']], integrated: $integrated)->file($user);
+
+        self::assertCount(1, $integrated);
+        self::assertSame([], $integrated[0][1]);
+        self::assertSame(['n1' => 'Possède une Seat Ateca', 'n2' => 'Roule en Seat Ateca depuis mars'], $integrated[0][2]);
+        self::assertSame(['Possède et roule en Seat Ateca depuis mars'], $this->factsOf($this->theme($user, 'Voiture')));
+    }
+
+    public function testADeduplicationArchivesTheSameFactStoredTwiceAnywhereAndKeepsThePublishedOne(): void
+    {
+        $user = UserFactory::createOne();
+        $this->themeWith($user, 'Voiture', [['content' => 'Possède une Golf de 2017', 'privacy' => PrivacyLevel::PRIVATE]]);
+        $this->themeWith($user, 'Équipement', [['content' => 'Possède une Golf de 2017', 'privacy' => PrivacyLevel::PUBLIC], ['content' => 'Possède un NAS']]);
+        $this->themeWith($user, 'Divers', [['content' => 'possède une golf de 2017', 'privacy' => PrivacyLevel::PRIVATE]]);
+
+        $result = $this->filer(null)->dedupe($user);
+
+        // the older private copy and the later private one leave; the published one stays, where it was
+        self::assertSame(2, $result['archived']);
+        self::assertNull($this->theme($user, 'Voiture'));
+        self::assertSame(['Possède une Golf de 2017', 'Possède un NAS'], $this->factsOf($this->theme($user, 'Équipement')));
+        self::assertNull($this->theme($user, 'Divers'));
+    }
+
+    public function testADeduplicationBringsRelatedFactsIntoTheThemeOfTheOldestOne(): void
+    {
+        $user = UserFactory::createOne();
+        $this->themeWith($user, 'Voiture', [['content' => 'Possède une Golf de 2017 qui a 120 000 km']]);
+        $this->themeWith($user, 'Équipement', [['content' => 'Possède une Golf de 2017'], ['content' => 'Possède un NAS']]);
+
+        $result = $this->filer(null)->dedupe($user);
+
+        self::assertSame(1, $result['archived']);
+        self::assertSame(['Possède une Golf de 2017 qui a 120 000 km'], $this->factsOf($this->theme($user, 'Voiture')));
+        self::assertSame(['Possède un NAS'], $this->factsOf($this->theme($user, 'Équipement')));
+    }
+
+    public function testADryRunOfADeduplicationReportsThePlanAndWritesNothing(): void
+    {
+        $user = UserFactory::createOne();
+        $this->themeWith($user, 'Voiture', [['content' => 'Possède une Golf de 2017 qui a 120 000 km']]);
+        $this->themeWith($user, 'Équipement', [['content' => 'Possède une Golf de 2017'], ['content' => 'Possède un NAS']]);
+        $user = $this->em->getReference(User::class, $user->getId());
+
+        $result = $this->filer(null)->dedupe($user, true);
+
+        self::assertSame([['theme' => 'Équipement', 'reason' => 'duplicate', 'content' => 'Possède une Golf de 2017', 'replaced_by' => 'Possède une Golf de 2017 qui a 120 000 km']], $result['plan']);
+        self::assertSame(['Possède une Golf de 2017'], \array_slice($this->factsOf($this->theme($user, 'Équipement')), 0, 1));
+        self::assertSame(0, $this->em->getRepository(MemoryFactArchive::class)->count([]));
+    }
+
+    public function testADeduplicationAsksTheModelOncePerGroupOfResemblingFacts(): void
+    {
+        $user = UserFactory::createOne();
+        $this->themeWith($user, 'Voiture', [
+            ['content' => 'Possède une Volkswagen Golf de 2017 dont le frein à main est détendu', 'about' => 'Volkswagen Golf', 'day' => 10],
+            ['content' => 'Possède une Volkswagen Golf de 2017 dont le bouton de vitre est défectueux', 'about' => 'Volkswagen Golf', 'day' => 12],
+            ['content' => 'Habite à Nantes', 'day' => 11],
+        ]);
+        $merged = 'Possède une Volkswagen Golf de 2017 au frein à main détendu et au bouton de vitre défectueux';
+
+        $integrated = [];
+        $result = $this->condensingFiler([['op' => 'merge', 'from' => [0, 1], 'text' => $merged]], integrated: $integrated)->dedupe($user);
+
+        self::assertSame(1, $result['calls']);
+        self::assertCount(2, $integrated[0][1]);
+        self::assertSame([], $integrated[0][2]);
     }
 }

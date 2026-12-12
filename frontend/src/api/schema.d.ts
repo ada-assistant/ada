@@ -781,7 +781,23 @@ export interface paths {
         patch: operations["patch_api_web_memory_fact_privacy"];
         trace?: never;
     };
-    "/api/web/memory/onboarding": {
+    "/api/web/memory/themes/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_api_web_memory_theme_archive"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/memory/archive/{id}/restore": {
         parameters: {
             query?: never;
             header?: never;
@@ -790,7 +806,23 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["post_api_web_memory_onboarding"];
+        post: operations["post_api_web_memory_archive_restore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/memory/interview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_api_web_memory_interview"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1554,11 +1586,6 @@ export interface components {
         MemoryFactRequest: {
             content: string;
         };
-        /** @enum {string} */
-        OnboardingTopic: "preferences" | "communication" | "work" | "routine" | "interests" | "goals" | "sources" | "personal";
-        OnboardingRequest: {
-            topic: components["schemas"]["OnboardingTopic"];
-        };
         PasskeyRenameRequest: {
             /** @default null */
             label: string | null;
@@ -2018,6 +2045,8 @@ export interface components {
             id?: number | null;
             content: string;
             privacy: string;
+            /** @default false */
+            derived: boolean;
         };
         MemoryThemeResource: {
             id?: number | null;
@@ -2027,18 +2056,32 @@ export interface components {
             catch_all: boolean;
             subject?: string | null;
             facts: components["schemas"]["MemoryFactResource"][];
-        };
-        OnboardingTopicResource: {
-            id: string;
-            label: string;
-            description: string;
-            icon: string;
+            /** @default 0 */
+            archived_count: number;
+            /** @default null */
+            synthesis: string | null;
+            /** @default null */
+            public_synthesis: string | null;
+            /** @default false */
+            synthesis_stale: boolean;
+            /** @default null */
+            synthesis_updated_at: string | null;
         };
         MemoryResource: {
             themes: components["schemas"]["MemoryThemeResource"][];
             inbox_count: number;
             utility_privacy: string;
-            topics: components["schemas"]["OnboardingTopicResource"][];
+        };
+        MemoryArchiveResource: {
+            id: number;
+            content: string;
+            privacy: string;
+            reason: string;
+            replaced_by?: string | null;
+            archived_at: string;
+        };
+        MemoryArchiveListResource: {
+            archive: components["schemas"]["MemoryArchiveResource"][];
         };
         ConversationRefResource: {
             uuid: string;
@@ -4041,20 +4084,60 @@ export interface operations {
             };
         };
     };
-    post_api_web_memory_onboarding: {
+    get_api_web_memory_theme_archive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The facts the machine merged away from this theme, newest first; they can be restored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryArchiveListResource"];
+                };
+            };
+        };
+    };
+    post_api_web_memory_archive_restore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The theme the fact went back to: its own, or "Other" (private) when that theme is gone */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryThemeResource"];
+                };
+            };
+        };
+    };
+    post_api_web_memory_interview: {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["OnboardingRequest"];
-            };
-        };
+        requestBody?: never;
         responses: {
-            /** @description The conversation that interviews the user on the topic */
+            /** @description A conversation in which the assistant interviews the user, guided by what its memory lacks */
             201: {
                 headers: {
                     [name: string]: unknown;

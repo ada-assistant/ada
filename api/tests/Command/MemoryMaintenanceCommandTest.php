@@ -233,6 +233,86 @@ final class MemoryMaintenanceCommandTest extends TestCase
         $this->assertStringContainsString('3 theme summaries rewritten', $buffered->fetch());
     }
 
+    /**
+     * @param array<string, mixed> $regroup what the filer reports
+     */
+    private function dedupeOutput(array $regroup, bool $dryRun, bool $condense = false, int $summaries = 0): string
+    {
+        $user = new User();
+        $userRepo = $this->createStub(UserRepository::class);
+        $userRepo->method('findAllIds')->willReturn([1]);
+        $userRepo->method('find')->willReturn($user);
+
+        $filer = $this->createMock(MemoryFiler::class);
+        $filer->expects($this->once())->method('regroup')->with($user, false, true, $dryRun)->willReturn($regroup);
+        $filer->expects($dryRun ? $this->never() : $this->once())->method('summarize')->willReturn($summaries);
+
+        $runner = new MemoryMaintenanceRunner(
+            $userRepo,
+            $this->createStub(ConversationRepository::class),
+            $this->createStub(ChatMessageRepository::class),
+            $this->createStub(MemoryLlm::class),
+            new TranscriptRenderer(),
+            $filer,
+            $this->createStub(EntityManagerInterface::class),
+        );
+
+        $buffered = new BufferedOutput();
+        $io = new SymfonyStyle(new ArrayInput([]), $buffered);
+
+        $command = new MemoryMaintenanceCommand($runner, $userRepo);
+        $exitCode = $condense ? $command($io, $dryRun, condense: true) : $command($io, $dryRun, dedupe: true);
+
+        $this->assertSame(Command::SUCCESS, $exitCode);
+
+        return $buffered->fetch();
+    }
+
+    public function testADedupeDryRunPrintsThePlanByThemeAndSummarisesNothing(): void
+    {
+        $output = $this->dedupeOutput(['themes' => 0, 'calls' => 1, 'archived' => 2, 'moved' => 0, 'plan' => [
+            ['theme' => 'Voiture', 'reason' => 'duplicate', 'content' => 'Possède une Golf', 'replaced_by' => 'Possède une Golf de 2017'],
+            ['theme' => 'Voiture', 'reason' => 'merged', 'content' => 'A un garage', 'replaced_by' => null],
+        ]], true);
+
+        $this->assertStringContainsString('Voiture', $output);
+        $this->assertStringContainsString('[duplicate] Possède une Golf', $output);
+        $this->assertStringContainsString('→ Possède une Golf de 2017', $output);
+        $this->assertStringContainsString('[merged] A un garage', $output);
+        $this->assertStringContainsString('2 fact(s) would be archived', $output);
+        $this->assertStringContainsString('nothing was written', $output);
+    }
+
+    public function testADedupeDryRunWithNothingToDoSaysSo(): void
+    {
+        $this->assertStringContainsString('Nothing would be archived', $this->dedupeOutput(['themes' => 0, 'calls' => 0, 'archived' => 0, 'moved' => 0, 'plan' => []], true));
+    }
+
+    public function testADedupeReportsWhatItArchivedAndMoved(): void
+    {
+        $output = $this->dedupeOutput(['themes' => 1, 'calls' => 4, 'archived' => 5, 'moved' => 2, 'plan' => []], false, summaries: 3);
+
+        $this->assertStringContainsString('1 theme(s) created, 5 fact(s) archived, 2 moved, 4 LLM call(s), 3 theme summaries rewritten', (string) preg_replace('/\\s+/', ' ', $output));
+    }
+
+    public function testCondenseIsAnAliasOfDedupe(): void
+    {
+        $this->assertStringContainsString('fact(s) archived', $this->dedupeOutput(['themes' => 0, 'calls' => 0, 'archived' => 0, 'moved' => 0, 'plan' => []], false, condense: true));
+    }
+
+    public function testOnlyDedupeCanBeADryRun(): void
+    {
+        [$runner, $userRepo] = $this->makeRunner();
+
+        $buffered = new BufferedOutput();
+        $io = new SymfonyStyle(new ArrayInput([]), $buffered);
+
+        $exitCode = (new MemoryMaintenanceCommand($runner, $userRepo))($io, true, relabel: true);
+
+        $this->assertSame(Command::FAILURE, $exitCode);
+        $this->assertStringContainsString('--relabel', $buffered->fetch());
+    }
+
     public function testResummarizeCannotBeCombinedWithADryRun(): void
     {
         [$runner, $userRepo] = $this->makeRunner();

@@ -18,8 +18,7 @@ use Symfony\Component\Serializer\Attribute\SerializedName;
 final readonly class MemoryResource
 {
     /**
-     * @param list<MemoryThemeResource>     $themes
-     * @param list<OnboardingTopicResource> $topics
+     * @param list<MemoryThemeResource> $themes
      */
     public function __construct(
         public array $themes,
@@ -29,7 +28,6 @@ final readonly class MemoryResource
         // the level internal upkeep (titles, folds, extraction, consolidation) always runs at
         #[SerializedName('utility_privacy')]
         public string $utilityPrivacy,
-        public array $topics,
     ) {
     }
 }

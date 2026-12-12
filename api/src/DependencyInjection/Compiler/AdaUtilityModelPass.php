@@ -19,8 +19,9 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Reference;
 
 /**
- * Wires UtilityLlm's platform + model from the ada.utility_model param; an unconfigured model
- * throws at runtime rather than failing the build.
+ * Wires UtilityLlm's platform + model from the ada.utility_model param, and the memory pipeline's
+ * own copy (app.memory_llm) from ada.memory_model; an unconfigured model throws at runtime rather
+ * than failing the build.
  *
  * Must run at TYPE_BEFORE_OPTIMIZATION with named args: a Reference to ai.platform.*
  * created later is missed by ResolveReferencesToAliasesPass and left dangling once the
@@ -28,26 +29,34 @@ use Symfony\Component\DependencyInjection\Reference;
  */
 final class AdaUtilityModelPass implements CompilerPassInterface
 {
+    /** the services that run on a configured model, and the parameter naming it */
+    private const array USERS = [
+        UtilityLlm::class => 'ada.utility_model',
+        'app.memory_llm' => 'ada.memory_model',
+    ];
+
     public function process(ContainerBuilder $container): void
     {
-        if (!$container->hasDefinition(UtilityLlm::class)) {
-            return;
+        foreach (self::USERS as $service => $parameter) {
+            if (!$container->hasDefinition($service)) {
+                continue;
+            }
+
+            // not an array: nothing configured, or a stale parameter — the service throws at runtime
+            $model = $container->hasParameter($parameter) ? $container->getParameter($parameter) : null;
+            if (!\is_array($model)) {
+                continue;
+            }
+
+            $options = array_merge($model['options'], self::internalReasoningOptions($model['reasoning'] ?? null));
+
+            // the generic platform is a named collection: the bundle registers it as
+            // ai.platform.generic.<name>, not ai.platform.<name>
+            $container->getDefinition($service)
+                ->setArgument('$platform', new Reference('ai.platform.generic.'.$model['platform']))
+                ->setArgument('$model', $model['model'])
+                ->setArgument('$options', $options);
         }
-
-        // not an array: nothing configured, or a stale parameter — the service throws at runtime
-        $model = $container->getParameter('ada.utility_model');
-        if (!\is_array($model)) {
-            return;
-        }
-
-        $options = array_merge($model['options'], self::internalReasoningOptions($model['reasoning'] ?? null));
-
-        // the generic platform is a named collection: the bundle registers it as
-        // ai.platform.generic.<name>, not ai.platform.<name>
-        $container->getDefinition(UtilityLlm::class)
-            ->setArgument('$platform', new Reference('ai.platform.generic.'.$model['platform']))
-            ->setArgument('$model', $model['model'])
-            ->setArgument('$options', $options);
     }
 
     /**

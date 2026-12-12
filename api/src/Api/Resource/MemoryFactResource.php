@@ -19,6 +19,8 @@ final readonly class MemoryFactResource
         public ?int $id,
         public string $content,
         public string $privacy,
+        // inferred from several conversations, not said by the user
+        public bool $derived = false,
     ) {
     }
 }

@@ -141,4 +141,21 @@ final class PrivacyPolicyTest extends TestCase
 
         self::assertSame(PrivacyLevel::PUBLIC, $policy->utilityLevel());
     }
+
+    public function testTheMemoryLevelIsItsOwnWhenTheMemoryModelHasOne(): void
+    {
+        $policy = new PrivacyPolicy(new ConversationContext(), new SubagentScope(), self::tiers('private'), 'public', 'private');
+
+        self::assertSame(PrivacyLevel::PRIVATE, $policy->memoryLevel());
+        self::assertSame(PrivacyLevel::PUBLIC, $policy->utilityLevel());
+    }
+
+    public function testTheMemoryLevelFollowsTheUtilityModelByDefault(): void
+    {
+        $private = new PrivacyPolicy(new ConversationContext(), new SubagentScope(), self::tiers('private'), 'private');
+        $public = new PrivacyPolicy(new ConversationContext(), new SubagentScope(), self::tiers('private'));
+
+        self::assertSame(PrivacyLevel::PRIVATE, $private->memoryLevel());
+        self::assertSame(PrivacyLevel::PUBLIC, $public->memoryLevel());
+    }
 }

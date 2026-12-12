@@ -13,13 +13,12 @@ declare(strict_types=1);
 
 namespace App\Api\Resource;
 
-final readonly class OnboardingTopicResource
+final readonly class MemoryArchiveListResource
 {
-    public function __construct(
-        public string $id,
-        public string $label,
-        public string $description,
-        public string $icon,
-    ) {
+    /**
+     * @param list<MemoryArchiveResource> $archive
+     */
+    public function __construct(public array $archive)
+    {
     }
 }

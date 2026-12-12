@@ -11,16 +11,12 @@ declare(strict_types=1);
  * file that was distributed with this source code.
  */
 
-namespace App\Dto\Web;
+namespace App\Message;
 
-use App\Enum\OnboardingTopic;
-
-/**
- * Payload of `POST /api/web/memory/onboarding`.
- */
-final readonly class OnboardingRequest
+/** a theme's facts were edited: write its note again soon, without waiting for the nightly pass */
+final readonly class RefreshMemoryTheme
 {
-    public function __construct(public OnboardingTopic $topic)
+    public function __construct(public int $themeId)
     {
     }
 }
