@@ -101,3 +101,42 @@ Providers disagree here; Ada accepts three shapes and you point it at the right 
 ```
 
 Durations, resolutions and aspect ratios go in `options`, under each provider's own names.
+
+## A small model you host yourself
+
+A small model on modest hardware spends its time reading the prompt, not writing the answer. Give it a profile so Ada sends less and sends it the same way every time:
+
+```json
+"models": {
+    "home": { "platform": "local", "model": "qwen3-35b-a3b", "privacy": "private", "profile": "small",
+              "options": { "id_slot": 0 } }
+}
+```
+
+`"profile": "small"` is a shorthand for four settings, each of which you can still write on the model to override it:
+
+| Setting | In `small` | Effect |
+|---|---|---|
+| `tool_disclosure` | `static` | Every tool is sent from the first request, in a fixed order. With the default `progressive`, reading a skill adds tools, and a server that reuses its cache only on an identical prefix (llama.cpp with a hybrid model) then recomputes the whole conversation. |
+| `inline_memory` | `false` | The user's memory is read with a tool instead of being part of the prompt. |
+| `compact_prompt` | `true` | A shorter system prompt. |
+| `exclude_tools` | files, notification, news | `csv_create`, `xlsx_create`, `docx_create`, `pdf_create`, `file_create`, `notify_user`, `news_headlines`, `news_search` are never offered, which shortens the prompt by about a third of the tool list. |
+
+Writing `exclude_tools` on the model **replaces** that list. To keep the news tools, or to also drop the image, audio and video tools, spell out the whole list:
+
+```json
+"exclude_tools": ["csv_create", "xlsx_create", "docx_create", "pdf_create", "file_create",
+                  "notify_user", "image_generate", "audio_generate", "video_generate"]
+```
+
+`[]` offers every tool. Exclude a group completely (all the file tools together): a skill that loses only some of its tools still tells the model to use them.
+
+`"static"` sends more tokens on each request. Leave a hosted model that bills per token on `"progressive"`, unless its provider discounts cached input.
+
+With llama.cpp, the first message after a restart pays for the whole prefix. Send it ahead of time:
+
+```bash
+docker compose exec php bin/console ada:ai:warmup --tier=private
+```
+
+Only what every conversation shares is warmed: a user's own tools and instructions come after it. If you run the server with several slots, pin the chat to one with `"options": {"id_slot": 0}` and send the internal tasks (titles, memory) to another through the utility model's own `options`. Start the server with a batch size of 1024 (`-b 1024`): it saves its cache every batch, so a prompt shorter than two batches cannot be resumed from near its end.
