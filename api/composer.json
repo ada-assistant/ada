@@ -35,12 +35,12 @@
         "dragonmantank/cron-expression": "^3.6.1",
         "guzzlehttp/psr7": "^3.6.1",
         "j0k3r/php-readability": "~2.0.11",
-        "league/commonmark": "^2.10.11",
+        "league/commonmark": "^2.10.12",
         "mcp/sdk": "~0.10.0",
         "openspout/openspout": "^5.15.4",
         "phpoffice/phpword": "^1.4",
         "sabre/vobject": "^5.0",
-        "sentry/sentry-symfony": "~5.17.0",
+        "sentry/sentry-symfony": "~5.17.2",
         "smalot/pdfparser": "^2.15",
         "spomky-labs/otphp": "^11.6",
         "spomky-labs/web-push": "~3.3.0",
@@ -69,7 +69,7 @@
         "symfony/validator": "8.2.*",
         "symfony/yaml": "8.2.*",
         "symfonycasts/reset-password-bundle": "~1.26.1",
-        "web-auth/webauthn-symfony-bundle": "~5.3.18",
+        "web-auth/webauthn-symfony-bundle": "~5.3.19",
         "web-token/jwt-library": "^4.3"
     },
     "require-dev": {

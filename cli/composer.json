@@ -12,7 +12,7 @@
         "php": "^8.6",
         "ext-fileinfo": "*",
         "ext-sodium": "*",
-        "league/commonmark": "~2.10.11",
+        "league/commonmark": "~2.10.12",
         "symfony/console": "8.2.*",
         "symfony/http-client": "8.2.*",
         "symfony/mime": "8.2.*",
