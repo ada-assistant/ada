@@ -83,6 +83,12 @@ final class AdaConfig
         ]],
     ];
 
+    // the system prompt file a model reads, by its compact_prompt flag (resources/prompt/)
+    public static function promptFile(bool $compact): string
+    {
+        return $compact ? 'assistant.compact.md' : 'assistant.md';
+    }
+
     public const string NAME_PATTERN = '/^[a-z0-9][a-z0-9-]*$/';
 
     private const ROOT_KEYS = ['platforms', 'models', 'agents', 'sso', 'web_search', 'advanced'];

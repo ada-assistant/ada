@@ -188,7 +188,7 @@ final class AdaExtension extends Extension implements PrependExtensionInterface
                 'platform' => 'ai.platform.generic.'.$cfg['platform'],
                 'model' => $cfg['model'],
                 'prompt' => [
-                    'file' => '%kernel.project_dir%/resources/prompt/assistant.md',
+                    'file' => '%kernel.project_dir%/resources/prompt/'.AdaConfig::promptFile($cfg['compact_prompt'] ?? false),
                     'include_tools' => false,
                 ],
                 // no 'memory' key on purpose: it would register the vendor MemoryInputProcessor,

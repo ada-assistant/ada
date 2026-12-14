@@ -17,6 +17,7 @@ use App\Ai\Context\TokenEstimator;
 use App\Ai\Round\Round;
 use App\Ai\Round\RoundProcessorInterface;
 use App\Ai\Tier\ConfiguredTiers;
+use App\Config\AdaConfig;
 use Psr\Container\ContainerInterface;
 use Symfony\AI\Agent\Input;
 use Symfony\AI\Agent\InputProcessorInterface;
@@ -71,7 +72,7 @@ final readonly class PromptBudgetReporter
     public function report(?string $tierName = null): PromptBudgetReport
     {
         $tier = $this->configuredTiers->resolve($tierName);
-        [$system, $tools] = $this->assemble($tier->name, $tier->model);
+        [$system, $tools] = $this->assemble($tier->name, $tier->model, $tier->compactPrompt);
 
         return new PromptBudgetReport(
             tier: $tier->name,
@@ -116,7 +117,7 @@ final readonly class PromptBudgetReporter
     public function requestBody(?string $tierName = null): string
     {
         $tier = $this->configuredTiers->resolve($tierName);
-        [$system, $tools] = $this->assemble($tier->name, $tier->model);
+        [$system, $tools] = $this->assemble($tier->name, $tier->model, $tier->compactPrompt);
 
         return $this->encode([
             'model' => $tier->model,
@@ -133,9 +134,9 @@ final readonly class PromptBudgetReporter
     /**
      * @return array{0: string, 1: list<Tool>}
      */
-    private function assemble(string $tier, string $model): array
+    private function assemble(string $tier, string $model, bool $compactPrompt): array
     {
-        $input = new Input($model, new MessageBag(Message::forSystem($this->basePrompt())), [
+        $input = new Input($model, new MessageBag(Message::forSystem($this->basePrompt($compactPrompt))), [
             'tools' => $this->tools($tier),
         ]);
 
@@ -173,10 +174,10 @@ final readonly class PromptBudgetReporter
         return array_values($toolbox->getTools());
     }
 
-    private function basePrompt(): string
+    private function basePrompt(bool $compact): string
     {
         // the very file AdaExtension::agentConfig() feeds the vendor SystemPromptInputProcessor
-        $path = $this->projectDir.'/resources/prompt/assistant.md';
+        $path = $this->projectDir.'/resources/prompt/'.AdaConfig::promptFile($compact);
         $content = file_get_contents($path);
 
         if (false === $content) {
