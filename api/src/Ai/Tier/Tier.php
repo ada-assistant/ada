@@ -47,6 +47,13 @@ final readonly class Tier
         public bool $vision = false,
         // null falls back to advanced.context_budget_tokens, 0 turns the guard off for this model
         public ?int $contextBudgetTokens = null,
+        // true sends every tool from the first round (see SkillScopedToolRoundProcessor); false is
+        // the progressive disclosure, where a skill's schemas appear once it has been read
+        public bool $staticTools = false,
+        // a shorter system prompt, for a model whose time to first token is its prompt's size
+        public bool $compactPrompt = false,
+        /** @var list<string> tools never offered to this model */
+        public array $excludedTools = [],
     ) {
     }
 }

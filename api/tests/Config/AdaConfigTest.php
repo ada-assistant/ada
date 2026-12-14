@@ -86,8 +86,8 @@ final class AdaConfigTest extends TestCase
         }');
 
         self::assertSame([
-            'fast' => ['platform' => 'openai', 'model' => 'gpt-4o', 'options' => [], 'reasoning' => null, 'privacy' => 'public', 'label' => 'fast', 'description' => '', 'quota_multiplier' => 1.0, 'is_default' => true, 'inline_memory' => true, 'vision' => false, 'context_budget_tokens' => null],
-            'medium' => ['platform' => 'mistral', 'model' => 'mistral-large-latest', 'options' => ['temperature' => 0.3], 'reasoning' => null, 'privacy' => 'public', 'label' => 'medium', 'description' => '', 'quota_multiplier' => 1.0, 'is_default' => false, 'inline_memory' => true, 'vision' => false, 'context_budget_tokens' => null],
+            'fast' => ['platform' => 'openai', 'model' => 'gpt-4o', 'options' => [], 'reasoning' => null, 'privacy' => 'public', 'label' => 'fast', 'description' => '', 'quota_multiplier' => 1.0, 'is_default' => true, 'inline_memory' => true, 'vision' => false, 'context_budget_tokens' => null, 'static_tools' => false, 'compact_prompt' => false, 'exclude_tools' => []],
+            'medium' => ['platform' => 'mistral', 'model' => 'mistral-large-latest', 'options' => ['temperature' => 0.3], 'reasoning' => null, 'privacy' => 'public', 'label' => 'medium', 'description' => '', 'quota_multiplier' => 1.0, 'is_default' => false, 'inline_memory' => true, 'vision' => false, 'context_budget_tokens' => null, 'static_tools' => false, 'compact_prompt' => false, 'exclude_tools' => []],
         ], $config->agentTiers());
     }
 
@@ -262,6 +262,9 @@ final class AdaConfigTest extends TestCase
                 'is_utility' => false,
                 'privacy' => 'public',
                 'inline_memory' => true,
+                'static_tools' => false,
+                'compact_prompt' => false,
+                'exclude_tools' => [],
                 'output' => 'text',
                 'path' => null,
                 'vision' => false,
@@ -599,6 +602,98 @@ final class AdaConfigTest extends TestCase
         $this->config('{
             "platforms": {"scaleway": {"base_url": "https://api.scaleway.ai/v1"}},
             "models": {"plain": {"platform": "scaleway", "model": "glm-5.2", "inline_memory": "no"}}
+        }')->models();
+    }
+
+    public function testTheStandardProfileIsTheHistoricalBehaviour(): void
+    {
+        $model = $this->config('{
+            "platforms": {"home": {"base_url": "http://home:8080"}},
+            "models": {"plain": {"platform": "home", "model": "a"}}
+        }')->models()['plain'];
+
+        self::assertTrue($model['inline_memory']);
+        self::assertFalse($model['static_tools']);
+        self::assertFalse($model['compact_prompt']);
+        self::assertSame([], $model['exclude_tools']);
+    }
+
+    public function testTheSmallProfileSetsItsPresetsAndTheTiersCarryThem(): void
+    {
+        $config = $this->config('{
+            "platforms": {"home": {"base_url": "http://home:8080"}},
+            "models": {"slow": {"platform": "home", "model": "b", "profile": "small"}},
+            "agents": {"private": {"model": "slow"}}
+        }');
+
+        foreach ([$config->models()['slow'], $config->agentTiers()['private']] as $row) {
+            self::assertFalse($row['inline_memory']);
+            self::assertTrue($row['static_tools']);
+            self::assertTrue($row['compact_prompt']);
+            self::assertSame(AdaConfig::PROFILES['small']['exclude_tools'], $row['exclude_tools']);
+        }
+    }
+
+    public function testTheSmallProfileExcludesTheFilesNotificationAndNewsTools(): void
+    {
+        $excluded = AdaConfig::PROFILES['small']['exclude_tools'];
+
+        foreach (['csv_create', 'xlsx_create', 'docx_create', 'pdf_create', 'file_create', 'notify_user', 'news_headlines', 'news_search'] as $tool) {
+            self::assertContains($tool, $excluded);
+        }
+        self::assertSame([], AdaConfig::PROFILES['standard']['exclude_tools']);
+    }
+
+    public function testExcludeToolsOnAModelReplacesTheProfilesList(): void
+    {
+        $config = $this->config('{
+            "platforms": {"home": {"base_url": "http://home:8080"}},
+            "models": {
+                "mine": {"platform": "home", "model": "a", "profile": "small", "exclude_tools": ["image_generate"]},
+                "all": {"platform": "home", "model": "b", "profile": "small", "exclude_tools": []}
+            }
+        }');
+
+        self::assertSame(['image_generate'], $config->models()['mine']['exclude_tools']);
+        self::assertSame([], $config->models()['all']['exclude_tools']);
+    }
+
+    public function testAnExplicitKeyOverridesTheProfile(): void
+    {
+        $model = $this->config('{
+            "platforms": {"home": {"base_url": "http://home:8080"}},
+            "models": {"slow": {"platform": "home", "model": "b", "profile": "small", "tool_disclosure": "progressive", "inline_memory": true, "compact_prompt": false, "exclude_tools": ["image_generate", "image_generate", "video_generate"]}}
+        }')->models()['slow'];
+
+        self::assertTrue($model['inline_memory']);
+        self::assertFalse($model['static_tools']);
+        self::assertFalse($model['compact_prompt']);
+        self::assertSame(['image_generate', 'video_generate'], $model['exclude_tools']);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function invalidProfileKeys(): iterable
+    {
+        yield 'unknown profile' => ['"profile": "tiny"'];
+        yield 'profile not a string' => ['"profile": 3'];
+        yield 'unknown disclosure' => ['"tool_disclosure": "always"'];
+        yield 'compact_prompt not a boolean' => ['"compact_prompt": "yes"'];
+        yield 'exclude_tools not a list' => ['"exclude_tools": {"a": "image_generate"}'];
+        yield 'exclude_tools with a non-string' => ['"exclude_tools": [1]'];
+        yield 'exclude_tools with a bad name' => ['"exclude_tools": ["Image Generate"]'];
+    }
+
+    #[DataProvider('invalidProfileKeys')]
+    public function testModelsThrowOnAnInvalidProfileKey(string $keys): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessageMatches('/model "slow" key "(profile|tool_disclosure|compact_prompt|exclude_tools)"/');
+
+        $this->config('{
+            "platforms": {"home": {"base_url": "http://home:8080"}},
+            "models": {"slow": {"platform": "home", "model": "b", '.$keys.'}}
         }')->models();
     }
 
