@@ -13,8 +13,10 @@ declare(strict_types=1);
 
 namespace App\Tests\Ai\Debug;
 
+use App\Ai\ConversationContext;
 use App\Ai\Debug\PromptBudgetReport;
 use App\Ai\Debug\PromptBudgetReporter;
+use App\Entity\Conversation;
 use App\Tool\Skill\SkillCatalog;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
@@ -52,6 +54,23 @@ final class PromptBudgetTest extends KernelTestCase
         self::assertLessThan(2_050, $report->sectionChars('# Available Skills'), 'skill catalog');
         self::assertLessThan(2_300, $report->sectionChars('# System — ada agent'), 'assistant.md');
         self::assertLessThan(9_000, $report->totalChars(), 'fixed per-turn overhead');
+    }
+
+    public function testTheReportLeavesTheConversationContextAsItFoundIt(): void
+    {
+        self::bootKernel();
+        $context = self::getContainer()->get(ConversationContext::class);
+        self::assertInstanceOf(ConversationContext::class, $context);
+        $reporter = self::getContainer()->get(PromptBudgetReporter::class);
+        self::assertInstanceOf(PromptBudgetReporter::class, $reporter);
+
+        $reporter->report();
+        self::assertNull($context->get());
+
+        $mine = new Conversation();
+        $context->set($mine);
+        $reporter->report();
+        self::assertSame($mine, $context->get());
     }
 
     public function testEveryToolDescriptionIsATriggerHint(): void
