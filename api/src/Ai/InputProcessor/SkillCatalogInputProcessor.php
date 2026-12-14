@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace App\Ai\InputProcessor;
 
 use App\Ai\ConversationContext;
+use App\Ai\Tier\ActiveTierResolver;
 use App\Tool\Skill\SkillCatalog;
 use App\Tool\Support\SetupAwareToolRegistry;
 use App\Tool\Support\ToolMetadataRegistry;
@@ -29,6 +30,7 @@ final readonly class SkillCatalogInputProcessor extends AbstractSystemSectionInp
         private SetupAwareToolRegistry $registry,
         private ConversationContext $conversationContext,
         private ?ToolMetadataRegistry $tools = null,
+        private ?ActiveTierResolver $activeTier = null,
     ) {
     }
 
@@ -76,13 +78,17 @@ final readonly class SkillCatalogInputProcessor extends AbstractSystemSectionInp
 
         $skillList = implode("\n", $lines);
 
+        // a static toolset has nothing to unlock: the same sentence would send the model looking for
+        // a tool that is already there
+        $toolsNote = true === $this->activeTier?->resolve()?->staticTools
+            ? "Every tool is already in your\ntool list: read the skill for how to use its tools well, then call them."
+            : "A skill's own\ntools appear in your tool list only once you have read it — so if the tool you need is\nalready there, call it directly.";
+
         return <<<TXT
             # Available Skills
 
             When a request matches one of these, call `skill_read` with its **bold** id and follow
-            what it returns, rather than falling back to `web_search` or `web_fetch`. A skill's own
-            tools appear in your tool list only once you have read it — so if the tool you need is
-            already there, call it directly.
+            what it returns, rather than falling back to `web_search` or `web_fetch`. {$toolsNote}
 
             {$skillList}
             TXT;

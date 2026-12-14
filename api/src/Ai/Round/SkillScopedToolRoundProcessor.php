@@ -15,6 +15,7 @@ namespace App\Ai\Round;
 
 use App\Ai\ConversationContext;
 use App\Ai\Round\Attribute\AsRoundProcessor;
+use App\Ai\Tier\ActiveTierResolver;
 use App\Tool\Skill\SkillCatalog;
 use App\Tool\Support\SetupAwareToolRegistry;
 use App\Tool\Support\ToolMetadata;
@@ -60,6 +61,12 @@ use Symfony\AI\Platform\Tool\Tool;
  * calendar_list_events lands second in the whole always-on block. With it, the divergence is always
  * pushed to the very end of the always-on block, whatever setup differs.
  *
+ * A model declaring `tool_disclosure: static` opts out of the unlocking: every tool is sent from the
+ * first round on, ordered by the skill catalog instead of the unlock order. Needed by a backend whose
+ * cache cannot resume from a shared prefix once the block changes (a hybrid/recurrent model, where
+ * the `<tools>` block sits ahead of the system prompt): one appended schema there re-processes the
+ * whole prompt, history included.
+ *
  * Priority -62: after ToolGatingRoundProcessor (-60), so a tool already withheld for lack of
  * setup is never re-examined here, and before ContextBudgetRoundProcessor (-70), so the budget
  * sees the toolset actually sent. Re-applied on every round on purpose:
@@ -75,6 +82,7 @@ final readonly class SkillScopedToolRoundProcessor implements RoundProcessorInte
         private SkillCatalog $catalog,
         private ConversationContext $conversationContext,
         private SetupAwareToolRegistry $registry,
+        private ?ActiveTierResolver $activeTier = null,
     ) {
     }
 
@@ -89,14 +97,19 @@ final readonly class SkillScopedToolRoundProcessor implements RoundProcessorInte
         $tools = array_values($options['tools']);
 
         $claimed = $this->claimedTools();
-        $rank = $this->unlockRanks($round->getMessageBag(), $claimed);
 
-        $kept = array_values(array_filter(
-            $tools,
-            static fn (Tool $tool): bool => ToolMetadata::fromTool($tool)->disclosure->isAlwaysOn()
-                || !isset($claimed[$tool->getName()])
-                || isset($rank[$tool->getName()]),
-        ));
+        if (true === $this->activeTier?->resolve()?->staticTools) {
+            $rank = $this->catalogRanks($claimed);
+            $kept = $tools;
+        } else {
+            $rank = $this->unlockRanks($round->getMessageBag(), $claimed);
+            $kept = array_values(array_filter(
+                $tools,
+                static fn (Tool $tool): bool => ToolMetadata::fromTool($tool)->disclosure->isAlwaysOn()
+                    || !isset($claimed[$tool->getName()])
+                    || isset($rank[$tool->getName()]),
+            ));
+        }
 
         // rank 0 is the always-on block, shared by every turn of every conversation. Within it,
         // tools no user's setup can ever remove come first, ahead of setup-gated ones that
@@ -128,6 +141,29 @@ final readonly class SkillScopedToolRoundProcessor implements RoundProcessorInte
         }
 
         return $claimed;
+    }
+
+    /**
+     * The block of a static toolset: each claimed tool takes the 1-based position of the first
+     * catalog skill claiming it, so the order depends on the catalog alone, never on what was read.
+     *
+     * @param array<string, list<string>> $claimed
+     *
+     * @return array<string, int>
+     */
+    private function catalogRanks(array $claimed): array
+    {
+        $position = [];
+        foreach ($this->catalog->all() as $i => $skill) {
+            $position[$skill['skill_id']] ??= $i + 1;
+        }
+
+        $ranks = [];
+        foreach ($claimed as $tool => $skillIds) {
+            $ranks[$tool] = min(array_map(static fn (string $id): int => $position[$id], $skillIds));
+        }
+
+        return $ranks;
     }
 
     /**
