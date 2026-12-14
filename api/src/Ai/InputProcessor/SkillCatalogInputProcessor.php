@@ -49,6 +49,7 @@ final readonly class SkillCatalogInputProcessor extends AbstractSystemSectionInp
             $this->catalog->all(),
             fn (array $s): bool => (!$cli || $s['runtime'])
                 && (!$temporary || !$this->isWithheldFromTemporary($s['tools']))
+                && !$this->isExcluded($s['tools'])
                 && (!$s['requires_setup'] || $this->registry->isSkillSetUp($s['skill_id'])),
         ));
 
@@ -92,6 +93,18 @@ final readonly class SkillCatalogInputProcessor extends AbstractSystemSectionInp
 
             {$skillList}
             TXT;
+    }
+
+    /**
+     * A skill whose every tool the model's configuration excludes would be a playbook with nothing to run.
+     *
+     * @param list<string> $toolNames
+     */
+    private function isExcluded(array $toolNames): bool
+    {
+        $excluded = $this->activeTier?->resolve()->excludedTools ?? [];
+
+        return [] !== $toolNames && [] !== $excluded && [] === array_diff($toolNames, $excluded);
     }
 
     /**
