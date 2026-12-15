@@ -32,6 +32,7 @@ use App\Factory\ToolApprovalRequestFactory;
 use App\Factory\UserFactory;
 use App\Message\ChannelApprovalAnswered;
 use App\Message\ChannelApprovalAsked;
+use App\Message\ChannelPrivateNotice;
 use App\Message\ChannelTurnOutcome;
 use App\Message\ChannelWorking;
 use App\MessageHandler\ChannelOutboundHandler;
@@ -190,6 +191,16 @@ final class ChannelOutboundHandlerTest extends KernelTestCase
         self::assertCount(1, $resolved);
         self::assertSame('approval-1', $resolved[0][2]);
         self::assertSame('Denied', $resolved[0][3]->outcome);
+    }
+
+    public function testAPrivateNoticeGoesToThatAccountAlone(): void
+    {
+        $this->handler()->privateNotice(new ChannelPrivateNotice(FakeChannel::NAME, 'u1', 'Your account is linked.'));
+        $this->handler()->privateNotice(new ChannelPrivateNotice('gone-app', 'u1', 'Nobody hears this.'));
+
+        $sent = FakeChannel::callsTo('sendPrivately');
+        self::assertCount(1, $sent);
+        self::assertSame(['u1', 'Your account is linked.'], [$sent[0][1]->id, $sent[0][2]]);
     }
 
     public function testWhatHappensInAMessagingAppConversationIsQueuedNotSent(): void

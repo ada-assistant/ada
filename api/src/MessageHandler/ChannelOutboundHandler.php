@@ -19,6 +19,7 @@ use App\Channel\ChannelAdapterInterface;
 use App\Channel\ChannelMarkdownRenderer;
 use App\Channel\ChannelRateLimited;
 use App\Channel\ChannelRegistry;
+use App\Channel\ExternalUser;
 use App\Channel\RenderedReply;
 use App\Entity\ChannelMessageRef;
 use App\Entity\ChannelThread;
@@ -27,6 +28,7 @@ use App\Entity\Conversation;
 use App\Entity\ToolApprovalRequest;
 use App\Message\ChannelApprovalAnswered;
 use App\Message\ChannelApprovalAsked;
+use App\Message\ChannelPrivateNotice;
 use App\Message\ChannelTurnOutcome;
 use App\Repository\ChannelMessageRefRepository;
 use App\Repository\ChannelThreadRepository;
@@ -134,6 +136,16 @@ final readonly class ChannelOutboundHandler
 
         $this->entityManager->remove($ref);
         $this->entityManager->flush();
+    }
+
+    #[AsMessageHandler]
+    public function privateNotice(ChannelPrivateNotice $message): void
+    {
+        try {
+            $this->registry->adapter($message->channel)?->sendPrivately(new ExternalUser($message->externalUserId), $message->text);
+        } catch (ChannelRateLimited $e) {
+            $this->bus->dispatch($message, [new DelayStamp($e->retryAfterSeconds * 1000)]);
+        }
     }
 
     /**

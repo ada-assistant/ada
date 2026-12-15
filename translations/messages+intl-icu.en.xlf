@@ -3223,6 +3223,107 @@ Paste the URL ending in .ics, or a webcal:// link.</target>
                 <source>chat.messaging.footer</source>
                 <target>Conversation held in {app}. Read-only here: continue it there.</target>
             </trans-unit>
+            <trans-unit id="channel_link.title">
+                <source>channel_link.title</source>
+                <target>Link a messaging account</target>
+            </trans-unit>
+            <trans-unit id="channel_link.unnamed">
+                <source>channel_link.unnamed</source>
+                <target>An account without a name</target>
+            </trans-unit>
+            <trans-unit id="channel_link.confirm.title">
+                <source>channel_link.confirm.title</source>
+                <target>Link your {app} account</target>
+            </trans-unit>
+            <trans-unit id="channel_link.confirm.help">
+                <source>channel_link.confirm.help</source>
+                <target>Someone wrote to Ada from this account and asked to link it. Confirm only if it was you.</target>
+            </trans-unit>
+            <trans-unit id="channel_link.confirm.warning">
+                <source>channel_link.confirm.warning</source>
+                <target>Once linked, what is written from this account in {app} is answered as you: with your memory, your calendars and your quota.</target>
+            </trans-unit>
+            <trans-unit id="channel_link.confirm.submit">
+                <source>channel_link.confirm.submit</source>
+                <target>This is my account, link it</target>
+            </trans-unit>
+            <trans-unit id="channel_link.linked.title">
+                <source>channel_link.linked.title</source>
+                <target>Account linked</target>
+            </trans-unit>
+            <trans-unit id="channel_link.linked.help">
+                <source>channel_link.linked.help</source>
+                <target>You can go back to {app}: Ada answers you there.</target>
+            </trans-unit>
+            <trans-unit id="channel_link.linked.manage">
+                <source>channel_link.linked.manage</source>
+                <target>Manage linked accounts</target>
+            </trans-unit>
+            <trans-unit id="channel_link.expired.title">
+                <source>channel_link.expired.title</source>
+                <target>This link no longer works</target>
+            </trans-unit>
+            <trans-unit id="channel_link.expired.help">
+                <source>channel_link.expired.help</source>
+                <target>A link works once, for ten minutes. Write to Ada again in the messaging app to get a new one.</target>
+            </trans-unit>
+            <trans-unit id="channel_link.taken.title">
+                <source>channel_link.taken.title</source>
+                <target>This account is already linked</target>
+            </trans-unit>
+            <trans-unit id="channel_link.taken.help">
+                <source>channel_link.taken.help</source>
+                <target>It is linked to another Ada account, which has to unlink it first.</target>
+            </trans-unit>
+            <trans-unit id="profile.tab.channels">
+                <source>profile.tab.channels</source>
+                <target>Messaging apps</target>
+            </trans-unit>
+            <trans-unit id="profile.section.channels">
+                <source>profile.section.channels</source>
+                <target>Messaging apps</target>
+            </trans-unit>
+            <trans-unit id="profile.channels.help">
+                <source>profile.channels.help</source>
+                <target>The accounts of messaging apps Ada answers as you. To link one, write to Ada there: she sends you a link.</target>
+            </trans-unit>
+            <trans-unit id="profile.channels.empty">
+                <source>profile.channels.empty</source>
+                <target>No messaging account is linked.</target>
+            </trans-unit>
+            <trans-unit id="profile.channels.inactive">
+                <source>profile.channels.inactive</source>
+                <target>Not set up any more</target>
+            </trans-unit>
+            <trans-unit id="profile.channels.linked_at">
+                <source>profile.channels.linked_at</source>
+                <target>Linked on {date}</target>
+            </trans-unit>
+            <trans-unit id="profile.channels.unlink">
+                <source>profile.channels.unlink</source>
+                <target>Unlink</target>
+            </trans-unit>
+            <trans-unit id="profile.channels.unlink_confirm">
+                <source>profile.channels.unlink_confirm</source>
+                <target>Unlink this {app} account? What it writes will no longer be answered.</target>
+            </trans-unit>
+            <trans-unit id="profile.channels.flash.unlinked">
+                <source>profile.channels.flash.unlinked</source>
+                <target>The account is unlinked.</target>
+            </trans-unit>
+            <trans-unit id="channel.link.prompt">
+                <source>channel.link.prompt</source>
+                <target>To talk to me here, link this account to your Ada account: {url}
+The link works once, for {minutes} minutes.</target>
+            </trans-unit>
+            <trans-unit id="channel.link.notice">
+                <source>channel.link.notice</source>
+                <target>I sent you a private message to link your account first.</target>
+            </trans-unit>
+            <trans-unit id="channel.link.done">
+                <source>channel.link.done</source>
+                <target>Your account is linked. You can talk to me here.</target>
+            </trans-unit>
             <trans-unit id="channel.reply.sources">
                 <source>channel.reply.sources</source>
                 <target>Sources</target>

@@ -399,6 +399,176 @@
                 }
             }
         },
+        "/api/web/channels/link": {
+            "get": {
+                "operationId": "get_api_web_channels_link_show",
+                "parameters": [
+                    {
+                        "name": "token",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The account of a messaging app the token would link",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ChannelLinkResource"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "`link_expired`: the link was used, is older than ten minutes or never existed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many attempts",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "operationId": "post_api_web_channels_link_confirm",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ChannelLinkRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The account of the messaging app is linked",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ChannelAccountResource"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "`reauth_required`: linking an account that will read the memory needs a recent sign-in",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "`link_expired`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "`already_linked`: that account belongs to someone else, who must unlink it first",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation failed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many attempts",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/web/channels/accounts": {
+            "get": {
+                "operationId": "get_api_web_channels_accounts",
+                "responses": {
+                    "200": {
+                        "description": "The accounts of messaging apps linked to the account",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ChannelAccountListResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/web/channels/accounts/{id}": {
+            "delete": {
+                "operationId": "delete_api_web_channels_account_delete",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "\\d+"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The account is unlinked: what it writes is no longer answered"
+                    },
+                    "404": {
+                        "description": "No such linked account",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/web/client-envelope": {
             "post": {
                 "operationId": "post_api_web_client_envelope",
@@ -3548,6 +3718,16 @@
                 },
                 "type": "object"
             },
+            "ChannelLinkRequest": {
+                "properties": {
+                    "token": {
+                        "type": "string",
+                        "pattern": "[A-Za-z0-9_-]{43}",
+                        "default": ""
+                    }
+                },
+                "type": "object"
+            },
             "ClientLogEntry": {
                 "required": [
                     "level",
@@ -4798,6 +4978,62 @@
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/UsedByResource"
+                        }
+                    }
+                },
+                "type": "object"
+            },
+            "ChannelLinkResource": {
+                "required": [
+                    "channel",
+                    "display_name"
+                ],
+                "properties": {
+                    "channel": {
+                        "type": "string"
+                    },
+                    "display_name": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "ChannelAccountResource": {
+                "required": [
+                    "id",
+                    "channel",
+                    "display_name",
+                    "linked_at",
+                    "active"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "channel": {
+                        "type": "string"
+                    },
+                    "display_name": {
+                        "type": "string"
+                    },
+                    "linked_at": {
+                        "type": "string"
+                    },
+                    "active": {
+                        "type": "boolean"
+                    }
+                },
+                "type": "object"
+            },
+            "ChannelAccountListResource": {
+                "required": [
+                    "items"
+                ],
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ChannelAccountResource"
                         }
                     }
                 },

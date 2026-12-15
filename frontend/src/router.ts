@@ -20,6 +20,7 @@ export const routes: RouteRecordRaw[] = [
   { path: '/reset-password/check-email', name: 'reset-check-email', component: () => import('@/views/auth/ResetCheckEmailView.vue'), meta: { public: true, titleKey: 'reset_password.check_email.heading' } },
   { path: '/reset-password/reset/:token?', name: 'reset-password', component: () => import('@/views/auth/ResetPasswordView.vue'), meta: { public: true, titleKey: 'reset_password.new_password.heading' } },
   { path: '/offline', name: 'offline', component: () => import('@/views/auth/OfflineView.vue'), meta: { public: true, titleKey: 'pwa.offline.heading' } },
+  { path: '/channels/link', name: 'channel-link', component: () => import('@/views/auth/ChannelLinkView.vue'), meta: { titleKey: 'channel_link.title' } },
   { path: '/devices/verify', name: 'device-verify', component: () => import('@/views/auth/DeviceVerifyView.vue'), meta: { titleKey: 'device_verify.form.title' } },
   { path: '/', name: 'new', component: () => import('@/views/chat/ChatView.vue'), meta: { titleKey: 'sidebar.new_conversation' } },
   { path: '/temporary', name: 'temporary', component: () => import('@/views/chat/ChatView.vue'), meta: { titleKey: 'chat.temporary.toggle' } },

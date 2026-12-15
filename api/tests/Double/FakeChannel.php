@@ -101,12 +101,12 @@ final class FakeChannel implements ChannelAdapterInterface, ChannelGatewayInterf
         $this->record(__FUNCTION__, $thread);
     }
 
-    public function sendLinkPrompt(ExternalUser $user, string $url, string $text): void
+    public function sendPrivately(ExternalUser $user, string $text): void
     {
-        $this->record(__FUNCTION__, $user, $url, $text);
+        $this->record(__FUNCTION__, $user, $text);
     }
 
-    public function sendLinkNotice(ThreadRef $thread, string $text): void
+    public function sendInThread(ThreadRef $thread, string $text): void
     {
         $this->record(__FUNCTION__, $thread, $text);
     }

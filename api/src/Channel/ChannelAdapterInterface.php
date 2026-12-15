@@ -42,11 +42,11 @@ interface ChannelAdapterInterface
 
     public function indicateWorking(ThreadRef $thread): void;
 
-    // always in private: the link carries a secret nobody else may read
-    public function sendLinkPrompt(ExternalUser $user, string $url, string $text): void;
+    // to that person alone, in a direct message the adapter opens if need be: what is sent may carry a secret
+    public function sendPrivately(ExternalUser $user, string $text): void;
 
-    // a line without any secret, where the person wrote from, when that place is not private
-    public function sendLinkNotice(ThreadRef $thread, string $text): void;
+    // a line everyone in the thread may read
+    public function sendInThread(ThreadRef $thread, string $text): void;
 
     /**
      * @return string|null the platform's reference to the question, to withdraw its buttons later

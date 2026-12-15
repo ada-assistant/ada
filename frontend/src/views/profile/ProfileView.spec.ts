@@ -30,6 +30,7 @@ function stubFetch(): void {
       else if (path === '/api/web/me/totp') payload = { enabled: false, enabled_at: null, recovery_codes_left: 0 }
       else if (path === '/api/web/me/sessions') payload = { sessions: [] }
       else if (path === '/api/web/devices') payload = { devices: [{ id: 3, name: 'Laptop', platform: 'linux x86', last_seen_at: null, revoked_at: null }] }
+      else if (path === '/api/web/channels/accounts') payload = { items: [] }
       else if (path === '/api/web/me/usage') payload = { input_used: 10, input_quota: 100, output_used: 0, output_quota: 100, is_exhausted: false, reset_date: '2026-11-01T00:00:00Z' }
       else if (path === '/api/web/tiers') payload = { tiers: [] }
       const response = new Response(JSON.stringify(payload), { status, headers: { 'Content-Type': status === 422 ? 'application/problem+json' : 'application/json' } })

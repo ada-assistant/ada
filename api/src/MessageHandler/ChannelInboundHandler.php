@@ -18,6 +18,7 @@ use App\Ai\MessageSubmitter;
 use App\Ai\Tier\ConfiguredTiers;
 use App\Channel\ApprovalClick;
 use App\Channel\ChannelAdapterInterface;
+use App\Channel\ChannelLinkRequester;
 use App\Channel\ChannelRateLimited;
 use App\Channel\ChannelRegistry;
 use App\Channel\ChannelSeen;
@@ -58,6 +59,7 @@ final readonly class ChannelInboundHandler
         private MessageSubmitter $submitter,
         private ConfiguredTiers $tiers,
         private ApprovalClick $clicks,
+        private ChannelLinkRequester $links,
         private EntityManagerInterface $entityManager,
         private MessageBusInterface $bus,
         #[Autowire(service: 'limiter.channel_account')]
@@ -105,7 +107,7 @@ final readonly class ChannelInboundHandler
         $event = $message->event;
         $account = $this->accounts->findOneByExternal($event->channel, $event->user->id);
         if (!$account instanceof ChannelAccount) {
-            $this->logger->info('A message came from an account linked to nobody; ignored.', ['channel' => $event->channel]);
+            $this->links->request($event, $adapter);
 
             return true;
         }

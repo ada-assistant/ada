@@ -13,6 +13,7 @@ import { useTrans } from '@/composables/useTrans'
 import { cn } from '@/lib/cn'
 import { useAuthStore } from '@/stores/auth'
 import AccountSection from './sections/AccountSection.vue'
+import ChannelsSection from './sections/ChannelsSection.vue'
 import DevicesSection from './sections/DevicesSection.vue'
 import PreferencesSection from './sections/PreferencesSection.vue'
 import SecuritySection from './sections/SecuritySection.vue'
@@ -23,6 +24,7 @@ const sections = [
   { id: 'preferences', icon: 'lucide:sliders-horizontal', label: 'profile.tab.preferences' },
   { id: 'security', icon: 'lucide:shield-check', label: 'profile.tab.security' },
   { id: 'devices', icon: 'lucide:laptop', label: 'profile.tab.devices' },
+  { id: 'channels', icon: 'lucide:messages-square', label: 'profile.tab.channels' },
   { id: 'usage', icon: 'lucide:gauge', label: 'profile.tab.usage' },
 ] as const
 
@@ -114,6 +116,7 @@ async function logout(): Promise<void> {
         <PreferencesSection />
         <SecuritySection />
         <DevicesSection />
+        <ChannelsSection />
         <UsageSection />
       </div>
 

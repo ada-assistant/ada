@@ -62,6 +62,7 @@ framework:
             App\Message\ChannelTurnOutcome: channels
             App\Message\ChannelApprovalAsked: channels
             App\Message\ChannelApprovalAnswered: channels
+            App\Message\ChannelPrivateNotice: channels
             Symfony\Component\Mailer\Messenger\SendEmailMessage: background
 
 when@test:

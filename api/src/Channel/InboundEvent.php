@@ -57,6 +57,12 @@ final readonly class InboundEvent
         return new self($channel, $dedupeKey, InboundKind::OBSERVED, $user, $threadKey, false, $text, $messageRef);
     }
 
+    // the same event under a key of its own: what was set aside until its author linked their account is handled once more
+    public function replayed(): self
+    {
+        return new self($this->channel, 'replay|'.$this->dedupeKey, $this->kind, $this->user, $this->threadKey, $this->direct, $this->text, $this->messageRef, $this->command, $this->actionData);
+    }
+
     public function thread(): ThreadRef
     {
         return new ThreadRef($this->channel, $this->threadKey, $this->direct);

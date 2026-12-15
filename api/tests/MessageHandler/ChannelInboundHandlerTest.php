@@ -15,8 +15,10 @@ namespace App\Tests\MessageHandler;
 
 use App\Channel\ApprovalButtonToken;
 use App\Channel\ChannelCapabilities;
+use App\Channel\ChannelLinkTokens;
 use App\Channel\ExternalUser;
 use App\Channel\InboundEvent;
+use App\Channel\PendingChannelLink;
 use App\Entity\ChannelAccount;
 use App\Entity\ChannelThread;
 use App\Entity\Conversation;
@@ -79,13 +81,49 @@ final class ChannelInboundHandlerTest extends KernelTestCase
         self::assertSame($conversation->getId(), $turns[0]->conversationId);
     }
 
-    public function testAMessageFromAnAccountLinkedToNobodyStartsNothing(): void
+    public function testSomeoneAdaDoesNotKnowIsSentALinkInPrivateAndNoTurnRuns(): void
     {
         $this->handle($this->said('Hello Ada', user: 'stranger'));
 
         self::assertSame(0, $this->conversations()->count([]));
-        self::assertSame([], FakeChannel::$calls);
         self::assertSame([], $this->queuedTurns());
+        self::assertSame(['sendPrivately'], array_column(FakeChannel::$calls, 0));
+        [, $to, $text] = FakeChannel::$calls[0];
+        self::assertSame('stranger', $to->id);
+        self::assertMatchesRegularExpression('#/channels/link\?token=[A-Za-z0-9_-]{43}\b#', $text);
+
+        // the token stands for who wrote, with the message that waits for it
+        preg_match('#token=([A-Za-z0-9_-]{43})#', $text, $m);
+        $pending = self::getContainer()->get(ChannelLinkTokens::class)->peek($m[1]);
+        self::assertInstanceOf(PendingChannelLink::class, $pending);
+        self::assertSame([FakeChannel::NAME, 'stranger', 'Hello Ada'], [$pending->channel, $pending->user->id, $pending->parked?->text]);
+    }
+
+    public function testInAThreadOthersReadTheLinkGoesInPrivateAndTheThreadIsOnlyToldSo(): void
+    {
+        $this->handle(InboundEvent::message(FakeChannel::NAME, 'e1', new ExternalUser('stranger'), 'town-square:42', false, '@ada hello'));
+
+        self::assertSame(['sendPrivately', 'sendInThread'], array_column(FakeChannel::$calls, 0));
+        [, $thread, $notice] = FakeChannel::$calls[1];
+        self::assertSame('town-square:42', $thread->key);
+        self::assertStringNotContainsString('token', $notice);
+        self::assertStringNotContainsString('http', $notice);
+    }
+
+    public function testAnUnknownAccountCannotFloodItselfWithLinks(): void
+    {
+        for ($i = 0; $i < 6; ++$i) {
+            $this->handle($this->said('Hello', user: 'stranger', id: 'e'.$i));
+        }
+
+        self::assertCount(3, FakeChannel::callsTo('sendPrivately'));
+    }
+
+    public function testAClickFromSomeoneUnknownIsNotAnsweredWithALink(): void
+    {
+        $this->handle(InboundEvent::action(FakeChannel::NAME, 'c1', new ExternalUser('stranger'), self::THREAD, true, 'a:1:y:0123456789abcdef'));
+
+        self::assertSame([], FakeChannel::$calls);
     }
 
     public function testADisplayNameNeverIdentifiesAnyone(): void
