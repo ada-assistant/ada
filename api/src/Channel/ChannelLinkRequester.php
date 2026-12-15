@@ -45,7 +45,7 @@ final readonly class ChannelLinkRequester
             return;
         }
 
-        $token = $this->tokens->issue($event->channel, $event->user, InboundKind::MESSAGE === $event->kind && '' !== trim($event->text) ? $event : null);
+        $token = $this->tokens->issue($event->channel, $event->user, InboundKind::MESSAGE === $event->kind && null === $event->command && '' !== trim($event->text) ? $event : null);
         $url = $this->appUrl->absolute(self::PATH).'?token='.$token;
 
         try {

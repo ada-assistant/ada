@@ -7,6 +7,7 @@ Ada can answer in a chat application: someone writes to a bot there, and gets th
 | Platform | Key | How Ada receives messages |
 |---|---|---|
 | Mattermost | `mattermost` | A WebSocket Ada opens to your server: no public URL is needed for messages. |
+| Telegram | `telegram` | Long polling: Ada asks Telegram for what is new. No public URL is needed at all. |
 
 The `worker-channels` service of the compose file runs everything the platforms need. It idles when
 `channels` is empty.
@@ -18,6 +19,8 @@ The `worker-channels` service of the compose file runs everything the platforms 
 3. Opening it shows a page of Ada: signed in (and having proved who they are in the last 15 minutes),
    they confirm that the account is theirs.
 4. From then on, each thread with the bot is one conversation. It appears in the web app, read-only.
+   Where a private chat has no threads (Telegram), the chat is one conversation until the person
+   sends `/new`.
 
 A linked account is listed in **Profile → Messaging apps**, where it can be unlinked. An account of a
 messaging app belongs to one person only: nobody can link an account that is already someone else's.
@@ -74,3 +77,29 @@ docker compose logs -f worker-channels
 
 Then send a direct message to the bot. If nothing answers, the logs of `worker-channels` say why: a
 wrong token or address stops the `mattermost` listener, which is started again every 30 seconds at most.
+
+## Telegram
+
+```json
+"channels": {
+    "telegram": { "bot_token": "123456:ABC…" }
+}
+```
+
+| Key | Default | |
+|---|---|---|
+| `bot_token` | required | The token BotFather gave for the bot. |
+| `privacy` | `public` | Telegram is not yours: leave it public unless you accept that private memories are sent there. |
+
+### On the Telegram side
+
+1. Talk to [@BotFather](https://t.me/BotFather): `/newbot`, a name, then a username ending in `bot`. It
+   answers with the token.
+2. `/setcommands` for that bot, with one line: `new - Start a new conversation`.
+3. Nothing to open on your side: Ada calls `api.telegram.org`, Telegram never calls Ada.
+
+People then open the bot's chat and press **Start**. Answers arrive as messages of their own, with
+"typing…" shown while Ada works. Only private chats are answered: in a group the bot stays silent.
+
+One bot, one Ada: a token used by two installations at once makes Telegram refuse both (`Conflict` in
+the logs of `worker-channels`). The token is part of every address Ada calls; it is never written to a log.

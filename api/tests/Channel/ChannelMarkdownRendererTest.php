@@ -103,6 +103,20 @@ final class ChannelMarkdownRendererTest extends TestCase
         ], $reply->chunks);
     }
 
+    public function testAnHtmlPlatformGetsEachMessageAsValidHtmlOnItsOwn(): void
+    {
+        $code = "```php\n".implode("\n", array_map(static fn (int $i): string => \sprintf('$line%d = %d;', $i, $i), range(1, 40)))."\n```";
+
+        $reply = new ChannelMarkdownRenderer()->render($code, [], new ChannelCapabilities(maxLength: 200, dialect: ChannelDialect::HTML));
+
+        self::assertGreaterThan(1, \count($reply->chunks));
+        foreach ($reply->chunks as $chunk) {
+            self::assertStringStartsWith('<pre><code class="language-php">', $chunk);
+            self::assertStringEndsWith('</code></pre>', $chunk);
+            self::assertLessThanOrEqual(200, mb_strlen(html_entity_decode(strip_tags($chunk))), 'the platform counts the text it shows');
+        }
+    }
+
     public function testAnEmptyAnswerIsStillOneMessage(): void
     {
         self::assertSame([''], $this->markdown('  ')->chunks);

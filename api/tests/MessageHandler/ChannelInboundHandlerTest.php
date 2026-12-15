@@ -205,6 +205,7 @@ final class ChannelInboundHandlerTest extends KernelTestCase
 
         $this->handle(InboundEvent::message(FakeChannel::NAME, 'e2', new ExternalUser('u1'), self::THREAD, true, '/new', command: InboundEvent::COMMAND_NEW));
         self::assertSame(1, $this->conversations()->count([]), 'the command alone starts nothing');
+        self::assertSame('A new conversation starts with your next message.', FakeChannel::callsTo('sendInThread')[0][2]);
 
         $this->handle($this->said('Another subject', id: 'e3'));
 
@@ -214,6 +215,24 @@ final class ChannelInboundHandlerTest extends KernelTestCase
         self::assertInstanceOf(ChannelThread::class, $latest);
         self::assertSame(1, $latest->getGeneration());
         self::assertSame(['Another subject'], $this->contents($latest->getConversation()));
+    }
+
+    public function testTheFirstWordAPlatformMakesPeopleSayIsGreetedNotAnswered(): void
+    {
+        $this->linked('u1');
+
+        $this->handle(InboundEvent::message(FakeChannel::NAME, 'e1', new ExternalUser('u1'), self::THREAD, true, '/start', command: InboundEvent::COMMAND_START));
+
+        self::assertSame(0, $this->conversations()->count([]));
+        self::assertSame(['sendInThread'], array_column(FakeChannel::$calls, 0));
+    }
+
+    public function testACommandFromSomeoneUnknownGetsTheLinkAndIsNotReplayedAsAQuestion(): void
+    {
+        $this->handle(InboundEvent::message(FakeChannel::NAME, 'e1', new ExternalUser('stranger'), self::THREAD, true, '/start', command: InboundEvent::COMMAND_START));
+
+        preg_match('#token=([A-Za-z0-9_-]{43})#', FakeChannel::callsTo('sendPrivately')[0][2], $m);
+        self::assertNull(self::getContainer()->get(ChannelLinkTokens::class)->peek($m[1])?->parked);
     }
 
     public function testAThreadSeveralPeopleWriteInIsNotAnsweredYet(): void

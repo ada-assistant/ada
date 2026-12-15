@@ -3311,6 +3311,14 @@ Paste the URL ending in .ics, or a webcal:// link.</target>
                 <source>profile.channels.flash.unlinked</source>
                 <target>The account is unlinked.</target>
             </trans-unit>
+            <trans-unit id="channel.command.new">
+                <source>channel.command.new</source>
+                <target>A new conversation starts with your next message.</target>
+            </trans-unit>
+            <trans-unit id="channel.command.start">
+                <source>channel.command.start</source>
+                <target>Hello! Write to me here whenever you like.</target>
+            </trans-unit>
             <trans-unit id="channel.link.prompt">
                 <source>channel.link.prompt</source>
                 <target>To talk to me here, link this account to your Ada account: {url}

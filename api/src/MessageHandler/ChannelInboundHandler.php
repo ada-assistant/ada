@@ -38,6 +38,7 @@ use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Messenger\Stamp\DelayStamp;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * Turns what a messaging app said into a turn of the right person's conversation. Runs on the
@@ -65,6 +66,7 @@ final readonly class ChannelInboundHandler
         #[Autowire(service: 'limiter.channel_account')]
         private RateLimiterFactory $accountLimiter,
         private LoggerInterface $logger,
+        private TranslatorInterface $translator,
     ) {
     }
 
@@ -134,7 +136,11 @@ final readonly class ChannelInboundHandler
                 $this->entityManager->flush();
             }
 
-            return true;
+            return $this->say($message, $adapter, 'channel.command.new', $account);
+        }
+
+        if (InboundEvent::COMMAND_START === $event->command) {
+            return $this->say($message, $adapter, 'channel.command.start', $account);
         }
 
         $text = mb_substr(trim($event->text), 0, self::MAX_TEXT_LENGTH);
@@ -161,6 +167,20 @@ final readonly class ChannelInboundHandler
 
         if (null !== $adapter->capabilities()->workingIndicatorTtl) {
             $this->bus->dispatch(new ChannelWorking($conversationId));
+        }
+
+        return true;
+    }
+
+    // a line of Ada's own, outside any turn
+    private function say(ChannelInbound $message, ChannelAdapterInterface $adapter, string $key, ChannelAccount $account): bool
+    {
+        try {
+            $adapter->sendInThread($message->event->thread(), $this->translator->trans($key, [], null, $account->getUser()->getLocale()));
+        } catch (ChannelRateLimited $e) {
+            $this->bus->dispatch($message, [new DelayStamp($e->retryAfterSeconds * 1000)]);
+
+            return false;
         }
 
         return true;

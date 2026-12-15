@@ -19,13 +19,16 @@ namespace App\Channel;
  */
 final readonly class InboundEvent
 {
+    // start another conversation where a private chat is one endless thread
     public const string COMMAND_NEW = 'new';
+    // the first word a platform makes people say to a bot: a greeting, never a question to answer
+    public const string COMMAND_START = 'start';
 
     /**
      * @param string      $dedupeKey  the platform's own id of the event: a re-delivery carries the same
      * @param string      $threadKey  see ThreadRef::$key
      * @param string|null $messageRef the platform's id of the message written or clicked
-     * @param string|null $command    a normalized intent the platform spells its own way (COMMAND_NEW)
+     * @param string|null $command    a normalized intent the platform spells its own way (COMMAND_*)
      * @param string|null $actionData what the clicked button carried
      */
     private function __construct(

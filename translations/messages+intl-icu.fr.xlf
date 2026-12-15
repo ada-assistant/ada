@@ -3309,6 +3309,14 @@ Collez l’URL se terminant par .ics, ou un lien webcal://.</target>
                 <source>profile.channels.flash.unlinked</source>
                 <target>Le compte est délié.</target>
             </trans-unit>
+            <trans-unit id="channel.command.new">
+                <source>channel.command.new</source>
+                <target>Une nouvelle conversation commence avec votre prochain message.</target>
+            </trans-unit>
+            <trans-unit id="channel.command.start">
+                <source>channel.command.start</source>
+                <target>Bonjour ! Écrivez-moi ici quand vous voulez.</target>
+            </trans-unit>
             <trans-unit id="channel.link.prompt">
                 <source>channel.link.prompt</source>
                 <target>Pour me parler ici, liez ce compte à votre compte Ada : {url}

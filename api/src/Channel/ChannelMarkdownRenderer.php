@@ -25,27 +25,33 @@ final readonly class ChannelMarkdownRenderer
 {
     private const string CODE = '/```.*?(?:```|$)|`[^`\n]*`/s';
 
+    public function __construct(private MarkdownChatHtml $html = new MarkdownChatHtml())
+    {
+    }
+
     /**
      * @param list<Source> $sources
      */
     public function render(string $markdown, array $sources, ChannelCapabilities $capabilities, string $sourcesLabel = 'Sources'): RenderedReply
     {
-        $html = ChannelDialect::HTML === $capabilities->dialect;
         $cited = $this->cited($markdown, $sources);
-        $body = $html ? htmlspecialchars($markdown, \ENT_NOQUOTES | \ENT_SUBSTITUTE) : $markdown;
+        $body = $markdown;
 
         if ([] !== $cited) {
-            $body = $this->linkCitations($body, $cited, $html);
+            $body = $this->linkCitations($body, $cited);
             $lines = [];
             foreach ($cited as $index => $source) {
-                $lines[] = $html
-                    ? \sprintf('%d. <a href="%s">%s</a>', $index, htmlspecialchars($source['reference'], \ENT_QUOTES), htmlspecialchars($source['name'], \ENT_NOQUOTES))
-                    : \sprintf('%d. [%s](%s)', $index, self::linkText($source['name']), self::linkTarget($source['reference']));
+                $lines[] = \sprintf('%d. [%s](%s)', $index, self::linkText($source['name']), self::linkTarget($source['reference']));
             }
-            $body .= "\n\n".($html ? '<b>'.htmlspecialchars($sourcesLabel, \ENT_NOQUOTES).'</b>' : '**'.$sourcesLabel.'**')."\n".implode("\n", $lines);
+            $body .= "\n\n**".$sourcesLabel."**\n".implode("\n", $lines);
         }
 
-        $chunks = $this->split(trim($body), max(1, $capabilities->maxLength), !$html);
+        // cut as Markdown, where a code block can be closed and opened again, then written in the
+        // platform's dialect: a platform counts the text it shows, which tags never lengthen
+        $chunks = $this->split(trim($body), max(1, $capabilities->maxLength));
+        if (ChannelDialect::HTML === $capabilities->dialect) {
+            $chunks = array_map($this->html->convert(...), $chunks);
+        }
 
         return new RenderedReply([] === $chunks ? [''] : $chunks);
     }
@@ -78,17 +84,15 @@ final readonly class ChannelMarkdownRenderer
     /**
      * @param array<int, Source> $cited
      */
-    private function linkCitations(string $body, array $cited, bool $html): string
+    private function linkCitations(string $body, array $cited): string
     {
-        $link = static function (array $m) use ($cited, $html): string {
+        $link = static function (array $m) use ($cited): string {
             $source = $cited[(int) $m[1]] ?? null;
             if (null === $source) {
                 return $m[0];
             }
 
-            return $html
-                ? \sprintf('<a href="%s">[%d]</a>', htmlspecialchars($source['reference'], \ENT_QUOTES), $m[1])
-                : \sprintf('[[%d]](%s)', $m[1], self::linkTarget($source['reference']));
+            return \sprintf('[[%d]](%s)', $m[1], self::linkTarget($source['reference']));
         };
 
         // code is left alone: a "[1]" there is an array index, not a citation
@@ -117,7 +121,7 @@ final readonly class ChannelMarkdownRenderer
      *
      * @return list<string>
      */
-    private function split(string $text, int $max, bool $fences): array
+    private function split(string $text, int $max): array
     {
         $chunks = [];
         $openFence = null;
@@ -125,7 +129,7 @@ final readonly class ChannelMarkdownRenderer
         while ('' !== $text) {
             $prefix = null === $openFence ? '' : $openFence."\n";
             // room to close a block left open
-            $room = $max - mb_strlen($prefix) - ($fences ? 4 : 0);
+            $room = $max - mb_strlen($prefix) - 4;
             if ($room < 1) {
                 $prefix = '';
                 $room = $max;
@@ -150,11 +154,9 @@ final readonly class ChannelMarkdownRenderer
             $text = ltrim(mb_substr($text, mb_strlen($piece)), "\n ");
 
             $chunk = $prefix.$piece;
-            if ($fences) {
-                $openFence = $this->fenceLeftOpen($chunk);
-                if (null !== $openFence) {
-                    $chunk .= "\n```";
-                }
+            $openFence = $this->fenceLeftOpen($chunk);
+            if (null !== $openFence) {
+                $chunk .= "\n```";
             }
             $chunks[] = $chunk;
         }
