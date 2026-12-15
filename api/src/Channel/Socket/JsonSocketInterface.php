@@ -11,10 +11,10 @@ declare(strict_types=1);
  * file that was distributed with this source code.
  */
 
-namespace App\Channel\Mattermost;
+namespace App\Channel\Socket;
 
-// the WebSocket of a Mattermost server, reduced to what the gateway needs (and a test can script)
-interface MattermostSocketInterface
+// a WebSocket that speaks JSON frames, reduced to what a gateway needs (and a test can script)
+interface JsonSocketInterface
 {
     /**
      * @param array<string, mixed> $frame

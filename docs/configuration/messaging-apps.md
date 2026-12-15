@@ -8,6 +8,7 @@ Ada can answer in a chat application: someone writes to a bot there, and gets th
 |---|---|---|
 | Mattermost | `mattermost` | A WebSocket Ada opens to your server: no public URL is needed for messages. |
 | Telegram | `telegram` | Long polling: Ada asks Telegram for what is new. No public URL is needed at all. |
+| Slack | `slack` | Socket Mode: a WebSocket Ada opens to Slack. No public URL is needed at all. |
 
 The `worker-channels` service of the compose file runs everything the platforms need. It idles when
 `channels` is empty.
@@ -103,3 +104,39 @@ People then open the bot's chat and press **Start**. Answers arrive as messages 
 
 One bot, one Ada: a token used by two installations at once makes Telegram refuse both (`Conflict` in
 the logs of `worker-channels`). The token is part of every address Ada calls; it is never written to a log.
+
+## Slack
+
+```json
+"channels": {
+    "slack": { "bot_token": "xoxb-…", "app_token": "xapp-…" }
+}
+```
+
+| Key | Default | |
+|---|---|---|
+| `bot_token` | required | The *Bot User OAuth Token* of the app (`xoxb-…`). |
+| `app_token` | required | An *App-Level Token* with the `connections:write` scope (`xapp-…`): it opens the connection. |
+| `team_id` | the app's workspace | Events of any other workspace are ignored. |
+| `privacy` | `public` | Slack is not yours: leave it public unless you accept that private memories are sent there. |
+
+### On the Slack side
+
+Create the app **in the workspace that will use it**, at <https://api.slack.com/apps> → *Create New App* →
+*From scratch*. An app that stays in the workspace where it was created is an internal app: Slack does not
+apply to it the reduced limits of apps distributed outside the Marketplace.
+
+1. **Socket Mode**: enable it. Slack asks for an app-level token: create one with `connections:write`.
+   That is `app_token`.
+2. **OAuth & Permissions → Bot Token Scopes**: `chat:write`, `im:history`, `im:write`, `channels:history`,
+   `groups:history`, `mpim:history`.
+3. **Event Subscriptions**: enable, then *Subscribe to bot events*: `message.im`, `message.channels`,
+   `message.groups`, `message.mpim`.
+4. **Interactivity & Shortcuts**: enable (no URL is asked in Socket Mode). It carries the clicks of the
+   approval buttons.
+5. **App Home → Show Tabs**: tick *Allow users to send Slash commands and messages from the messages tab*,
+   or nobody can write to the app.
+6. **Install to Workspace**, then copy the *Bot User OAuth Token*: that is `bot_token`.
+
+People then find the app under *Apps* and write to it. Each message opens a thread, where Ada answers;
+replying in that thread continues the same conversation. In a channel the app stays silent.

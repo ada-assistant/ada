@@ -11,7 +11,7 @@ declare(strict_types=1);
  * file that was distributed with this source code.
  */
 
-namespace App\Channel\Mattermost;
+namespace App\Channel\Socket;
 
 use WebSocket\Client;
 use WebSocket\Exception\ConnectionTimeoutException;
@@ -20,9 +20,10 @@ use WebSocket\Middleware\CloseHandler;
 use WebSocket\Middleware\PingResponder;
 
 /**
- * Built by MattermostSocketFactory, one per connection: it is not a service.
+ * Built by JsonSocketFactory, one per connection: it is not a service. An error never repeats the
+ * address: a platform may put a credential in it.
  */
-final class MattermostSocket implements MattermostSocketInterface
+final class JsonSocket implements JsonSocketInterface
 {
     private Client $client;
 
@@ -37,7 +38,7 @@ final class MattermostSocket implements MattermostSocketInterface
         try {
             $this->client->text(json_encode($frame, \JSON_THROW_ON_ERROR));
         } catch (ExceptionInterface $e) {
-            throw new \RuntimeException('The Mattermost WebSocket could not be written to.', 0, $e);
+            throw new \RuntimeException('The WebSocket could not be written to ('.$e::class.').');
         }
     }
 
@@ -49,7 +50,7 @@ final class MattermostSocket implements MattermostSocketInterface
         } catch (ConnectionTimeoutException) {
             return null;
         } catch (ExceptionInterface $e) {
-            throw new \RuntimeException('The Mattermost WebSocket was lost.', 0, $e);
+            throw new \RuntimeException('The WebSocket was lost ('.$e::class.').');
         }
 
         $frame = json_decode($content, true);

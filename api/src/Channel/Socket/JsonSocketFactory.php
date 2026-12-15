@@ -11,12 +11,12 @@ declare(strict_types=1);
  * file that was distributed with this source code.
  */
 
-namespace App\Channel\Mattermost;
+namespace App\Channel\Socket;
 
-class MattermostSocketFactory
+class JsonSocketFactory
 {
-    public function open(string $url): MattermostSocketInterface
+    public function open(string $url): JsonSocketInterface
     {
-        return new MattermostSocket($url);
+        return new JsonSocket($url);
     }
 }

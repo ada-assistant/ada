@@ -18,7 +18,7 @@ The server, the web interface and the `ada` command-line client are released tog
 - `ada:ai:warmup --tier=<tier>` sends a tier's shared prompt prefix once, so the first message after a restart of
   the model server does not pay for it.
 
-- Ada answers in messaging apps, Mattermost and Telegram to begin with: a direct message to a bot is a conversation of
+- Ada answers in messaging apps — Mattermost, Telegram and Slack: a direct message to a bot is a conversation of
   the person's own assistant, once they linked their account with a single-use link. Set up in the new
   `channels` section of `config.json` and run by a new `worker-channels` service; tool approvals are buttons
   in the thread, and a platform's `privacy` caps what a conversation held there reads. See

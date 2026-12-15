@@ -1,0 +1,82 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * This file is part of the Ada application.
+ *
+ * (c) Loïc Sapone <loic@sapone.fr>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+namespace App\Channel\Slack;
+
+use App\Channel\ChannelRateLimited;
+use App\Channel\ChannelSettings;
+use App\Channel\ChannelSettingsProvider;
+use Symfony\Contracts\HttpClient\HttpClientInterface;
+
+/**
+ * The Slack Web API, as the app of one workspace: the bot token for everything said and read, the
+ * app-level token only to open a Socket Mode connection.
+ */
+class SlackClient
+{
+    public const string NAME = 'slack';
+    private const string API = 'https://slack.com/api/';
+
+    public function __construct(
+        private readonly HttpClientInterface $httpClient,
+        private readonly ChannelSettingsProvider $settings,
+    ) {
+    }
+
+    /**
+     * @param array<string, mixed> $parameters
+     *
+     * @return array<string, mixed> Slack's answer, known to be ok
+     *
+     * @throws ChannelRateLimited
+     * @throws SlackApiException
+     */
+    public function call(string $method, array $parameters = [], bool $asApp = false): array
+    {
+        $response = $this->httpClient->request('POST', self::API.$method, [
+            'auth_bearer' => $this->configured()->required($asApp ? 'app_token' : 'bot_token'),
+            'headers' => ['Content-Type' => 'application/json; charset=utf-8'],
+            'body' => json_encode([] === $parameters ? new \stdClass() : $parameters, \JSON_THROW_ON_ERROR),
+            'timeout' => 15,
+        ]);
+
+        if (429 === $response->getStatusCode()) {
+            throw new ChannelRateLimited(max(1, min(300, (int) ($response->getHeaders(false)['retry-after'][0] ?? 1))));
+        }
+
+        $answer = $response->toArray(false);
+        if (true !== ($answer['ok'] ?? false)) {
+            $error = \is_string($answer['error'] ?? null) ? $answer['error'] : 'http_'.$response->getStatusCode();
+            if ('ratelimited' === $error) {
+                throw new ChannelRateLimited(1);
+            }
+
+            throw new SlackApiException($method, $error);
+        }
+
+        return $answer;
+    }
+
+    // where to open the WebSocket: a single-use address, valid for one connection
+    public function socketUrl(): string
+    {
+        $url = $this->call('apps.connections.open', asApp: true)['url'] ?? null;
+
+        return \is_string($url) && str_starts_with($url, 'wss://') ? $url : throw new \RuntimeException('Slack gave no Socket Mode address.');
+    }
+
+    public function configured(): ChannelSettings
+    {
+        return $this->settings->for(self::NAME) ?? throw new \RuntimeException('Slack is not set up under "channels" in config.json.');
+    }
+}

@@ -15,8 +15,8 @@ namespace App\Tests\Channel\Mattermost;
 
 use App\Channel\InboundEvent;
 use App\Channel\Mattermost\MattermostGateway;
-use App\Channel\Mattermost\MattermostSocketFactory;
-use App\Channel\Mattermost\MattermostSocketInterface;
+use App\Channel\Socket\JsonSocketFactory;
+use App\Channel\Socket\JsonSocketInterface;
 use App\Repository\ChannelThreadRepository;
 use Psr\Log\NullLogger;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
@@ -148,7 +148,7 @@ final class MattermostGatewayTest extends MattermostTestCase
     {
         $this->sent = [];
         $this->closed = false;
-        $socket = new class($frames, $this->sent, $this->closed, $onIdle) implements MattermostSocketInterface {
+        $socket = new class($frames, $this->sent, $this->closed, $onIdle) implements JsonSocketInterface {
             /**
              * @param list<array<string, mixed>|\RuntimeException> $frames
              * @param list<array<string, mixed>>                   $sent
@@ -181,7 +181,7 @@ final class MattermostGatewayTest extends MattermostTestCase
             }
         };
 
-        $sockets = $this->createStub(MattermostSocketFactory::class);
+        $sockets = $this->createStub(JsonSocketFactory::class);
         $sockets->method('open')->willReturn($socket);
         $threads = $this->createStub(ChannelThreadRepository::class);
         $threads->method('findRecentDirectKeys')->willReturn($knownThreads);

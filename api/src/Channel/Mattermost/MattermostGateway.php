@@ -16,6 +16,7 @@ namespace App\Channel\Mattermost;
 use App\Channel\ChannelGatewayInterface;
 use App\Channel\ExternalUser;
 use App\Channel\InboundEvent;
+use App\Channel\Socket\JsonSocketFactory;
 use App\Repository\ChannelThreadRepository;
 use Psr\Cache\CacheItemPoolInterface;
 use Psr\Clock\ClockInterface;
@@ -39,7 +40,7 @@ final readonly class MattermostGateway implements ChannelGatewayInterface
 
     public function __construct(
         private MattermostClient $client,
-        private MattermostSocketFactory $sockets,
+        private JsonSocketFactory $sockets,
         private ChannelThreadRepository $threads,
         #[Autowire(service: 'cache.app')]
         private CacheItemPoolInterface $cache,
