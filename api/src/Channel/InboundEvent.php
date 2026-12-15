@@ -23,6 +23,8 @@ final readonly class InboundEvent
     public const string COMMAND_NEW = 'new';
     // the first word a platform makes people say to a bot: a greeting, never a question to answer
     public const string COMMAND_START = 'start';
+    // give up the answer being written
+    public const string COMMAND_STOP = 'stop';
 
     /**
      * @param string      $dedupeKey  the platform's own id of the event: a re-delivery carries the same

@@ -57,9 +57,10 @@ final class TelegramGatewayTest extends TelegramTestCase
             $this->message(2, '/start@ada_bot link'),
             $this->message(3, '/new'),
             $this->message(4, '/newsletter please'),
+            $this->message(5, '/stop'),
         ]);
 
-        self::assertSame([InboundEvent::COMMAND_START, InboundEvent::COMMAND_START, InboundEvent::COMMAND_NEW, null], array_map(static fn (InboundEvent $e): ?string => $e->command, $events));
+        self::assertSame([InboundEvent::COMMAND_START, InboundEvent::COMMAND_START, InboundEvent::COMMAND_NEW, null, InboundEvent::COMMAND_STOP], array_map(static fn (InboundEvent $e): ?string => $e->command, $events));
     }
 
     public function testAChatWithTopicsHasOneThreadPerTopic(): void

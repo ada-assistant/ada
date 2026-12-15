@@ -30,6 +30,9 @@ On Mattermost and Slack the answer is written under the person's eyes: its messa
 couple of seconds, and says what Ada is doing while nothing is written yet. On Telegram "typing…" is
 shown, and the answer arrives whole.
 
+Writing `stop` in the thread (`/stop` on Telegram, `@ada stop` in a channel) gives up the answer being
+written: what was written so far stays.
+
 Tools that need a confirmation show two buttons in the thread; only the owner's click counts. A
 conversation held in a messaging app cannot create files or media, which only the web app can show.
 

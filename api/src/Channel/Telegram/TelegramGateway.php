@@ -124,6 +124,7 @@ final readonly class TelegramGateway implements ChannelGatewayInterface
         $command = match (true) {
             1 === preg_match('#^/start(?:@\w+)?(?:\s|$)#', $text) => InboundEvent::COMMAND_START,
             1 === preg_match('#^/new(?:@\w+)?(?:\s|$)#', $text) => InboundEvent::COMMAND_NEW,
+            1 === preg_match('#^/stop(?:@\w+)?(?:\s|$)#', $text) => InboundEvent::COMMAND_STOP,
             default => null,
         };
 

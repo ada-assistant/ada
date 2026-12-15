@@ -15,6 +15,7 @@ namespace App\MessageHandler;
 
 use App\Ai\ChannelOrigin;
 use App\Ai\MessageSubmitter;
+use App\Ai\Streaming\ChatCancellation;
 use App\Ai\Tier\ConfiguredTiers;
 use App\Channel\ApprovalClick;
 use App\Channel\ChannelAdapterInterface;
@@ -62,6 +63,7 @@ final readonly class ChannelInboundHandler
         private ConfiguredTiers $tiers,
         private ApprovalClick $clicks,
         private ChannelLinkRequester $links,
+        private ChatCancellation $cancellation,
         private EntityManagerInterface $entityManager,
         private MessageBusInterface $bus,
         #[Autowire(service: 'limiter.channel_account')]
@@ -117,8 +119,18 @@ final readonly class ChannelInboundHandler
             return true;
         }
 
-        // a blocked person signs in nowhere; a command is a private chat's
-        if ($account->getUser()->isBlocked() || (!$event->direct && null !== $event->command)) {
+        if ($account->getUser()->isBlocked()) {
+            return true;
+        }
+
+        if (self::asksToStop($event)) {
+            $this->stop($event);
+
+            return true;
+        }
+
+        // the other commands are a private chat's
+        if (!$event->direct && null !== $event->command) {
             return true;
         }
 
@@ -180,6 +192,27 @@ final readonly class ChannelInboundHandler
         }
 
         return true;
+    }
+
+    // where a platform has no command, the word alone says it, after the mention that addressed it
+    private static function asksToStop(InboundEvent $event): bool
+    {
+        return InboundEvent::COMMAND_STOP === $event->command || 1 === preg_match('#^(?:@\S+\s+)?/?stop[.!]?$#iu', trim($event->text));
+    }
+
+    /**
+     * Anyone who may write in the thread may stop its answer: the streamer reads the flag within a
+     * moment, and the turn ends as any other, with what was written so far. With no turn running
+     * there is nothing to do, and "stop" is never a question to answer.
+     */
+    private function stop(InboundEvent $event): void
+    {
+        $thread = $this->threads->findLatest($event->channel, $event->threadKey);
+        if (null === $thread || $thread->isClosed() || !$thread->isTurnRunning() || $thread->getConversation()->isShared() === $event->direct) {
+            return;
+        }
+
+        $this->cancellation->request($thread->getConversation()->getId() ?? throw new \LogicException('A stored conversation has an id.'));
     }
 
     // a line of Ada's own, outside any turn

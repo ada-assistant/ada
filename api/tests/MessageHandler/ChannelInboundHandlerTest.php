@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\Tests\MessageHandler;
 
+use App\Ai\Streaming\ChatCancellation;
 use App\Channel\ApprovalButtonToken;
 use App\Channel\ChannelCapabilities;
 use App\Channel\ChannelLinkTokens;
@@ -349,6 +350,53 @@ final class ChannelInboundHandlerTest extends KernelTestCase
         $this->handle(InboundEvent::message(FakeChannel::NAME, 'e1', new ExternalUser('u1'), 'town-square:42', false, '/new', command: InboundEvent::COMMAND_NEW));
 
         self::assertSame([], FakeChannel::$calls);
+    }
+
+    public function testStopGivesUpTheAnswerBeingWrittenAndIsNeverAQuestion(): void
+    {
+        $this->linked('u1');
+        $this->handle($this->said('Tell me everything'));
+        $conversation = $this->onlyConversation();
+        $cancellation = self::getContainer()->get(ChatCancellation::class);
+        self::assertFalse($cancellation->isRequested((int) $conversation->getId()));
+
+        $this->handle($this->said('Stop!', id: 'e2'));
+
+        self::assertTrue($cancellation->isRequested((int) $conversation->getId()));
+        self::assertSame(['Tell me everything'], $this->contents($conversation));
+        self::assertSame([], $this->queued(ChannelInbound::class), 'it does not wait for the turn it stops');
+    }
+
+    public function testStopIsACommandWherePlatformsHaveThemAndAMentionInAChannel(): void
+    {
+        $this->linked('u1');
+        $this->linked('u2');
+        $cancellation = self::getContainer()->get(ChatCancellation::class);
+        $this->handle($this->said('Tell me everything'));
+        $this->handle($this->mentioned('@ada tell us everything', id: 'e2'));
+        [$direct, $shared] = $this->conversations()->findBy([], ['id' => 'ASC']);
+
+        $this->handle(InboundEvent::message(FakeChannel::NAME, 'e3', new ExternalUser('u1'), self::THREAD, true, '/stop', command: InboundEvent::COMMAND_STOP));
+        // anyone linked who writes in the thread, not its owner alone
+        $this->handle($this->mentioned('@ada stop', user: 'u2', id: 'e4'));
+
+        self::assertTrue($cancellation->isRequested((int) $direct->getId()));
+        self::assertTrue($cancellation->isRequested((int) $shared->getId()));
+    }
+
+    public function testStopWithNothingRunningDoesNothing(): void
+    {
+        $this->linked('u1');
+        $this->handle($this->said('Hello', id: 'e1'));
+        $conversation = $this->onlyConversation();
+        $this->endTurn($conversation);
+
+        $this->handle($this->said('stop', id: 'e2'));
+        $this->handle($this->said('stop', id: 'e3', thread: 'elsewhere'));
+
+        self::assertFalse(self::getContainer()->get(ChatCancellation::class)->isRequested((int) $conversation->getId()));
+        self::assertSame(1, $this->conversations()->count([]));
+        self::assertSame(['Hello'], $this->contents($conversation));
     }
 
     public function testABlockedPersonIsNotAnswered(): void
