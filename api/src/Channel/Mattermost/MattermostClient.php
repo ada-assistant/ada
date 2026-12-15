@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\Channel\Mattermost;
 
+use App\Channel\AttachmentDownload;
 use App\Channel\ChannelRateLimited;
 use App\Channel\ChannelSettings;
 use App\Channel\ChannelSettingsProvider;
@@ -24,7 +25,7 @@ use Symfony\Contracts\HttpClient\ResponseInterface;
  * operator's own ("channels.mattermost.base_url"): it is reached with the default client, private
  * network included.
  *
- * @phpstan-type Post array{id: string, user_id: string, channel_id: string, root_id: string, message: string, type: string, create_at: int, props?: array<string, mixed>}
+ * @phpstan-type Post array{id: string, user_id: string, channel_id: string, root_id: string, message: string, type: string, create_at: int, props?: array<string, mixed>, file_ids?: list<string>, metadata?: array{files?: list<array{id?: string, name?: string, size?: int}>}}
  */
 class MattermostClient
 {
@@ -120,6 +121,20 @@ class MattermostClient
         }
 
         return $names;
+    }
+
+    /**
+     * @return string the path of a temporary file
+     *
+     * @throws ChannelRateLimited
+     */
+    public function downloadFile(string $fileId, int $maxBytes): string
+    {
+        if (1 !== preg_match('/^[a-z0-9]{26}$/', $fileId)) {
+            throw new \RuntimeException('That is not the id of a Mattermost file.');
+        }
+
+        return AttachmentDownload::toTemporaryFile($this->httpClient, $this->httpClient->request('GET', $this->baseUrl().'/api/v4/files/'.$fileId, ['auth_bearer' => $this->token(), 'timeout' => 30]), $maxBytes);
     }
 
     public function typing(string $botUserId, string $channelId, string $rootId = ''): void

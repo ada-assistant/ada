@@ -15,6 +15,7 @@ namespace App\Channel\Slack;
 
 use App\Channel\ChannelGatewayInterface;
 use App\Channel\ExternalUser;
+use App\Channel\InboundAttachment;
 use App\Channel\InboundEvent;
 use App\Channel\Socket\JsonSocketFactory;
 use Psr\Clock\ClockInterface;
@@ -139,7 +140,26 @@ final readonly class SlackGateway implements ChannelGatewayInterface
             $direct,
             SlackText::incoming($raw, $botUserId),
             $ts,
+            attachments: self::filesOf($event),
         );
+    }
+
+    /**
+     * @param array<string, mixed> $event
+     *
+     * @return list<InboundAttachment>
+     */
+    private static function filesOf(array $event): array
+    {
+        $files = [];
+        foreach (\is_array($event['files'] ?? null) ? $event['files'] : [] as $file) {
+            $url = \is_array($file) ? ($file['url_private_download'] ?? $file['url_private'] ?? null) : null;
+            if (\is_string($url)) {
+                $files[] = new InboundAttachment($url, (string) ($file['name'] ?? 'attachment'), \is_int($file['size'] ?? null) ? $file['size'] : null);
+            }
+        }
+
+        return $files;
     }
 
     /**

@@ -68,6 +68,16 @@ final class SlackGatewayTest extends SlackTestCase
         self::assertSame('Look at this', $events[0]->text);
     }
 
+    public function testSharedFilesComeWithTheirMessageAtTheAddressSlackGives(): void
+    {
+        $events = $this->listen([$this->envelope('e1', $this->message(['subtype' => 'file_share', 'files' => [
+            ['id' => 'F1', 'name' => 'notes.txt', 'size' => 12, 'url_private' => 'https://files.slack.com/files-pri/T1-F1/notes.txt', 'url_private_download' => 'https://files.slack.com/files-pri/T1-F1/download/notes.txt'],
+            ['id' => 'F2', 'name' => 'external', 'mode' => 'external'],
+        ]]))]);
+
+        self::assertSame([['https://files.slack.com/files-pri/T1-F1/download/notes.txt', 'notes.txt', 12]], array_map(static fn ($a): array => [$a->ref, $a->name, $a->size], $events[0]->attachments));
+    }
+
     public function testInAChannelOnlyWhatMentionsTheBotIsHandedOverWithoutTheMention(): void
     {
         $events = $this->listen([

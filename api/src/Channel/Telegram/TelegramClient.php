@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\Channel\Telegram;
 
+use App\Channel\AttachmentDownload;
 use App\Channel\ChannelRateLimited;
 use App\Channel\ChannelSettingsProvider;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -70,5 +71,26 @@ class TelegramClient
         }
 
         throw new TelegramApiException($method, $code, str_replace($token, '<token>', (string) ($answer['description'] ?? 'no description')));
+    }
+
+    /**
+     * A file someone sent to the bot: `getFile` gives its path, valid an hour, under an address
+     * that holds the token like every other.
+     *
+     * @return string the path of a temporary file
+     *
+     * @throws ChannelRateLimited
+     * @throws \RuntimeException
+     */
+    public function downloadFile(string $fileId, int $maxBytes): string
+    {
+        $file = $this->call('getFile', ['file_id' => $fileId]);
+        $path = \is_array($file) ? ($file['file_path'] ?? null) : null;
+        if (!\is_string($path) || 1 !== preg_match('#^[\w\-./]+$#', $path) || str_contains($path, '..')) {
+            throw new \RuntimeException('Telegram gave no path for a file.');
+        }
+        $token = ($this->settings->for(self::NAME) ?? throw new \RuntimeException('Telegram is not set up under "channels" in config.json.'))->required('bot_token');
+
+        return AttachmentDownload::toTemporaryFile($this->httpClient, $this->httpClient->request('GET', self::HOST.'/file/bot'.$token.'/'.$path, ['timeout' => 30, 'max_redirects' => 0]), $maxBytes);
     }
 }

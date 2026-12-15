@@ -19,6 +19,7 @@ use App\Channel\ChannelCapabilities;
 use App\Channel\ChannelLinkTokens;
 use App\Channel\ExternalPost;
 use App\Channel\ExternalUser;
+use App\Channel\InboundAttachment;
 use App\Channel\InboundEvent;
 use App\Channel\PendingChannelLink;
 use App\Channel\SharedThreadContext;
@@ -399,6 +400,67 @@ final class ChannelInboundHandlerTest extends KernelTestCase
         self::assertSame(['Hello'], $this->contents($conversation));
     }
 
+    public function testAFileJoinedToAMessageIsReadLikeAnUploadOfTheWebApp(): void
+    {
+        $this->linked('u1');
+        FakeChannel::$files = ['f1' => "Name,Total\nLéa,42\n"];
+
+        $this->handle($this->withFiles('Sum this up', new InboundAttachment('f1', 'report.csv', 19)));
+
+        $message = $this->messages($this->onlyConversation())[0];
+        self::assertSame('Sum this up', $message->getContent());
+        self::assertSame(['report.csv'], array_map(static fn ($a): string => $a->getFilename(), $message->getAttachments()->toArray()));
+        self::assertStringContainsString('Léa,42', (string) $message->getAttachments()->first()->getExtractedText());
+        self::assertCount(1, $this->queuedTurns());
+        self::assertSame([], glob(sys_get_temp_dir().'/fake-channel-*') ?: [], 'the downloaded copy is removed');
+    }
+
+    public function testAFileAdaCannotReadIsRefusedInTheThreadWithTheWebAppsWords(): void
+    {
+        $this->linked('u1');
+        FakeChannel::$files = ['f1' => "\x7fELF\x02\x01\x01\x00".str_repeat("\x00", 64)];
+
+        $this->handle($this->withFiles('Run this', new InboundAttachment('f1', 'tool.bin')));
+
+        self::assertSame(0, $this->conversations()->count([]));
+        $said = FakeChannel::callsTo('sendInThread');
+        self::assertCount(1, $said);
+        self::assertStringContainsString('tool.bin', $said[0][2]);
+        self::assertSame([], FakeChannel::callsTo('startReply'));
+    }
+
+    public function testAFileAnnouncedTooLargeIsRefusedBeforeItIsFetched(): void
+    {
+        $this->linked('u1');
+
+        $this->handle($this->withFiles('Read this', new InboundAttachment('f1', 'huge.pdf', 900 * 1024 * 1024)));
+
+        self::assertSame([], FakeChannel::callsTo('downloadAttachment'));
+        self::assertCount(1, FakeChannel::callsTo('sendInThread'));
+        self::assertSame(0, $this->conversations()->count([]));
+    }
+
+    public function testAFileThatCannotBeFetchedDoesNotKeepTheQuestionFromBeingAnswered(): void
+    {
+        $this->linked('u1');
+
+        $this->handle($this->withFiles('What about this?', new InboundAttachment('gone', 'notes.txt')));
+
+        $message = $this->messages($this->onlyConversation())[0];
+        self::assertSame('What about this?', $message->getContent());
+        self::assertCount(0, $message->getAttachments());
+    }
+
+    public function testAFileAloneThatCannotBeFetchedIsSaidSo(): void
+    {
+        $this->linked('u1');
+
+        $this->handle($this->withFiles('', new InboundAttachment('gone', 'notes.txt')));
+
+        self::assertSame(0, $this->conversations()->count([]));
+        self::assertSame(['I could not read the file you sent.'], array_column(FakeChannel::callsTo('sendInThread'), 2));
+    }
+
     public function testABlockedPersonIsNotAnswered(): void
     {
         $this->linked('u1', blocked: true);
@@ -533,6 +595,11 @@ final class ChannelInboundHandlerTest extends KernelTestCase
     private function said(string $text, string $user = 'u1', string $id = 'e1', string $thread = self::THREAD): InboundEvent
     {
         return InboundEvent::message(FakeChannel::NAME, $id, new ExternalUser($user), $thread, true, $text, 'post-'.$id);
+    }
+
+    private function withFiles(string $text, InboundAttachment ...$files): InboundEvent
+    {
+        return InboundEvent::message(FakeChannel::NAME, 'e1', new ExternalUser('u1'), self::THREAD, true, $text, 'post-e1', attachments: array_values($files));
     }
 
     private function mentioned(string $text, string $user = 'u1', string $id = 'e1'): InboundEvent

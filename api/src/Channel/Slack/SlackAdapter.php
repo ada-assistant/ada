@@ -15,16 +15,18 @@ namespace App\Channel\Slack;
 
 use App\Channel\ApprovalView;
 use App\Channel\ChannelAdapterInterface;
+use App\Channel\ChannelAttachmentSourceInterface;
 use App\Channel\ChannelCapabilities;
 use App\Channel\ExternalPost;
 use App\Channel\ExternalUser;
+use App\Channel\InboundAttachment;
 use App\Channel\RenderedReply;
 use App\Channel\ThreadRef;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Contracts\Cache\CacheInterface;
 use Symfony\Contracts\Cache\ItemInterface;
 
-final readonly class SlackAdapter implements ChannelAdapterInterface
+final readonly class SlackAdapter implements ChannelAdapterInterface, ChannelAttachmentSourceInterface
 {
     // what `markdown_text` holds; plain `text` stops at 4,000 on an update
     private const int MAX_MARKDOWN_LENGTH = 12000;
@@ -79,6 +81,11 @@ final readonly class SlackAdapter implements ChannelAdapterInterface
 
     public function indicateWorking(ThreadRef $thread): void
     {
+    }
+
+    public function downloadAttachment(InboundAttachment $attachment, int $maxBytes): string
+    {
+        return $this->client->downloadFile($attachment->ref, $maxBytes);
     }
 
     public function sendPrivately(ExternalUser $user, string $text): void

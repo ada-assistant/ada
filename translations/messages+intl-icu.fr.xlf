@@ -3346,6 +3346,10 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
                 <source>channel.notification.discreet</source>
                 <target>Vous avez une nouvelle notification dans Ada : {url}</target>
             </trans-unit>
+            <trans-unit id="channel.attachment.unreadable">
+                <source>channel.attachment.unreadable</source>
+                <target>Je n’ai pas pu lire le fichier envoyé.</target>
+            </trans-unit>
             <trans-unit id="channel.reply.working">
                 <source>channel.reply.working</source>
                 <target>{tool}…</target>

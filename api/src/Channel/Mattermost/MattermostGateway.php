@@ -15,6 +15,7 @@ namespace App\Channel\Mattermost;
 
 use App\Channel\ChannelGatewayInterface;
 use App\Channel\ExternalUser;
+use App\Channel\InboundAttachment;
 use App\Channel\InboundEvent;
 use App\Channel\Socket\JsonSocketFactory;
 use App\Repository\ChannelThreadRepository;
@@ -128,7 +129,32 @@ final readonly class MattermostGateway implements ChannelGatewayInterface
             $direct,
             $post['message'],
             $post['id'],
+            attachments: self::filesOf($post),
         );
+    }
+
+    /**
+     * @param Post $post
+     *
+     * @return list<InboundAttachment>
+     */
+    private static function filesOf(array $post): array
+    {
+        $files = [];
+        foreach ($post['metadata']['files'] ?? [] as $file) {
+            if (\is_string($file['id'] ?? null)) {
+                $files[] = new InboundAttachment($file['id'], (string) ($file['name'] ?? 'attachment'), \is_int($file['size'] ?? null) ? $file['size'] : null);
+            }
+        }
+
+        // an older server names the files without describing them
+        if ([] === $files) {
+            foreach ($post['file_ids'] ?? [] as $id) {
+                $files[] = new InboundAttachment($id, 'attachment');
+            }
+        }
+
+        return $files;
     }
 
     /**

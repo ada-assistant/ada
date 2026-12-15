@@ -63,6 +63,19 @@ final class TelegramGatewayTest extends TelegramTestCase
         self::assertSame([InboundEvent::COMMAND_START, InboundEvent::COMMAND_START, InboundEvent::COMMAND_NEW, null, InboundEvent::COMMAND_STOP], array_map(static fn (InboundEvent $e): ?string => $e->command, $events));
     }
 
+    public function testADocumentOrAPhotoComesWithItsMessageEvenWithoutAText(): void
+    {
+        $events = $this->heard([
+            $this->message(1, '', ['caption' => 'Sum this up', 'document' => ['file_id' => 'D1', 'file_name' => 'report.pdf', 'file_size' => 2048]]),
+            $this->message(2, '', ['photo' => [['file_id' => 'small', 'file_size' => 100], ['file_id' => 'large', 'file_size' => 9000]]]),
+        ]);
+
+        self::assertSame(
+            [['Sum this up', [['D1', 'report.pdf', 2048]]], ['', [['large', 'photo.jpg', 9000]]]],
+            array_map(static fn (InboundEvent $e): array => [$e->text, array_map(static fn ($a): array => [$a->ref, $a->name, $a->size], $e->attachments)], $events),
+        );
+    }
+
     public function testAChatWithTopicsHasOneThreadPerTopic(): void
     {
         $events = $this->heard([$this->message(1, 'In a topic', ['is_topic_message' => true, 'message_thread_id' => 7])]);

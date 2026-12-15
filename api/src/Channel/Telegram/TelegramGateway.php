@@ -16,6 +16,7 @@ namespace App\Channel\Telegram;
 use App\Channel\ChannelGatewayInterface;
 use App\Channel\ChannelRateLimited;
 use App\Channel\ExternalUser;
+use App\Channel\InboundAttachment;
 use App\Channel\InboundEvent;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Clock\ClockInterface;
@@ -116,8 +117,11 @@ final readonly class TelegramGateway implements ChannelGatewayInterface
             return null;
         }
 
-        $text = trim((string) ($message['text'] ?? $message['caption'] ?? ''));
-        if ('' === $text) {
+        $text = trim((string) ($message['text'] ?? ''));
+        // what is written under a file
+        $text = '' !== $text ? $text : trim((string) ($message['caption'] ?? ''));
+        $files = self::filesOf($message);
+        if ('' === $text && [] === $files) {
             return null;
         }
 
@@ -128,7 +132,29 @@ final readonly class TelegramGateway implements ChannelGatewayInterface
             default => null,
         };
 
-        return InboundEvent::message(TelegramClient::NAME, $key, $from, $this->threadKeyOf($message), true, $text, (string) ($message['message_id'] ?? ''), $command);
+        return InboundEvent::message(TelegramClient::NAME, $key, $from, $this->threadKeyOf($message), true, $text, (string) ($message['message_id'] ?? ''), $command, $files);
+    }
+
+    /**
+     * A document as it was sent, or a photo in the largest of the sizes Telegram made of it.
+     *
+     * @param array<string, mixed> $message
+     *
+     * @return list<InboundAttachment>
+     */
+    private static function filesOf(array $message): array
+    {
+        $files = [];
+        $document = $message['document'] ?? null;
+        if (\is_array($document) && \is_string($document['file_id'] ?? null)) {
+            $files[] = new InboundAttachment($document['file_id'], (string) ($document['file_name'] ?? 'document'), \is_int($document['file_size'] ?? null) ? $document['file_size'] : null);
+        }
+        $photo = \is_array($message['photo'] ?? null) && [] !== $message['photo'] ? array_last($message['photo']) : null;
+        if (\is_array($photo) && \is_string($photo['file_id'] ?? null)) {
+            $files[] = new InboundAttachment($photo['file_id'], 'photo.jpg', \is_int($photo['file_size'] ?? null) ? $photo['file_size'] : null);
+        }
+
+        return $files;
     }
 
     /**

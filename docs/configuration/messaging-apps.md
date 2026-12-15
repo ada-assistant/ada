@@ -37,6 +37,10 @@ In the same place, **Notifications** makes Ada also say in a private message wha
 (a scheduled task's result, a notice). A platform that is not `"privacy": "private"` is only told that a
 notification waits, with a link: its content stays in Ada.
 
+A file joined to a message is read like one attached in the web app: a document becomes text, an
+image is seen by a model that has vision, within the limits of `advanced.attachments`. A file Ada cannot
+read is refused in the thread, in the words of the web app.
+
 Tools that need a confirmation show two buttons in the thread; only the owner's click counts. A
 conversation held in a messaging app cannot create files or media, which only the web app can show.
 
@@ -171,7 +175,8 @@ apply to it the reduced limits of apps distributed outside the Marketplace.
 1. **Socket Mode**: enable it. Slack asks for an app-level token: create one with `connections:write`.
    That is `app_token`.
 2. **OAuth & Permissions → Bot Token Scopes**: `chat:write`, `im:history`, `im:write`, `channels:history`,
-   `groups:history`, `mpim:history`, `users:read` (the names of who wrote in a thread).
+   `groups:history`, `mpim:history`, `users:read` (the names of who wrote in a thread), `files:read` (the
+   files joined to a message).
 3. **Event Subscriptions**: enable, then *Subscribe to bot events*: `message.im`, `message.channels`,
    `message.groups`, `message.mpim`.
 4. **Interactivity & Shortcuts**: enable (no URL is asked in Socket Mode). It carries the clicks of the

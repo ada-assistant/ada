@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\Channel\Slack;
 
+use App\Channel\AttachmentDownload;
 use App\Channel\ChannelRateLimited;
 use App\Channel\ChannelSettings;
 use App\Channel\ChannelSettingsProvider;
@@ -27,6 +28,7 @@ class SlackClient
 {
     public const string NAME = 'slack';
     private const string API = 'https://slack.com/api/';
+    private const string FILES = 'https://files.slack.com/';
 
     public function __construct(
         private readonly HttpClientInterface $httpClient,
@@ -92,6 +94,24 @@ class SlackClient
         }
 
         return $answer;
+    }
+
+    /**
+     * A file shared with the app, at the address its event gave: only Slack's own file host is
+     * ever asked, with the bot token, and a redirect (to a sign-in page) is not followed.
+     *
+     * @return string the path of a temporary file
+     *
+     * @throws ChannelRateLimited
+     * @throws \RuntimeException
+     */
+    public function downloadFile(string $url, int $maxBytes): string
+    {
+        if (!str_starts_with($url, self::FILES)) {
+            throw new \RuntimeException('That is not the address of a Slack file.');
+        }
+
+        return AttachmentDownload::toTemporaryFile($this->httpClient, $this->httpClient->request('GET', $url, ['auth_bearer' => $this->configured()->required('bot_token'), 'timeout' => 30, 'max_redirects' => 0]), $maxBytes);
     }
 
     // where to open the WebSocket: a single-use address, valid for one connection

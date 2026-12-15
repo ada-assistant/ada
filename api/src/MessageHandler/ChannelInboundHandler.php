@@ -17,8 +17,12 @@ use App\Ai\ChannelOrigin;
 use App\Ai\MessageSubmitter;
 use App\Ai\Streaming\ChatCancellation;
 use App\Ai\Tier\ConfiguredTiers;
+use App\Attachment\AttachmentException;
+use App\Attachment\PreparedAttachment;
+use App\Attachment\UploadValidator;
 use App\Channel\ApprovalClick;
 use App\Channel\ChannelAdapterInterface;
+use App\Channel\ChannelAttachmentSourceInterface;
 use App\Channel\ChannelLinkRequester;
 use App\Channel\ChannelRateLimited;
 use App\Channel\ChannelRegistry;
@@ -36,6 +40,7 @@ use App\Repository\ChannelThreadRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Messenger\Stamp\DelayStamp;
@@ -64,6 +69,7 @@ final readonly class ChannelInboundHandler
         private ApprovalClick $clicks,
         private ChannelLinkRequester $links,
         private ChatCancellation $cancellation,
+        private UploadValidator $uploads,
         private EntityManagerInterface $entityManager,
         private MessageBusInterface $bus,
         #[Autowire(service: 'limiter.channel_account')]
@@ -165,7 +171,7 @@ final readonly class ChannelInboundHandler
         }
 
         $text = mb_substr(trim($event->text), 0, self::MAX_TEXT_LENGTH);
-        if ('' === $text) {
+        if ('' === $text && [] === $event->attachments) {
             return true;
         }
 
@@ -174,18 +180,30 @@ final readonly class ChannelInboundHandler
             return $this->wait($message);
         }
 
+        $downloaded = [];
         try {
+            $files = $this->attached($event, $adapter, $this->tiers->resolve($open?->getConversation()->getModel())->vision, $downloaded);
+            if ('' === $text && [] === $files) {
+                return $this->say($message, $adapter, 'channel.attachment.unreadable', $account);
+            }
+
             $context = $event->direct ? null : $this->context($event, $adapter, $open, $account);
             $placeholder = $adapter->startReply($event->thread());
+
+            $conversationId = null === $open
+                ? $this->start($event, $account, $thread, $placeholder, $text, $context, $files)
+                : $this->append($open, $text, $placeholder, $context, $files);
         } catch (ChannelRateLimited $e) {
             $this->bus->dispatch($message, [new DelayStamp($e->retryAfterSeconds * 1000)]);
 
             return false;
+        } catch (AttachmentException $e) {
+            // the same sentence the web app shows: the type, the size or the model is what is wrong
+            return $this->say($message, $adapter, $e->messageKey, $account, $e->parameters);
+        } finally {
+            // stored files are copies
+            array_map(static fn (string $path): bool => @unlink($path), $downloaded);
         }
-
-        $conversationId = null === $open
-            ? $this->start($event, $account, $thread, $placeholder, $text, $context)
-            : $this->append($open, $text, $placeholder, $context);
 
         if (null !== $adapter->capabilities()->workingIndicatorTtl) {
             $this->bus->dispatch(new ChannelWorking($conversationId));
@@ -215,11 +233,58 @@ final readonly class ChannelInboundHandler
         $this->cancellation->request($thread->getConversation()->getId() ?? throw new \LogicException('A stored conversation has an id.'));
     }
 
+    /**
+     * The files of a message, checked like an upload of the web app: the whole batch or nothing,
+     * the type read from the bytes. One that cannot be fetched is left out, the message still counts.
+     *
+     * @param list<string> $downloaded the temporary files written, for the caller to remove
+     *
+     * @return list<PreparedAttachment>
+     *
+     * @throws AttachmentException
+     * @throws ChannelRateLimited
+     */
+    private function attached(InboundEvent $event, ChannelAdapterInterface $adapter, bool $vision, array &$downloaded): array
+    {
+        if ([] === $event->attachments || !$adapter instanceof ChannelAttachmentSourceInterface) {
+            return [];
+        }
+
+        $limits = $this->uploads->limits();
+        if (\count($event->attachments) > $limits->maxFiles) {
+            throw new AttachmentException('attachment.error.too_many', 422, ['max' => $limits->maxFiles]);
+        }
+
+        $files = [];
+        foreach ($event->attachments as $attachment) {
+            // refused on what the platform announces, before a byte is fetched
+            if (null !== $attachment->size && $attachment->size > $limits->maxFileBytes) {
+                throw new AttachmentException('attachment.error.too_large', 413, ['name' => $attachment->name, 'max' => max(1, intdiv($limits->maxFileBytes, 1024 * 1024))]);
+            }
+
+            try {
+                $path = $adapter->downloadAttachment($attachment, $limits->maxFileBytes);
+            } catch (ChannelRateLimited $e) {
+                throw $e;
+            } catch (\RuntimeException $e) {
+                $this->logger->warning('A file joined to a message could not be read from its messaging app.', ['channel' => $event->channel, 'error' => $e::class]);
+                continue;
+            }
+            $downloaded[] = $path;
+            $files[] = new UploadedFile($path, $attachment->name, test: true);
+        }
+
+        return $this->uploads->prepare($files, $vision);
+    }
+
     // a line of Ada's own, outside any turn
-    private function say(ChannelInbound $message, ChannelAdapterInterface $adapter, string $key, ChannelAccount $account): bool
+    /**
+     * @param array<string, scalar> $parameters
+     */
+    private function say(ChannelInbound $message, ChannelAdapterInterface $adapter, string $key, ChannelAccount $account, array $parameters = []): bool
     {
         try {
-            $adapter->sendInThread($message->event->thread(), $this->translator->trans($key, [], null, $account->getUser()->getLocale()));
+            $adapter->sendInThread($message->event->thread(), $this->translator->trans($key, $parameters, null, $account->getUser()->getLocale()));
         } catch (ChannelRateLimited $e) {
             $this->bus->dispatch($message, [new DelayStamp($e->retryAfterSeconds * 1000)]);
 
@@ -281,11 +346,15 @@ final readonly class ChannelInboundHandler
         }
     }
 
-    private function start(InboundEvent $event, ChannelAccount $account, ?ChannelThread $previous, ?string $placeholder, string $text, ?SharedThreadContext $context): int
+    /**
+     * @param list<PreparedAttachment> $files
+     */
+    private function start(InboundEvent $event, ChannelAccount $account, ?ChannelThread $previous, ?string $placeholder, string $text, ?SharedThreadContext $context, array $files): int
     {
         $conversation = $this->submitter->startConversation(
             $context?->attachedTo($text) ?? $text,
             $account->getUser(),
+            attachments: $files,
             channel: new ChannelOrigin(
                 $event->direct ? ConversationSurface::DIRECT : ConversationSurface::SHARED,
                 $event->channel,
@@ -300,7 +369,10 @@ final readonly class ChannelInboundHandler
         return $conversation->getId() ?? throw new \LogicException('A started conversation has an id.');
     }
 
-    private function append(ChannelThread $thread, string $text, ?string $placeholder, ?SharedThreadContext $context): int
+    /**
+     * @param list<PreparedAttachment> $files
+     */
+    private function append(ChannelThread $thread, string $text, ?string $placeholder, ?SharedThreadContext $context, array $files): int
     {
         $conversation = $thread->getConversation();
         $conversationId = $conversation->getId() ?? throw new \LogicException('A stored conversation has an id.');
@@ -313,7 +385,7 @@ final readonly class ChannelInboundHandler
         $this->entityManager->flush();
 
         // the owner's turn and quota, whoever wrote
-        $this->submitter->appendMessage($conversationId, $context?->attachedTo($text) ?? $text, $conversation->getOwner()?->getId(), $this->tiers->resolve($conversation->getModel())->name, authorName: $context?->authorName);
+        $this->submitter->appendMessage($conversationId, $context?->attachedTo($text) ?? $text, $conversation->getOwner()?->getId(), $this->tiers->resolve($conversation->getModel())->name, attachments: $files, authorName: $context?->authorName);
 
         return $conversationId;
     }

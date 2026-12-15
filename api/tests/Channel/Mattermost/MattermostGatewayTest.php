@@ -90,6 +90,16 @@ final class MattermostGatewayTest extends MattermostTestCase
         self::assertSame(['p2', 'p3'], array_map(static fn (InboundEvent $e): string => $e->dedupeKey, $events));
     }
 
+    public function testTheFilesOfAPostComeWithIt(): void
+    {
+        $events = $this->listen([
+            $this->posted(['id' => 'p1', 'file_ids' => ['f1'], 'metadata' => ['files' => [['id' => 'f1', 'name' => 'report.pdf', 'size' => 2048]]]], 'D'),
+            $this->posted(['id' => 'p2', 'file_ids' => ['f2']], 'D'),
+        ]);
+
+        self::assertSame([[['f1', 'report.pdf', 2048]], [['f2', 'attachment', null]]], array_map(static fn (InboundEvent $e): array => array_map(static fn ($a): array => [$a->ref, $a->name, $a->size], $e->attachments), $events));
+    }
+
     public function testAfterACutWhatWasWrittenMeanwhileInKnownConversationsIsReadBack(): void
     {
         // a first connection saw a post at t=1000

@@ -25,6 +25,8 @@ The server, the web interface and the `ada` command-line client are released tog
   [Messaging apps](docs/configuration/messaging-apps.md).
 - A linked account of a messaging app can receive the notifications in a private message (**Profile → Messaging
   apps**); a platform that is not private is only told that one waits.
+- A file joined to a message in a messaging app is read like an attachment of the web app (Slack needs the
+  `files:read` scope).
 - Writing `stop` in a thread of a messaging app (`/stop` on Telegram) stops the answer being written.
 - On Mattermost and Slack, an answer is shown while it is written, and what Ada is doing before that.
 - On Mattermost and Slack, Ada answers when it is mentioned in a channel: the thread belongs to who first asked,

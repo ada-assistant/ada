@@ -15,9 +15,11 @@ namespace App\Channel\Mattermost;
 
 use App\Channel\ApprovalView;
 use App\Channel\ChannelAdapterInterface;
+use App\Channel\ChannelAttachmentSourceInterface;
 use App\Channel\ChannelCapabilities;
 use App\Channel\ExternalPost;
 use App\Channel\ExternalUser;
+use App\Channel\InboundAttachment;
 use App\Channel\RenderedReply;
 use App\Channel\ThreadRef;
 use App\Http\AppUrl;
@@ -25,7 +27,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Contracts\Cache\CacheInterface;
 use Symfony\Contracts\Cache\ItemInterface;
 
-final readonly class MattermostAdapter implements ChannelAdapterInterface
+final readonly class MattermostAdapter implements ChannelAdapterInterface, ChannelAttachmentSourceInterface
 {
     // a typing indicator fades after about five seconds
     private const int TYPING_TTL_SECONDS = 4;
@@ -129,6 +131,11 @@ final readonly class MattermostAdapter implements ChannelAdapterInterface
             'title' => $approval->question,
             'text' => trim(self::quiet($approval->summary)."\n\n**".$approval->outcome.'**'),
         ]]]);
+    }
+
+    public function downloadAttachment(InboundAttachment $attachment, int $maxBytes): string
+    {
+        return $this->client->downloadFile($attachment->ref, $maxBytes);
     }
 
     public function fetchContext(ThreadRef $thread, ?string $sinceRef): array

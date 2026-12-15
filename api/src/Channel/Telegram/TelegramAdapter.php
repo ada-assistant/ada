@@ -15,13 +15,15 @@ namespace App\Channel\Telegram;
 
 use App\Channel\ApprovalView;
 use App\Channel\ChannelAdapterInterface;
+use App\Channel\ChannelAttachmentSourceInterface;
 use App\Channel\ChannelCapabilities;
 use App\Channel\ChannelDialect;
 use App\Channel\ExternalUser;
+use App\Channel\InboundAttachment;
 use App\Channel\RenderedReply;
 use App\Channel\ThreadRef;
 
-final readonly class TelegramAdapter implements ChannelAdapterInterface
+final readonly class TelegramAdapter implements ChannelAdapterInterface, ChannelAttachmentSourceInterface
 {
     // "typing…" is shown for five seconds or less
     private const int TYPING_TTL_SECONDS = 4;
@@ -75,6 +77,11 @@ final readonly class TelegramAdapter implements ChannelAdapterInterface
     }
 
     // the private chat of a person has their own id; it only exists once they wrote to the bot
+    public function downloadAttachment(InboundAttachment $attachment, int $maxBytes): string
+    {
+        return $this->client->downloadFile($attachment->ref, $maxBytes);
+    }
+
     public function sendPrivately(ExternalUser $user, string $text): void
     {
         $this->client->call('sendMessage', ['chat_id' => (int) $user->id, 'text' => $text, 'link_preview_options' => ['is_disabled' => true]]);
