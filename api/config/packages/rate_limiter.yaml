@@ -195,6 +195,14 @@ framework:
             interval: '5 minutes'
             cache_pool: cache.rate_limiter
 
+        # the questions one thread several people write in may ask: each one is a turn on its owner's quota,
+        # and a busy channel must not keep both chat workers
+        channel_thread:
+            policy: sliding_window
+            limit: 20
+            interval: '10 minutes'
+            cache_pool: cache.rate_limiter
+
         # the link prompts one account of a messaging app that is linked to nobody may ask for: each
         # one is a private message and a token kept ten minutes
         channel_link:

@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace App\Repository;
 
 use App\Entity\ChannelAccount;
+use App\Entity\User;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -30,5 +31,10 @@ class ChannelAccountRepository extends ServiceEntityRepository
     public function findOneByExternal(string $channel, string $externalUserId): ?ChannelAccount
     {
         return $this->findOneBy(['channel' => $channel, 'externalUserId' => $externalUserId]);
+    }
+
+    public function isLinked(User $user, string $channel): bool
+    {
+        return $this->count(['user' => $user, 'channel' => $channel]) > 0;
     }
 }

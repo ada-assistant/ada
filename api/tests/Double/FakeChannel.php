@@ -48,6 +48,7 @@ final class FakeChannel implements ChannelAdapterInterface, ChannelGatewayInterf
     public static array $history = [];
     public static ?ChannelCapabilities $capabilities = null;
     public static ?int $rateLimitedFor = null;
+    public static bool $failContext = false;
     private static int $sequence = 0;
 
     public static function reset(): void
@@ -58,6 +59,7 @@ final class FakeChannel implements ChannelAdapterInterface, ChannelGatewayInterf
         self::$history = [];
         self::$capabilities = null;
         self::$rateLimitedFor = null;
+        self::$failContext = false;
         self::$sequence = 0;
     }
 
@@ -126,6 +128,9 @@ final class FakeChannel implements ChannelAdapterInterface, ChannelGatewayInterf
     public function fetchContext(ThreadRef $thread, ?string $sinceRef): array
     {
         $this->record(__FUNCTION__, $thread, $sinceRef);
+        if (self::$failContext) {
+            throw new \RuntimeException('The platform refused to give the thread back.');
+        }
 
         return self::$history;
     }

@@ -126,6 +126,10 @@ final readonly class SlackGateway implements ChannelGatewayInterface
         if (!$direct && !str_contains($raw, '<@'.$botUserId.'>')) {
             return null;
         }
+        $allowed = $this->client->configured()->strings('allowed_channels');
+        if (!$direct && [] !== $allowed && !\in_array($channel, $allowed, true)) {
+            return null;
+        }
 
         return InboundEvent::message(
             SlackClient::NAME,

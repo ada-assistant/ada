@@ -19,6 +19,8 @@ use App\Channel\ExternalUser;
 use App\Channel\RenderedReply;
 use App\Channel\Slack\SlackAdapter;
 use App\Channel\ThreadRef;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\HttpClient\Response\MockResponse;
 
 final class SlackAdapterTest extends SlackTestCase
 {
@@ -26,14 +28,14 @@ final class SlackAdapterTest extends SlackTestCase
 
     public function testItDeclaresWhatSlackCanDo(): void
     {
-        $capabilities = new SlackAdapter($this->client())->capabilities();
+        $capabilities = $this->adapter()->capabilities();
 
         self::assertSame([12000, ChannelDialect::MARKDOWN, true, 2000, null, true], [$capabilities->maxLength, $capabilities->dialect, $capabilities->nativeThreads, $capabilities->maxButtonData, $capabilities->workingIndicatorTtl, $capabilities->canFetchHistory]);
     }
 
     public function testThePlaceholderIsPostedInTheThreadThenReplacedByTheAnswerAsMarkdown(): void
     {
-        $adapter = new SlackAdapter($this->client());
+        $adapter = $this->adapter();
         $thread = new ThreadRef('slack', self::THREAD);
 
         $handle = $adapter->startReply($thread);
@@ -49,7 +51,7 @@ final class SlackAdapterTest extends SlackTestCase
 
     public function testAPrivateMessageOpensTheDirectMessageOfThatPerson(): void
     {
-        new SlackAdapter($this->client())->sendPrivately(new ExternalUser('U0LEA'), 'Link: https://ada.example/channels/link?token=abc');
+        $this->adapter()->sendPrivately(new ExternalUser('U0LEA'), 'Link: https://ada.example/channels/link?token=abc');
 
         self::assertSame(['conversations.open', 'chat.postMessage'], $this->methods());
         self::assertSame(['users' => 'U0LEA'], $this->calls[0][1]);
@@ -60,7 +62,7 @@ final class SlackAdapterTest extends SlackTestCase
 
     public function testAnApprovalIsAskedWithTwoButtonsThenLosesThem(): void
     {
-        $adapter = new SlackAdapter($this->client());
+        $adapter = $this->adapter();
         $thread = new ThreadRef('slack', self::THREAD);
         $view = new ApprovalView('Approval required', "Delete a reminder\nid: <!channel>", 'Allow', 'Deny', 'a:4:y:0123456789abcdef', 'a:4:n:fedcba9876543210');
 
@@ -81,18 +83,44 @@ final class SlackAdapterTest extends SlackTestCase
         self::assertStringEndsWith('Approved', $this->calls[1][1]['blocks'][0]['text']['text']);
     }
 
-    public function testTheContextOfAThreadIsWhatPeopleWroteAfterTheLastMessageAlreadyRead(): void
+    public function testTheContextOfAThreadIsWhatPeopleWroteAfterTheLastMessageAlreadyReadWithTheirNames(): void
     {
-        $adapter = new SlackAdapter($this->client(static fn (string $method): ?array => 'conversations.replies' === $method ? ['messages' => [
-            ['ts' => '1.1', 'user' => 'U1', 'text' => 'Seen last'],
-            ['ts' => '1.2', 'bot_id' => 'B1', 'user' => self::BOT, 'text' => 'Ada herself'],
-            ['ts' => '1.3', 'user' => 'U2', 'text' => 'New &amp; <https://example.com|linked>'],
-            ['ts' => '1.4', 'user' => 'U2', 'text' => ''],
-        ]] : null));
+        $adapter = $this->adapter(static fn (string $method, array $parameters): ?array => match ($method) {
+            'conversations.replies' => ['messages' => [
+                ['ts' => '1.0', 'user' => 'U1', 'text' => 'The root, which Slack returns whatever the cursor'],
+                ['ts' => '1.1', 'user' => 'U1', 'text' => 'Seen last'],
+                ['ts' => '1.2', 'bot_id' => 'B1', 'user' => self::BOT, 'text' => 'Ada herself'],
+                ['ts' => '1.3', 'user' => 'U2', 'text' => 'New &amp; <https://example.com|linked>'],
+                ['ts' => '1.4', 'user' => 'U2', 'text' => ''],
+                ['ts' => '1.5', 'user' => 'U2', 'text' => 'Again'],
+            ]],
+            'users.info' => ['user' => ['name' => 'tom', 'real_name' => 'Tom Petit', 'profile' => ['display_name' => '']]],
+            default => null,
+        });
 
         $context = $adapter->fetchContext(new ThreadRef('slack', 'C1:1.0', false), '1.1');
 
-        self::assertSame(['channel' => 'C1', 'ts' => '1.0', 'limit' => 200, 'oldest' => '1.1'], $this->calls[0][1]);
-        self::assertSame([['1.3', 'U2', 'New & linked (https://example.com)']], array_map(static fn ($p): array => [$p->ref, $p->author->id, $p->text], $context));
+        // read methods take a query string: a JSON body would be ignored
+        self::assertSame(['channel' => 'C1', 'ts' => '1.0', 'limit' => '200', 'oldest' => '1.1'], $this->calls[0][1]);
+        self::assertSame([['1.3', 'U2', 'Tom Petit', 'New & linked (https://example.com)'], ['1.5', 'U2', 'Tom Petit', 'Again']], array_map(static fn ($p): array => [$p->ref, $p->author->id, $p->author->displayName, $p->text], $context));
+        self::assertSame(['conversations.replies', 'users.info'], $this->methods(), 'a name is asked once');
+    }
+
+    public function testAMessageIsStillReadWhenItsAuthorsNameCannotBe(): void
+    {
+        $adapter = $this->adapter(static fn (string $method): array|MockResponse|null => match ($method) {
+            'conversations.replies' => ['messages' => [['ts' => '1.3', 'user' => 'U2', 'text' => 'Hello']]],
+            'users.info' => new MockResponse('{"ok": false, "error": "missing_scope"}'),
+            default => null,
+        });
+
+        $context = $adapter->fetchContext(new ThreadRef('slack', 'C1:1.0', false), null);
+
+        self::assertSame([['U2', '', 'Hello']], array_map(static fn ($p): array => [$p->author->id, $p->author->displayName, $p->text], $context));
+    }
+
+    private function adapter(?callable $answer = null): SlackAdapter
+    {
+        return new SlackAdapter($this->client($answer), new ArrayAdapter());
     }
 }

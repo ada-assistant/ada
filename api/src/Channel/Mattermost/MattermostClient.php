@@ -97,6 +97,31 @@ class MattermostClient
         return self::ordered($this->request('GET', '/channels/'.rawurlencode($channelId).'/posts', query: ['since' => $sinceMs]));
     }
 
+    /**
+     * What each person chose to be called: their full name, else their nickname, else their username.
+     *
+     * @param list<string> $userIds
+     *
+     * @return array<string, string> by user id
+     */
+    public function displayNames(array $userIds): array
+    {
+        $names = [];
+        foreach ([] === $userIds ? [] : $this->request('POST', '/users/ids', $userIds) as $user) {
+            if (!\is_array($user) || !\is_string($user['id'] ?? null)) {
+                continue;
+            }
+            $full = trim(($user['first_name'] ?? '').' '.($user['last_name'] ?? ''));
+            $names[$user['id']] = match (true) {
+                '' !== $full => $full,
+                '' !== ($user['nickname'] ?? '') => (string) $user['nickname'],
+                default => (string) ($user['username'] ?? ''),
+            };
+        }
+
+        return $names;
+    }
+
     public function typing(string $botUserId, string $channelId, string $rootId = ''): void
     {
         $this->request('POST', '/users/'.rawurlencode($botUserId).'/typing', ['channel_id' => $channelId, 'parent_id' => $rootId]);
@@ -128,7 +153,7 @@ class MattermostClient
      * @param array<mixed>|null    $json
      * @param array<string, mixed> $query
      *
-     * @return array<string, mixed>
+     * @return array<mixed>
      */
     private function request(string $method, string $path, ?array $json = null, array $query = []): array
     {

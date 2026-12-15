@@ -66,6 +66,11 @@ final readonly class InboundEvent
         return new self($this->channel, 'replay|'.$this->dedupeKey, $this->kind, $this->user, $this->threadKey, $this->direct, $this->text, $this->messageRef, $this->command, $this->actionData);
     }
 
+    public function named(string $displayName): self
+    {
+        return new self($this->channel, $this->dedupeKey, $this->kind, new ExternalUser($this->user->id, $displayName), $this->threadKey, $this->direct, $this->text, $this->messageRef, $this->command, $this->actionData);
+    }
+
     public function thread(): ThreadRef
     {
         return new ThreadRef($this->channel, $this->threadKey, $this->direct);

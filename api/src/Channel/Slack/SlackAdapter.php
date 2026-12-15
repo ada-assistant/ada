@@ -20,6 +20,9 @@ use App\Channel\ExternalPost;
 use App\Channel\ExternalUser;
 use App\Channel\RenderedReply;
 use App\Channel\ThreadRef;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Contracts\Cache\CacheInterface;
+use Symfony\Contracts\Cache\ItemInterface;
 
 final readonly class SlackAdapter implements ChannelAdapterInterface
 {
@@ -27,8 +30,15 @@ final readonly class SlackAdapter implements ChannelAdapterInterface
     private const int MAX_MARKDOWN_LENGTH = 12000;
     private const string PLACEHOLDER = '_…_';
 
-    public function __construct(private SlackClient $client)
-    {
+    // an internal app may ask for 1,000; an app listed nowhere is capped at 15 anyway
+    private const int CONTEXT_LIMIT = 200;
+    private const int NAME_TTL_SECONDS = 3600;
+
+    public function __construct(
+        private SlackClient $client,
+        #[Autowire(service: 'cache.app')]
+        private CacheInterface $cache,
+    ) {
     }
 
     public function name(): string
@@ -124,21 +134,50 @@ final readonly class SlackAdapter implements ChannelAdapterInterface
     public function fetchContext(ThreadRef $thread, ?string $sinceRef): array
     {
         $where = SlackThread::of($thread);
-        $messages = $this->client->call('conversations.replies', ['channel' => $where->channel, 'ts' => $where->ts, 'limit' => 200] + (null === $sinceRef ? [] : ['oldest' => $sinceRef]))['messages'] ?? [];
+        $messages = $this->client->read('conversations.replies', ['channel' => $where->channel, 'ts' => $where->ts, 'limit' => self::CONTEXT_LIMIT] + (null === $sinceRef ? [] : ['oldest' => $sinceRef]))['messages'] ?? [];
 
         $posts = [];
         foreach (\is_array($messages) ? $messages : [] as $message) {
             // people only: Ada's own answers are already in the conversation
-            if (!\is_array($message) || isset($message['bot_id']) || !\is_string($message['user'] ?? null) || !\is_string($message['ts'] ?? null) || $message['ts'] === $sinceRef) {
+            if (!\is_array($message) || isset($message['bot_id']) || !\is_string($message['user'] ?? null) || !\is_string($message['ts'] ?? null)) {
+                continue;
+            }
+            // the root of the thread comes back whatever the cursor says
+            if (null !== $sinceRef && (float) $message['ts'] <= (float) $sinceRef) {
                 continue;
             }
             $text = SlackText::incoming((string) ($message['text'] ?? ''), '');
             if ('' !== $text) {
-                $posts[] = new ExternalPost($message['ts'], new ExternalUser($message['user']), $text);
+                $posts[] = new ExternalPost($message['ts'], new ExternalUser($message['user'], $this->nameOf($message['user'])), $text);
             }
         }
 
         return $posts;
+    }
+
+    // what a person chose to be called, asked once an hour: a name labels a message, it identifies nobody
+    private function nameOf(string $userId): string
+    {
+        return $this->cache->get('channel.slack.name.'.hash('xxh128', $userId), function (ItemInterface $item) use ($userId): string {
+            $item->expiresAfter(self::NAME_TTL_SECONDS);
+
+            try {
+                $user = $this->client->read('users.info', ['user' => $userId])['user'] ?? null;
+            } catch (SlackApiException) {
+                // the `users:read` scope is missing: the message is still read, without its author's name
+                $item->expiresAfter(60);
+
+                return '';
+            }
+            $user = \is_array($user) ? $user : [];
+            foreach ([$user['profile']['display_name'] ?? null, $user['real_name'] ?? null, $user['name'] ?? null] as $name) {
+                if (\is_string($name) && '' !== trim($name)) {
+                    return $name;
+                }
+            }
+
+            return '';
+        });
     }
 
     /**

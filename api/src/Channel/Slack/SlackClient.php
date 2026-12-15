@@ -17,6 +17,7 @@ use App\Channel\ChannelRateLimited;
 use App\Channel\ChannelSettings;
 use App\Channel\ChannelSettingsProvider;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
+use Symfony\Contracts\HttpClient\ResponseInterface;
 
 /**
  * The Slack Web API, as the app of one workspace: the bot token for everything said and read, the
@@ -43,13 +44,39 @@ class SlackClient
      */
     public function call(string $method, array $parameters = [], bool $asApp = false): array
     {
-        $response = $this->httpClient->request('POST', self::API.$method, [
+        return $this->answer($method, $this->httpClient->request('POST', self::API.$method, [
             'auth_bearer' => $this->configured()->required($asApp ? 'app_token' : 'bot_token'),
             'headers' => ['Content-Type' => 'application/json; charset=utf-8'],
             'body' => json_encode([] === $parameters ? new \stdClass() : $parameters, \JSON_THROW_ON_ERROR),
             'timeout' => 15,
-        ]);
+        ]));
+    }
 
+    /**
+     * A method that reads (`users.info`, `conversations.replies`): those ignore a JSON body and take
+     * their arguments in the query string.
+     *
+     * @param array<string, scalar> $query
+     *
+     * @return array<string, mixed> Slack's answer, known to be ok
+     *
+     * @throws ChannelRateLimited
+     * @throws SlackApiException
+     */
+    public function read(string $method, array $query): array
+    {
+        return $this->answer($method, $this->httpClient->request('GET', self::API.$method, [
+            'auth_bearer' => $this->configured()->required('bot_token'),
+            'query' => $query,
+            'timeout' => 15,
+        ]));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function answer(string $method, ResponseInterface $response): array
+    {
         if (429 === $response->getStatusCode()) {
             throw new ChannelRateLimited(max(1, min(300, (int) ($response->getHeaders(false)['retry-after'][0] ?? 1))));
         }

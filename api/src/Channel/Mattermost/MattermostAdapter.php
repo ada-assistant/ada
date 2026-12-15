@@ -133,16 +133,17 @@ final readonly class MattermostAdapter implements ChannelAdapterInterface
 
     public function fetchContext(ThreadRef $thread, ?string $sinceRef): array
     {
-        $posts = [];
-        $after = null === $sinceRef;
-        foreach ($this->client->thread(MattermostThread::of($thread)->rootId) as $post) {
-            if ($after && '' === $post['type'] && $post['user_id'] !== $this->botUserId() && '' !== trim($post['message'])) {
-                $posts[] = new ExternalPost($post['id'], new ExternalUser($post['user_id']), $post['message']);
-            }
-            $after = $after || $post['id'] === $sinceRef;
-        }
+        $written = array_values(array_filter(
+            $this->client->thread(MattermostThread::of($thread)->rootId),
+            fn (array $post): bool => '' === $post['type'] && $post['user_id'] !== $this->botUserId(),
+        ));
+        // a cursor that is gone (its post was deleted) reads the whole thread again rather than nothing
+        $cut = null === $sinceRef ? false : array_search($sinceRef, array_column($written, 'id'), true);
+        $new = array_values(array_filter(false === $cut ? $written : \array_slice($written, $cut + 1), static fn (array $post): bool => '' !== trim($post['message'])));
 
-        return $posts;
+        $names = $this->client->displayNames(array_values(array_unique(array_column($new, 'user_id'))));
+
+        return array_map(static fn (array $post): ExternalPost => new ExternalPost($post['id'], new ExternalUser($post['user_id'], $names[$post['user_id']] ?? ''), $post['message']), $new);
     }
 
     private function botUserId(): string

@@ -79,6 +79,17 @@ final class MattermostGatewayTest extends MattermostTestCase
         self::assertSame(['p2', false], [$events[0]->dedupeKey, $events[0]->direct]);
     }
 
+    public function testMentionsCanBeKeptToSomeChannelsWhileDirectMessagesAlwaysPass(): void
+    {
+        $events = $this->listen([
+            $this->posted(['id' => 'p1', 'channel_id' => 'elsewhere', 'message' => '@ada lunch?'], 'O', mentions: [self::BOT]),
+            $this->posted(['id' => 'p2', 'channel_id' => 'support', 'message' => '@ada lunch?'], 'O', mentions: [self::BOT]),
+            $this->posted(['id' => 'p3', 'channel_id' => 'dm'], 'D'),
+        ], options: ['allowed_channels' => ['support']]);
+
+        self::assertSame(['p2', 'p3'], array_map(static fn (InboundEvent $e): string => $e->dedupeKey, $events));
+    }
+
     public function testAfterACutWhatWasWrittenMeanwhileInKnownConversationsIsReadBack(): void
     {
         // a first connection saw a post at t=1000
@@ -141,10 +152,11 @@ final class MattermostGatewayTest extends MattermostTestCase
      * @param list<array<string, mixed>|\RuntimeException> $frames
      * @param list<string>                                 $knownThreads
      * @param list<array<string, mixed>>                   $since        what the server returns for a channel's posts
+     * @param array<string, mixed>                         $options
      *
      * @return list<InboundEvent>
      */
-    private function listen(array $frames, array $knownThreads = [], array $since = [], ?\Closure $onIdle = null, bool $stopAfterFrames = true): array
+    private function listen(array $frames, array $knownThreads = [], array $since = [], ?\Closure $onIdle = null, bool $stopAfterFrames = true, array $options = []): array
     {
         $this->sent = [];
         $this->closed = false;
@@ -188,7 +200,7 @@ final class MattermostGatewayTest extends MattermostTestCase
         $defaults = ['user_id' => 'user1', 'channel_id' => 'chan', 'root_id' => '', 'message' => '', 'type' => ''];
         $client = $this->client(static fn (string $method, string $path): ?array => str_contains($path, '/posts?since=')
             ? ['posts' => array_column(array_map(static fn (array $p): array => $p + $defaults, $since), null, 'id')]
-            : null);
+            : null, $options);
 
         $events = [];
         new MattermostGateway($client, $sockets, $threads, $this->cache, $this->clock, new NullLogger())->listen(

@@ -29,6 +29,35 @@ messaging app belongs to one person only: nobody can link an account that is alr
 Tools that need a confirmation show two buttons in the thread; only the owner's click counts. A
 conversation held in a messaging app cannot create files or media, which only the web app can show.
 
+## In a channel
+
+On Mattermost and Slack, Ada also answers where several people write: add the bot to a channel and
+mention it (`@ada …`). It answers in the thread of that message, and reads what was written in the
+thread since its last answer, so "is she right?" makes sense. Messages that do not mention it are not
+answered.
+
+A thread in a channel is not anyone's own assistant:
+
+- It belongs to **who first mentioned Ada in it**, and it is that person's quota that every answer
+  spends, whoever asks. Any other person with a linked account can go on in the thread; someone who
+  has none is sent the link in private, as in a direct message.
+- Ada knows nothing personal there: no memory, no instructions, no calendar, feed, connector or
+  scheduled task, and no tool that needs a confirmation. It can search the web, read a page, give the
+  weather or the news.
+- The thread appears in its owner's web app, read-only, **with what their colleagues wrote in it**.
+  Nothing said there ever feeds the owner's memory.
+- When the owner unlinks their account or is blocked, the thread is closed: the next person who
+  mentions Ada in it opens their own.
+
+A thread answers 20 questions per 10 minutes at most. `allowed_channels` (a list of the platform's
+channel ids) keeps mentions to some channels; direct messages are not concerned.
+
+```json
+"mattermost": { "base_url": "…", "bot_token": "…", "allowed_channels": ["kx9…", "4hq…"] }
+```
+
+Telegram groups are not answered: by default Telegram does not show a bot the messages that mention it.
+
 ## Privacy
 
 Every answer is sent to the platform. By default a platform is `"privacy": "public"`: a conversation
@@ -52,6 +81,7 @@ what its model may read. See [privacy levels](ai-providers.md).
 |---|---|---|
 | `base_url` | required | The address of your Mattermost server, as Ada reaches it. |
 | `bot_token` | required | The access token of the bot account. |
+| `allowed_channels` | every channel the bot is in | Channel ids where a mention is answered: see [In a channel](#in-a-channel). |
 | `privacy` | `public` | `private` for a server you host: see [Privacy](#privacy). |
 
 ### On the Mattermost side
@@ -59,7 +89,7 @@ what its model may read. See [privacy levels](ai-providers.md).
 1. **System Console → Integrations → Bot Accounts**: set *Enable Bot Account Creation* to true.
 2. **Integrations → Bot Accounts → Add Bot Account**: name it (`ada`), keep the role **Member**, and
    copy the token it shows once. It does not expire.
-3. Add the bot to the teams whose members may write to it.
+3. Add the bot to the teams whose members may write to it, and to the channels where it may be mentioned.
 4. Mattermost calls Ada when someone clicks a button, at `https://<ADA_DOMAIN>/webhooks/channels/mattermost`.
    If Ada has a private address, allow it: **System Console → Environment → Developer → Allow untrusted
    internal connections to** (`AllowedUntrustedInternalConnections`), with Ada's host name. Without it the
@@ -118,6 +148,7 @@ the logs of `worker-channels`). The token is part of every address Ada calls; it
 | `bot_token` | required | The *Bot User OAuth Token* of the app (`xoxb-…`). |
 | `app_token` | required | An *App-Level Token* with the `connections:write` scope (`xapp-…`): it opens the connection. |
 | `team_id` | the app's workspace | Events of any other workspace are ignored. |
+| `allowed_channels` | every channel the app is in | Channel ids (`C…`) where a mention is answered: see [In a channel](#in-a-channel). |
 | `privacy` | `public` | Slack is not yours: leave it public unless you accept that private memories are sent there. |
 
 ### On the Slack side
@@ -129,7 +160,7 @@ apply to it the reduced limits of apps distributed outside the Marketplace.
 1. **Socket Mode**: enable it. Slack asks for an app-level token: create one with `connections:write`.
    That is `app_token`.
 2. **OAuth & Permissions → Bot Token Scopes**: `chat:write`, `im:history`, `im:write`, `channels:history`,
-   `groups:history`, `mpim:history`.
+   `groups:history`, `mpim:history`, `users:read` (the names of who wrote in a thread).
 3. **Event Subscriptions**: enable, then *Subscribe to bot events*: `message.im`, `message.channels`,
    `message.groups`, `message.mpim`.
 4. **Interactivity & Shortcuts**: enable (no URL is asked in Socket Mode). It carries the clicks of the
@@ -139,4 +170,8 @@ apply to it the reduced limits of apps distributed outside the Marketplace.
 6. **Install to Workspace**, then copy the *Bot User OAuth Token*: that is `bot_token`.
 
 People then find the app under *Apps* and write to it. Each message opens a thread, where Ada answers;
-replying in that thread continues the same conversation. In a channel the app stays silent.
+replying in that thread continues the same conversation. In a channel the app answers when it is
+mentioned, once it was added to the channel (`/invite @ada`): see [In a channel](#in-a-channel).
+
+An app distributed to other workspaces without being listed in the Marketplace may read a thread once
+a minute only: Ada then answers a mention late, or without the thread's context.

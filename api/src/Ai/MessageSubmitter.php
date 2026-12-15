@@ -108,7 +108,7 @@ final readonly class MessageSubmitter
         $this->entityManager->persist($userMessage);
         // in the same flush as the conversation: a turn that ends before its thread exists has nowhere to answer
         if ($channel instanceof ChannelOrigin) {
-            $this->entityManager->persist((new ChannelThread($conversation, $channel->channel, $channel->threadKey, $channel->generation))->setPlaceholderRef($channel->placeholderRef)->beginTurn());
+            $this->entityManager->persist((new ChannelThread($conversation, $channel->channel, $channel->threadKey, $channel->generation))->setPlaceholderRef($channel->placeholderRef)->setLastContextRef($channel->contextRef)->beginTurn());
         }
         $stored = $this->storeAttachments($userMessage, $owner, $attachments);
         // flush before dispatch so the message survives a later AI error

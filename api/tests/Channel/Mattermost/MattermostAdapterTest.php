@@ -121,18 +121,29 @@ final class MattermostAdapterTest extends MattermostTestCase
     public function testTheContextOfAThreadIsWhatPeopleWroteAfterTheLastPostAlreadyRead(): void
     {
         $post = static fn (string $id, int $at, string $user, string $message, string $type = ''): array => ['id' => $id, 'create_at' => $at, 'user_id' => $user, 'channel_id' => 'chan', 'root_id' => 'root', 'message' => $message, 'type' => $type];
-        $adapter = $this->adapter(static fn (string $method, string $path): ?array => str_ends_with($path, '/thread') ? ['posts' => [
-            'p1' => $post('p1', 1, 'u1', 'Before'),
-            'p2' => $post('p2', 2, 'u2', 'Seen last'),
-            'p3' => $post('p3', 3, self::BOT, 'Ada herself'),
-            'p4' => $post('p4', 4, 'u1', '', 'system_join_channel'),
-            'p5' => $post('p5', 5, 'u2', 'New one'),
-        ]] : null);
+        $adapter = $this->adapter(static fn (string $method, string $path): ?array => match (true) {
+            str_ends_with($path, '/thread') => ['posts' => [
+                'p1' => $post('p1', 1, 'u1', 'Before'),
+                'p2' => $post('p2', 2, 'u2', 'Seen last'),
+                'p3' => $post('p3', 3, self::BOT, 'Ada herself'),
+                'p4' => $post('p4', 4, 'u1', '', 'system_join_channel'),
+                'p5' => $post('p5', 5, 'u2', 'New one'),
+            ]],
+            '/users/ids' === $path => [
+                ['id' => 'u1', 'username' => 'lea', 'first_name' => 'Léa', 'last_name' => 'Martin'],
+                ['id' => 'u2', 'username' => 'tom', 'first_name' => '', 'last_name' => '', 'nickname' => ''],
+            ],
+            default => null,
+        });
 
         $context = $adapter->fetchContext(new ThreadRef('mattermost', self::THREAD, false), 'p2');
 
-        self::assertSame([['p5', 'u2', 'New one']], array_map(static fn ($p): array => [$p->ref, $p->author->id, $p->text], $context));
-        self::assertCount(3, $adapter->fetchContext(new ThreadRef('mattermost', self::THREAD, false), null), 'the whole thread without a cursor');
+        self::assertSame([['p5', 'u2', 'tom', 'New one']], array_map(static fn ($p): array => [$p->ref, $p->author->id, $p->author->displayName, $p->text], $context));
+        self::assertSame(['u2'], array_last($this->requests)['body'], 'only the names of who is quoted are asked');
+
+        $whole = $adapter->fetchContext(new ThreadRef('mattermost', self::THREAD, false), null);
+        self::assertSame(['Léa Martin', 'tom', 'tom'], array_map(static fn ($p): string => $p->author->displayName, $whole), 'the whole thread without a cursor');
+        self::assertCount(3, $adapter->fetchContext(new ThreadRef('mattermost', self::THREAD, false), 'deleted'), 'and when the cursor is gone');
     }
 
     private function adapter(?callable $answer = null): MattermostAdapter

@@ -79,6 +79,17 @@ final class SlackGatewayTest extends SlackTestCase
         self::assertSame([false, 'lunch?', 'C0GEN:1700000000.000100'], [$events[0]->direct, $events[0]->text, $events[0]->threadKey]);
     }
 
+    public function testMentionsCanBeKeptToSomeChannelsWhileDirectMessagesAlwaysPass(): void
+    {
+        $events = $this->listen([
+            $this->envelope('e1', $this->message(['channel' => 'C0GEN', 'channel_type' => 'channel', 'text' => '<@'.self::BOT.'> lunch?'])),
+            $this->envelope('e2', $this->message(['channel' => 'C0SUP', 'channel_type' => 'channel', 'text' => '<@'.self::BOT.'> lunch?'])),
+            $this->envelope('e3', $this->message([])),
+        ], ['allowed_channels' => ['C0SUP']]);
+
+        self::assertSame(['C0SUP:1700000000.000100', 'D0LEA:1700000000.000100'], array_map(static fn (InboundEvent $e): string => $e->threadKey, $events));
+    }
+
     public function testAClickIsHandedOverWithWhoClickedAndWhatTheButtonCarried(): void
     {
         $events = $this->listen([['envelope_id' => 'e1', 'type' => 'interactive', 'payload' => [

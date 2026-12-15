@@ -115,6 +115,10 @@ final readonly class MattermostGateway implements ChannelGatewayInterface
         if (!$direct && !$mentioned) {
             return null;
         }
+        $allowed = $this->client->configured()->strings('allowed_channels');
+        if (!$direct && [] !== $allowed && !\in_array($post['channel_id'], $allowed, true)) {
+            return null;
+        }
 
         return InboundEvent::message(
             MattermostClient::NAME,

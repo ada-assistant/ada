@@ -39,9 +39,15 @@ abstract class SlackTestCase extends TestCase
     protected function client(?callable $answer = null, array $options = []): SlackClient
     {
         $http = new MockHttpClient(function (string $method, string $url, array $requestOptions) use ($answer): MockResponse {
-            $apiMethod = substr($url, \strlen('https://slack.com/api/'));
+            $apiMethod = substr((string) strtok($url, '?'), \strlen('https://slack.com/api/'));
+            // a method that reads takes its arguments in the query string, and no body at all
+            if ('GET' === $method) {
+                self::assertSame('', (string) ($requestOptions['body'] ?? ''), 'Slack refuses a body on a GET.');
+                parse_str((string) parse_url($url, \PHP_URL_QUERY), $parameters);
+            } else {
+                $parameters = json_decode((string) ($requestOptions['body'] ?? '{}'), true) ?: [];
+            }
             /** @var array<string, mixed> $parameters */
-            $parameters = json_decode((string) ($requestOptions['body'] ?? '{}'), true) ?: [];
             $token = '';
             foreach ($requestOptions['headers'] ?? [] as $header) {
                 if (str_starts_with(strtolower($header), 'authorization: bearer ')) {

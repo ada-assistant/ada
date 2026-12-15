@@ -24,6 +24,7 @@ use App\Channel\ChannelRegistry;
 use App\Channel\ChannelSeen;
 use App\Channel\InboundEvent;
 use App\Channel\InboundKind;
+use App\Channel\SharedThreadContext;
 use App\Entity\ChannelAccount;
 use App\Entity\ChannelThread;
 use App\Enum\ConversationSurface;
@@ -65,6 +66,8 @@ final readonly class ChannelInboundHandler
         private MessageBusInterface $bus,
         #[Autowire(service: 'limiter.channel_account')]
         private RateLimiterFactory $accountLimiter,
+        #[Autowire(service: 'limiter.channel_thread')]
+        private RateLimiterFactory $threadLimiter,
         private LoggerInterface $logger,
         private TranslatorInterface $translator,
     ) {
@@ -114,8 +117,8 @@ final readonly class ChannelInboundHandler
             return true;
         }
 
-        // a blocked person signs in nowhere; a thread several people write in is not answered yet
-        if ($account->getUser()->isBlocked() || !$event->direct) {
+        // a blocked person signs in nowhere; a command is a private chat's
+        if ($account->getUser()->isBlocked() || (!$event->direct && null !== $event->command)) {
             return true;
         }
 
@@ -124,6 +127,12 @@ final readonly class ChannelInboundHandler
                 'channel' => $event->channel,
                 'owner_id' => $account->getUser()->getId(),
             ]);
+
+            return true;
+        }
+
+        if (!$event->direct && !$this->threadLimiter->create($event->channel.'|'.$event->threadKey)->consume()->isAccepted()) {
+            $this->logger->warning('A thread of a messaging app asks faster than its limit; message dropped.', ['channel' => $event->channel]);
 
             return true;
         }
@@ -148,12 +157,13 @@ final readonly class ChannelInboundHandler
             return true;
         }
 
-        $open = null !== $thread && !$thread->isClosed() ? $thread : null;
+        $open = $this->stillOpen($thread, $account, $event);
         if (null !== $open && $open->isTurnRunning()) {
             return $this->wait($message);
         }
 
         try {
+            $context = $event->direct ? null : $this->context($event, $adapter, $open, $account);
             $placeholder = $adapter->startReply($event->thread());
         } catch (ChannelRateLimited $e) {
             $this->bus->dispatch($message, [new DelayStamp($e->retryAfterSeconds * 1000)]);
@@ -162,8 +172,8 @@ final readonly class ChannelInboundHandler
         }
 
         $conversationId = null === $open
-            ? $this->start($event, $account, $thread, $placeholder)
-            : $this->append($open, $account, $text, $placeholder);
+            ? $this->start($event, $account, $thread, $placeholder, $text, $context)
+            : $this->append($open, $text, $placeholder, $context);
 
         if (null !== $adapter->capabilities()->workingIndicatorTtl) {
             $this->bus->dispatch(new ChannelWorking($conversationId));
@@ -186,27 +196,91 @@ final readonly class ChannelInboundHandler
         return true;
     }
 
-    private function start(InboundEvent $event, ChannelAccount $account, ?ChannelThread $previous, ?string $placeholder): int
+    /**
+     * The thread a message continues, or null when it opens one. A private chat belongs to who writes
+     * in it. A thread several people write in belongs to who first asked, and anyone linked may go
+     * on in it at that person's expense: once they are gone from the platform or blocked, the thread
+     * is closed and the next question opens one of the asker's own.
+     */
+    private function stillOpen(?ChannelThread $thread, ChannelAccount $account, InboundEvent $event): ?ChannelThread
+    {
+        if (null === $thread || $thread->isClosed()) {
+            return null;
+        }
+
+        $conversation = $thread->getConversation();
+        $owner = $conversation->getOwner();
+        $stands = match (true) {
+            null === $owner, $conversation->isShared() === $event->direct => false,
+            $event->direct => $owner->getId() === $account->getUser()->getId(),
+            default => !$owner->isBlocked() && $this->accounts->isLinked($owner, $event->channel),
+        };
+        if ($stands) {
+            return $thread;
+        }
+
+        $thread->close();
+        $this->entityManager->flush();
+
+        return null;
+    }
+
+    /**
+     * @throws ChannelRateLimited
+     */
+    private function context(InboundEvent $event, ChannelAdapterInterface $adapter, ?ChannelThread $open, ChannelAccount $account): SharedThreadContext
+    {
+        $since = $open?->getLastContextRef();
+        $asker = '' !== $event->user->displayName ? $event : $event->named($account->getDisplayName());
+        if (!$adapter->capabilities()->canFetchHistory) {
+            return SharedThreadContext::none($asker, $since);
+        }
+
+        try {
+            return SharedThreadContext::of($asker, $adapter->fetchContext($event->thread(), $since), $since);
+        } catch (ChannelRateLimited $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            // the question is still worth answering without what came before it
+            $this->logger->warning('The context of a thread could not be read from its messaging app.', ['channel' => $event->channel, 'error' => $e::class]);
+
+            return SharedThreadContext::none($asker, $since);
+        }
+    }
+
+    private function start(InboundEvent $event, ChannelAccount $account, ?ChannelThread $previous, ?string $placeholder, string $text, ?SharedThreadContext $context): int
     {
         $conversation = $this->submitter->startConversation(
-            mb_substr(trim($event->text), 0, self::MAX_TEXT_LENGTH),
+            $context?->attachedTo($text) ?? $text,
             $account->getUser(),
-            channel: new ChannelOrigin(ConversationSurface::DIRECT, $event->channel, $event->threadKey, null === $previous ? 0 : $previous->getGeneration() + 1, $placeholder),
+            channel: new ChannelOrigin(
+                $event->direct ? ConversationSurface::DIRECT : ConversationSurface::SHARED,
+                $event->channel,
+                $event->threadKey,
+                null === $previous ? 0 : $previous->getGeneration() + 1,
+                $placeholder,
+                $context?->authorName,
+                $context?->lastRef,
+            ),
         );
 
         return $conversation->getId() ?? throw new \LogicException('A started conversation has an id.');
     }
 
-    private function append(ChannelThread $thread, ChannelAccount $account, string $text, ?string $placeholder): int
+    private function append(ChannelThread $thread, string $text, ?string $placeholder, ?SharedThreadContext $context): int
     {
         $conversation = $thread->getConversation();
         $conversationId = $conversation->getId() ?? throw new \LogicException('A stored conversation has an id.');
 
         // before the turn is queued: it may end before this handler returns
         $thread->setPlaceholderRef($placeholder)->beginTurn();
+        if (null !== $context) {
+            $thread->setLastContextRef($context->lastRef);
+        }
         $this->entityManager->flush();
 
-        $this->submitter->appendMessage($conversationId, $text, $account->getUser()->getId(), $this->tiers->resolve($conversation->getModel())->name);
+        // the owner's turn and quota, whoever wrote
+        $this->submitter->appendMessage($conversationId, $context?->attachedTo($text) ?? $text, $conversation->getOwner()?->getId(), $this->tiers->resolve($conversation->getModel())->name, authorName: $context?->authorName);
 
         return $conversationId;
     }
