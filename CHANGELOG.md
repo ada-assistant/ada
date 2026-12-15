@@ -9,6 +9,19 @@ The server, the web interface and the `ada` command-line client are released tog
 
 ## [Unreleased]
 
+### Added
+
+- Model profiles for small self-hosted models: `profile: "small"` in a model of `config.json` sets
+  `tool_disclosure: "static"` (every tool sent from the first request, so the server's prompt cache is not lost
+  when a skill is read), `inline_memory: false`, `compact_prompt: true` and a list of excluded tools (files,
+  notification, news). `exclude_tools` also works on its own and replaces the profile's list.
+- `ada:ai:warmup --tier=<tier>` sends a tier's shared prompt prefix once, so the first message after a restart of
+  the model server does not pay for it.
+
+### Changed
+
+- `ada:debug:prompt` reports the tools and the wording a tier's configuration really sends.
+
 ## [0.2.0] - 2026-12-12
 
 ### Added

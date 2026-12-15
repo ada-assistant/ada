@@ -6,6 +6,34 @@ the section of every version you skip, oldest first. A release without a section
 
 The changes themselves are in the [changelog](CHANGELOG.md).
 
+## Unreleased
+
+Nothing is required: a model that carries none of the new keys behaves as before. The steps below are for a
+small model you host yourself, whose time to answer is mostly the time it takes to read the prompt.
+
+### Give a self-hosted model the `small` profile (optional)
+
+1. In `config.json`, add `"profile": "small"` to the model. It sends every tool from the first request (so the
+   server's prompt cache survives a skill being read), keeps the user's memory out of the prompt, uses a shorter
+   system prompt, and no longer offers file creation, notification or news tools. A key you write on the model
+   overrides the preset: `inline_memory` and `compact_prompt` keep your value, and `exclude_tools` **replaces** the
+   profile's list (`[]` offers every tool). The [reference](docs/configuration/config-json.md) lists the keys.
+
+   ```json
+   "home": { "platform": "local", "model": "qwen3-35b-a3b", "privacy": "private", "profile": "small" }
+   ```
+
+2. Apply the configuration, then warm the model's cache so the first message does not pay for the whole prompt:
+
+   ```bash
+   docker compose exec php php bin/console cache:clear
+   docker compose exec php php bin/console ada:ai:warmup --tier=<tier>
+   ```
+
+3. With llama.cpp, start the server with `-b 1024` (the default 2048 saves its cache too rarely for a short prompt,
+   see [AI providers](docs/configuration/ai-providers.md#a-small-model-you-host-yourself)). Restarting the server
+   empties its cache: run the warm-up again.
+
 ## Upgrade to 0.2
 
 From 0.1.0. Steps 1 and 2 are required, the others are optional.
