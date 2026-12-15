@@ -99,6 +99,7 @@ final readonly class ReauthenticationListener
         $request->cookies->set(self::REMEMBER_ME_COOKIE, $cookie);
         $request->attributes->remove(self::HIDDEN_COOKIE_ATTRIBUTE);
         $request->attributes->remove(ResponseListener::COOKIE_ATTR_NAME);
+        $request->attributes->remove(ResponseListener::COOKIES_ATTR_NAME);
     }
 
     private function isSignedInReauth(Request $request): bool
