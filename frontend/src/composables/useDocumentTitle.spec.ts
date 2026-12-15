@@ -4,7 +4,6 @@ import { defineComponent, h, nextTick, ref } from 'vue'
 import { mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { useInboxStore } from '@/stores/inbox'
-import { useSidebarStore } from '@/stores/sidebar'
 import { composeTitle, useDocumentTitle, usePageTitle } from './useDocumentTitle'
 
 describe('composeTitle', () => {
@@ -33,7 +32,7 @@ async function setup() {
   })
   await router.push('/memory')
   const wrapper = mount(defineComponent({ setup: () => (useDocumentTitle(), () => h('div')) }), { global: { plugins: [pinia, router] } })
-  return { router, wrapper, sidebar: useSidebarStore() }
+  return { router, wrapper, inbox: useInboxStore() }
 }
 
 beforeEach(() => {
@@ -52,22 +51,22 @@ describe('useDocumentTitle', () => {
     expect(document.title).toBe('Ada')
   })
 
-  it('shows the unread badge only while something is unread', async () => {
-    const { sidebar } = await setup()
-    sidebar.unreadTotal = 2
+  it('shows the badge only while something is waiting', async () => {
+    const { inbox } = await setup()
+    inbox.setBadge(2)
     await nextTick()
     expect(document.title).toBe('(2) memory.heading · Ada')
-    sidebar.unreadTotal = 0
+    inbox.setBadge(0)
     await nextTick()
     expect(document.title).toBe('memory.heading · Ada')
   })
 
-  it('adds the inbox to the unread conversations', async () => {
-    const { sidebar } = await setup()
-    sidebar.unreadTotal = 2
-    useInboxStore().set(3)
+  it('does not add the inbox to the badge: the server counts a subject once', async () => {
+    const { inbox } = await setup()
+    inbox.setBadge(1)
+    inbox.set(1)
     await nextTick()
-    expect(document.title).toBe('(5) memory.heading · Ada')
+    expect(document.title).toBe('(1) memory.heading · Ada')
   })
 
   it('lets a view override the page name live, then gives it back when it unmounts', async () => {

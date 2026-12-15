@@ -85,10 +85,15 @@ watch(
   (count) => inbox.set(count ?? 0),
   { immediate: true },
 )
-
-// the icon badge counts what is unread in the sidebar and in the inbox, like the push does
 watch(
-  () => sidebar.unreadTotal + inbox.unread,
+  () => auth.session?.badge_count,
+  (count) => inbox.setBadge(count ?? 0),
+  { immediate: true },
+)
+
+// the icon badge counts the subjects waiting, like the push does
+watch(
+  () => inbox.badge,
   (count) => {
     if (!('setAppBadge' in navigator)) return
     void (count > 0 ? navigator.setAppBadge(count) : navigator.clearAppBadge()).catch(() => undefined)

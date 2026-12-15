@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '@/api/client'
+import { useInboxStore } from './inbox'
 import { useSidebarStore } from './sidebar'
 
 vi.mock('@/api/client', () => ({ api: { GET: vi.fn() }, call: (request: Promise<unknown>) => request }))
@@ -22,7 +23,7 @@ describe('sidebar store events', () => {
   it('tracks the unread dot and the unread total', () => {
     const store = useSidebarStore()
     store.recents = [row(1)] as never
-    store.apply({ type: 'conversation_activity', id: 1, unread: true, unread_total: 3 })
+    store.apply({ type: 'conversation_activity', id: 1, unread: true, unread_total: 3, badge: 3 })
     expect(store.recents[0].unread).toBe(true)
     expect(store.unreadTotal).toBe(3)
   })
@@ -78,12 +79,13 @@ describe('sidebar store loading', () => {
 
   it('keeps the latest conversations only: the rest is the listing\'s', async () => {
     const store = useSidebarStore()
-    vi.mocked(api.GET).mockResolvedValue({ favorites: [], recents: [row(1)], has_more: true, unread_total: 2, projects: [] } as never)
+    vi.mocked(api.GET).mockResolvedValue({ favorites: [], recents: [row(1)], has_more: true, unread_total: 2, badge: 1, projects: [] } as never)
 
     await store.load()
 
     expect(api.GET).toHaveBeenCalledWith('/api/web/conversations', { params: { query: { offset: 0, limit: 15 } } })
     expect(store.hasMore).toBe(true)
     expect(store.unreadTotal).toBe(2)
+    expect(useInboxStore().badge).toBe(1)
   })
 })

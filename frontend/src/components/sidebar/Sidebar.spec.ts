@@ -47,7 +47,7 @@ describe('Sidebar', () => {
     const w = await render('/projects')
     const inbox = w.findAll('nav[aria-label] a')[3]
     expect(inbox.text()).toBe('sidebar.inbox')
-    useInboxStore().apply({ type: 'notification', unread: 3 })
+    useInboxStore().apply({ type: 'notification', unread: 3, badge: 3 })
     await flushPromises()
     expect(inbox.text()).toContain('3')
     expect(inbox.find('[aria-label="sidebar.unread_count"]').exists()).toBe(true)

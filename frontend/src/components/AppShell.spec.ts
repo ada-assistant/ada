@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { useShell } from '@/composables/useShell'
+import { useInboxStore } from '@/stores/inbox'
 import { useSidebarStore } from '@/stores/sidebar'
 import { goUp } from '@/lib/pageScroll'
 import AppShell from './AppShell.vue'
@@ -22,6 +23,31 @@ describe('AppShell', () => {
     await flushPromises()
     expect(sidebar.load).toHaveBeenCalledTimes(1)
     wrapper.unmount()
+  })
+
+  it('puts the badge of the inbox store on the app icon, not the sum of the two counters', async () => {
+    const setAppBadge = vi.fn().mockResolvedValue(undefined)
+    const clearAppBadge = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { ...navigator, setAppBadge, clearAppBadge })
+    setActivePinia(createPinia())
+    const sidebar = useSidebarStore()
+    sidebar.load = vi.fn(async () => undefined)
+    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<i />' } }] })
+    await router.push('/')
+    const stubs = { Sidebar: true, CommandPalette: true, PasskeyPrompt: true, NotificationPrompt: true, OfflineBanner: true }
+    const wrapper = mount(AppShell, { global: { plugins: [router], stubs } })
+    sidebar.unreadTotal = 1
+    useInboxStore().set(1)
+    useInboxStore().setBadge(1)
+    await flushPromises()
+
+    expect(setAppBadge).toHaveBeenLastCalledWith(1)
+
+    useInboxStore().setBadge(0)
+    await flushPromises()
+    expect(clearAppBadge).toHaveBeenCalled()
+    wrapper.unmount()
+    vi.unstubAllGlobals()
   })
 
   describe('drawer', () => {
