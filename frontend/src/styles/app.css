@@ -1191,12 +1191,13 @@ button, a, [role="button"], input, textarea, select, label { touch-action: manip
     height: var(--app-header-h);
     padding-top: env(safe-area-inset-top);
 }
-/* a flat colour band, never a blur or an image on the first rows (PageColorSampler): it starts under the sampled band,
-   is fully opaque over the whole bar so nothing reads through between the pills, then fades out over 0.75rem below it */
+/* a flat colour band, never a blur or an image on the first rows (PageColorSampler): the bar already starts under the
+   sampled band (.app-shell's padding-top), so no extra offset here or a strip stays uncovered between the two;
+   fully opaque over the whole bar so nothing reads through between the pills, then fades out over 0.75rem below it */
 .page-header-bar::before {
     content: '';
     position: absolute;
-    inset: var(--status-bar-sampler-h, 0px) 0 -0.75rem 0;
+    inset: 0 0 -0.75rem 0;
     background: linear-gradient(to bottom, var(--color-surface) calc(100% - 0.75rem), transparent);
     pointer-events: none;
     opacity: 0;
