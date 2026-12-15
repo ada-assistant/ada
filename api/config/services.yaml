@@ -228,5 +228,7 @@ when@test:
 
         # an SSO provider the tests drive by hand (off until a test turns it on)
         App\Tests\Double\FakeSsoProvider: ~
+        # a messaging app the tests drive by hand ("channels.fake" in config.test.json)
+        App\Tests\Double\FakeChannel: ~
         Symfony\Component\Mercure\HubInterface:
             alias: App\Tests\Double\NullMercureHub

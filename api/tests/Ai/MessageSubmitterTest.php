@@ -13,8 +13,10 @@ declare(strict_types=1);
 
 namespace App\Tests\Ai;
 
+use App\Ai\ChannelOrigin;
 use App\Ai\CliOrigin;
 use App\Ai\MessageSubmitter;
+use App\Entity\ChannelThread;
 use App\Entity\ChatMessage;
 use App\Entity\Conversation;
 use App\Entity\UserDevice;
@@ -125,6 +127,49 @@ final class MessageSubmitterTest extends KernelTestCase
         ChatMessageFactory::new()->assistant()->create(['conversation' => $conversation, 'content' => 'hello?']);
 
         self::assertFalse($this->submitter->replaceLastUserMessage((int) $conversation->getId(), null, 'anything'));
+    }
+
+    public function testAConversationStartedFromAMessagingAppIsStoredWithItsThread(): void
+    {
+        $owner = UserFactory::createOne(['instructions' => 'Answer briefly.']);
+
+        $conversation = $this->submitter->startConversation('Hello', $owner, channel: new ChannelOrigin(ConversationSurface::SHARED, 'fake', 'town-square:42', 2, 'post-9', "Léa\n[Martin]"));
+
+        $this->entityManager->clear();
+        $thread = $this->entityManager->getRepository(ChannelThread::class)->findOneBy(['conversation' => $conversation->getId()]);
+        self::assertInstanceOf(ChannelThread::class, $thread);
+        self::assertSame(['fake', 'town-square:42', 2, 'post-9'], [$thread->getChannel(), $thread->getThreadKey(), $thread->getGeneration(), $thread->getPlaceholderRef()]);
+        self::assertFalse($thread->ref()->direct);
+        $stored = $thread->getConversation();
+        self::assertSame(ConversationSurface::SHARED, $stored->getSurface());
+        self::assertSame('fake', $stored->getChannel());
+        // the other people of the thread are not the ones who wrote the owner's instructions
+        self::assertNull($stored->getUserInstructions());
+        self::assertSame('Léa Martin', $this->messages($stored)[0]->getAuthorName());
+    }
+
+    public function testADirectMessageConversationKeepsTheOwnersInstructions(): void
+    {
+        $owner = UserFactory::createOne(['instructions' => 'Answer briefly.']);
+
+        $conversation = $this->submitter->startConversation('Hello', $owner, channel: new ChannelOrigin(ConversationSurface::DIRECT, 'fake', 'dm-1'));
+
+        self::assertSame('Answer briefly.', $conversation->getUserInstructions());
+        self::assertNull($this->messages($conversation)[0]->getAuthorName());
+    }
+
+    public function testAMessagingAppConversationIsNeverTemporary(): void
+    {
+        $this->expectException(\LogicException::class);
+
+        $this->submitter->startConversation('Hello', UserFactory::createOne(), temporary: true, channel: new ChannelOrigin(ConversationSurface::DIRECT, 'fake', 'dm-1'));
+    }
+
+    public function testOnlyTheTwoMessagingSurfacesAreAChannelOrigin(): void
+    {
+        $this->expectException(\LogicException::class);
+
+        new ChannelOrigin(ConversationSurface::WEB, 'fake', 'dm-1');
     }
 
     public function testStartConversationSetsAProvisionalTitleFromTheFirstMessage(): void

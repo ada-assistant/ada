@@ -75,6 +75,29 @@ services:
         entrypoint: []
         command: php bin/console messenger:consume chat -vv --concurrency=2 --time-limit=180 --memory-limit=256M
 
+    # the messaging apps of the "channels" section of config.json: one listener per platform that
+    # keeps a connection open, and the consumer of their queue. Idle when the section is empty.
+    worker-channels:
+        build:
+            context: .
+            dockerfile: docker/frankenphp/Dockerfile
+            target: dev
+        restart: always
+        depends_on:
+            database:
+                condition: service_healthy
+            php:
+                condition: service_started
+        environment:
+            SERVER_NAME: worker-channels
+            MERCURE_PUBLISHER_JWT_KEY: ${CADDY_MERCURE_JWT_SECRET:-!ChangeThisMercureHubJWTSecretKey!}
+            MERCURE_SUBSCRIBER_JWT_KEY: ${CADDY_MERCURE_JWT_SECRET:-!ChangeThisMercureHubJWTSecretKey!}
+            MERCURE_JWT_SECRET: ${CADDY_MERCURE_JWT_SECRET:-!ChangeThisMercureHubJWTSecretKey!}
+        volumes:
+            - ./:/srv/app
+        entrypoint: []
+        command: php bin/console ada:channels:run -vv
+
     database:
         image: postgres:18-alpine
         restart: on-failure

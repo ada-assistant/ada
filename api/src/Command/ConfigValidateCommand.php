@@ -53,6 +53,7 @@ final readonly class ConfigValidateCommand
             $tiers = $config->agentTiers();
             $utility = $config->utilityModel();
             $ssoProviders = $config->ssoProviders();
+            $channels = array_keys($config->channels());
             $webSearch = '' !== $config->webSearchApiKey();
         } catch (\RuntimeException $e) {
             $io->error($e->getMessage());
@@ -80,6 +81,7 @@ final readonly class ConfigValidateCommand
             $summary[] = [ucfirst($output).' generation' => $config->mediaModel($output)['model'] ?? '—'];
         }
         $summary[] = ['Single sign-on' => [] !== $ssoProviders ? implode(', ', array_keys($ssoProviders)) : '—'];
+        $summary[] = ['Messaging apps' => [] !== $channels ? implode(', ', $channels) : '—'];
         $summary[] = ['Web search' => $webSearch ? '✓' : '—'];
 
         $io->definitionList(...$summary);

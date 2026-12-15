@@ -64,7 +64,7 @@ interface Base {
 }
 
 export type ConversationEvent =
-  | (Base & { type: 'user_message'; message_id: number; content: string; created_at?: string; attachments?: GeneratedMedia[] })
+  | (Base & { type: 'user_message'; message_id: number; content: string; created_at?: string; attachments?: GeneratedMedia[]; author_name?: string | null })
   | (Base & { type: 'typing' })
   | (Base & { type: 'typing_cleared' })
   | (Base & {

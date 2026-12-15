@@ -4854,6 +4854,11 @@
                     "archived": {
                         "type": "boolean",
                         "default": false
+                    },
+                    "channel": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
                     }
                 },
                 "type": "object"
@@ -5298,6 +5303,11 @@
                     "archived": {
                         "type": "boolean",
                         "default": false
+                    },
+                    "channel": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
                     }
                 },
                 "type": "object"

@@ -17,10 +17,13 @@ use App\Ai\ConversationContext;
 use App\Ai\Subagent\SubagentScope;
 use App\Ai\Tier\ConfiguredTiers;
 use App\Ai\Tier\Tier;
+use App\Channel\ChannelSettings;
+use App\Channel\ChannelSettingsProvider;
 use App\Entity\Conversation;
 use App\Entity\User;
 use App\Enum\PrivacyLevel;
 use App\Privacy\PrivacyPolicy;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class PrivacyPolicyTest extends TestCase
@@ -50,6 +53,41 @@ final class PrivacyPolicyTest extends TestCase
         $policy = new PrivacyPolicy($context, new SubagentScope(), self::tiers('private'));
 
         self::assertSame(PrivacyLevel::PRIVATE, $policy->effectiveLevel());
+    }
+
+    #[TestWith(['private', PrivacyLevel::PRIVATE])]
+    #[TestWith(['public', PrivacyLevel::PUBLIC])]
+    public function testAConversationHeldInAMessagingAppReadsAtMostWhatThePlatformMay(string $platformPrivacy, PrivacyLevel $expected): void
+    {
+        $context = new ConversationContext();
+        $context->set((new Conversation())->setOwner(new User())->setChannel('mattermost'));
+        $channels = $this->createStub(ChannelSettingsProvider::class);
+        $channels->method('for')->willReturn(new ChannelSettings('mattermost', PrivacyLevel::fromConfig($platformPrivacy)));
+
+        $policy = new PrivacyPolicy($context, new SubagentScope(), self::tiers('private'), channels: $channels);
+
+        self::assertSame($expected, $policy->effectiveLevel());
+    }
+
+    public function testAPrivatePlatformNeverLiftsAPublicTier(): void
+    {
+        $context = new ConversationContext();
+        $context->set((new Conversation())->setOwner(new User())->setChannel('mattermost'));
+        $channels = $this->createStub(ChannelSettingsProvider::class);
+        $channels->method('for')->willReturn(new ChannelSettings('mattermost', PrivacyLevel::PRIVATE));
+
+        self::assertSame(PrivacyLevel::PUBLIC, new PrivacyPolicy($context, new SubagentScope(), self::tiers('public'), channels: $channels)->effectiveLevel());
+    }
+
+    public function testAPlatformThatIsNoLongerSetUpIsTrustedWithNothing(): void
+    {
+        $context = new ConversationContext();
+        $context->set((new Conversation())->setOwner(new User())->setChannel('mattermost'));
+        $channels = $this->createStub(ChannelSettingsProvider::class);
+        $channels->method('for')->willReturn(null);
+
+        self::assertSame(PrivacyLevel::PUBLIC, new PrivacyPolicy($context, new SubagentScope(), self::tiers('private'), channels: $channels)->effectiveLevel());
+        self::assertSame(PrivacyLevel::PUBLIC, new PrivacyPolicy($context, new SubagentScope(), self::tiers('private'))->effectiveLevel());
     }
 
     public function testEffectiveLevelFallsBackToPublicWhenTheStoredTierIsUnknown(): void

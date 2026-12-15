@@ -198,6 +198,7 @@ export function reduce(state: ConversationState, event: ConversationEvent): Conv
         content: event.content,
         createdAt: event.created_at ?? null,
         attachments: event.attachments ?? [],
+        authorName: event.author_name ?? null,
       }
       // the optimistic bubble this echo confirms is replaced in place, not appended after
       // matched on the text modulo line endings (multipart turns LF into CRLF), else the oldest one waiting

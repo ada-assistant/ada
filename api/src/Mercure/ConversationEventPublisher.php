@@ -62,7 +62,7 @@ class ConversationEventPublisher implements ResetInterface
     /**
      * @param list<MessageAttachment> $attachments
      */
-    public function publishUserMessage(int $userId, int $conversationId, string $content, ?int $messageId = null, ?\DateTimeImmutable $createdAt = null, array $attachments = []): void
+    public function publishUserMessage(int $userId, int $conversationId, string $content, ?int $messageId = null, ?\DateTimeImmutable $createdAt = null, array $attachments = [], ?string $authorName = null): void
     {
         $this->publish($userId, $conversationId, [
             'type' => 'user_message',
@@ -70,6 +70,7 @@ class ConversationEventPublisher implements ResetInterface
             'content' => $content,
             'created_at' => $createdAt?->format(\DATE_ATOM),
             'attachments' => array_map(fn (MessageAttachment $a): mixed => $this->normalizer->normalize(MediaResource::ofAttachment($a)), $attachments),
+            'author_name' => $authorName,
         ]);
     }
 

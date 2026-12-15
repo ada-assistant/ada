@@ -91,7 +91,7 @@ final class AdaConfig
 
     public const string NAME_PATTERN = '/^[a-z0-9][a-z0-9-]*$/';
 
-    private const ROOT_KEYS = ['platforms', 'models', 'agents', 'sso', 'web_search', 'advanced'];
+    private const ROOT_KEYS = ['platforms', 'models', 'agents', 'sso', 'channels', 'web_search', 'advanced'];
 
     private const ADVANCED_KEYS = ['utility', 'max_tool_calls', 'max_output_tokens', 'http_timeout', 'streaming_flush_interval', 'context_budget_tokens', 'context_keep_tool_results', 'memory', 'subagent', 'device', 'attachments', 'triggers'];
 
@@ -880,6 +880,40 @@ final class AdaConfig
         }
 
         return $providers;
+    }
+
+    /**
+     * The messaging apps Ada answers in ("channels": {"mattermost": {…}}), keyed by the platform's name. Only the
+     * shape and the shared "privacy" key are checked here; a platform checks its own keys when it reads them.
+     *
+     * @return array<string, array{privacy: string, options: array<string, mixed>}>
+     */
+    public function channels(): array
+    {
+        $channels = $this->data['channels'] ?? [];
+        if (!\is_array($channels) || ([] !== $channels && array_is_list($channels))) {
+            throw new \RuntimeException('Ada config: "channels" must be a JSON object keyed by platform, such as {"mattermost": {"base_url": "https://chat.example.com", "bot_token": "…"}}.');
+        }
+
+        $entries = [];
+        foreach ($channels as $name => $entry) {
+            if (!\is_string($name) || !preg_match(self::NAME_PATTERN, $name)) {
+                throw new \RuntimeException(\sprintf('Ada config: invalid channel name "%s". Only lowercase alphanumeric characters and hyphens are allowed.', $name));
+            }
+            if (!\is_array($entry) || ([] !== $entry && array_is_list($entry))) {
+                throw new \RuntimeException(\sprintf('Ada config: "channels.%s" must be a JSON object.', $name));
+            }
+
+            $privacy = $entry['privacy'] ?? 'public';
+            if (!\in_array($privacy, ['public', 'private'], true)) {
+                throw new \RuntimeException(\sprintf('Ada config: "channels.%s.privacy" must be "public" or "private".', $name));
+            }
+            unset($entry['privacy']);
+
+            $entries[$name] = ['privacy' => $privacy, 'options' => $entry];
+        }
+
+        return $entries;
     }
 
     /**

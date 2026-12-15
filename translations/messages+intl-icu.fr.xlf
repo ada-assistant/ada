@@ -1215,7 +1215,7 @@
             </trans-unit>
             <trans-unit id="sidebar.conversation.messaging_label">
                 <source>sidebar.conversation.messaging_label</source>
-                <target>Conversation de messagerie</target>
+                <target>Conversation {app}</target>
             </trans-unit>
             <trans-unit id="sidebar.conversation.responding">
                 <source>sidebar.conversation.responding</source>
@@ -3219,7 +3219,19 @@ Collez l’URL se terminant par .ics, ou un lien webcal://.</target>
             </trans-unit>
             <trans-unit id="chat.messaging.footer">
                 <source>chat.messaging.footer</source>
-                <target>Conversation venue d’une messagerie. En lecture seule ici : poursuivez-la là où elle a commencé.</target>
+                <target>Conversation tenue dans {app}. En lecture seule ici : poursuivez-la là-bas.</target>
+            </trans-unit>
+            <trans-unit id="channel.reply.sources">
+                <source>channel.reply.sources</source>
+                <target>Sources</target>
+            </trans-unit>
+            <trans-unit id="channel.reply.approval_needed">
+                <source>channel.reply.approval_needed</source>
+                <target>J’ai besoin de votre accord pour continuer.</target>
+            </trans-unit>
+            <trans-unit id="channel.reply.no_answer">
+                <source>channel.reply.no_answer</source>
+                <target>Je n’ai pas de réponse à cela. Pouvez-vous reformuler ?</target>
             </trans-unit>
             <trans-unit id="chat.scheduled.footer">
                 <source>chat.scheduled.footer</source>

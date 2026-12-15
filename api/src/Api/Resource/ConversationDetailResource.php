@@ -62,6 +62,8 @@ final readonly class ConversationDetailResource
         // no long-term memory, in no list, deleted a day after its last activity
         public bool $temporary = false,
         public bool $archived = false,
+        // the messaging app a `direct` or `shared` conversation is held in
+        public ?string $channel = null,
     ) {
     }
 }

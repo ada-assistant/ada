@@ -86,6 +86,7 @@ final class AdaExtension extends Extension implements PrependExtensionInterface
 
         // read here only to refuse a malformed section at cache:clear; the values stay out of the container
         $config->ssoProviders();
+        $config->channels();
 
         $tiers = $config->agentTiers();
 

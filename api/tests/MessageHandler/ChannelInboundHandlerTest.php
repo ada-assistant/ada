@@ -1,0 +1,440 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * This file is part of the Ada application.
+ *
+ * (c) Loïc Sapone <loic@sapone.fr>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+namespace App\Tests\MessageHandler;
+
+use App\Channel\ApprovalButtonToken;
+use App\Channel\ChannelCapabilities;
+use App\Channel\ExternalUser;
+use App\Channel\InboundEvent;
+use App\Entity\ChannelAccount;
+use App\Entity\ChannelThread;
+use App\Entity\Conversation;
+use App\Entity\ToolApprovalRequest;
+use App\Entity\User;
+use App\Enum\ApprovalStatus;
+use App\Enum\ConversationSurface;
+use App\Factory\ChatMessageFactory;
+use App\Factory\ToolApprovalRequestFactory;
+use App\Factory\UserFactory;
+use App\Message\ChannelInbound;
+use App\Message\ChannelWorking;
+use App\Message\UserMessage;
+use App\MessageHandler\ChannelInboundHandler;
+use App\Repository\ChannelThreadRepository;
+use App\Repository\ChatMessageRepository;
+use App\Repository\ConversationRepository;
+use App\Tests\Double\FakeChannel;
+use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Messenger\Stamp\DelayStamp;
+use Zenstruck\Foundry\Attribute\ResetDatabase;
+
+#[ResetDatabase]
+final class ChannelInboundHandlerTest extends KernelTestCase
+{
+    private const string THREAD = 'dm-léa';
+
+    protected function setUp(): void
+    {
+        self::bootKernel();
+        FakeChannel::reset();
+        self::getContainer()->get('cache.app')->clear();
+        self::getContainer()->get('cache.rate_limiter')->clear();
+    }
+
+    public function testTheFirstMessageOfALinkedPersonStartsTheirOwnConversation(): void
+    {
+        $owner = $this->linked('u1');
+
+        $this->handle($this->said('Hello Ada'));
+
+        $conversation = $this->onlyConversation();
+        self::assertSame($owner->getId(), $conversation->getOwner()?->getId());
+        self::assertSame(ConversationSurface::DIRECT, $conversation->getSurface());
+        self::assertSame(FakeChannel::NAME, $conversation->getChannel());
+        self::assertFalse($conversation->isTemporary());
+        self::assertTrue($conversation->isReadOnly());
+
+        // the thread and its placeholder are stored before the turn can end
+        $thread = $this->threadOf($conversation);
+        self::assertSame(self::THREAD, $thread->getThreadKey());
+        self::assertSame(0, $thread->getGeneration());
+        self::assertSame('reply-1', $thread->getPlaceholderRef());
+        self::assertCount(1, FakeChannel::callsTo('startReply'));
+
+        $turns = $this->queuedTurns();
+        self::assertCount(1, $turns);
+        self::assertSame('Hello Ada', $turns[0]->content);
+        self::assertSame($conversation->getId(), $turns[0]->conversationId);
+    }
+
+    public function testAMessageFromAnAccountLinkedToNobodyStartsNothing(): void
+    {
+        $this->handle($this->said('Hello Ada', user: 'stranger'));
+
+        self::assertSame(0, $this->conversations()->count([]));
+        self::assertSame([], FakeChannel::$calls);
+        self::assertSame([], $this->queuedTurns());
+    }
+
+    public function testADisplayNameNeverIdentifiesAnyone(): void
+    {
+        $this->linked('u1', 'Léa');
+
+        $this->handle(InboundEvent::message(FakeChannel::NAME, 'e1', new ExternalUser('impostor', 'Léa'), self::THREAD, true, 'Hello'));
+
+        self::assertSame(0, $this->conversations()->count([]));
+    }
+
+    public function testAnEventDeliveredTwiceIsHandledOnce(): void
+    {
+        $this->linked('u1');
+        $event = $this->said('Hello Ada');
+
+        $this->handle($event);
+        $this->handle($event);
+
+        self::assertSame(1, $this->conversations()->count([]));
+        self::assertCount(1, $this->queuedTurns());
+    }
+
+    public function testAMessageInTheSameThreadContinuesTheConversationOnceTheTurnIsOver(): void
+    {
+        $this->linked('u1');
+        $this->handle($this->said('Hello Ada', id: 'e1'));
+        $conversation = $this->onlyConversation();
+        $this->turnEnds($conversation, 'Hi');
+
+        $this->handle($this->said('And tomorrow?', id: 'e2'));
+
+        self::assertSame(1, $this->conversations()->count([]));
+        self::assertSame(['Hello Ada', 'Hi', 'And tomorrow?'], $this->contents($conversation));
+        self::assertSame('reply-2', $this->threadOf($conversation)->getPlaceholderRef());
+        self::assertCount(2, $this->queuedTurns());
+    }
+
+    public function testAMessageArrivingDuringATurnWaitsInsteadOfJoiningIt(): void
+    {
+        $this->linked('u1');
+        $this->handle($this->said('Hello Ada', id: 'e1'));
+        $conversation = $this->onlyConversation();
+
+        $this->handle($this->said('Are you there?', id: 'e2'));
+
+        // one user message per turn: the second one is not stored yet
+        self::assertSame(['Hello Ada'], $this->contents($conversation));
+        self::assertCount(1, FakeChannel::callsTo('startReply'));
+        $waiting = $this->queued(ChannelInbound::class);
+        self::assertCount(1, $waiting);
+        self::assertSame(1, $waiting[0]['message']->attempt);
+        self::assertSame(5000, $waiting[0]['delay']);
+
+        // the turn ends: the re-delivered message is handled, not taken for a duplicate
+        $this->turnEnds($conversation, 'Hi');
+        $this->getHandler()($waiting[0]['message']);
+
+        self::assertSame(['Hello Ada', 'Hi', 'Are you there?'], $this->contents($conversation));
+    }
+
+    public function testAMessageThatWaitedTooLongIsDropped(): void
+    {
+        $this->linked('u1');
+        $this->handle($this->said('Hello Ada', id: 'e1'));
+
+        $this->getHandler()(new ChannelInbound($this->said('Still there?', id: 'e2'), 120));
+
+        self::assertSame([], $this->queued(ChannelInbound::class));
+        self::assertSame(['Hello Ada'], $this->contents($this->onlyConversation()));
+    }
+
+    public function testAskingForANewConversationOpensTheNextGenerationAndKeepsTheOldOne(): void
+    {
+        $this->linked('u1');
+        $this->handle($this->said('Hello Ada', id: 'e1'));
+        $first = $this->onlyConversation();
+        $this->turnEnds($first, 'Hi');
+
+        $this->handle(InboundEvent::message(FakeChannel::NAME, 'e2', new ExternalUser('u1'), self::THREAD, true, '/new', command: InboundEvent::COMMAND_NEW));
+        self::assertSame(1, $this->conversations()->count([]), 'the command alone starts nothing');
+
+        $this->handle($this->said('Another subject', id: 'e3'));
+
+        self::assertSame(2, $this->conversations()->count([]));
+        self::assertSame(['Hello Ada', 'Hi'], $this->contents($first));
+        $latest = self::getContainer()->get(ChannelThreadRepository::class)->findLatest(FakeChannel::NAME, self::THREAD);
+        self::assertInstanceOf(ChannelThread::class, $latest);
+        self::assertSame(1, $latest->getGeneration());
+        self::assertSame(['Another subject'], $this->contents($latest->getConversation()));
+    }
+
+    public function testAThreadSeveralPeopleWriteInIsNotAnsweredYet(): void
+    {
+        $this->linked('u1');
+
+        $this->handle(InboundEvent::message(FakeChannel::NAME, 'e1', new ExternalUser('u1'), 'town-square:42', false, '@ada hello'));
+
+        self::assertSame(0, $this->conversations()->count([]));
+    }
+
+    public function testABlockedPersonIsNotAnswered(): void
+    {
+        $this->linked('u1', blocked: true);
+
+        $this->handle($this->said('Hello Ada'));
+
+        self::assertSame(0, $this->conversations()->count([]));
+        self::assertSame([], FakeChannel::$calls);
+    }
+
+    public function testAnEmptyMessageStartsNothing(): void
+    {
+        $this->linked('u1');
+
+        $this->handle($this->said("  \n "));
+
+        self::assertSame(0, $this->conversations()->count([]));
+    }
+
+    public function testAPlatformAskingToSlowDownGetsTheMessageBackLater(): void
+    {
+        $this->linked('u1');
+        FakeChannel::$rateLimitedFor = 7;
+        $event = $this->said('Hello Ada');
+
+        $this->handle($event);
+
+        self::assertSame(0, $this->conversations()->count([]));
+        $waiting = $this->queued(ChannelInbound::class);
+        self::assertCount(1, $waiting);
+        self::assertSame(7000, $waiting[0]['delay']);
+
+        // not marked as seen: its second delivery goes through
+        $this->getHandler()($waiting[0]['message']);
+        self::assertSame(1, $this->conversations()->count([]));
+    }
+
+    public function testAnAccountWritingFasterThanItsLimitIsDropped(): void
+    {
+        $this->linked('u1');
+
+        for ($i = 0; $i < 31; ++$i) {
+            $this->handle($this->said('Hello', id: 'e'.$i, thread: 'thread-'.$i));
+        }
+
+        self::assertSame(30, $this->conversations()->count([]));
+    }
+
+    public function testAPlatformWithAWorkingIndicatorGetsItKeptAlive(): void
+    {
+        $this->linked('u1');
+        FakeChannel::$capabilities = new ChannelCapabilities(maxLength: 200, workingIndicatorTtl: 4);
+
+        $this->handle($this->said('Hello Ada'));
+
+        $working = $this->queued(ChannelWorking::class);
+        self::assertCount(1, $working);
+        self::assertSame($this->onlyConversation()->getId(), $working[0]['message']->conversationId);
+    }
+
+    public function testAnEventFromAPlatformThatIsNotSetUpIsIgnored(): void
+    {
+        $this->handle(InboundEvent::message('mattermost', 'e1', new ExternalUser('u1'), self::THREAD, true, 'Hello'));
+
+        self::assertSame(0, $this->conversations()->count([]));
+    }
+
+    public function testTheOwnersClickDecidesTheApproval(): void
+    {
+        $this->linked('u1');
+        $approval = $this->pendingApproval();
+
+        $this->handle($this->clicked($approval, true, 'u1'));
+
+        self::assertSame(ApprovalStatus::APPROVED, $this->reloaded($approval)->getStatus());
+        self::assertCount(2, $this->queuedTurns(), 'the turn runs again with the approval');
+    }
+
+    public function testTheOwnersRefusalIsRecorded(): void
+    {
+        $this->linked('u1');
+        $approval = $this->pendingApproval();
+
+        $this->handle($this->clicked($approval, false, 'u1'));
+
+        self::assertSame(ApprovalStatus::DENIED, $this->reloaded($approval)->getStatus());
+    }
+
+    public function testSomeoneElsesClickDecidesNothing(): void
+    {
+        $this->linked('u1');
+        $this->linked('u2');
+        $approval = $this->pendingApproval();
+
+        $this->handle($this->clicked($approval, true, 'u2'));
+        $this->handle($this->clicked($approval, true, 'stranger', id: 'c2'));
+
+        self::assertSame(ApprovalStatus::PENDING, $this->reloaded($approval)->getStatus());
+    }
+
+    public function testAForgedButtonValueDecidesNothing(): void
+    {
+        $this->linked('u1');
+        $approval = $this->pendingApproval();
+
+        $this->handle(InboundEvent::action(FakeChannel::NAME, 'c1', new ExternalUser('u1'), self::THREAD, true, \sprintf('a:%d:y:0123456789abcdef', $approval->getId())));
+
+        self::assertSame(ApprovalStatus::PENDING, $this->reloaded($approval)->getStatus());
+    }
+
+    public function testAClickOnAnApprovalOfAWebConversationDecidesNothing(): void
+    {
+        $owner = $this->linked('u1');
+        $approval = ToolApprovalRequestFactory::createOne(['conversation' => (new Conversation())->setOwner($owner), 'status' => ApprovalStatus::PENDING]);
+        self::getContainer()->get(EntityManagerInterface::class)->flush();
+
+        $this->handle($this->clicked($approval, true, 'u1'));
+
+        self::assertSame(ApprovalStatus::PENDING, $this->reloaded($approval)->getStatus());
+    }
+
+    private function getHandler(): ChannelInboundHandler
+    {
+        return self::getContainer()->get(ChannelInboundHandler::class);
+    }
+
+    private function handle(InboundEvent $event): void
+    {
+        $this->getHandler()(new ChannelInbound($event));
+    }
+
+    private function said(string $text, string $user = 'u1', string $id = 'e1', string $thread = self::THREAD): InboundEvent
+    {
+        return InboundEvent::message(FakeChannel::NAME, $id, new ExternalUser($user), $thread, true, $text, 'post-'.$id);
+    }
+
+    private function clicked(ToolApprovalRequest $approval, bool $allow, string $user, string $id = 'c1'): InboundEvent
+    {
+        $data = self::getContainer()->get(ApprovalButtonToken::class)->issue((int) $approval->getId(), $allow);
+
+        return InboundEvent::action(FakeChannel::NAME, $id, new ExternalUser($user), self::THREAD, true, $data);
+    }
+
+    private function linked(string $externalId, string $name = '', bool $blocked = false): User
+    {
+        $user = UserFactory::createOne(['isBlocked' => $blocked]);
+        $em = self::getContainer()->get(EntityManagerInterface::class);
+        $em->persist(new ChannelAccount($user, FakeChannel::NAME, $externalId, $name));
+        $em->flush();
+
+        return $user;
+    }
+
+    // a conversation of u1 held in the fake app, whose first turn stopped on a question
+    private function pendingApproval(): ToolApprovalRequest
+    {
+        $this->handle($this->said('Delete my reminder', id: 'start'));
+
+        return ToolApprovalRequestFactory::createOne(['conversation' => $this->onlyConversation(), 'status' => ApprovalStatus::PENDING]);
+    }
+
+    private function turnEnds(Conversation $conversation, string $answer): void
+    {
+        ChatMessageFactory::createOne(['conversation' => $conversation, 'role' => 'assistant', 'content' => $answer]);
+        $this->threadOf($conversation)->endTurn();
+        self::getContainer()->get(EntityManagerInterface::class)->flush();
+    }
+
+    public function testATurnWhoseEndWasNeverAnnouncedStopsBlockingItsThread(): void
+    {
+        $this->linked('u1');
+        $this->handle($this->said('Hello Ada', id: 'e1'));
+        $conversation = $this->onlyConversation();
+        $this->threadOf($conversation)->beginTurn(new \DateTimeImmutable('-21 minutes'));
+        self::getContainer()->get(EntityManagerInterface::class)->flush();
+
+        $this->handle($this->said('Still there?', id: 'e2'));
+
+        self::assertSame(['Hello Ada', 'Still there?'], $this->contents($conversation));
+    }
+
+    private function reloaded(ToolApprovalRequest $approval): ToolApprovalRequest
+    {
+        self::getContainer()->get(EntityManagerInterface::class)->refresh($approval);
+
+        return $approval;
+    }
+
+    private function conversations(): ConversationRepository
+    {
+        return self::getContainer()->get(ConversationRepository::class);
+    }
+
+    private function onlyConversation(): Conversation
+    {
+        $all = $this->conversations()->findAll();
+        self::assertCount(1, $all);
+
+        return $all[0];
+    }
+
+    private function threadOf(Conversation $conversation): ChannelThread
+    {
+        $thread = self::getContainer()->get(ChannelThreadRepository::class)->findOneByConversation($conversation);
+        self::assertInstanceOf(ChannelThread::class, $thread);
+        self::getContainer()->get(EntityManagerInterface::class)->refresh($thread);
+
+        return $thread;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function contents(Conversation $conversation): array
+    {
+        return array_map(
+            static fn ($message): string => (string) $message->getContent(),
+            self::getContainer()->get(ChatMessageRepository::class)->findBy(['conversation' => $conversation], ['id' => 'ASC']),
+        );
+    }
+
+    /**
+     * @return list<UserMessage>
+     */
+    private function queuedTurns(): array
+    {
+        return array_values(array_filter(
+            array_map(static fn ($envelope) => $envelope->getMessage(), self::getContainer()->get('messenger.transport.chat')->getSent()),
+            static fn (object $message): bool => $message instanceof UserMessage,
+        ));
+    }
+
+    /**
+     * @template T of object
+     *
+     * @param class-string<T> $class
+     *
+     * @return list<array{message: T, delay: int|null}>
+     */
+    private function queued(string $class): array
+    {
+        $found = [];
+        foreach (self::getContainer()->get('messenger.transport.channels')->getSent() as $envelope) {
+            if ($envelope->getMessage() instanceof $class) {
+                $found[] = ['message' => $envelope->getMessage(), 'delay' => $envelope->last(DelayStamp::class)?->getDelay()];
+            }
+        }
+
+        return $found;
+    }
+}

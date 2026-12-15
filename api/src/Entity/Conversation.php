@@ -59,6 +59,10 @@ class Conversation
     #[ORM\Column(enumType: ConversationSurface::class, options: ['default' => 'web'])]
     private ConversationSurface $surface = ConversationSurface::WEB;
 
+    // the messaging app a DIRECT or SHARED conversation is held in (a key of "channels"), fixed at creation
+    #[ORM\Column(length: 32, nullable: true)]
+    private ?string $channel = null;
+
     // chosen before the first message and never changed: no long-term memory in or out, listed
     // nowhere, deleted by PurgeTemporaryConversationsHandler a day after its last activity
     #[ORM\Column(options: ['default' => false])]
@@ -513,6 +517,18 @@ class Conversation
     public function isCli(): bool
     {
         return ConversationSurface::CLI === $this->surface;
+    }
+
+    public function getChannel(): ?string
+    {
+        return $this->channel;
+    }
+
+    public function setChannel(?string $channel): static
+    {
+        $this->channel = $channel;
+
+        return $this;
     }
 
     public function isShared(): bool

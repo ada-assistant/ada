@@ -3,7 +3,7 @@ import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import Icon from '@/components/ui/Icon.vue'
 import { useTrans } from '@/composables/useTrans'
-import { isMessaging, surfaceIcon } from '@/lib/conversationSurface'
+import { appName, isMessaging, surfaceIcon } from '@/lib/conversationSurface'
 import { type ConversationSummary, useSidebarStore } from '@/stores/sidebar'
 import ConversationMenu from './ConversationMenu.vue'
 
@@ -25,7 +25,7 @@ const kind = computed(() => {
   if (props.conversation.scheduled) return { icon: 'lucide:calendar-clock', label: t('sidebar.conversation.scheduled_label') }
   const icon = surfaceIcon(props.conversation.surface)
   if (props.conversation.surface === 'cli') return { icon, label: t('sidebar.conversation.device_label') }
-  if (isMessaging(props.conversation.surface)) return { icon, label: t('sidebar.conversation.messaging_label') }
+  if (isMessaging(props.conversation.surface)) return { icon, label: t('sidebar.conversation.messaging_label', { app: appName(props.conversation.channel) }) }
   return { icon, label: null }
 })
 const title = computed(() => props.conversation.title || t('sidebar.conversation.default_title'))

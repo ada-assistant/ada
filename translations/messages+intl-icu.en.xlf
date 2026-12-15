@@ -1285,7 +1285,7 @@
             </trans-unit>
             <trans-unit id="sidebar.conversation.messaging_label">
                 <source>sidebar.conversation.messaging_label</source>
-                <target>Messaging conversation</target>
+                <target>{app} conversation</target>
             </trans-unit>
             <trans-unit id="sidebar.conversation.responding">
                 <source>sidebar.conversation.responding</source>
@@ -3221,7 +3221,19 @@ Paste the URL ending in .ics, or a webcal:// link.</target>
             </trans-unit>
             <trans-unit id="chat.messaging.footer">
                 <source>chat.messaging.footer</source>
-                <target>Conversation from a messaging app. Read-only here: continue it where it started.</target>
+                <target>Conversation held in {app}. Read-only here: continue it there.</target>
+            </trans-unit>
+            <trans-unit id="channel.reply.sources">
+                <source>channel.reply.sources</source>
+                <target>Sources</target>
+            </trans-unit>
+            <trans-unit id="channel.reply.approval_needed">
+                <source>channel.reply.approval_needed</source>
+                <target>I need your approval to continue.</target>
+            </trans-unit>
+            <trans-unit id="channel.reply.no_answer">
+                <source>channel.reply.no_answer</source>
+                <target>I have no answer for this. Could you ask again?</target>
             </trans-unit>
             <trans-unit id="chat.scheduled.footer">
                 <source>chat.scheduled.footer</source>

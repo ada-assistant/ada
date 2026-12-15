@@ -17,6 +17,7 @@ use App\Ai\ConversationContext;
 use App\Ai\Subagent\SubagentScope;
 use App\Ai\Tier\ActiveTierResolver;
 use App\Ai\Tier\ConfiguredTiers;
+use App\Channel\ChannelSettingsProvider;
 use App\Enum\PrivacyLevel;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
@@ -46,6 +47,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 final readonly class PrivacyPolicy
 {
     private ActiveTierResolver $activeTier;
+    private ConversationContext $conversationContext;
 
     public function __construct(
         ConversationContext $conversationContext,
@@ -55,7 +57,9 @@ final readonly class PrivacyPolicy
         private string $utilityModelPrivacy = 'public',
         #[Autowire('%ada.memory_model_privacy%')]
         private ?string $memoryModelPrivacy = null,
+        private ?ChannelSettingsProvider $channels = null,
     ) {
+        $this->conversationContext = $conversationContext;
         $this->activeTier = new ActiveTierResolver($conversationContext, $subagentScope, $configuredTiers);
     }
 
@@ -83,9 +87,24 @@ final readonly class PrivacyPolicy
         // both tiers may, or a private fact would end up in a public model's context
         $conversation = $this->activeTier->conversationTier() ?? $active;
 
-        return PrivacyLevel::PRIVATE === $active->privacy && PrivacyLevel::PRIVATE === $conversation->privacy
+        return PrivacyLevel::PRIVATE === $active->privacy && PrivacyLevel::PRIVATE === $conversation->privacy && PrivacyLevel::PRIVATE === $this->channelLevel()
             ? PrivacyLevel::PRIVATE
             : PrivacyLevel::PUBLIC;
+    }
+
+    /**
+     * A conversation held in a messaging app sends every answer to that platform: it reads private
+     * content only if the operator declared the platform private (a self-hosted one). A platform
+     * that is no longer set up is trusted with nothing; a conversation held nowhere else is not concerned.
+     */
+    private function channelLevel(): PrivacyLevel
+    {
+        $channel = $this->conversationContext->get()?->getChannel();
+        if (null === $channel) {
+            return PrivacyLevel::PRIVATE;
+        }
+
+        return $this->channels?->for($channel)->privacy ?? PrivacyLevel::PUBLIC;
     }
 
     /**

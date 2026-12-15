@@ -58,6 +58,7 @@
         "symfony/mercure-bundle": "~0.7.0",
         "symfony/messenger": "8.2.*",
         "symfony/monolog-bundle": "^4.1.0",
+        "symfony/process": "8.2.*",
         "symfony/rate-limiter": "8.2.*",
         "symfony/runtime": "8.2.*",
         "symfony/scheduler": "8.2.*",

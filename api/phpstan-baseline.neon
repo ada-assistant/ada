@@ -91,6 +91,24 @@ parameters:
 			path: src/Entity/DeviceRpcCall.php
 
 		-
+			message: '#^Property App\\Entity\\ChannelAccount\:\:\$id \(int\|null\) is never assigned int so it can be removed from the property type\.$#'
+			identifier: property.unusedType
+			count: 1
+			path: src/Entity/ChannelAccount.php
+
+		-
+			message: '#^Property App\\Entity\\ChannelMessageRef\:\:\$id \(int\|null\) is never assigned int so it can be removed from the property type\.$#'
+			identifier: property.unusedType
+			count: 1
+			path: src/Entity/ChannelMessageRef.php
+
+		-
+			message: '#^Property App\\Entity\\ChannelThread\:\:\$id \(int\|null\) is never assigned int so it can be removed from the property type\.$#'
+			identifier: property.unusedType
+			count: 1
+			path: src/Entity/ChannelThread.php
+
+		-
 			message: '#^Property App\\Entity\\DeviceSession\:\:\$id \(int\|null\) is never assigned int so it can be removed from the property type\.$#'
 			identifier: property.unusedType
 			count: 1

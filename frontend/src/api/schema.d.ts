@@ -1829,6 +1829,8 @@ export interface components {
             surface: string;
             /** @default false */
             archived: boolean;
+            /** @default null */
+            channel: string | null;
         };
         ConversationListResource: {
             favorites: components["schemas"]["ConversationSummaryResource"][];
@@ -1946,6 +1948,8 @@ export interface components {
             temporary: boolean;
             /** @default false */
             archived: boolean;
+            /** @default null */
+            channel: string | null;
         };
         ConversationPageResource: {
             items: components["schemas"]["ConversationSummaryResource"][];

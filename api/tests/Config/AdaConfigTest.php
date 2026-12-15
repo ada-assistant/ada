@@ -1389,6 +1389,40 @@ final class AdaConfigTest extends TestCase
         yield 'a flag that is not a boolean' => ['{"sso": {"authelia": {"auto_create": "yes"}}}', '"sso.authelia.auto_create" must be true or false'];
     }
 
+    public function testChannelsAreReadWithTheirPrivacyAndTheirOwnKeys(): void
+    {
+        $channels = $this->config('{"channels": {
+            "mattermost": {"base_url": "https://chat.example.com", "bot_token": "t0ken", "privacy": "private"},
+            "telegram": {"bot_token": "123:abc"}
+        }}')->channels();
+
+        self::assertSame([
+            'mattermost' => ['privacy' => 'private', 'options' => ['base_url' => 'https://chat.example.com', 'bot_token' => 't0ken']],
+            'telegram' => ['privacy' => 'public', 'options' => ['bot_token' => '123:abc']],
+        ], $channels);
+        self::assertSame([], $this->config('{}')->channels());
+    }
+
+    #[DataProvider('invalidChannelSections')]
+    public function testAMalformedChannelsSectionIsRefused(string $json, string $message): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage($message);
+
+        $this->config($json)->channels();
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function invalidChannelSections(): iterable
+    {
+        yield 'a list' => ['{"channels": ["mattermost"]}', '"channels" must be a JSON object keyed by platform'];
+        yield 'a name a URL cannot carry' => ['{"channels": {"Matter_Most": {}}}', 'invalid channel name "Matter_Most"'];
+        yield 'a platform that is not an object' => ['{"channels": {"mattermost": true}}', '"channels.mattermost" must be a JSON object'];
+        yield 'an unknown privacy' => ['{"channels": {"mattermost": {"privacy": "secret"}}}', '"channels.mattermost.privacy" must be "public" or "private"'];
+    }
+
     public function testToEnvVarsCarriesTheWebSearchApiKey(): void
     {
         self::assertSame('tvly-key', $this->config('{"web_search": {"api_key": " tvly-key "}}')->toEnvVars()['ADA_WEB_SEARCH_API_KEY']);
