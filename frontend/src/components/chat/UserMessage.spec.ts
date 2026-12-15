@@ -9,6 +9,16 @@ const message = (over: Partial<ChatMessage> = {}): ChatMessage => ({
 })
 const render = (m: ChatMessage) => mount(UserMessage, { props: { message: m, editable: false }, global: { stubs: { Icon: true } } })
 
+describe('UserMessage author', () => {
+  it('names who wrote a message of a conversation several people write in', () => {
+    expect(render(message({ authorName: 'Léa Martin' })).find('[data-author]').text()).toBe('Léa Martin')
+  })
+
+  it('shows no name on a message of the owner alone', () => {
+    expect(render(message()).find('[data-author]').exists()).toBe(false)
+  })
+})
+
 describe('UserMessage attachments', () => {
   it('shows the files the user attached, an image as a picture and a document as a download', () => {
     const w = render(

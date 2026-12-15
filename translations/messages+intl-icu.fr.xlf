@@ -1213,6 +1213,10 @@
                 <source>sidebar.conversation.device_label</source>
                 <target>Conversation CLI</target>
             </trans-unit>
+            <trans-unit id="sidebar.conversation.messaging_label">
+                <source>sidebar.conversation.messaging_label</source>
+                <target>Conversation de messagerie</target>
+            </trans-unit>
             <trans-unit id="sidebar.conversation.responding">
                 <source>sidebar.conversation.responding</source>
                 <target>Ada est en train de répondre</target>
@@ -3212,6 +3216,10 @@ Collez l’URL se terminant par .ics, ou un lien webcal://.</target>
             <trans-unit id="chat.cli.footer">
                 <source>chat.cli.footer</source>
                 <target>Conversation du terminal. En lecture seule ici : reprenez-la dans le terminal avec `/resume`.</target>
+            </trans-unit>
+            <trans-unit id="chat.messaging.footer">
+                <source>chat.messaging.footer</source>
+                <target>Conversation venue d’une messagerie. En lecture seule ici : poursuivez-la là où elle a commencé.</target>
             </trans-unit>
             <trans-unit id="chat.scheduled.footer">
                 <source>chat.scheduled.footer</source>

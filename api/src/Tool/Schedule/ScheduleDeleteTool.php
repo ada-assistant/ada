@@ -25,7 +25,7 @@ use Symfony\AI\Agent\Toolbox\Attribute\AsTool;
 #[AsTool(
     'schedule_delete',
     description: 'Delete a scheduled task. Get the id from schedule_list.',
-    metadata: [ToolMetadata::KEY => new ToolMetadata('tool.activity.schedule_delete', 'lucide:calendar-clock', PolicyDecision::ASK_USER, ToolDisclosure::SKILL, ToolMetadata::WEB_ONLY, sticky: true, temporary: false)],
+    metadata: [ToolMetadata::KEY => new ToolMetadata('tool.activity.schedule_delete', 'lucide:calendar-clock', PolicyDecision::ASK_USER, ToolDisclosure::SKILL, ToolMetadata::PERSONAL, sticky: true, temporary: false)],
 )]
 final readonly class ScheduleDeleteTool
 {

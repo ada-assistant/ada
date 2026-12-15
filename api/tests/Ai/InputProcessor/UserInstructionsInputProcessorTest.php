@@ -65,6 +65,20 @@ final class UserInstructionsInputProcessorTest extends TestCase
         self::assertSame('Base prompt.', $this->systemFor($conversation));
     }
 
+    public function testASharedThreadDoesNotReadThem(): void
+    {
+        $conversation = (new Conversation())->setSurface(ConversationSurface::SHARED)->setUserInstructions('Answer briefly.');
+
+        self::assertSame('Base prompt.', $this->systemFor($conversation));
+    }
+
+    public function testADirectMessageReadsThem(): void
+    {
+        $conversation = (new Conversation())->setSurface(ConversationSurface::DIRECT)->setUserInstructions('Answer briefly.');
+
+        self::assertStringContainsString('Answer briefly.', $this->systemFor($conversation));
+    }
+
     public function testASubTaskDoesNotReadThem(): void
     {
         $scope = new SubagentScope();

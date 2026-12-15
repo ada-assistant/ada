@@ -23,6 +23,8 @@ describe('ConversationItem', () => {
   it.each([
     [{ scheduled: true }, 'lucide:calendar-clock', 'sidebar.conversation.scheduled_label'],
     [{ surface: 'cli' }, 'lucide:terminal', 'sidebar.conversation.device_label'],
+    [{ surface: 'direct' }, 'lucide:messages-square', 'sidebar.conversation.messaging_label'],
+    [{ surface: 'shared' }, 'lucide:messages-square', 'sidebar.conversation.messaging_label'],
   ])('tells %o apart by its icon, announced to screen readers', (flags, icon, label) => {
     const w = render({ conversation: { ...conversation, ...flags } })
     expect(w.find(`icon-stub[name="${icon}"]`).exists()).toBe(true)

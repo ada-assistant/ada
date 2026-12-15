@@ -32,7 +32,7 @@ final readonly class TranscriptRenderer
         foreach ($messages as $message) {
             $role = Role::User->value === $message->getRole() ? 'User' : 'Assistant';
             $cap = $this->capFor($message, $maxCharsPerUserMessage, $maxCharsPerAssistantMessage);
-            $lines[] = "{$role} : ".mb_substr((string) $message->getContent(), 0, $cap);
+            $lines[] = "{$role} : ".mb_substr($message->getAttributedContent(), 0, $cap);
         }
 
         return implode("\n", $lines);
@@ -47,7 +47,7 @@ final readonly class TranscriptRenderer
     public function lengthOf(ChatMessage $message, int $maxCharsPerUserMessage, ?int $maxCharsPerAssistantMessage = null): int
     {
         return min(
-            mb_strlen((string) $message->getContent()),
+            mb_strlen($message->getAttributedContent()),
             $this->capFor($message, $maxCharsPerUserMessage, $maxCharsPerAssistantMessage),
         );
     }

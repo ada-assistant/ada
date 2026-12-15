@@ -1891,6 +1891,8 @@ export interface components {
             duration_ms: number | null;
             /** @default [] */
             attachments: components["schemas"]["MediaResource"][];
+            /** @default null */
+            author_name: string | null;
         };
         ApprovalResource: {
             id?: number | null;

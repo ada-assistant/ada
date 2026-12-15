@@ -29,7 +29,7 @@ use Symfony\AI\Agent\Toolbox\Attribute\AsTool;
 #[AsTool(
     'schedule_edit',
     description: 'Update a scheduled task; only the fields you pass change. Get the id from schedule_list.',
-    metadata: [ToolMetadata::KEY => new ToolMetadata('tool.activity.schedule_edit', 'lucide:calendar-clock', PolicyDecision::ASK_USER, ToolDisclosure::SKILL, ToolMetadata::WEB_ONLY, sticky: true, temporary: false)],
+    metadata: [ToolMetadata::KEY => new ToolMetadata('tool.activity.schedule_edit', 'lucide:calendar-clock', PolicyDecision::ASK_USER, ToolDisclosure::SKILL, ToolMetadata::PERSONAL, sticky: true, temporary: false)],
 )]
 final readonly class ScheduleEditTool
 {

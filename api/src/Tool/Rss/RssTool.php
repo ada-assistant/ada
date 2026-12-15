@@ -32,7 +32,7 @@ use Symfony\AI\Agent\Toolbox\Source\Source;
 use Symfony\AI\Platform\Contract\JsonSchema\Attribute\Schema;
 
 #[AsTool('rss_list_entries', description: 'List recent entries from the user\'s subscribed RSS/Atom feeds.', method: 'listEntries',
-    metadata: [ToolMetadata::KEY => new ToolMetadata('tool.activity.rss_check', 'lucide:rss', PolicyDecision::ALLOW, ToolDisclosure::ALWAYS, ToolMetadata::WEB_ONLY, bulkRead: true)])]
+    metadata: [ToolMetadata::KEY => new ToolMetadata('tool.activity.rss_check', 'lucide:rss', PolicyDecision::ALLOW, ToolDisclosure::ALWAYS, ToolMetadata::PERSONAL, bulkRead: true)])]
 final class RssTool implements HasSourcesInterface, SetupAwareToolInterface
 {
     use HasSourcesTrait;

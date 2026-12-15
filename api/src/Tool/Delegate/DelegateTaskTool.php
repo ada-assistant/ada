@@ -28,7 +28,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 
 #[AsTool('delegate_task', description: 'Delegate a read-only research sub-task (e.g. exploring a codebase) to a sub-agent; returns one report.',
-    metadata: [ToolMetadata::KEY => new ToolMetadata('tool.activity.delegate_task', 'lucide:workflow', PolicyDecision::ALLOW, ToolDisclosure::ALWAYS, ToolMetadata::EVERYWHERE, subagent: false)])]
+    metadata: [ToolMetadata::KEY => new ToolMetadata('tool.activity.delegate_task', 'lucide:workflow', PolicyDecision::ALLOW, ToolDisclosure::ALWAYS, ToolMetadata::UNSHARED, subagent: false)])]
 final readonly class DelegateTaskTool
 {
     use ToolArgumentGuards;

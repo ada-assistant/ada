@@ -21,6 +21,7 @@ use App\Ai\ConversationErrorRecorder;
 use App\Ai\ConversationRunner;
 use App\Ai\Debug\PromptFingerprintCollector;
 use App\Ai\Debug\PromptFingerprintStore;
+use App\Ai\Event\ConversationTurnEnded;
 use App\Ai\History\ConversationHistoryBuilder;
 use App\Ai\Multimodal\UserMessageComposer;
 use App\Ai\Streaming\AssistantStreamer;
@@ -61,9 +62,11 @@ use Symfony\AI\Platform\Result\StreamResult;
 use Symfony\AI\Platform\TokenUsage\TokenUsage;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Clock\MockClock;
+use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 final class ConversationRunnerTest extends TestCase
@@ -138,6 +141,7 @@ final class ConversationRunnerTest extends TestCase
         ?LoggerInterface $logger = null,
         ?SubagentScope $subagentScope = null,
         ?RunningTurnStore $runningTurns = null,
+        ?EventDispatcherInterface $events = null,
     ): ConversationRunner {
         $translator = $this->createStub(TranslatorInterface::class);
         $translator->method('trans')->willReturnCallback(static fn (string $id): string => 'intro:'.$id);
@@ -248,6 +252,7 @@ final class ConversationRunnerTest extends TestCase
             $subagentScope ?? new SubagentScope(),
             $translator,
             $runningTurns ?? new RunningTurnStore(new ArrayAdapter()),
+            $events ?? new EventDispatcher(),
         );
     }
 
@@ -295,6 +300,71 @@ final class ConversationRunnerTest extends TestCase
         $runner->run(new UserMessage('Hello', 1), self::makeUser(1));
 
         self::assertNull($store->get(1));
+    }
+
+    /**
+     * @param list<ConversationTurnEnded> $ended
+     */
+    private static function turnEndListener(array &$ended): EventDispatcher
+    {
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(ConversationTurnEnded::class, static function (ConversationTurnEnded $event) use (&$ended): void {
+            $ended[] = $event;
+        });
+
+        return $dispatcher;
+    }
+
+    public function testTheEndOfATurnIsAnnouncedWithItsAnswer(): void
+    {
+        $agent = new MockAgent(['Hello' => self::makeStreamResultFrom(new TextDelta('Hi'))]);
+        $ended = [];
+        $persisted = [];
+        $runner = $this->buildRunner($agent, self::makeConversation(1, self::makeUser(1)), persisted: $persisted, events: self::turnEndListener($ended));
+
+        $runner->run(new UserMessage('Hello', 1), self::makeUser(1));
+
+        self::assertCount(1, $ended);
+        self::assertSame(1, $ended[0]->conversationId);
+        self::assertSame(self::persistedAssistantMessage($persisted)?->getId(), $ended[0]->assistantMessageId);
+    }
+
+    public function testTheEndOfATurnIsAnnouncedEvenWhenItFailed(): void
+    {
+        $agent = new MockAgent(['Hello' => static fn () => throw new \RuntimeException('boom')]);
+        $ended = [];
+        $runner = $this->buildRunner($agent, self::makeConversation(1, self::makeUser(1)), events: self::turnEndListener($ended));
+
+        $runner->run(new UserMessage('Hello', 1), self::makeUser(1));
+
+        self::assertEquals([new ConversationTurnEnded(1)], $ended);
+    }
+
+    public function testAFailingListenerDoesNotFailTheTurn(): void
+    {
+        $agent = new MockAgent(['Hello' => self::makeStreamResultFrom(new TextDelta('Hi'))]);
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(ConversationTurnEnded::class, static fn () => throw new \RuntimeException('relay down'));
+        $persisted = [];
+        $runner = $this->buildRunner($agent, self::makeConversation(1, self::makeUser(1)), persisted: $persisted, events: $dispatcher);
+
+        $runner->run(new UserMessage('Hello', 1), self::makeUser(1));
+
+        self::assertNotNull(self::persistedAssistantMessage($persisted));
+    }
+
+    public function testTheEndOfAScheduledTurnIsAnnouncedWhetherItAnsweredOrNot(): void
+    {
+        $ended = [];
+        $channel = self::makeConversation(1, self::makeUser(1));
+
+        $this->buildRunner(new MockAgent(['Do it' => self::makeStreamResultFrom(new TextDelta('Done'))]), $channel, events: self::turnEndListener($ended))
+            ->runScheduledTask($channel, 'Daily briefing', 'Do it', self::makeUser(1));
+        $this->buildRunner(new MockAgent(['Do it' => self::makeStreamResultFrom(new ToolCallStart('call_1', 'web_search'))]), $channel, events: self::turnEndListener($ended))
+            ->runScheduledTask($channel, 'Daily briefing', 'Do it', self::makeUser(1));
+
+        self::assertCount(2, $ended);
+        self::assertSame([1, 1], array_map(static fn (ConversationTurnEnded $e): int => $e->conversationId, $ended));
     }
 
     public function testRunPersistsNothingWhenTheTurnProducedNoOutput(): void

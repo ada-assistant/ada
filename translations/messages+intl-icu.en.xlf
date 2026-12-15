@@ -1283,6 +1283,10 @@
                 <source>sidebar.conversation.device_label</source>
                 <target>CLI conversation</target>
             </trans-unit>
+            <trans-unit id="sidebar.conversation.messaging_label">
+                <source>sidebar.conversation.messaging_label</source>
+                <target>Messaging conversation</target>
+            </trans-unit>
             <trans-unit id="sidebar.conversation.responding">
                 <source>sidebar.conversation.responding</source>
                 <target>Ada is replying</target>
@@ -3214,6 +3218,10 @@ Paste the URL ending in .ics, or a webcal:// link.</target>
             <trans-unit id="chat.cli.footer">
                 <source>chat.cli.footer</source>
                 <target>Conversation from the terminal. Read-only here: continue it from the terminal with `/resume`.</target>
+            </trans-unit>
+            <trans-unit id="chat.messaging.footer">
+                <source>chat.messaging.footer</source>
+                <target>Conversation from a messaging app. Read-only here: continue it where it started.</target>
             </trans-unit>
             <trans-unit id="chat.scheduled.footer">
                 <source>chat.scheduled.footer</source>

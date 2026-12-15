@@ -26,7 +26,7 @@ use Symfony\AI\Platform\Contract\JsonSchema\Attribute\Schema;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 #[AsTool('weather_forecast', description: 'Current weather and multi-day forecast for a place: temperature, rain, wind.',
-    metadata: [ToolMetadata::KEY => new ToolMetadata('tool.activity.weather_check', 'lucide:cloud-sun', PolicyDecision::ALLOW, ToolDisclosure::ALWAYS, ToolMetadata::WEB_ONLY)])]
+    metadata: [ToolMetadata::KEY => new ToolMetadata('tool.activity.weather_check', 'lucide:cloud-sun', PolicyDecision::ALLOW, ToolDisclosure::ALWAYS, ToolMetadata::ASSISTANT)])]
 final class WeatherTool implements HasSourcesInterface
 {
     use HasSourcesTrait;

@@ -15,6 +15,7 @@ namespace App\Ai\InputProcessor;
 
 use App\Ai\ConversationContext;
 use App\Ai\Tier\ActiveTierResolver;
+use App\Enum\ConversationSurface;
 use App\Tool\Skill\SkillCatalog;
 use App\Tool\Support\SetupAwareToolRegistry;
 use App\Tool\Support\ToolMetadataRegistry;
@@ -43,11 +44,13 @@ final readonly class SkillCatalogInputProcessor extends AbstractSystemSectionInp
     {
         // a terminal conversation has no personal-assistant skills, only what a connector brings
         $cli = $this->conversationContext->get()?->isCli() ?? false;
+        $surface = $this->conversationContext->get()?->getSurface() ?? ConversationSurface::WEB;
         $temporary = $this->conversationContext->get()?->isTemporary() ?? false;
 
         $skills = array_values(array_filter(
             $this->catalog->all(),
             fn (array $s): bool => (!$cli || $s['runtime'])
+                && !$this->isOffSurface($s['tools'], $surface)
                 && (!$temporary || !$this->isWithheldFromTemporary($s['tools']))
                 && !$this->isExcluded($s['tools'])
                 && (!$s['requires_setup'] || $this->registry->isSkillSetUp($s['skill_id'])),
@@ -105,6 +108,21 @@ final readonly class SkillCatalogInputProcessor extends AbstractSystemSectionInp
         $excluded = $this->activeTier?->resolve()->excludedTools ?? [];
 
         return [] !== $toolNames && [] !== $excluded && [] === array_diff($toolNames, $excluded);
+    }
+
+    /**
+     * A skill none of whose tools exists on this surface would be a playbook with nothing to run,
+     * and in a shared thread the advertisement of something personal.
+     *
+     * @param list<string> $toolNames
+     */
+    private function isOffSurface(array $toolNames, ConversationSurface $surface): bool
+    {
+        if ([] === $toolNames || !$this->tools instanceof ToolMetadataRegistry) {
+            return false;
+        }
+
+        return array_all($toolNames, fn (string $name): bool => !$this->tools->forTool($name)->isOn($surface));
     }
 
     /**

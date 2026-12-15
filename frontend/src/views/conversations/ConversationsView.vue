@@ -23,6 +23,7 @@ import RowListSkeleton from '@/components/ui/skeleton/RowListSkeleton.vue'
 import { confirm } from '@/composables/useConfirm'
 import { guarded } from '@/composables/useRequest'
 import { useTrans } from '@/composables/useTrans'
+import { surfaceIcon } from '@/lib/conversationSurface'
 import { log } from '@/lib/log'
 import { keepScroll } from '@/lib/pageScroll'
 import { timeAgo } from '@/lib/timeAgo'
@@ -216,7 +217,7 @@ async function rename(title: string): Promise<void> {
   if (await guarded(() => sidebar.rename(target.uuid, title))) target.title = title
 }
 
-const iconOf = (c: ConversationSummary): string => (c.scheduled ? 'lucide:calendar-clock' : c.surface === 'cli' ? 'lucide:terminal' : 'lucide:message-circle')
+const iconOf = (c: ConversationSummary): string => (c.scheduled ? 'lucide:calendar-clock' : surfaceIcon(c.surface))
 const titleOf = (c: ConversationSummary): string => c.title || t('sidebar.conversation.default_title')
 </script>
 

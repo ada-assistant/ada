@@ -73,6 +73,14 @@ final class UserMessageComposerTest extends TestCase
         self::assertSame('Hello', $content[0]->getText());
     }
 
+    public function testAnAuthoredMessageSaysWhoWroteIt(): void
+    {
+        $text = $this->composer->compose($this->message('Hello')->setAuthorName('Léa Martin'), [], true)->getContent()[0];
+
+        self::assertInstanceOf(Text::class, $text);
+        self::assertSame('[Léa Martin] Hello', $text->getText());
+    }
+
     public function testADocumentIsInlinedAfterTheText(): void
     {
         $message = $this->message('Look at this');

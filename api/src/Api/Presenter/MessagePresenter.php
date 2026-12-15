@@ -76,6 +76,7 @@ final readonly class MessagePresenter
             $this->steps($message->getSteps() ?? []),
             $message->getDurationMs(),
             array_map(MediaResource::ofAttachment(...), $attachments ?? $message->getAttachments()->toArray()),
+            $message->getAuthorName(),
         );
     }
 

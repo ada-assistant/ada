@@ -1,0 +1,24 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * This file is part of the Ada application.
+ *
+ * (c) Loïc Sapone <loic@sapone.fr>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+namespace App\Ai\Event;
+
+// a tool call waits for the owner: the request is flushed
+final readonly class ToolApprovalRequested
+{
+    public function __construct(
+        public int $approvalId,
+        public int $conversationId,
+    ) {
+    }
+}

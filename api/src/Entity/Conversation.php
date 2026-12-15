@@ -515,6 +515,11 @@ class Conversation
         return ConversationSurface::CLI === $this->surface;
     }
 
+    public function isShared(): bool
+    {
+        return ConversationSurface::SHARED === $this->surface;
+    }
+
     public function isTemporary(): bool
     {
         return $this->temporary;
@@ -543,7 +548,7 @@ class Conversation
     // needs its machine (workspace, tools, approvals) which a web turn cannot reach
     public function isReadOnly(): bool
     {
-        return $this->isScheduled() || $this->isCli();
+        return $this->isScheduled() || ConversationSurface::WEB !== $this->surface;
     }
 
     public function getDeviceSession(): ?DeviceSession

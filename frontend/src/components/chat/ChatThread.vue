@@ -9,6 +9,7 @@ import { confirm } from '@/composables/useConfirm'
 import { useModelChoice } from '@/composables/useModelChoice'
 import { useShortcut } from '@/composables/useShortcuts'
 import { useTrans } from '@/composables/useTrans'
+import { isMessaging } from '@/lib/conversationSurface'
 import { log } from '@/lib/log'
 import { buildExchanges } from '@/lib/outline'
 import { useToastStore } from '@/stores/toasts'
@@ -185,6 +186,14 @@ defineExpose({ focus: () => composer.value?.focus() })
               <Icon name="lucide:terminal" class="h-4 w-4 shrink-0 text-ink-secondary" />
               <p class="min-w-0 flex-1 text-meta leading-[1.45] text-ink-secondary">
                 {{ t('chat.cli.footer') }}
+              </p>
+            </div>
+          </div>
+          <div v-else-if="detail && isMessaging(detail.surface)" class="shrink-0 border-t border-line px-4 py-3 pb-safe sm:px-6">
+            <div class="mx-auto flex max-w-3xl items-center gap-3">
+              <Icon name="lucide:messages-square" class="h-4 w-4 shrink-0 text-ink-secondary" />
+              <p class="min-w-0 flex-1 text-meta leading-[1.45] text-ink-secondary">
+                {{ t('chat.messaging.footer') }}
               </p>
             </div>
           </div>

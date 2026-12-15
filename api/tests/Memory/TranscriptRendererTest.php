@@ -39,6 +39,15 @@ final class TranscriptRendererTest extends TestCase
         $this->assertSame("User : Hello\nAssistant : Hi there", $rendered);
     }
 
+    public function testAnAuthoredMessageKeepsItsAuthorAndIsBudgetedWithIt(): void
+    {
+        $renderer = new TranscriptRenderer();
+        $message = self::makeMessage('user', 'Hello')->setAuthorName('Léa');
+
+        $this->assertSame('User : [Léa] Hello', $renderer->render([$message], 500));
+        $this->assertSame(mb_strlen('[Léa] Hello'), $renderer->lengthOf($message, 500));
+    }
+
     public function testAnyNonUserRoleRendersAsAssistant(): void
     {
         $rendered = (new TranscriptRenderer())->render([self::makeMessage('system', 'Boot')], 500);

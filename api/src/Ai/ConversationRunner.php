@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\Ai;
 
+use App\Ai\Event\ConversationTurnEnded;
 use App\Ai\History\ConversationHistoryBuilder;
 use App\Ai\Multimodal\UserMessageComposer;
 use App\Ai\Streaming\AssistantStreamer;
@@ -40,6 +41,7 @@ use Symfony\AI\Platform\Message\MessageBag;
 use Symfony\AI\Platform\Message\Role;
 use Symfony\AI\Platform\Message\UserMessage as AiUserMessage;
 use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 readonly class ConversationRunner
@@ -64,6 +66,7 @@ readonly class ConversationRunner
         private SubagentScope $subagentScope,
         private TranslatorInterface $translator,
         private RunningTurnStore $runningTurns,
+        private EventDispatcherInterface $eventDispatcher,
     ) {
     }
 
@@ -103,11 +106,26 @@ readonly class ConversationRunner
         // what a turn interrupted by a dead worker left behind must not be shown as this one's
         $this->runningTurns->forget($conversationId);
 
+        $assistantMessageId = null;
         try {
-            $this->runTurn($message, $owner, $conversation, $conversationId, $userId, $convOwner);
+            $assistantMessageId = $this->runTurn($message, $owner, $conversation, $conversationId, $userId, $convOwner);
         } finally {
             $this->runningTurns->forget($conversationId);
             $this->userEvents->conversationTurn($conversation, false);
+            $this->turnEnded($conversationId, $assistantMessageId);
+        }
+    }
+
+    // a listener relays the outcome elsewhere: its failure must not fail a turn that is already flushed
+    private function turnEnded(int $conversationId, ?int $assistantMessageId): void
+    {
+        try {
+            $this->eventDispatcher->dispatch(new ConversationTurnEnded($conversationId, $assistantMessageId));
+        } catch (\Throwable $e) {
+            $this->logger->error('A listener of the end of a turn failed.', [
+                'exception' => $e,
+                'conversation_id' => $conversationId,
+            ]);
         }
     }
 
@@ -129,7 +147,7 @@ readonly class ConversationRunner
         return $this->messageComposer->compose($row, $this->attachmentRepository->findByMessages([$row])[$row->getId() ?? 0] ?? [], $vision);
     }
 
-    private function runTurn(UserMessage $message, ?User $owner, Conversation $conversation, int $conversationId, int $userId, ?User $convOwner): void
+    private function runTurn(UserMessage $message, ?User $owner, Conversation $conversation, int $conversationId, int $userId, ?User $convOwner): ?int
     {
         // includes errors: the DOM stream id must be unique per turn
         $priorMessageCount = $this->chatMessageRepository->count(['conversation' => $conversation]);
@@ -148,14 +166,14 @@ readonly class ConversationRunner
         $owningUser = $convOwner ?? $owner;
 
         if (null !== $owningUser && null !== $this->quotaError($conversation, $owningUser, $userId, $conversationId, $streamId)) {
-            return;
+            return null;
         }
 
         $streamResult = $this->streamer->stream($conversation, $userId, $messages, $streamId);
 
         if (null === $streamResult) {
             // error already persisted + published inside the streamer
-            return;
+            return null;
         }
 
         $assistantMessage = $this->persistAssistantResponse($conversation, $streamResult);
@@ -202,6 +220,8 @@ readonly class ConversationRunner
         if ($isFirstExchange && !$conversation->isTemporary()) {
             $this->messageBus->dispatch(new GenerateConversationTitle($conversationId));
         }
+
+        return $assistantMessage?->getId();
     }
 
     public function runScheduledTask(Conversation $channel, string $taskTitle, string $taskPrompt, ?User $owner): ScheduledTaskRunResult
@@ -216,11 +236,13 @@ readonly class ConversationRunner
         $this->userEvents->conversationTurn($channel, true);
         $this->runningTurns->forget($channelId);
 
+        $result = null;
         try {
-            return $this->runScheduledTurn($channel, $channelOwner, $userId, $channelId, $taskTitle, $taskPrompt);
+            return $result = $this->runScheduledTurn($channel, $channelOwner, $userId, $channelId, $taskTitle, $taskPrompt);
         } finally {
             $this->runningTurns->forget($channelId);
             $this->userEvents->conversationTurn($channel, false);
+            $this->turnEnded($channelId, $result?->assistantMessageId);
         }
     }
 

@@ -26,7 +26,7 @@ use Symfony\AI\Platform\Contract\JsonSchema\Attribute\Schema;
 #[AsTool(
     'notify_user',
     description: 'Push a notification to the user, for something they should see outside the current chat.',
-    metadata: [ToolMetadata::KEY => new ToolMetadata('tool.activity.notify_user', 'lucide:bell', PolicyDecision::ALLOW, ToolDisclosure::ALWAYS, ToolMetadata::WEB_ONLY, subagent: false, temporary: false)],
+    metadata: [ToolMetadata::KEY => new ToolMetadata('tool.activity.notify_user', 'lucide:bell', PolicyDecision::ALLOW, ToolDisclosure::ALWAYS, ToolMetadata::PERSONAL, subagent: false, temporary: false)],
 )]
 final readonly class NotifyUserTool
 {

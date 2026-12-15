@@ -13,12 +13,14 @@ declare(strict_types=1);
 
 namespace App\Ai;
 
+use App\Ai\Event\ToolApprovalResolved;
 use App\Entity\ToolApprovalRequest;
 use App\Enum\ApprovalStatus;
 use App\Mercure\ConversationEventPublisher;
 use App\Tool\Support\ToolMetadataRegistry;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
  * The approve/deny decision — sticky tools force a standing grant, the pending approval is removed
@@ -34,6 +36,7 @@ final readonly class ToolApprovalResolver
         private ConversationEventPublisher $streamPublisher,
         private MessageSubmitter $messageSubmitter,
         private LoggerInterface $logger,
+        private EventDispatcherInterface $eventDispatcher,
     ) {
     }
 
@@ -60,6 +63,7 @@ final readonly class ToolApprovalResolver
         if (null !== $conversationId && null !== $requestId && null !== $ownerId) {
             $this->streamPublisher->removeToolApprovalRequest($ownerId, $conversationId, $requestId);
         }
+        $this->resolved($request, true);
 
         if (null !== $conversationId) {
             $this->messageSubmitter->resubmitLastUserMessage($conversationId, $ownerId);
@@ -83,6 +87,7 @@ final readonly class ToolApprovalResolver
             'tool' => $request->getToolName(),
             'resubmit' => $resubmit,
         ]);
+        $this->resolved($request, false);
 
         if (!$resubmit || null === $conversationId) {
             return;
@@ -94,5 +99,14 @@ final readonly class ToolApprovalResolver
         }
 
         $this->messageSubmitter->resubmitLastUserMessage($conversationId, $ownerId);
+    }
+
+    private function resolved(ToolApprovalRequest $request, bool $approved): void
+    {
+        $requestId = $request->getId();
+        $conversationId = $request->getConversation()?->getId();
+        if (null !== $requestId && null !== $conversationId) {
+            $this->eventDispatcher->dispatch(new ToolApprovalResolved($requestId, $conversationId, $approved));
+        }
     }
 }
