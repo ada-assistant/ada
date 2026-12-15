@@ -68,6 +68,7 @@ readonly class UserEventPublisher
             'id' => $conversation->getId(),
             'unread' => $unread,
             'unread_total' => $this->conversationRepository->countUnreadByOwner($owner),
+            'badge' => $this->notificationRepository->countAttentionByOwner($owner),
         ]);
     }
 
@@ -97,7 +98,11 @@ readonly class UserEventPublisher
     // the inbox counter, published only when a notification was added, read or deleted
     public function notification(User $owner): void
     {
-        $this->publish($owner, ['type' => 'notification', 'unread' => $this->notificationRepository->countUnreadByOwner($owner)]);
+        $this->publish($owner, [
+            'type' => 'notification',
+            'unread' => $this->notificationRepository->countUnreadByOwner($owner),
+            'badge' => $this->notificationRepository->countAttentionByOwner($owner),
+        ]);
     }
 
     /**

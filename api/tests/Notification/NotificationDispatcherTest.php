@@ -31,7 +31,6 @@ use App\Mercure\UserEventPublisher;
 use App\Message\ChannelPrivateNotice;
 use App\Notification\NotificationDispatcher;
 use App\Repository\ChannelAccountRepository;
-use App\Repository\ConversationRepository;
 use App\Repository\NotificationRepository;
 use App\Repository\UserPushSubscriptionRepository;
 use Doctrine\ORM\EntityManagerInterface;
@@ -69,7 +68,6 @@ final class NotificationDispatcherTest extends TestCase
     private const ENDPOINT = 'https://push.example.test/secret-token';
 
     private UserPushSubscriptionRepository&MockObject $subscriptions;
-    private ConversationRepository&MockObject $conversations;
     private LoggerInterface&MockObject $logger;
     private NotificationRepository&MockObject $notifications;
     private UserEventPublisher&MockObject $events;
@@ -95,7 +93,6 @@ final class NotificationDispatcherTest extends TestCase
     protected function setUp(): void
     {
         $this->subscriptions = $this->createMock(UserPushSubscriptionRepository::class);
-        $this->conversations = $this->createMock(ConversationRepository::class);
         $this->logger = $this->createMock(LoggerInterface::class);
         $this->notifications = $this->createMock(NotificationRepository::class);
         $this->events = $this->createMock(UserEventPublisher::class);
@@ -105,7 +102,7 @@ final class NotificationDispatcherTest extends TestCase
     public function testItDoesNothingWithoutASubscription(): void
     {
         $this->subscriptions->method('findByUser')->willReturn([]);
-        $this->conversations->expects(self::never())->method('countUnreadByOwner');
+        $this->notifications->expects(self::never())->method('countAttentionByOwner');
 
         $this->dispatcher(new MockResponse(''))->notify($this->user, 'Hello');
 
@@ -143,22 +140,22 @@ final class NotificationDispatcherTest extends TestCase
         self::assertCount(1, $this->requests);
     }
 
-    public function testTheBadgeCountsUnreadConversationsAndNotifications(): void
+    public function testTheBadgeCountsEachSubjectOnce(): void
     {
         $this->subscriptions->method('findByUser')->willReturn([$this->subscription()]);
-        $this->conversations->method('countUnreadByOwner')->willReturn(3);
-        $this->notifications->method('countUnreadByOwner')->willReturn(2);
+        $this->notifications->method('countAttentionByOwner')->willReturn(1);
+        $this->notifications->expects(self::never())->method('countUnreadByOwner');
 
         $this->dispatcher(new MockResponse('', ['http_code' => 201]))->notify($this->user, 'Title');
 
         $payload = json_decode($this->requests[0]['body'], true, flags: \JSON_THROW_ON_ERROR);
-        self::assertSame(5, $payload['options']['data']['unreadCount']);
+        self::assertSame(1, $payload['options']['data']['unreadCount']);
     }
 
     public function testItPostsThePayloadTheServiceWorkerReads(): void
     {
         $this->subscriptions->method('findByUser')->willReturn([$this->subscription()]);
-        $this->conversations->method('countUnreadByOwner')->willReturn(3);
+        $this->notifications->method('countAttentionByOwner')->willReturn(3);
 
         $this->dispatcher(new MockResponse('', ['http_code' => 201]))->notify($this->user, 'Title', 'Body', url: '/chat/abc');
 
@@ -175,7 +172,7 @@ final class NotificationDispatcherTest extends TestCase
     public function testTheDeliveredPushLogsTheBadgeCountItCarried(): void
     {
         $this->subscriptions->method('findByUser')->willReturn([$this->subscription()]);
-        $this->conversations->method('countUnreadByOwner')->willReturn(4);
+        $this->notifications->method('countAttentionByOwner')->willReturn(4);
         $this->logger->expects(self::once())->method('info')->with(
             'Web push delivered.',
             self::callback(static fn (array $context): bool => 4 === $context['unread_count']
@@ -390,7 +387,6 @@ final class NotificationDispatcherTest extends TestCase
     public function testAQueueThatRefusesDoesNotKeepThePushFromLeaving(): void
     {
         $this->subscriptions->method('findByUser')->willReturn([$this->subscription()]);
-        $this->conversations->method('countUnreadByOwner')->willReturn(0);
         $this->platforms = ['chat' => PrivacyLevel::PRIVATE];
         $this->linkedAccounts = [(new ChannelAccount($this->user, 'chat', 'boom'))->setNotifications(true)];
 
@@ -455,7 +451,6 @@ final class NotificationDispatcherTest extends TestCase
             $this->subscriptions,
             $this->logger,
             $appUrl,
-            $this->conversations,
             new Mailer($mailer, $translator, $appUrl, 'en', $this->logger),
             $entityManager,
             $this->notifications,

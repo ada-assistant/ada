@@ -28,6 +28,7 @@ final readonly class ConversationListResource
         public bool $hasMore,
         #[SerializedName('unread_total')]
         public int $unreadTotal,
+        public int $badge,
     ) {
     }
 }

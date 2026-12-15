@@ -70,6 +70,40 @@ class NotificationRepository extends ServiceEntityRepository
     }
 
     /**
+     * What the app icon counts: one per subject asking for attention. A conversation that is unread
+     * and also the subject of an unread notification is one subject, not two.
+     */
+    public function countAttentionByOwner(User $owner): int
+    {
+        $notified = $this->createQueryBuilder('n')
+            ->select('IDENTITY(n.conversation)')
+            ->andWhere('n.owner = :owner')
+            ->andWhere('n.readAt IS NULL')
+            ->andWhere('n.conversation IS NOT NULL');
+
+        // a subquery rather than DISTINCT, like findConversationsOfUnread()
+        $conversations = (int) $this->getEntityManager()->createQueryBuilder()
+            ->select('COUNT(c.id)')
+            ->from(Conversation::class, 'c')
+            ->andWhere('c.owner = :owner')
+            ->andWhere('(c.temporary = false AND c.archivedAt IS NULL AND c.lastReadAt IS NOT NULL AND c.lastActivityAt > c.lastReadAt) OR c.id IN ('.$notified->getDQL().')')
+            ->setParameter('owner', $owner)
+            ->getQuery()
+            ->getSingleScalarResult();
+
+        $loose = (int) $this->createQueryBuilder('n')
+            ->select('COUNT(n.id)')
+            ->andWhere('n.owner = :owner')
+            ->andWhere('n.readAt IS NULL')
+            ->andWhere('n.conversation IS NULL')
+            ->setParameter('owner', $owner)
+            ->getQuery()
+            ->getSingleScalarResult();
+
+        return $conversations + $loose;
+    }
+
+    /**
      * @return list<Conversation> the conversations the owner's unread notifications point at
      */
     public function findConversationsOfUnread(User $owner): array

@@ -100,6 +100,7 @@ final class ConversationController extends AbstractController
     #[OA\Response(response: 200, description: 'One page of recents, plus the favourites on the first page', content: new OA\JsonContent(ref: new Model(type: ConversationListResource::class)))]
     public function list(
         #[CurrentUser] User $user,
+        NotificationRepository $notifications,
         #[MapQueryParameter(filter: \FILTER_VALIDATE_INT, options: ['min_range' => 0])] int $offset = 0,
         #[MapQueryParameter(filter: \FILTER_VALIDATE_INT, options: ['min_range' => 1, 'max_range' => self::MAX_PAGE_SIZE])] int $limit = ConversationRepository::PAGE_SIZE,
     ): JsonResponse {
@@ -111,6 +112,7 @@ final class ConversationController extends AbstractController
             $this->presenter->summaries(\array_slice($rows, 0, $limit)),
             \count($rows) > $limit,
             $this->conversationRepository->countUnreadByOwner($user),
+            $notifications->countAttentionByOwner($user),
         ));
     }
 
@@ -322,6 +324,8 @@ final class ConversationController extends AbstractController
 
         $conversation->markRead();
         $this->conversationRepository->persistReadMark($conversation);
+        // before any event, so the badge each one carries already ignores what this reading cleared
+        $notificationsRead = $notifications->markReadForConversation($conversation) > 0;
 
         // only when it *was* unread: the published event makes the client ping again, and an
         // unconditional publish would make the two bounce off each other forever
@@ -330,7 +334,7 @@ final class ConversationController extends AbstractController
         }
 
         // the same guard for the inbox: what the conversation said is read with it
-        if ($notifications->markReadForConversation($conversation) > 0) {
+        if ($notificationsRead) {
             $userEventPublisher->notification($user);
         }
     }
