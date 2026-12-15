@@ -21,6 +21,7 @@ use App\Ai\MessageSubmitter;
 use App\Channel\ApprovalButtonToken;
 use App\Channel\ApprovalView;
 use App\Channel\ChannelCapabilities;
+use App\Channel\ChannelProgressRelay;
 use App\Entity\ChannelMessageRef;
 use App\Entity\ChannelThread;
 use App\Entity\Conversation;
@@ -30,16 +31,20 @@ use App\Factory\ChatMessageFactory;
 use App\Factory\ConversationFactory;
 use App\Factory\ToolApprovalRequestFactory;
 use App\Factory\UserFactory;
+use App\Mercure\ConversationEventPublisher;
 use App\Message\ChannelApprovalAnswered;
 use App\Message\ChannelApprovalAsked;
 use App\Message\ChannelPrivateNotice;
+use App\Message\ChannelReplyProgress;
 use App\Message\ChannelTurnOutcome;
 use App\Message\ChannelWorking;
 use App\MessageHandler\ChannelOutboundHandler;
 use App\MessageHandler\ChannelWorkingHandler;
 use App\Tests\Double\FakeChannel;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Messenger\Stamp\DelayStamp;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
@@ -47,6 +52,8 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 #[ResetDatabase]
 final class ChannelOutboundHandlerTest extends KernelTestCase
 {
+    use ClockSensitiveTrait;
+
     protected function setUp(): void
     {
         self::bootKernel();
@@ -245,6 +252,62 @@ final class ChannelOutboundHandlerTest extends KernelTestCase
 
         self::assertCount(1, FakeChannel::callsTo('indicateWorking'));
         self::assertCount(1, $this->queued(ChannelWorking::class));
+    }
+
+    public function testAnAnswerBeingWrittenIsQueuedForItsThreadAFewTimesATurnNotAtEveryToken(): void
+    {
+        $conversation = $this->held(placeholder: 'reply-1');
+        $id = (int) $conversation->getId();
+        $ownerId = (int) $conversation->getOwner()?->getId();
+        $publisher = self::getContainer()->get(ConversationEventPublisher::class);
+        $clock = self::mockTime();
+
+        $publisher->startAssistantStream($ownerId, $id, 's1', '', 'web_search');
+        $publisher->updateAssistantStream($ownerId, $id, 's1', 'It');
+        $publisher->updateAssistantStream($ownerId, $id, 's1', 'It is');
+        $clock->sleep(ChannelProgressRelay::INTERVAL_SECONDS);
+        $publisher->updateAssistantStream($ownerId, $id, 's1', 'It is sunny');
+        $publisher->updateAssistantStream($ownerId, $id, 's1', 'It is sunny.', true);
+
+        $queued = array_column($this->queued(ChannelReplyProgress::class), 'message');
+        self::assertSame([['', 'Searching the web'], ['It is sunny', null]], array_map(static fn (ChannelReplyProgress $m): array => [$m->text, $m->toolLabel], $queued));
+        self::assertSame([], FakeChannel::$calls, 'a chat worker never writes to a platform');
+
+        $this->handler()->progress($queued[0]);
+        $this->handler()->progress($queued[1]);
+
+        self::assertSame([['reply-1', '_Searching the web…_'], ['reply-1', 'It is sunny …']], array_map(static fn (array $c): array => [$c[2], $c[3]], FakeChannel::callsTo('updateReply')));
+    }
+
+    public function testAThreadWithNothingToEditAndAWebConversationFollowNothing(): void
+    {
+        $publisher = self::getContainer()->get(ConversationEventPublisher::class);
+        $held = $this->held();
+        $web = ConversationFactory::createOne(['owner' => UserFactory::createOne()]);
+
+        $publisher->updateAssistantStream((int) $held->getOwner()?->getId(), (int) $held->getId(), 's1', 'It is sunny');
+        $publisher->updateAssistantStream((int) $web->getOwner()?->getId(), (int) $web->getId(), 's2', 'It is sunny');
+
+        self::assertSame([], $this->queued(ChannelReplyProgress::class));
+    }
+
+    public function testProgressThatComesTooLateIsNotShown(): void
+    {
+        $conversation = $this->held(placeholder: 'reply-1');
+        $id = (int) $conversation->getId();
+        $now = self::getContainer()->get(ClockInterface::class)->now()->getTimestamp();
+
+        // it waited in the queue behind something slow
+        $this->handler()->progress(new ChannelReplyProgress($id, 'Old', null, $now - 60));
+        // the platform asks to slow down, or fails: the answer itself is not at stake
+        FakeChannel::$rateLimitedFor = 30;
+        $this->handler()->progress(new ChannelReplyProgress($id, 'Skipped', null, $now));
+        // the turn is over and its answer delivered
+        $this->handler()->turnOutcome(new ChannelTurnOutcome($id));
+        $this->handler()->progress(new ChannelReplyProgress($id, 'After the end', null, $now));
+
+        self::assertSame([], FakeChannel::callsTo('updateReply'));
+        self::assertSame([], $this->queued(ChannelReplyProgress::class));
     }
 
     private function handler(): ChannelOutboundHandler

@@ -29,6 +29,7 @@ use App\Entity\ToolApprovalRequest;
 use App\Message\ChannelApprovalAnswered;
 use App\Message\ChannelApprovalAsked;
 use App\Message\ChannelPrivateNotice;
+use App\Message\ChannelReplyProgress;
 use App\Message\ChannelTurnOutcome;
 use App\Repository\ChannelMessageRefRepository;
 use App\Repository\ChannelThreadRepository;
@@ -36,6 +37,7 @@ use App\Repository\ChatMessageRepository;
 use App\Repository\ConversationRepository;
 use App\Repository\ToolApprovalRequestRepository;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 use Symfony\Component\Messenger\MessageBusInterface;
@@ -49,6 +51,8 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  */
 final readonly class ChannelOutboundHandler
 {
+    private const int PROGRESS_MAX_AGE_SECONDS = 10;
+
     public function __construct(
         private ChannelRegistry $registry,
         private ConversationRepository $conversations,
@@ -62,6 +66,7 @@ final readonly class ChannelOutboundHandler
         private MessageBusInterface $bus,
         private TranslatorInterface $translator,
         private LoggerInterface $logger,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -91,6 +96,37 @@ final readonly class ChannelOutboundHandler
         // answered where the owner reads it: the web app has nothing new to flag
         $conversation->markRead();
         $this->conversations->persistReadMark($conversation);
+    }
+
+    /**
+     * Best effort: a step that cannot be shown is skipped, the answer itself comes with the end of
+     * the turn. One that waited in the queue is dropped rather than shown late, over a newer one.
+     */
+    #[AsMessageHandler]
+    public function progress(ChannelReplyProgress $message): void
+    {
+        if ($this->clock->now()->getTimestamp() - $message->sentAt > self::PROGRESS_MAX_AGE_SECONDS) {
+            return;
+        }
+
+        $conversation = $this->conversations->find($message->conversationId);
+        [$thread, $adapter] = $this->destination($conversation);
+        $handle = $thread?->getPlaceholderRef();
+        if (null === $conversation || null === $thread || null === $adapter || null === $handle || !$thread->isTurnRunning()) {
+            return;
+        }
+
+        $text = '' !== trim($message->text)
+            ? $message->text.' …'
+            : '_'.$this->translator->trans('channel.reply.working', ['tool' => (string) $message->toolLabel], null, $conversation->getOwner()?->getLocale()).'_';
+
+        try {
+            $adapter->updateReply($thread->ref(), $handle, $this->renderer->render($text, [], $adapter->capabilities())->chunks[0]);
+        } catch (ChannelRateLimited) {
+            // the next one will do
+        } catch (\Throwable $e) {
+            $this->logger->warning('A messaging app refused the progress of an answer.', ['channel' => $thread->getChannel(), 'conversation_id' => $message->conversationId, 'error' => $e::class]);
+        }
     }
 
     #[AsMessageHandler]

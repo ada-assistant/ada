@@ -15,6 +15,7 @@ namespace App\Mercure;
 
 use App\Api\Presenter\ApprovalPresenter;
 use App\Api\Resource\MediaResource;
+use App\Channel\ChannelProgressRelay;
 use App\Entity\Conversation;
 use App\Entity\MessageAttachment;
 use App\Entity\ToolApprovalRequest;
@@ -51,6 +52,7 @@ class ConversationEventPublisher implements ResetInterface
         private readonly ApprovalPresenter $approvalPresenter,
         private readonly NormalizerInterface $normalizer,
         private readonly ?LoggerInterface $logger = null,
+        private readonly ?ChannelProgressRelay $channelProgress = null,
     ) {
     }
 
@@ -99,6 +101,7 @@ class ConversationEventPublisher implements ResetInterface
             'reasoning_mode' => $reasoningMode,
             'steps' => $this->stepsPayload($steps, $conversationId),
         ]);
+        $this->relayToThread($conversationId, $content, $toolName);
     }
 
     /**
@@ -120,6 +123,10 @@ class ConversationEventPublisher implements ResetInterface
             'reasoning_fallback' => $reasoningFallback,
             'steps' => $this->stepsPayload($steps, $conversationId),
         ] + (null !== $usage ? ['usage' => $usage] : []));
+        // the final text reaches the thread with the end of the turn, sources and all
+        if (!$isFinal) {
+            $this->relayToThread($conversationId, $accumulatedText, $toolName);
+        }
     }
 
     /**
@@ -259,6 +266,24 @@ class ConversationEventPublisher implements ResetInterface
             $this->logger?->error('The Mercure hub refused a conversation event.', ['conversation_id' => $conversationId, 'owner_id' => $userId, 'event_type' => $payload['type'] ?? null, 'exception' => $e]);
 
             throw $e;
+        }
+    }
+
+    // a conversation held in a messaging app follows its answer there too
+    private function relayToThread(int $conversationId, string $text, ?string $toolName): void
+    {
+        if (null === $this->channelProgress) {
+            return;
+        }
+        $conversation = $this->conversation($conversationId);
+        if (null === $conversation?->getChannel()) {
+            return;
+        }
+
+        try {
+            $this->channelProgress->progress($conversation, $text, $this->toolPayload($toolName, $conversationId)['label'] ?? null);
+        } catch (\Throwable $e) {
+            $this->logger?->warning('The progress of an answer could not be queued for its messaging app.', ['conversation_id' => $conversationId, 'exception' => $e]);
         }
     }
 

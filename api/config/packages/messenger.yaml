@@ -59,6 +59,7 @@ framework:
             App\Message\PollTaskTriggers: background
             App\Message\ChannelInbound: channels
             App\Message\ChannelWorking: channels
+            App\Message\ChannelReplyProgress: channels
             App\Message\ChannelTurnOutcome: channels
             App\Message\ChannelApprovalAsked: channels
             App\Message\ChannelApprovalAnswered: channels

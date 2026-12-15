@@ -26,6 +26,10 @@ The `worker-channels` service of the compose file runs everything the platforms 
 A linked account is listed in **Profile → Messaging apps**, where it can be unlinked. An account of a
 messaging app belongs to one person only: nobody can link an account that is already someone else's.
 
+On Mattermost and Slack the answer is written under the person's eyes: its message is updated every
+couple of seconds, and says what Ada is doing while nothing is written yet. On Telegram "typing…" is
+shown, and the answer arrives whole.
+
 Tools that need a confirmation show two buttons in the thread; only the owner's click counts. A
 conversation held in a messaging app cannot create files or media, which only the web app can show.
 

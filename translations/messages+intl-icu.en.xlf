@@ -3340,6 +3340,10 @@ The link works once, for {minutes} minutes.</target>
                 <source>channel.reply.approval_needed</source>
                 <target>I need your approval to continue.</target>
             </trans-unit>
+            <trans-unit id="channel.reply.working">
+                <source>channel.reply.working</source>
+                <target>{tool}…</target>
+            </trans-unit>
             <trans-unit id="channel.reply.no_answer">
                 <source>channel.reply.no_answer</source>
                 <target>I have no answer for this. Could you ask again?</target>
