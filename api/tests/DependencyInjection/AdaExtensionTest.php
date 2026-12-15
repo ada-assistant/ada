@@ -140,6 +140,17 @@ final class AdaExtensionTest extends TestCase
         }
     }
 
+    public function testATierAsksForTheCompactPromptOnlyWhenItsModelDoes(): void
+    {
+        $config = $this->callAgentConfig([
+            'plain' => $this->tierRow(['platform' => 'mistral', 'model' => 'a']),
+            'slow' => $this->tierRow(['platform' => 'home', 'model' => 'b', 'compact_prompt' => true]),
+        ]);
+
+        $this->assertStringEndsWith('/resources/prompt/assistant.md', $config['plain']['prompt']['file']);
+        $this->assertStringEndsWith('/resources/prompt/assistant.compact.md', $config['slow']['prompt']['file']);
+    }
+
     public function testAgentConfigIsEmptyWhenNoChatTierConfigured(): void
     {
         $this->assertSame([], $this->callAgentConfig([]));

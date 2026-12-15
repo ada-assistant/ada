@@ -23,10 +23,10 @@ use Symfony\Component\Filesystem\Path;
  * @phpstan-type ReasoningModeConfig array{label: string, description: string, options: array<string, mixed>, is_internal: bool, is_default: bool}
  * @phpstan-type ReasoningConfig array<string, ReasoningModeConfig>
  * @phpstan-type ModelConfig array{platform: string, model: string, options: array<string, mixed>,
- *   reasoning: ReasoningConfig|null, is_utility: bool, privacy: string, inline_memory: bool, output: string, path: string|null, vision: bool, quota_cost: int, quota_multiplier: float, context_budget_tokens?: int|null}
+ *   reasoning: ReasoningConfig|null, is_utility: bool, privacy: string, inline_memory: bool, static_tools: bool, compact_prompt: bool, exclude_tools: list<string>, output: string, path: string|null, vision: bool, quota_cost: int, quota_multiplier: float, context_budget_tokens?: int|null}
  * @phpstan-type AgentTier array{platform: string, model: string, options: array<string, mixed>,
  *   reasoning: ReasoningConfig|null, label: string, description: string, quota_multiplier: float,
- *   is_default: bool, privacy: string, inline_memory: bool, vision: bool, context_budget_tokens?: int|null}
+ *   is_default: bool, privacy: string, inline_memory: bool, static_tools?: bool, compact_prompt?: bool, exclude_tools?: list<string>, vision: bool, context_budget_tokens?: int|null}
  */
 final class AdaConfig
 {
@@ -70,6 +70,24 @@ final class AdaConfig
         'ADA_ATTACHMENT_MAX_TEXT_CHARS' => '24000',
         'ADA_WEB_SEARCH_API_KEY' => '',
     ];
+
+    // what a profile sets for the keys a model leaves out; a key written in the model always wins,
+    // "exclude_tools" included (it replaces the profile's list, [] keeps every tool)
+    public const array PROFILES = [
+        'standard' => ['static_tools' => false, 'inline_memory' => true, 'compact_prompt' => false, 'exclude_tools' => []],
+        // whole groups, never part of one: the files skill, notifications, news
+        'small' => ['static_tools' => true, 'inline_memory' => false, 'compact_prompt' => true, 'exclude_tools' => [
+            'csv_create', 'xlsx_create', 'docx_create', 'pdf_create', 'file_create',
+            'notify_user',
+            'news_headlines', 'news_search',
+        ]],
+    ];
+
+    // the system prompt file a model reads, by its compact_prompt flag (resources/prompt/)
+    public static function promptFile(bool $compact): string
+    {
+        return $compact ? 'assistant.compact.md' : 'assistant.md';
+    }
 
     public const string NAME_PATTERN = '/^[a-z0-9][a-z0-9-]*$/';
 
@@ -260,6 +278,9 @@ final class AdaConfig
                 'inline_memory' => $models[$modelRef]['inline_memory'],
                 'vision' => $models[$modelRef]['vision'],
                 'context_budget_tokens' => $models[$modelRef]['context_budget_tokens'] ?? null,
+                'static_tools' => $models[$modelRef]['static_tools'],
+                'compact_prompt' => $models[$modelRef]['compact_prompt'],
+                'exclude_tools' => $models[$modelRef]['exclude_tools'],
             ];
         }
 
@@ -364,11 +385,36 @@ final class AdaConfig
                 throw new \RuntimeException(\sprintf('Ada config: model "%s" key "privacy" must be "public" or "private".', $name));
             }
 
-            // absent means true (memory inlined in the system prompt, the historical behaviour);
-            // false keeps the `# Memory` section byte-identical across conversations and days for a
-            // backend whose prompt cache cannot afford it changing
+            $profile = $entry['profile'] ?? 'standard';
+            if (!\is_string($profile) || !isset(self::PROFILES[$profile])) {
+                throw new \RuntimeException(\sprintf('Ada config: model "%s" key "profile" must be "%s".', $name, implode('" or "', array_keys(self::PROFILES))));
+            }
+            $preset = self::PROFILES[$profile];
+
+            // absent takes the profile's value (true for "standard": memory inlined in the system
+            // prompt, the historical behaviour); false keeps the `# Memory` section byte-identical
+            // across conversations and days for a backend whose prompt cache cannot afford it changing
             if (isset($entry['inline_memory']) && !\is_bool($entry['inline_memory'])) {
                 throw new \RuntimeException(\sprintf('Ada config: model "%s" key "inline_memory" must be a boolean.', $name));
+            }
+
+            // "static" sends every tool schema from the first round, so the block never changes
+            // mid-conversation (a skill read no longer appends to it); "progressive" withholds a
+            // skill's tools until it was read
+            $toolDisclosure = $entry['tool_disclosure'] ?? ($preset['static_tools'] ? 'static' : 'progressive');
+            if (!\in_array($toolDisclosure, ['progressive', 'static'], true)) {
+                throw new \RuntimeException(\sprintf('Ada config: model "%s" key "tool_disclosure" must be "progressive" or "static".', $name));
+            }
+
+            if (isset($entry['compact_prompt']) && !\is_bool($entry['compact_prompt'])) {
+                throw new \RuntimeException(\sprintf('Ada config: model "%s" key "compact_prompt" must be a boolean.', $name));
+            }
+
+            // names are not checked against the registered tools (unknown ones are ignored, like a
+            // skill's `tools:`): the container is not built yet while the config is read
+            $excludeTools = $entry['exclude_tools'] ?? $preset['exclude_tools'];
+            if (!\is_array($excludeTools) || !array_is_list($excludeTools) || array_any($excludeTools, static fn (mixed $tool): bool => !\is_string($tool) || 1 !== preg_match('/^[a-z0-9][a-z0-9_-]*$/', $tool))) {
+                throw new \RuntimeException(\sprintf('Ada config: model "%s" key "exclude_tools" must be a list of tool names.', $name));
             }
 
             // overrides advanced.context_budget_tokens for this model (0 turns the guard off for it):
@@ -387,7 +433,10 @@ final class AdaConfig
                 'reasoning' => $this->reasoningModes($name, $entry['reasoning'] ?? null),
                 'is_utility' => $name === $utilityName,
                 'privacy' => $privacy,
-                'inline_memory' => (bool) ($entry['inline_memory'] ?? true),
+                'inline_memory' => (bool) ($entry['inline_memory'] ?? $preset['inline_memory']),
+                'static_tools' => 'static' === $toolDisclosure,
+                'compact_prompt' => (bool) ($entry['compact_prompt'] ?? $preset['compact_prompt']),
+                'exclude_tools' => array_values(array_unique($excludeTools)),
                 'output' => $output,
                 'path' => $path,
                 'vision' => \in_array('image', $inputs, true),
@@ -543,6 +592,9 @@ final class AdaConfig
                     'is_utility' => false,
                     'privacy' => $tier['privacy'],
                     'inline_memory' => $tier['inline_memory'],
+                    'static_tools' => $tier['static_tools'] ?? false,
+                    'compact_prompt' => $tier['compact_prompt'] ?? false,
+                    'exclude_tools' => $tier['exclude_tools'] ?? [],
                     'output' => self::OUTPUT_TEXT,
                     'path' => null,
                     'vision' => $tier['vision'],

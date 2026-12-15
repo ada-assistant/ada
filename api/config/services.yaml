@@ -191,6 +191,7 @@ services:
     # here; #[AsRoundProcessor] still autoconfigures each one's 'app.ai.round_processor' tag
     # regardless of how the service was declared
     App\Ai\Round\RoundAwarePlatform: ~
+    App\Ai\Round\ModelToolFilterRoundProcessor: ~
     App\Ai\Round\ToolGatingRoundProcessor: ~
     App\Ai\Round\SurfaceToolRoundProcessor: ~
     App\Ai\Round\ImageReturnRoundProcessor: ~

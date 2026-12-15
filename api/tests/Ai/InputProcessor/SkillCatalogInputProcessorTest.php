@@ -15,6 +15,9 @@ namespace App\Tests\Ai\InputProcessor;
 
 use App\Ai\ConversationContext;
 use App\Ai\InputProcessor\SkillCatalogInputProcessor;
+use App\Ai\Subagent\SubagentScope;
+use App\Ai\Tier\ActiveTierResolver;
+use App\Ai\Tier\ConfiguredTiers;
 use App\Entity\Conversation;
 use App\Enum\ConversationSurface;
 use App\Enum\PolicyDecision;
@@ -104,6 +107,54 @@ final class SkillCatalogInputProcessorTest extends TestCase
         self::assertStringContainsString('**briefing**', $temporary);
         self::assertStringContainsString('**always**', $temporary);
         self::assertStringContainsString('**schedule**', $system(new Conversation()));
+    }
+
+    public function testAStaticToolsetIsNotToldThatToolsAppearOnceASkillIsRead(): void
+    {
+        $system = function (bool $static): string {
+            $context = new ConversationContext();
+            $context->set((new Conversation())->setModel('t'));
+            $row = [
+                'platform' => 'p', 'model' => 'm', 'options' => [], 'reasoning' => null, 'privacy' => 'public',
+                'label' => 'T', 'description' => '', 'quota_multiplier' => 1.0, 'is_default' => true,
+                'inline_memory' => true, 'vision' => false, 'static_tools' => $static,
+            ];
+            $resolver = new ActiveTierResolver($context, new SubagentScope(), new ConfiguredTiers(['t' => $row]));
+            $input = new Input('gpt', new MessageBag(), []);
+            new SkillCatalogInputProcessor(new SkillCatalog($this->skillsDir), new SetupAwareToolRegistry([]), $context, null, $resolver)->processInput($input);
+
+            return (string) $input->getMessageBag()->getSystemMessage()?->getContent();
+        };
+
+        self::assertStringContainsString('only once you have read it', $system(false));
+        self::assertStringNotContainsString('only once you have read it', $system(true));
+        self::assertStringContainsString('Every tool is already in your', $system(true));
+    }
+
+    public function testASkillWhoseEveryToolTheModelExcludesIsNotListed(): void
+    {
+        $this->writeSkill('files', 'Create files', tools: ['csv_create', 'pdf_create']);
+        $this->writeSkill('briefing', 'Briefings', tools: ['schedule_list', 'news_headlines']);
+        $system = function (array $excluded): string {
+            $context = new ConversationContext();
+            $context->set((new Conversation())->setModel('t'));
+            $row = [
+                'platform' => 'p', 'model' => 'm', 'options' => [], 'reasoning' => null, 'privacy' => 'public',
+                'label' => 'T', 'description' => '', 'quota_multiplier' => 1.0, 'is_default' => true,
+                'inline_memory' => true, 'vision' => false, 'exclude_tools' => $excluded,
+            ];
+            $resolver = new ActiveTierResolver($context, new SubagentScope(), new ConfiguredTiers(['t' => $row]));
+            $input = new Input('gpt', new MessageBag(), []);
+            new SkillCatalogInputProcessor(new SkillCatalog($this->skillsDir), new SetupAwareToolRegistry([]), $context, null, $resolver)->processInput($input);
+
+            return (string) $input->getMessageBag()->getSystemMessage()?->getContent();
+        };
+
+        $all = $system(['csv_create', 'pdf_create', 'schedule_list']);
+        self::assertStringNotContainsString('**files**', $all);
+        self::assertStringContainsString('**briefing**', $all, 'one tool left, the playbook still has something to run');
+        self::assertStringContainsString('**always**', $all, 'a skill that claims no tool is not concerned');
+        self::assertStringContainsString('**files**', $system([]));
     }
 
     public function testGatedSkillIsListedWhenItsToolIsSetUp(): void

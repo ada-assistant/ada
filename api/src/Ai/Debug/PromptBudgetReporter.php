@@ -14,9 +14,13 @@ declare(strict_types=1);
 namespace App\Ai\Debug;
 
 use App\Ai\Context\TokenEstimator;
+use App\Ai\ConversationContext;
 use App\Ai\Round\Round;
 use App\Ai\Round\RoundProcessorInterface;
 use App\Ai\Tier\ConfiguredTiers;
+use App\Ai\Tier\Tier;
+use App\Config\AdaConfig;
+use App\Entity\Conversation;
 use Psr\Container\ContainerInterface;
 use Symfony\AI\Agent\Input;
 use Symfony\AI\Agent\InputProcessorInterface;
@@ -62,6 +66,7 @@ final readonly class PromptBudgetReporter
         #[AutowireIterator('app.ai.round_processor')]
         private iterable $roundProcessors,
         private ConfiguredTiers $configuredTiers,
+        private ConversationContext $conversationContext,
         private TokenEstimator $estimator,
         #[Autowire('%kernel.project_dir%')]
         private string $projectDir,
@@ -71,7 +76,7 @@ final readonly class PromptBudgetReporter
     public function report(?string $tierName = null): PromptBudgetReport
     {
         $tier = $this->configuredTiers->resolve($tierName);
-        [$system, $tools] = $this->assemble($tier->name, $tier->model);
+        [$system, $tools] = $this->assemble($tier);
 
         return new PromptBudgetReport(
             tier: $tier->name,
@@ -116,7 +121,7 @@ final readonly class PromptBudgetReporter
     public function requestBody(?string $tierName = null): string
     {
         $tier = $this->configuredTiers->resolve($tierName);
-        [$system, $tools] = $this->assemble($tier->name, $tier->model);
+        [$system, $tools] = $this->assemble($tier);
 
         return $this->encode([
             'model' => $tier->model,
@@ -133,10 +138,28 @@ final readonly class PromptBudgetReporter
     /**
      * @return array{0: string, 1: list<Tool>}
      */
-    private function assemble(string $tier, string $model): array
+    private function assemble(Tier $tier): array
     {
-        $input = new Input($model, new MessageBag(Message::forSystem($this->basePrompt())), [
-            'tools' => $this->tools($tier),
+        // the processors read the tier from the conversation: without one, a profile's static tools,
+        // exclusions and wording would not show in the report
+        $previous = $this->conversationContext->get();
+        $this->conversationContext->set((new Conversation())->setModel($tier->name));
+
+        try {
+            return $this->replay($tier);
+        } finally {
+            null === $previous ? $this->conversationContext->reset() : $this->conversationContext->set($previous);
+        }
+    }
+
+    /**
+     * @return array{0: string, 1: list<Tool>}
+     */
+    private function replay(Tier $tier): array
+    {
+        $model = $tier->model;
+        $input = new Input($model, new MessageBag(Message::forSystem($this->basePrompt($tier->compactPrompt))), [
+            'tools' => $this->tools($tier->name),
         ]);
 
         foreach ($this->processors as $processor) {
@@ -173,10 +196,10 @@ final readonly class PromptBudgetReporter
         return array_values($toolbox->getTools());
     }
 
-    private function basePrompt(): string
+    private function basePrompt(bool $compact): string
     {
         // the very file AdaExtension::agentConfig() feeds the vendor SystemPromptInputProcessor
-        $path = $this->projectDir.'/resources/prompt/assistant.md';
+        $path = $this->projectDir.'/resources/prompt/'.AdaConfig::promptFile($compact);
         $content = file_get_contents($path);
 
         if (false === $content) {

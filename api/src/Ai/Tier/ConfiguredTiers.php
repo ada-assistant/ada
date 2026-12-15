@@ -57,6 +57,10 @@ final readonly class ConfiguredTiers
                 // @phpstan-ignore nullCoalesce.offset (same stale-parameter tolerance; absent means no vision, the safe side)
                 vision: $row['vision'] ?? false,
                 contextBudgetTokens: $row['context_budget_tokens'] ?? null,
+                // absent keys are the historical behaviour (also a stale compiled parameter)
+                staticTools: $row['static_tools'] ?? false,
+                compactPrompt: $row['compact_prompt'] ?? false,
+                excludedTools: $row['exclude_tools'] ?? [],
             );
         }
 

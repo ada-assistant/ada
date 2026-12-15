@@ -16,6 +16,9 @@ namespace App\Tests\Ai\Round;
 use App\Ai\ConversationContext;
 use App\Ai\Round\Round;
 use App\Ai\Round\SkillScopedToolRoundProcessor;
+use App\Ai\Subagent\SubagentScope;
+use App\Ai\Tier\ActiveTierResolver;
+use App\Ai\Tier\ConfiguredTiers;
 use App\Entity\Conversation;
 use App\Enum\PolicyDecision;
 use App\Enum\ToolDisclosure;
@@ -184,6 +187,70 @@ final class SkillScopedToolRoundProcessorTest extends TestCase
         $processor->process($round);
 
         self::assertSame(['weather_forecast'], $this->toolNames($round));
+    }
+
+    /**
+     * A static toolset is the same block before and after a skill is read, so a backend that caches
+     * on the prefix never sees the `<tools>` block change inside a conversation.
+     */
+    public function testAStaticToolsetIsIdenticalBeforeAndAfterASkillIsRead(): void
+    {
+        $tools = ['news_search', 'skill_read', 'weather_forecast', 'news_top_headlines'];
+
+        $before = $this->round($tools, alwaysOn: ['skill_read']);
+        $this->staticProcessor()->process($before);
+
+        $after = $this->round($tools, read: ['weather'], alwaysOn: ['skill_read']);
+        $this->staticProcessor(unlockedSkills: ['news'])->process($after);
+
+        self::assertSame($this->toolNames($before), $this->toolNames($after));
+        self::assertCount(4, $this->toolNames($before));
+    }
+
+    public function testAStaticToolsetFollowsTheCatalogOrderNotTheUnlockOrder(): void
+    {
+        $round = $this->round(['weather_forecast', 'news_search', 'skill_read'], read: ['weather', 'news'], alwaysOn: ['skill_read']);
+
+        $this->staticProcessor()->process($round);
+
+        // always-on first, then the catalog's (alphabetical) order; a tool two skills claim takes the
+        // earlier one's rank, and `briefing` claims weather_forecast ahead of `news`
+        self::assertSame(['skill_read', 'weather_forecast', 'news_search'], $this->toolNames($round));
+    }
+
+    public function testATierWithoutStaticToolsKeepsTheProgressiveDisclosure(): void
+    {
+        $round = $this->round(['skill_read', 'weather_forecast', 'news_search'], alwaysOn: ['skill_read']);
+
+        $this->staticProcessor(static: false)->process($round);
+
+        self::assertSame(['skill_read'], $this->toolNames($round));
+    }
+
+    /**
+     * @param list<string> $unlockedSkills
+     */
+    private function staticProcessor(array $unlockedSkills = [], bool $static = true): SkillScopedToolRoundProcessor
+    {
+        $context = new ConversationContext();
+        $conversation = (new Conversation())->setModel('t');
+        foreach ($unlockedSkills as $skillId) {
+            $conversation->unlockSkill($skillId);
+        }
+        $context->set($conversation);
+
+        $row = [
+            'platform' => 'p', 'model' => 'm', 'options' => [], 'reasoning' => null, 'privacy' => 'public',
+            'label' => 'T', 'description' => '', 'quota_multiplier' => 1.0, 'is_default' => true,
+            'inline_memory' => true, 'vision' => false, 'context_budget_tokens' => null, 'static_tools' => $static,
+        ];
+
+        return new SkillScopedToolRoundProcessor(
+            new SkillCatalog($this->skillsDir),
+            $context,
+            new SetupAwareToolRegistry([]),
+            new ActiveTierResolver($context, new SubagentScope(), new ConfiguredTiers(['t' => $row])),
+        );
     }
 
     /**
