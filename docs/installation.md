@@ -1,6 +1,6 @@
 # Installation
 
-Ada runs with Docker Compose: one published image for the web server and the two workers, and
+Ada runs with Docker Compose: one published image for the web server and the three workers, and
 PostgreSQL for the data and the message queue, all described by one compose file.
 
 ## Requirements
@@ -92,7 +92,7 @@ docker compose up -d
 docker compose exec php php bin/console ada:user:create you@example.com --first=Your --last=Name --ask-password --no-email
 ```
 
-The `php` service applies the database migrations before it serves anything, and the two workers start
+The `php` service applies the database migrations before it serves anything, and the three workers start
 once it is healthy: the first start takes a minute or two. Ada now answers in plain HTTP on port 8080:
 point your reverse proxy at it, then open `https://<ADA_DOMAIN>` and sign in.
 

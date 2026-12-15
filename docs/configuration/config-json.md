@@ -287,6 +287,20 @@ On the provider, declare Ada as a confidential client using the authorization co
 A user removed from the provider keeps their open Ada session until you
 [block the account](../administration.md#users).
 
+## `channels`
+
+The chat applications Ada answers in, one entry per platform. Each platform has its own keys, plus
+`privacy` (`public` by default); they are described in [Messaging apps](messaging-apps.md).
+
+```json
+"channels": {
+    "mattermost": { "base_url": "https://chat.example.com", "bot_token": "…", "privacy": "private" }
+}
+```
+
+A token set here never reaches the application cache. A name no platform answers to is reported by
+`ada:config:validate` and by the logs of `worker-channels`.
+
 ## `advanced`
 
 All optional.

@@ -4,7 +4,7 @@ Two files sit next to `compose.yaml`:
 
 | File | Holds | Reference |
 |---|---|---|
-| `config.json` | The AI providers and their keys, the models, the agent tiers, web search, single sign-on, tuning. | [`config.json`](config-json.md), [AI providers and agent tiers](ai-providers.md) |
+| `config.json` | The AI providers and their keys, the models, the agent tiers, web search, single sign-on, messaging apps, tuning. | [`config.json`](config-json.md), [AI providers and agent tiers](ai-providers.md), [Messaging apps](messaging-apps.md) |
 | `.env` | The deployment: version, host name, secrets, database passwords, mailer, web push. | [Environment variables](environment.md) |
 
 What belongs to one person (calendars, feeds, MCP connectors, notifications, memory) is set by that

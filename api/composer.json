@@ -39,6 +39,7 @@
         "mcp/sdk": "~0.10.0",
         "openspout/openspout": "^5.15.4",
         "phpoffice/phpword": "^1.4",
+        "phrity/websocket": "^4.1",
         "sabre/vobject": "^5.0",
         "sentry/sentry-symfony": "~5.17.2",
         "smalot/pdfparser": "^2.15",

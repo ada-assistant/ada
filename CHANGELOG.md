@@ -18,6 +18,12 @@ The server, the web interface and the `ada` command-line client are released tog
 - `ada:ai:warmup --tier=<tier>` sends a tier's shared prompt prefix once, so the first message after a restart of
   the model server does not pay for it.
 
+- Ada answers in messaging apps, starting with Mattermost: a direct message to a bot is a conversation of
+  the person's own assistant, once they linked their account with a single-use link. Set up in the new
+  `channels` section of `config.json` and run by a new `worker-channels` service; tool approvals are buttons
+  in the thread, and a platform's `privacy` caps what a conversation held there reads. See
+  [Messaging apps](docs/configuration/messaging-apps.md).
+
 ### Changed
 
 - `ada:debug:prompt` reports the tools and the wording a tier's configuration really sends.

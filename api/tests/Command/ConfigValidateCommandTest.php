@@ -59,6 +59,21 @@ final class ConfigValidateCommandTest extends KernelTestCase
         self::assertStringContainsString('The configuration is valid.', $text);
     }
 
+    public function testListsTheMessagingAppsAndWarnsAboutANameNoPlatformAnswersTo(): void
+    {
+        [$exitCode, $text] = $this->validate($this->file('{
+            "platforms": {"p": {"base_url": "https://example.test"}},
+            "models": {"m": {"platform": "p", "model": "x"}},
+            "agents": {"fast": {"model": "m"}},
+            "channels": {"mattermost": {"base_url": "https://chat.example.test", "bot_token": "t"}, "matermost": {}}
+        }'));
+
+        self::assertSame(Command::SUCCESS, $exitCode);
+        self::assertStringContainsString('mattermost, matermost', $text);
+        self::assertStringContainsString('"channels.matermost" names no messaging app this version knows', $text);
+        self::assertStringNotContainsString('"channels.mattermost" names', $text);
+    }
+
     public function testWarnsWhenNoTierIsDeclared(): void
     {
         [$exitCode, $text] = $this->validate($this->file('{}'));

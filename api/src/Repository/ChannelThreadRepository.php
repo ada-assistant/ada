@@ -15,6 +15,7 @@ namespace App\Repository;
 
 use App\Entity\ChannelThread;
 use App\Entity\Conversation;
+use App\Enum\ConversationSurface;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -32,6 +33,30 @@ class ChannelThreadRepository extends ServiceEntityRepository
     public function findLatest(string $channel, string $threadKey): ?ChannelThread
     {
         return $this->findOneBy(['channel' => $channel, 'threadKey' => $threadKey], ['generation' => 'DESC']);
+    }
+
+    /**
+     * The keys of the direct threads of a platform, the most recently used first.
+     *
+     * @return list<string>
+     */
+    public function findRecentDirectKeys(string $channel, int $limit): array
+    {
+        /** @var list<string> $keys */
+        $keys = $this->createQueryBuilder('t')
+            ->select('t.threadKey')
+            ->join('t.conversation', 'c')
+            ->andWhere('t.channel = :channel')
+            ->andWhere('c.surface = :surface')
+            ->andWhere('c.lastActivityAt IS NOT NULL')
+            ->setParameter('channel', $channel)
+            ->setParameter('surface', ConversationSurface::DIRECT)
+            ->orderBy('c.lastActivityAt', 'DESC')
+            ->setMaxResults($limit)
+            ->getQuery()
+            ->getSingleColumnResult();
+
+        return $keys;
     }
 
     public function findOneByConversation(Conversation $conversation): ?ChannelThread
