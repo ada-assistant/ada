@@ -35,19 +35,21 @@ use Symfony\AI\Platform\Result\TextResult;
  */
 final class FakeAgent implements AgentInterface
 {
+    public const string ANSWER = 'This is a fake AI response for testing.';
+
     public function call(string|MessageBag|UserMessage $input, array $options = []): Execution
     {
         $streamed = true === ($options['stream'] ?? false);
 
         if (!$streamed) {
             return new Execution(static function (): \Generator {
-                yield new Result(new TextResult('This is a fake AI response for testing.'));
+                yield new Result(new TextResult(self::ANSWER));
             });
         }
 
         return new Execution(static function (): \Generator {
-            yield new Progress('delta', 'Received a streamed delta.', new TextDelta('This is a fake AI response for testing.'));
-            yield new Result(new TextResult('This is a fake AI response for testing.'));
+            yield new Progress('delta', 'Received a streamed delta.', new TextDelta(self::ANSWER));
+            yield new Result(new TextResult(self::ANSWER));
         }, streamed: true);
     }
 

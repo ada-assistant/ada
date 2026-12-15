@@ -98,6 +98,16 @@ services:
         entrypoint: []
         command: php bin/console ada:channels:run -vv
 
+    # a throwaway Mattermost for `make api-test-mattermost`: started only by that target
+    mattermost:
+        image: mattermost/mattermost-preview:latest
+        platform: linux/amd64
+        profiles: [mattermost]
+        environment:
+            MM_SERVICESETTINGS_ENABLEBOTACCOUNTCREATION: 'true'
+            MM_SERVICESETTINGS_ENABLEUSERACCESSTOKENS: 'true'
+            MM_RATELIMITSETTINGS_ENABLE: 'false'
+
     database:
         image: postgres:18-alpine
         restart: on-failure
