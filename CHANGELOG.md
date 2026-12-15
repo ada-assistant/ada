@@ -23,6 +23,8 @@ The server, the web interface and the `ada` command-line client are released tog
   `channels` section of `config.json` and run by a new `worker-channels` service; tool approvals are buttons
   in the thread, and a platform's `privacy` caps what a conversation held there reads. See
   [Messaging apps](docs/configuration/messaging-apps.md).
+- A linked account of a messaging app can receive the notifications in a private message (**Profile → Messaging
+  apps**); a platform that is not private is only told that one waits.
 - Writing `stop` in a thread of a messaging app (`/stop` on Telegram) stops the answer being written.
 - On Mattermost and Slack, an answer is shown while it is written, and what Ada is doing before that.
 - On Mattermost and Slack, Ada answers when it is mentioned in a channel: the thread belongs to who first asked,

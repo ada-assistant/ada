@@ -22,6 +22,7 @@ use App\Api\Resource\ProblemResource;
 use App\Channel\ChannelLinkTokens;
 use App\Channel\ChannelRegistry;
 use App\Dto\ChannelLinkRequest;
+use App\Dto\Web\ChannelAccountRequest;
 use App\Entity\ChannelAccount;
 use App\Entity\User;
 use App\Message\ChannelInbound;
@@ -142,6 +143,22 @@ final class ChannelController extends AbstractController
         return new Response(status: Response::HTTP_NO_CONTENT);
     }
 
+    #[Route('/accounts/{id}', name: 'account_update', requirements: ['id' => '\d+'], methods: ['PATCH'])]
+    #[OA\Response(response: 200, description: 'The linked account with its new settings', content: new OA\JsonContent(ref: new Model(type: ChannelAccountResource::class)))]
+    #[OA\Response(response: 404, description: 'No such linked account', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
+    #[OA\Response(response: 422, description: 'Validation failed', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
+    public function update(ChannelAccount $account, #[MapRequestPayload] ChannelAccountRequest $payload, #[CurrentUser] User $user): JsonResponse
+    {
+        if ($account->getUser() !== $user) {
+            throw $this->createNotFoundException();
+        }
+
+        $account->setNotifications($payload->notifications);
+        $this->em->flush();
+
+        return $this->json($this->present($account));
+    }
+
     private function present(ChannelAccount $account): ChannelAccountResource
     {
         return new ChannelAccountResource(
@@ -150,6 +167,7 @@ final class ChannelController extends AbstractController
             $account->getDisplayName(),
             $account->getLinkedAt()->format(\DATE_ATOM),
             $this->registry->isActive($account->getChannel()),
+            $account->receivesNotifications(),
         );
     }
 }

@@ -160,6 +160,25 @@ final class ChannelApiTest extends WebTestCase
         );
     }
 
+    public function testNotificationsAreSentToALinkedAccountOnlyOnceItsOwnerAsks(): void
+    {
+        $client = $this->client();
+        $user = UserFactory::createOne();
+        $mine = $this->link($user, 'u1');
+        $theirs = $this->link(UserFactory::createOne(), 'u2');
+        $client->loginUser($user);
+        self::assertFalse($mine->receivesNotifications());
+
+        $data = $this->api($client, 'PATCH', '/api/web/channels/accounts/'.$mine->getId(), ['notifications' => true]);
+        self::assertResponseIsSuccessful();
+        self::assertTrue($data['notifications']);
+        self::assertTrue($this->accountOf('u1')?->receivesNotifications());
+
+        $this->api($client, 'PATCH', '/api/web/channels/accounts/'.$theirs->getId(), ['notifications' => true]);
+        self::assertResponseStatusCodeSame(404);
+        self::assertFalse($this->accountOf('u2')?->receivesNotifications());
+    }
+
     public function testUnlinkingRemovesTheAccountAndSomeoneElsesAnswersAsMissing(): void
     {
         $client = $this->client();

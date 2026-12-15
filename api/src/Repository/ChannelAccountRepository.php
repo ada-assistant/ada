@@ -33,6 +33,14 @@ class ChannelAccountRepository extends ServiceEntityRepository
         return $this->findOneBy(['channel' => $channel, 'externalUserId' => $externalUserId]);
     }
 
+    /**
+     * @return list<ChannelAccount>
+     */
+    public function findNotified(User $user): array
+    {
+        return $this->findBy(['user' => $user, 'notifications' => true], ['id' => 'ASC']);
+    }
+
     public function isLinked(User $user, string $channel): bool
     {
         return $this->count(['user' => $user, 'channel' => $channel]) > 0;

@@ -193,7 +193,7 @@ export interface paths {
         delete: operations["delete_api_web_channels_account_delete"];
         options?: never;
         head?: never;
-        patch?: never;
+        patch: operations["patch_api_web_channels_account_update"];
         trace?: never;
     };
     "/api/web/client-envelope": {
@@ -1497,6 +1497,10 @@ export interface components {
             /** @default  */
             token: string;
         };
+        ChannelAccountRequest: {
+            /** @default false */
+            notifications: boolean;
+        };
         ClientLogEntry: {
             /** @enum {string} */
             level: "warning" | "error";
@@ -1875,6 +1879,7 @@ export interface components {
             display_name: string;
             linked_at: string;
             active: boolean;
+            notifications: boolean;
         };
         ChannelAccountListResource: {
             items: components["schemas"]["ChannelAccountResource"][];
@@ -2896,6 +2901,50 @@ export interface operations {
             };
             /** @description No such linked account */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+        };
+    };
+    patch_api_web_channels_account_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChannelAccountRequest"];
+            };
+        };
+        responses: {
+            /** @description The linked account with its new settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelAccountResource"];
+                };
+            };
+            /** @description No such linked account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

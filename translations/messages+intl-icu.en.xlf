@@ -3299,6 +3299,10 @@ Paste the URL ending in .ics, or a webcal:// link.</target>
                 <source>profile.channels.linked_at</source>
                 <target>Linked on {date}</target>
             </trans-unit>
+            <trans-unit id="profile.channels.notifications">
+                <source>profile.channels.notifications</source>
+                <target>Notifications</target>
+            </trans-unit>
             <trans-unit id="profile.channels.unlink">
                 <source>profile.channels.unlink</source>
                 <target>Unlink</target>
@@ -3339,6 +3343,10 @@ The link works once, for {minutes} minutes.</target>
             <trans-unit id="channel.reply.approval_needed">
                 <source>channel.reply.approval_needed</source>
                 <target>I need your approval to continue.</target>
+            </trans-unit>
+            <trans-unit id="channel.notification.discreet">
+                <source>channel.notification.discreet</source>
+                <target>You have a new notification in Ada: {url}</target>
             </trans-unit>
             <trans-unit id="channel.reply.working">
                 <source>channel.reply.working</source>

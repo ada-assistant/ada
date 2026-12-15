@@ -48,6 +48,10 @@ class ChannelAccount
     #[ORM\Column]
     private \DateTimeImmutable $linkedAt;
 
+    // whether what lands in the inbox is also said there, in private
+    #[ORM\Column(options: ['default' => false])]
+    private bool $notifications = false;
+
     public function __construct(User $user, string $channel, string $externalUserId, string $displayName = '', \DateTimeImmutable $now = new \DateTimeImmutable())
     {
         $this->user = $user;
@@ -85,5 +89,17 @@ class ChannelAccount
     public function getLinkedAt(): \DateTimeImmutable
     {
         return $this->linkedAt;
+    }
+
+    public function receivesNotifications(): bool
+    {
+        return $this->notifications;
+    }
+
+    public function setNotifications(bool $notifications): static
+    {
+        $this->notifications = $notifications;
+
+        return $this;
     }
 }

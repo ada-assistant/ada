@@ -27,6 +27,8 @@ final readonly class ChannelAccountResource
         public string $linkedAt,
         // false when the platform is no longer set up: the account is kept but nothing reaches it
         public bool $active,
+        // whether notifications are also sent there, in private
+        public bool $notifications,
     ) {
     }
 }

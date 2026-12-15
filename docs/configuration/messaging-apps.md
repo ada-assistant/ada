@@ -33,6 +33,10 @@ shown, and the answer arrives whole.
 Writing `stop` in the thread (`/stop` on Telegram, `@ada stop` in a channel) gives up the answer being
 written: what was written so far stays.
 
+In the same place, **Notifications** makes Ada also say in a private message what lands in the inbox
+(a scheduled task's result, a notice). A platform that is not `"privacy": "private"` is only told that a
+notification waits, with a link: its content stays in Ada.
+
 Tools that need a confirmation show two buttons in the thread; only the owner's click counts. A
 conversation held in a messaging app cannot create files or media, which only the web app can show.
 

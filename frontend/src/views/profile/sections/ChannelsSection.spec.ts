@@ -8,8 +8,8 @@ vi.mock('@/composables/useConfirm', () => ({ confirm: vi.fn(async () => true) })
 
 type Account = components['schemas']['ChannelAccountResource']
 
-const mattermost: Account = { id: 1, channel: 'mattermost', display_name: 'Léa Martin', linked_at: '2026-12-01T10:00:00+00:00', active: true }
-const gone: Account = { id: 2, channel: 'telegram', display_name: '', linked_at: '2026-11-01T10:00:00+00:00', active: false }
+const mattermost: Account = { id: 1, channel: 'mattermost', display_name: 'Léa Martin', linked_at: '2026-12-01T10:00:00+00:00', active: true, notifications: false }
+const gone: Account = { id: 2, channel: 'telegram', display_name: '', linked_at: '2026-11-01T10:00:00+00:00', active: false, notifications: false }
 
 let accounts: Account[]
 const calls: { method: string; url: string }[] = []
@@ -32,6 +32,11 @@ describe('ChannelsSection', () => {
       vi.fn(async (input: RequestInfo | URL) => {
         const request = input instanceof Request ? input : new Request(String(input))
         calls.push({ method: request.method, url: new URL(request.url).pathname })
+        if (request.method === 'PATCH') {
+          const { notifications } = (await request.json()) as { notifications: boolean }
+          accounts = accounts.map((a) => (request.url.endsWith(`/${a.id}`) ? { ...a, notifications } : a))
+          return json(accounts[0])
+        }
         if (request.method === 'DELETE') {
           accounts = accounts.filter((a) => !request.url.endsWith(`/${a.id}`))
           return new Response(null, { status: 204 })
@@ -59,6 +64,18 @@ describe('ChannelsSection', () => {
 
     expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual(['GET /api/web/channels/accounts', 'DELETE /api/web/channels/accounts/1', 'GET /api/web/channels/accounts'])
     expect(w.find('[data-channel-accounts]').text()).not.toContain('Léa Martin')
+  })
+
+  it('turns the notifications of an account on, and offers nothing for a platform that is gone', async () => {
+    const w = await mountSection()
+    const [first, second] = w.findAll<HTMLInputElement>('input[type="checkbox"]')
+
+    expect(second.element.disabled).toBe(true)
+    await first.setValue(true)
+    await flushPromises()
+
+    expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual(['GET /api/web/channels/accounts', 'PATCH /api/web/channels/accounts/1', 'GET /api/web/channels/accounts'])
+    expect(w.findAll<HTMLInputElement>('input[type="checkbox"]')[0].element.checked).toBe(true)
   })
 
   it('says so when nothing is linked', async () => {

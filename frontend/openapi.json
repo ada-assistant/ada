@@ -567,6 +567,62 @@
                         }
                     }
                 }
+            },
+            "patch": {
+                "operationId": "patch_api_web_channels_account_update",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "\\d+"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ChannelAccountRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The linked account with its new settings",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ChannelAccountResource"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No such linked account",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation failed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    }
+                }
             }
         },
         "/api/web/client-envelope": {
@@ -3728,6 +3784,15 @@
                 },
                 "type": "object"
             },
+            "ChannelAccountRequest": {
+                "properties": {
+                    "notifications": {
+                        "type": "boolean",
+                        "default": false
+                    }
+                },
+                "type": "object"
+            },
             "ClientLogEntry": {
                 "required": [
                     "level",
@@ -5004,7 +5069,8 @@
                     "channel",
                     "display_name",
                     "linked_at",
-                    "active"
+                    "active",
+                    "notifications"
                 ],
                 "properties": {
                     "id": {
@@ -5020,6 +5086,9 @@
                         "type": "string"
                     },
                     "active": {
+                        "type": "boolean"
+                    },
+                    "notifications": {
                         "type": "boolean"
                     }
                 },

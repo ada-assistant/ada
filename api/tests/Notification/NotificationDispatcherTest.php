@@ -13,6 +13,10 @@ declare(strict_types=1);
 
 namespace App\Tests\Notification;
 
+use App\Channel\ChannelRegistry;
+use App\Channel\ChannelSettings;
+use App\Channel\ChannelSettingsProvider;
+use App\Entity\ChannelAccount;
 use App\Entity\Conversation;
 use App\Entity\Notification;
 use App\Entity\User;
@@ -20,10 +24,13 @@ use App\Entity\UserPushSubscription;
 use App\Enum\NotificationEmailPreference;
 use App\Enum\NotificationImportance;
 use App\Enum\NotificationKind;
+use App\Enum\PrivacyLevel;
 use App\Http\AppUrl;
 use App\Mailer\Mailer;
 use App\Mercure\UserEventPublisher;
+use App\Message\ChannelPrivateNotice;
 use App\Notification\NotificationDispatcher;
+use App\Repository\ChannelAccountRepository;
 use App\Repository\ConversationRepository;
 use App\Repository\NotificationRepository;
 use App\Repository\UserPushSubscriptionRepository;
@@ -39,6 +46,8 @@ use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\Mailer\Envelope;
 use Symfony\Component\Mailer\Exception\TransportException;
 use Symfony\Component\Mailer\MailerInterface;
+use Symfony\Component\Messenger\Envelope as SymfonyEnvelope;
+use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Mime\RawMessage;
 use Symfony\Component\Routing\RequestContext;
 use Symfony\Component\Routing\RouterInterface;
@@ -75,6 +84,13 @@ final class NotificationDispatcherTest extends TestCase
     /** @var list<RawMessage> */
     private array $sent = [];
     private bool $mailerFails = false;
+
+    /** @var list<ChannelAccount> */
+    private array $linkedAccounts = [];
+    /** @var array<string, PrivacyLevel> the platforms that are set up */
+    private array $platforms = [];
+    /** @var list<ChannelPrivateNotice> */
+    private array $queued = [];
 
     protected function setUp(): void
     {
@@ -316,6 +332,39 @@ final class NotificationDispatcherTest extends TestCase
         self::assertSame([], $this->sent);
     }
 
+    public function testALinkedAccountThatAskedForItIsToldInPrivateThroughTheQueue(): void
+    {
+        $this->subscriptions->method('findByUser')->willReturn([]);
+        $this->platforms = ['chat' => PrivacyLevel::PRIVATE, 'elsewhere' => PrivacyLevel::PUBLIC];
+        $this->linkedAccounts = [
+            (new ChannelAccount($this->user, 'chat', 'u1'))->setNotifications(true),
+            (new ChannelAccount($this->user, 'elsewhere', 'u2'))->setNotifications(true),
+            (new ChannelAccount($this->user, 'gone', 'u3'))->setNotifications(true),
+        ];
+
+        $this->dispatcher()->notify($this->user, 'Weekly watch', 'Three new articles.', url: '/chat/abc');
+
+        self::assertEquals([
+            // a platform trusted like Ada itself reads the notification
+            new ChannelPrivateNotice('chat', 'u1', "Weekly watch\nThree new articles.\nhttp://example.com/chat/abc"),
+            // any other only learns that one waits; one that is no longer set up learns nothing
+            new ChannelPrivateNotice('elsewhere', 'u2', 'channel.notification.discreet'),
+        ], $this->queued);
+        self::assertCount(1, $this->persisted, 'the inbox stays the source');
+    }
+
+    public function testAQueueThatRefusesDoesNotKeepThePushFromLeaving(): void
+    {
+        $this->subscriptions->method('findByUser')->willReturn([$this->subscription()]);
+        $this->conversations->method('countUnreadByOwner')->willReturn(0);
+        $this->platforms = ['chat' => PrivacyLevel::PRIVATE];
+        $this->linkedAccounts = [(new ChannelAccount($this->user, 'chat', 'boom'))->setNotifications(true)];
+
+        $this->dispatcher(new MockResponse('', ['http_code' => 201]))->notify($this->user, 'Done');
+
+        self::assertCount(1, $this->requests);
+    }
+
     private function dispatcher(MockResponse ...$responses): NotificationDispatcher
     {
         $queue = $responses;
@@ -351,6 +400,22 @@ final class NotificationDispatcherTest extends TestCase
             $this->persisted[] = $entity;
         });
 
+        $accounts = $this->createStub(ChannelAccountRepository::class);
+        $accounts->method('findNotified')->willReturnCallback(fn (): array => $this->linkedAccounts);
+        $settings = $this->createStub(ChannelSettingsProvider::class);
+        $settings->method('for')->willReturnCallback(fn (string $name): ?ChannelSettings => isset($this->platforms[$name]) ? new ChannelSettings($name, $this->platforms[$name], []) : null);
+        $translator->method('trans')->willReturnArgument(0);
+        $bus = $this->createStub(MessageBusInterface::class);
+        $bus->method('dispatch')->willReturnCallback(function (object $message): SymfonyEnvelope {
+            \assert($message instanceof ChannelPrivateNotice);
+            if ('boom' === $message->externalUserId) {
+                throw new \RuntimeException('The queue is down.');
+            }
+            $this->queued[] = $message;
+
+            return new SymfonyEnvelope($message);
+        });
+
         return new NotificationDispatcher(
             new WebPush($client, ExtensionManager::create()->add($this->plainPayload())),
             $this->subscriptions,
@@ -361,6 +426,11 @@ final class NotificationDispatcherTest extends TestCase
             $entityManager,
             $this->notifications,
             $this->events,
+            $accounts,
+            new ChannelRegistry([], [], [], $settings),
+            $settings,
+            $bus,
+            $translator,
         );
     }
 }
