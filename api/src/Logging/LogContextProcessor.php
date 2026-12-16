@@ -17,12 +17,13 @@ use App\Ai\ConversationContext;
 use App\Entity\User;
 use Monolog\Attribute\AsMonologProcessor;
 use Monolog\LogRecord;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 
 /**
  * Stamps every record with the conversation and the owner it happened for, so a line from a
- * worker or a request can be tied to one chat turn in the log file and in a Sentry event. A key
- * the call site already put in its own context wins.
+ * worker or a request can be tied to one chat turn in the log file and in a Sentry event, and with
+ * the version of Ada that wrote it. A key the call site already put in its own context wins.
  */
 #[AsMonologProcessor]
 final readonly class LogContextProcessor
@@ -30,6 +31,8 @@ final readonly class LogContextProcessor
     public function __construct(
         private ConversationContext $conversationContext,
         private TokenStorageInterface $tokenStorage,
+        #[Autowire('%ada.version%')]
+        private ?string $version = null,
     ) {
     }
 
@@ -43,6 +46,9 @@ final readonly class LogContextProcessor
         }
 
         $extra = $record->extra;
+        if (null !== $this->version && '' !== $this->version) {
+            $extra['ada_version'] = $this->version;
+        }
         if (null !== $conversation && !\array_key_exists('conversation_id', $record->context)) {
             $extra['conversation_id'] = $conversation->getId();
         }
