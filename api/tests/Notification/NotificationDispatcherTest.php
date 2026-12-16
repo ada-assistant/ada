@@ -193,15 +193,49 @@ final class NotificationDispatcherTest extends TestCase
     public function testARejectionIsLoggedWithoutTheEndpointAndKeepsTheSubscription(): void
     {
         $this->subscriptions->method('findByUser')->willReturn([$this->subscription()]);
+        $this->subscriptions->expects(self::once())->method('recordRejection')->with(self::ENDPOINT)->willReturn(1);
+        $this->subscriptions->expects(self::never())->method('removeByEndpoint');
+        $this->logger->expects(self::once())->method('warning')->with(
+            'Web push rejected by the push service.',
+            self::callback(static fn (array $context): bool => 'push.example.test' === $context['endpoint_host']
+                && 400 === $context['status_code']
+                && 1 === $context['rejections']
+                && !str_contains(json_encode($context, \JSON_THROW_ON_ERROR), 'secret-token')),
+        );
+        $this->logger->expects(self::never())->method('error');
+
+        $this->dispatcher(new MockResponse('', ['http_code' => 400]))->notify($this->user, 'Title');
+    }
+
+    public function testASubscriptionRejectedThreeTimesInARowIsPurged(): void
+    {
+        $this->subscriptions->method('findByUser')->willReturn([$this->subscription()]);
+        $this->subscriptions->method('recordRejection')->willReturn(3);
+        $this->subscriptions->expects(self::once())->method('removeByEndpoint')->with(self::ENDPOINT);
+        $this->logger->expects(self::never())->method('error');
+
+        $this->dispatcher(new MockResponse('', ['http_code' => 403]))->notify($this->user, 'Title');
+    }
+
+    public function testADeliveredPushClearsThePreviousRejections(): void
+    {
+        $this->subscriptions->method('findByUser')->willReturn([$this->subscription()]);
+        $this->subscriptions->expects(self::once())->method('clearRejections')->with(self::ENDPOINT);
+
+        $this->dispatcher(new MockResponse('', ['http_code' => 201]))->notify($this->user, 'Title');
+    }
+
+    public function testARefusalThatMayBeOursIsAnErrorAndNeverCounted(): void
+    {
+        $this->subscriptions->method('findByUser')->willReturn([$this->subscription()]);
+        $this->subscriptions->expects(self::never())->method('recordRejection');
         $this->subscriptions->expects(self::never())->method('removeByEndpoint');
         $this->logger->expects(self::once())->method('error')->with(
             'Web push rejected by the push service.',
-            self::callback(static fn (array $context): bool => 'push.example.test' === $context['endpoint_host']
-                && !str_contains(json_encode($context, \JSON_THROW_ON_ERROR), 'secret-token')),
+            self::callback(static fn (array $context): bool => 401 === $context['status_code']),
         );
-        $this->logger->expects(self::never())->method('warning');
 
-        $this->dispatcher(new MockResponse('', ['http_code' => 400]))->notify($this->user, 'Title');
+        $this->dispatcher(new MockResponse('', ['http_code' => 401]))->notify($this->user, 'Title');
     }
 
     public function testATransportFailureIsLoggedAndDoesNotStopTheOtherSubscriptions(): void

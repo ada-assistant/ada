@@ -55,6 +55,10 @@ class UserPushSubscription implements SubscriptionInterface
     #[ORM\Column(length: 512, nullable: true)]
     private ?string $userAgent = null;
 
+    // consecutive refusals by the push service; moved by targeted UPDATEs, never by a flush
+    #[ORM\Column(options: ['default' => 0])]
+    private int $rejectionCount = 0;
+
     public function getId(): ?int
     {
         return $this->id;
@@ -136,6 +140,11 @@ class UserPushSubscription implements SubscriptionInterface
         $this->userAgent = $userAgent;
 
         return $this;
+    }
+
+    public function getRejectionCount(): int
+    {
+        return $this->rejectionCount;
     }
 
     /**
