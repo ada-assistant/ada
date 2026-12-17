@@ -17,8 +17,8 @@ use PHPUnit\Framework\TestCase;
 
 final class FrankenPhpVersionTest extends TestCase
 {
-    // 1.13.1 ships the PHP security fixes and Mercure 1.x, which the Caddyfile and the app require
-    private const string MINIMUM = '1.13.1';
+    // 1.14.2 ships the request-path, worker-mode and PHP 8.6.1 security fixes (and Mercure 1.x, which the Caddyfile requires)
+    private const string MINIMUM = '1.14.2';
 
     public function testTheDockerImageIsPinnedToAFixedFrankenPhpVersion(): void
     {
