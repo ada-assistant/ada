@@ -9,6 +9,7 @@ use Ada\Cli\Policy\DenyList;
 use Ada\Cli\Policy\PathGuard;
 use Ada\Cli\Policy\Workspace;
 use Ada\Cli\Tests\Support\FrozenClock;
+use Ada\Cli\Tests\Support\SteppingClock;
 use Ada\Cli\Tests\Tool\WorkspaceFixtureTrait;
 use PHPUnit\Framework\TestCase;
 
@@ -84,6 +85,28 @@ final class FileIndexTest extends TestCase
 
         self::assertTrue($index->isTruncated());
         self::assertContains('src/Tui/ChatScreen.php', $this->paths($index->search('src/Tui/')));
+    }
+
+    public function testTheWalkStopsWhenItsTimeIsUpAndTheTopLevelIsStillThere(): void
+    {
+        mkdir($this->root.'/aaa/deep', recursive: true);
+        for ($i = 0; $i < 30; ++$i) {
+            file_put_contents($this->root.'/aaa/deep/file'.$i.'.txt', '');
+        }
+        file_put_contents($this->root.'/zzz.txt', '');
+
+        $index = new FileIndex($this->guard, new SteppingClock(0.1));
+
+        self::assertContains('zzz.txt', $this->paths($index->search('zzz')), 'a top-level entry sorted after a big directory is not lost');
+        self::assertTrue($index->isTruncated(), 'the list is incomplete, so a query naming a directory searches there');
+        self::assertNotContains('aaa/deep/file29.txt', $this->paths($index->search('file29')));
+    }
+
+    public function testAFastWalkIsNotTruncated(): void
+    {
+        $index = new FileIndex($this->guard, $this->clock);
+
+        self::assertFalse($index->isTruncated());
     }
 
     public function testAPrefixThatEscapesTheRootFindsNothing(): void

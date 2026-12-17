@@ -6,6 +6,8 @@ namespace Ada\Cli\Agent;
 
 use Ada\Cli\Policy\PathGuard;
 use Ada\Cli\Policy\PathRefusedException;
+use Ada\Cli\Support\Clock;
+use Ada\Cli\Support\SystemClock;
 use Ada\Cli\Support\XdgPaths;
 use Ada\Cli\Tool\Walk\WalkOptions;
 use Ada\Cli\Tool\Walk\WorkspaceWalker;
@@ -25,6 +27,9 @@ final class WorkspaceContext
     private const int MAX_NESTED = 20;
     private const int MAX_NESTED_DEPTH = 4;
     private const int MAX_SCANNED_ENTRIES = 20_000;
+
+    // read before the first message leaves, with the terminal waiting: a slow disk must not hold it
+    private const float NESTED_SCAN_SECONDS = 0.3;
     private const string PERSONAL_HEADING = '## ~/.config/ada/AGENTS.md';
 
     public static function personalInstructionsPath(): string
@@ -32,14 +37,14 @@ final class WorkspaceContext
         return XdgPaths::configDir().'/AGENTS.md';
     }
 
-    public static function read(PathGuard $pathGuard, ?string $personalPath = null): WorkspaceNotes
+    public static function read(PathGuard $pathGuard, ?string $personalPath = null, ?Clock $clock = null): WorkspaceNotes
     {
         $personal = null === $personalPath ? null : self::readPersonal($personalPath, self::MAX_PERSONAL_LENGTH);
 
         return new WorkspaceNotes(
             self::section($personal),
             self::readProject($pathGuard),
-            self::nested($pathGuard),
+            self::nested($pathGuard, $clock ?? new SystemClock()),
         );
     }
 
@@ -93,17 +98,18 @@ final class WorkspaceContext
         return [] === $sections ? null : implode("\n\n", $sections);
     }
 
-    private static function nested(PathGuard $pathGuard): ?string
+    private static function nested(PathGuard $pathGuard, Clock $clock): ?string
     {
         $found = [];
         $scanned = 0;
+        $deadline = $clock->now() + self::NESTED_SCAN_SECONDS;
 
-        (new WorkspaceWalker($pathGuard))->walk($pathGuard->base(), new WalkOptions(maxDepth: self::MAX_NESTED_DEPTH), static function (string $absolute, string $relative, bool $isDirectory, int $level) use (&$found, &$scanned): bool {
+        (new WorkspaceWalker($pathGuard))->walk($pathGuard->base(), new WalkOptions(maxDepth: self::MAX_NESTED_DEPTH), static function (string $absolute, string $relative, bool $isDirectory, int $level) use (&$found, &$scanned, $clock, $deadline): bool {
             if (!$isDirectory && $level > 1 && \in_array(basename($relative), self::FILES, true)) {
                 $found[] = $relative;
             }
 
-            return \count($found) < self::MAX_NESTED && ++$scanned < self::MAX_SCANNED_ENTRIES;
+            return \count($found) < self::MAX_NESTED && ++$scanned < self::MAX_SCANNED_ENTRIES && $clock->now() <= $deadline;
         });
 
         if ([] === $found) {

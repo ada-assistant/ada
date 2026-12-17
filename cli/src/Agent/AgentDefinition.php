@@ -27,7 +27,7 @@ final readonly class AgentDefinition
     public static function forWorkspace(PathGuard $pathGuard, Clock $clock = new SystemClock(), ?string $personalPath = null, ?\Closure $run = null, bool $interactive = true, bool $readOnly = false): self
     {
         $session = SessionContext::gather($pathGuard, $clock, $run);
-        $notes = WorkspaceContext::read($pathGuard, $personalPath);
+        $notes = WorkspaceContext::read($pathGuard, $personalPath, $clock);
         // chosen once, when the conversation starts: the prompt is frozen for it, so the cache prefix stays stable
         $repository = Git::isWorkTree($run ?? Git::runner($pathGuard->base(), 2.0), $pathGuard->base());
 

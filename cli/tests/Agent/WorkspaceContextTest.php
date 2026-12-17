@@ -8,6 +8,8 @@ use Ada\Cli\Agent\WorkspaceContext;
 use Ada\Cli\Policy\DenyList;
 use Ada\Cli\Policy\PathGuard;
 use Ada\Cli\Policy\Workspace;
+use Ada\Cli\Tests\Support\FrozenClock;
+use Ada\Cli\Tests\Support\SteppingClock;
 use PHPUnit\Framework\Attributes\After;
 use PHPUnit\Framework\Attributes\Before;
 use PHPUnit\Framework\TestCase;
@@ -179,6 +181,17 @@ final class WorkspaceContextTest extends TestCase
         $context = (string) WorkspaceContext::read($this->guard())->nested;
 
         self::assertSame(20, substr_count($context, "\n- "));
+    }
+
+    public function testTheSearchForNestedInstructionsStopsWhenItsTimeIsUp(): void
+    {
+        mkdir($this->root.'/aaa');
+        file_put_contents($this->root.'/aaa/data.txt', 'x');
+        mkdir($this->root.'/zzz');
+        file_put_contents($this->root.'/zzz/AGENTS.md', 'x');
+
+        self::assertStringContainsString('zzz/AGENTS.md', (string) WorkspaceContext::read($this->guard(), clock: new FrozenClock())->nested);
+        self::assertNull(WorkspaceContext::read($this->guard(), clock: new SteppingClock(1.0))->nested, 'a slow disk must not hold the first message');
     }
 
     public function testTheWholeContextStaysUnderTheServerLimit(): void
