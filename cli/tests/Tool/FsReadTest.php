@@ -15,6 +15,18 @@ final class FsReadTest extends TestCase
 {
     use WorkspaceFixtureTrait;
 
+    public function testRefusesAFileNotDownloadedYetInsteadOfWaitingForIt(): void
+    {
+        $this->createWorkspace();
+        file_put_contents($this->root.'/cloud.txt', 'in the cloud');
+
+        $tool = new FsRead(new PathGuard(Workspace::open($this->root), new DenyList()), static fn (): bool => true);
+
+        $this->expectException(ToolCallException::class);
+        $this->expectExceptionMessage('not downloaded');
+        $tool->call(['path' => 'cloud.txt']);
+    }
+
     public function testReadsAFileWithLineNumbers(): void
     {
         $this->createWorkspace();

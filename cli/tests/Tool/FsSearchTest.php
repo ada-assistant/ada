@@ -144,6 +144,18 @@ final class FsSearchTest extends TestCase
         }
     }
 
+    public function testSkipsAFileNotDownloadedYet(): void
+    {
+        $this->createWorkspace();
+        file_put_contents($this->root.'/local.txt', 'needle');
+        file_put_contents($this->root.'/cloud.txt', 'needle');
+
+        $tool = new FsSearch(new PathGuard(Workspace::open($this->root), new DenyList()), $this->noRipgrep(), static fn (string $path): bool => 'cloud.txt' === basename($path));
+        $result = json_decode($tool->call(['pattern' => 'needle']), true);
+
+        self::assertSame(['local.txt'], array_column($result['results'], 'file'));
+    }
+
     public function testNeverReturnsADenyListedFileEvenWithAMatchingGlob(): void
     {
         $this->createWorkspace();

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Ada\Cli\Policy;
 
+use Ada\Cli\Support\Dataless;
+
 /**
  * Patterns refused even inside the workspace root — capability secrets and
  * credential stores no tool should ever read or write, whatever the server asks. Matched two
@@ -37,8 +39,11 @@ final readonly class DenyList
 
     private const string KEY_PATTERN = '*.key';
 
-    /** @param list<string> $extra */
-    public function __construct(private array $extra = [])
+    /**
+     * @param list<string>                  $extra
+     * @param (\Closure(string): bool)|null $isPlaceholder a file whose content is not on this machine; defaults to Dataless
+     */
+    public function __construct(private array $extra = [], private ?\Closure $isPlaceholder = null)
     {
     }
 
@@ -67,11 +72,12 @@ final readonly class DenyList
         foreach ($this->patterns() as $pattern) {
             $trimmed = strtolower(rtrim($pattern, '/'));
 
-            if (self::KEY_PATTERN === $pattern && self::isKeynoteDocument($resolvedPath)) {
-                continue;
-            }
-
             if (fnmatch($trimmed, $basename, \FNM_CASEFOLD) || fnmatch($trimmed, $relativeFolded, \FNM_CASEFOLD)) {
+                // the content is read only for a name that already looks like a key, never for the files a walk crosses
+                if (self::KEY_PATTERN === $pattern && $this->isKeynoteDocument($resolvedPath)) {
+                    continue;
+                }
+
                 return true;
             }
 
@@ -138,10 +144,11 @@ final readonly class DenyList
         return $found;
     }
 
-    // a Keynote presentation is a zip archive named `*.key`; a private key never starts with the zip signature
-    private static function isKeynoteDocument(string $path): bool
+    // a Keynote presentation is a zip archive named `*.key`; a private key never starts with the zip signature.
+    // A file not downloaded yet is not opened (that would block): it stays denied.
+    private function isKeynoteDocument(string $path): bool
     {
-        if (is_link($path) || !is_file($path)) {
+        if (is_link($path) || !is_file($path) || ($this->isPlaceholder ?? Dataless::isPlaceholder(...))($path)) {
             return false;
         }
 

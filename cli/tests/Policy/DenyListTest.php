@@ -184,6 +184,52 @@ final class DenyListTest extends TestCase
         }
     }
 
+    public function testOnlyAFileNamedLikeAKeyIsInspectedForTheKeynoteSignature(): void
+    {
+        $root = sys_get_temp_dir().'/ada-denylist-'.bin2hex(random_bytes(4));
+        mkdir($root);
+        foreach (['report.pdf', 'Foo.php', 'Talk.key'] as $name) {
+            file_put_contents($root.'/'.$name, "PK\x03\x04rest of the archive");
+        }
+
+        $inspected = [];
+        $denyList = new DenyList(isPlaceholder: static function (string $path) use (&$inspected): bool {
+            $inspected[] = $path;
+
+            return false;
+        });
+
+        try {
+            $denyList->matches($root.'/report.pdf', $root);
+            $denyList->matches($root.'/Foo.php', $root);
+            self::assertSame([], $inspected, 'walking a tree must not touch the content of every file');
+
+            self::assertFalse($denyList->matches($root.'/Talk.key', $root));
+            self::assertSame([$root.'/Talk.key'], $inspected);
+        } finally {
+            foreach (['report.pdf', 'Foo.php', 'Talk.key'] as $name) {
+                unlink($root.'/'.$name);
+            }
+            rmdir($root);
+        }
+    }
+
+    public function testAKeyFileNotDownloadedYetStaysDeniedWithoutBeingRead(): void
+    {
+        $root = sys_get_temp_dir().'/ada-denylist-'.bin2hex(random_bytes(4));
+        mkdir($root);
+        file_put_contents($root.'/Talk.key', "PK\x03\x04rest of the archive");
+
+        try {
+            $denyList = new DenyList(isPlaceholder: static fn (): bool => true);
+
+            self::assertTrue($denyList->matches($root.'/Talk.key', $root));
+        } finally {
+            unlink($root.'/Talk.key');
+            rmdir($root);
+        }
+    }
+
     public function testTheSandboxRegexMatchesProtectedPathsUnderTheRootAtAnyDepthIgnoringCase(): void
     {
         $regexes = (new DenyList())->sandboxRegexes('/work/my app');
