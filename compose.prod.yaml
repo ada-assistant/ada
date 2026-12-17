@@ -11,6 +11,10 @@ x-ada: &ada
         args:
             ADA_VERSION: ${ADA_VERSION:-dev}
     restart: unless-stopped
+    security_opt:
+        - no-new-privileges:true
+    cap_drop:
+        - ALL
     environment: &ada-env
         APP_SECRET: ${APP_SECRET:?set APP_SECRET in .env}
         ADA_ENCRYPTION_KEY: ${ADA_ENCRYPTION_KEY:-}
@@ -54,8 +58,12 @@ services:
             - ${ADA_CONFIG_FILE:-./config.json}:/srv/app/config.json:ro
             - var:/srv/app/api/var
             - media:/srv/app/media
+        # the frankenphp binary carries this file capability: without it in the bounding set, it cannot be executed
+        cap_add:
+            - NET_BIND_SERVICE
         ports:
-            - "${ADA_PORT:-8080}:80"
+            # plain HTTP that trusts the forwarded headers: reachable from the host only, unless ADA_PORT says otherwise
+            - "${ADA_PORT:-127.0.0.1:8080}:80"
         healthcheck:
             test: ["CMD-SHELL", "curl -fsS http://localhost:2019/metrics > /dev/null || exit 1"]
             interval: 10s

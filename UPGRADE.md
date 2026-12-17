@@ -8,9 +8,49 @@ The changes themselves are in the [changelog](CHANGELOG.md).
 
 ## Unreleased
 
-Nothing is required: a model that carries none of the new keys behaves as before, and messaging apps stay off
-until `config.json` has a `channels` section. The steps below are for a small model you host yourself, whose
-time to answer is mostly the time it takes to read the prompt, and for answering in Mattermost.
+One step is required: the containers no longer run as root. The other steps are for a small model you host
+yourself, whose time to answer is mostly the time it takes to read the prompt, and for answering in Mattermost:
+a model that carries none of the new keys behaves as before, and messaging apps stay off until `config.json`
+has a `channels` section.
+
+### Hand the volumes and `config.json` over to the unprivileged user (required)
+
+The image now runs as `www-data` (uid and gid 82). The files an older release wrote in the volumes belong to
+root, and a `config.json` in mode 600 cannot be read any more. From the directory of `compose.yaml`, with the
+new version set in `.env`:
+
+```bash
+docker compose pull
+docker compose down
+docker compose run --rm --no-deps --user root --cap-add CHOWN --entrypoint chown php \
+    -R www-data:www-data /srv/app/api/var /srv/app/media
+sudo chgrp 82 config.json && chmod 640 config.json
+docker compose up -d
+```
+
+### Harden the compose file (recommended)
+
+Take three settings from the `compose.yaml` of this release:
+
+- in the `x-ada` block, next to `restart`:
+
+  ```yaml
+      security_opt:
+          - no-new-privileges:true
+      cap_drop:
+          - ALL
+  ```
+
+- in the `php` service, the one capability its binary declares:
+
+  ```yaml
+          cap_add:
+              - NET_BIND_SERVICE
+  ```
+
+- the port is now published on `127.0.0.1` by default (`"${ADA_PORT:-127.0.0.1:8080}:80"`). Nothing changes for
+  a reverse proxy on the same host. If yours reaches Ada from another host, set `ADA_PORT=8080` in `.env` and
+  keep the port closed to everything else in the firewall.
 
 ### Add the `worker-channels` service (only to use a messaging app)
 

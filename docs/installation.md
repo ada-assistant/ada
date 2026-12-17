@@ -30,7 +30,9 @@ MAILER_DSN=null://null
 VAPID_PUBLIC_KEY=
 VAPID_PRIVATE_KEY=
 EOF
-chmod 600 .env config.json
+chmod 600 .env
+# the containers read it as www-data (gid 82), not as root
+sudo chgrp 82 config.json && chmod 640 config.json
 ```
 
 Nothing else of the repository is needed: the image (`ghcr.io/ada-assistant/ada`) carries the
@@ -53,7 +55,7 @@ docker compose run --rm --no-deps php php bin/console ada:generate-vapid-keys
 
 Keep `.env` with your backups: `APP_SECRET` also derives the key that encrypts the secrets Ada stores
 (calendar addresses, connector tokens), and a database restored without it cannot be read. Ada
-listens on port 8080; `ADA_PORT` changes it, and the
+listens on port 8080 of the host itself (`127.0.0.1`); `ADA_PORT` changes it, and the
 [environment reference](configuration/environment.md) lists the other optional variables.
 
 ## Fill in `config.json`
@@ -148,9 +150,11 @@ Whatever the proxy:
   from private addresses (the host, the Docker network), which is where a proxy reaches it from;
   `TRUSTED_PROXIES` in `.env` narrows that to the addresses of yours.
 - It must not buffer or cut `/.well-known/mercure`, the stream the answers arrive on.
-- Port 8080 is plain HTTP and trusts those headers: keep it off the internet. Close it in the firewall,
-  set `ADA_PORT=127.0.0.1:8080` when the proxy runs on the same host, or remove the `ports` block of
-  `compose.yaml` when the proxy shares the Docker network and reaches `php:80`.
+- Port 8080 is plain HTTP and trusts those headers: keep it off the internet. It is published on
+  `127.0.0.1` only, which is what a proxy on the same host needs. For a proxy on another host, set
+  `ADA_PORT=8080` and close the port in the firewall to everything but the proxy (a port published by
+  Docker is not filtered by `ufw`); remove the `ports` block of `compose.yaml` when the proxy shares
+  the Docker network and reaches `php:80`.
 
 ## Day to day
 

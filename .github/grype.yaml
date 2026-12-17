@@ -1,0 +1,6 @@
+# The failing scan of the image: what a new release can fix. The Go modules compiled into the frankenphp binary
+# only change with a FrankenPHP release, which Dependabot proposes: they are reported by a second, non-blocking scan.
+ignore:
+  - package:
+      type: go-module
+      location: /usr/local/bin/frankenphp

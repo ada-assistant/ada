@@ -38,8 +38,10 @@
 	# The only paths Symfony answers; everything else is the SPA. A new browser-facing PHP route
 	# must be listed here, or it silently falls through to index.html with a 200.
 	@php path /api/* /webhooks/* /_profiler* /_wdt* /_error/*
+	# Only the front controller is executed, whatever file the path names.
 	handle @php {
-		php_server
+		rewrite * /index.php
+		php
 	}
 
 	# The 404 of a vanished chunk would otherwise inherit the immutable header set below.
