@@ -89,4 +89,20 @@ final class LogContextProcessorTest extends TestCase
 
         self::assertSame([], $record->extra);
     }
+
+    public function testEveryRecordCarriesTheVersionOfAda(): void
+    {
+        $record = (new LogContextProcessor(new ConversationContext(), new TokenStorage(), '0.2.0'))(self::record());
+
+        self::assertSame(['ada_version' => '0.2.0'], $record->extra);
+    }
+
+    public function testAnEmptyVersionIsLeftOut(): void
+    {
+        foreach ([null, ''] as $version) {
+            $record = (new LogContextProcessor(new ConversationContext(), new TokenStorage(), $version))(self::record());
+
+            self::assertSame([], $record->extra);
+        }
+    }
 }
