@@ -68,7 +68,7 @@ docker compose up -d
 docker compose exec php php bin/console ada:user:create you@example.com --ask-password --no-email
 ```
 
-Ada serves plain HTTP on port 8080: point the proxy that terminates TLS for your host name at it.
+Ada serves plain HTTP on port 8080 of the host (`127.0.0.1`): point the proxy that terminates TLS for your host name at it.
 The [installation guide](docs/installation.md) explains each step and shows the proxy configuration.
 
 ## Documentation

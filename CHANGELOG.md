@@ -37,6 +37,15 @@ The server, the web interface and the `ada` command-line client are released tog
 
 - `ada:debug:prompt` reports the tools and the wording a tier's configuration really sends.
 
+### Security
+
+- The containers run as an unprivileged user (`www-data`) instead of root: the code is read-only, and only
+  the `var` and `media` volumes are writable. The volumes of an existing installation must be handed over
+  once, and `config.json` must be readable by that user: see [UPGRADE.md](UPGRADE.md#unreleased).
+- The image no longer ships Composer, and the web server executes nothing but the front controller.
+- `compose.prod.yaml` drops every Linux capability, forbids gaining new privileges and publishes the port on
+  `127.0.0.1` unless `ADA_PORT` says otherwise.
+
 ## [0.2.0] - 2026-12-12
 
 ### Added
