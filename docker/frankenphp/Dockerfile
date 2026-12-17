@@ -1,4 +1,4 @@
-FROM dunglas/frankenphp:1.14.1-php8.6-alpine AS base
+FROM dunglas/frankenphp:1.14.2-php8.6-alpine AS base
 
 # persistent / runtime deps
 RUN apk add --no-cache file
