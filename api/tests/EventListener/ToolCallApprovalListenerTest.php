@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace App\Tests\EventListener;
 
 use App\Ai\ConversationContext;
+use App\Ai\Event\ToolApprovalRequested;
 use App\Ai\Subagent\SubagentScope;
 use App\Entity\Conversation;
 use App\Entity\ToolApprovalRequest;
@@ -37,6 +38,7 @@ use Symfony\AI\Agent\Toolbox\Event\ToolCallRequested;
 use Symfony\AI\Platform\Result\ToolCall;
 use Symfony\AI\Platform\Tool\ExecutionReference;
 use Symfony\AI\Platform\Tool\Tool;
+use Symfony\Component\EventDispatcher\EventDispatcher;
 
 /**
  * Mostly the delegated-sub-task branch: everything a sub-agent's name-based tool filter cannot
@@ -75,11 +77,19 @@ final class ToolCallApprovalListenerTest extends TestCase
         $publisher = $this->createMock(ConversationEventPublisher::class);
         $publisher->expects(self::once())->method('publishToolApprovalRequest');
 
-        $listener = new ToolCallApprovalListener($context, new SubagentScope(), new ToolPolicy(), $repository, $entityManager, $publisher, $this->createStub(McpCatalog::class), new NullLogger());
+        $requested = [];
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(ToolApprovalRequested::class, static function (ToolApprovalRequested $event) use (&$requested): void {
+            $requested[] = $event;
+        });
+        $listener = new ToolCallApprovalListener($context, new SubagentScope(), new ToolPolicy(), $repository, $entityManager, $publisher, $this->createStub(McpCatalog::class), new NullLogger(), $dispatcher);
 
         $arguments = ['to' => 'a@example.com', 'body' => 'hi'];
         $event = $this->event('schedule_delete', $arguments);
         $listener($event);
+
+        self::assertCount(1, $requested);
+        self::assertSame($context->get()?->getId(), $requested[0]->conversationId);
 
         self::assertTrue($event->isDenied());
         self::assertInstanceOf(ToolApprovalRequest::class, $captured);
@@ -176,7 +186,7 @@ final class ToolCallApprovalListenerTest extends TestCase
         $publisher->expects(self::once())->method('publishToolApprovalRequest');
 
         $logger = new RecordingLogger();
-        $listener = new ToolCallApprovalListener($context, new SubagentScope(), new ToolPolicy(), $repository, $entityManager, $publisher, $this->createStub(McpCatalog::class), $logger);
+        $listener = new ToolCallApprovalListener($context, new SubagentScope(), new ToolPolicy(), $repository, $entityManager, $publisher, $this->createStub(McpCatalog::class), $logger, new EventDispatcher());
 
         $event = $this->event('device_macbook_fs_read', ['path' => '~/.ssh/id_rsa'], PolicyDecision::ASK_USER);
         $listener($event);
@@ -221,7 +231,7 @@ final class ToolCallApprovalListenerTest extends TestCase
         $publisher = $this->createMock(ConversationEventPublisher::class);
         $publisher->expects(self::never())->method('publishToolApprovalRequest');
 
-        $listener = new ToolCallApprovalListener($context, new SubagentScope(), new ToolPolicy(), $repository, $entityManager, $publisher, $this->createStub(McpCatalog::class), new NullLogger());
+        $listener = new ToolCallApprovalListener($context, new SubagentScope(), new ToolPolicy(), $repository, $entityManager, $publisher, $this->createStub(McpCatalog::class), new NullLogger(), new EventDispatcher());
 
         // same arguments, different key order — must still match
         $event = $this->event('device_macbook_fs_read', ['offset' => 0, 'path' => './README.md'], PolicyDecision::ASK_USER);
@@ -292,7 +302,7 @@ final class ToolCallApprovalListenerTest extends TestCase
             $captured = $request;
         });
 
-        $listener = new ToolCallApprovalListener($context, new SubagentScope(), new ToolPolicy(), $repository, $entityManager, $this->createStub(ConversationEventPublisher::class), $this->createStub(McpCatalog::class), new NullLogger());
+        $listener = new ToolCallApprovalListener($context, new SubagentScope(), new ToolPolicy(), $repository, $entityManager, $this->createStub(ConversationEventPublisher::class), $this->createStub(McpCatalog::class), new NullLogger(), new EventDispatcher());
         $event = $this->event('device_macbook_shell_run', $callArguments, PolicyDecision::ASK_USER);
         $listener($event);
 
@@ -331,7 +341,7 @@ final class ToolCallApprovalListenerTest extends TestCase
         $publisher = $this->createMock(ConversationEventPublisher::class);
         $publisher->expects(self::never())->method('publishToolApprovalRequest');
 
-        $listener = new ToolCallApprovalListener($context, new SubagentScope(), new ToolPolicy(), $repository, $entityManager, $publisher, $this->createStub(McpCatalog::class), new NullLogger());
+        $listener = new ToolCallApprovalListener($context, new SubagentScope(), new ToolPolicy(), $repository, $entityManager, $publisher, $this->createStub(McpCatalog::class), new NullLogger(), new EventDispatcher());
 
         $event = $this->event('schedule_create', ['title' => 'a completely different task'], PolicyDecision::ASK_USER);
         $listener($event);
@@ -438,6 +448,7 @@ final class ToolCallApprovalListenerTest extends TestCase
             $publisher,
             $mcpCatalog ?? $this->createStub(McpCatalog::class),
             new NullLogger(),
+            new EventDispatcher(),
         );
     }
 

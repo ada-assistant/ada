@@ -15,6 +15,7 @@ namespace App\Tests\Tool;
 
 use App\Ai\Debug\PromptBudgetReporter;
 use App\Enum\ConversationSurface;
+use App\Enum\PolicyDecision;
 use App\Tool\Skill\SkillCatalog;
 use App\Tool\Support\ToolMetadata;
 use Symfony\AI\Platform\Tool\Tool;
@@ -163,5 +164,51 @@ final class ToolMetadataArchitectureTest extends KernelTestCase
         foreach ($cliTools as $tool) {
             self::assertTrue(ToolMetadata::fromTool($tool)->disclosure->isAlwaysOn(), \sprintf('Tool "%s" is on the CLI but withheld until a skill is read.', $tool->getName()));
         }
+    }
+
+    /**
+     * A shared thread is read and written by people who are not the owner: the list is the
+     * confidentiality boundary. Needing no approval is not enough to be on it (memory_read,
+     * calendar_list_events and delegate_task need none and act with what belongs to the owner),
+     * so a new tool joins it by declaration, and here.
+     */
+    public function testASharedThreadSeesOnlyWhatReadsNothingOfTheOwner(): void
+    {
+        $shared = array_filter(self::tools(), static fn (Tool $tool): bool => ToolMetadata::fromTool($tool)->isOn(ConversationSurface::SHARED));
+
+        self::assertEqualsCanonicalizing(
+            ['news_headlines', 'news_search', 'skill_read', 'system_datetime', 'weather_forecast', 'web_fetch', 'web_search'],
+            array_values(array_map(static fn (Tool $tool): string => $tool->getName(), $shared)),
+        );
+
+        foreach ($shared as $tool) {
+            $metadata = ToolMetadata::fromTool($tool);
+            // nobody in the thread could be asked: the owner may not even be reading
+            self::assertSame(PolicyDecision::ALLOW, $metadata->approval, \sprintf('Tool "%s" is in shared threads but needs an approval.', $tool->getName()));
+            self::assertTrue($metadata->disclosure->isAlwaysOn(), \sprintf('Tool "%s" is in shared threads but withheld until a skill is read.', $tool->getName()));
+        }
+    }
+
+    /**
+     * A direct message is the owner's own assistant, minus what only the web app can show (a
+     * generated file or media has nowhere to go) and minus delegation, which no chat is offered.
+     */
+    public function testADirectMessageLosesOnlyWhatTheWebAppAloneCanShow(): void
+    {
+        $names = static fn (ConversationSurface $surface): array => array_values(array_map(
+            static fn (Tool $tool): string => $tool->getName(),
+            array_filter(self::tools(), static fn (Tool $tool): bool => ToolMetadata::fromTool($tool)->isOn($surface)),
+        ));
+
+        self::assertEqualsCanonicalizing(
+            ['audio_generate', 'csv_create', 'docx_create', 'file_create', 'image_generate', 'pdf_create', 'video_generate', 'xlsx_create'],
+            array_values(array_diff($names(ConversationSurface::WEB), $names(ConversationSurface::DIRECT))),
+        );
+        self::assertSame([], array_values(array_diff($names(ConversationSurface::DIRECT), $names(ConversationSurface::WEB))));
+    }
+
+    public function testAnUndeclaredToolStaysOnTheWeb(): void
+    {
+        self::assertSame([ConversationSurface::WEB], ToolMetadata::fallback()->surfaces);
     }
 }

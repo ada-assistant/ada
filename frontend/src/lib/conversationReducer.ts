@@ -31,6 +31,8 @@ export interface ChatMessage {
   pending: boolean
   /** What the user attached to this message. */
   attachments: GeneratedMedia[]
+  /** Who wrote a user message, in a conversation several people write in. */
+  authorName: string | null
 }
 
 export interface ConversationState {
@@ -86,6 +88,7 @@ const base = (key: string, role: ChatMessage['role']): ChatMessage => ({
   startedAt: null,
   pending: false,
   attachments: [],
+  authorName: null,
 })
 
 export function fromResource(m: MessageResource): ChatMessage {
@@ -102,6 +105,7 @@ export function fromResource(m: MessageResource): ChatMessage {
     model: m.model ?? null,
     reasoningMode: m.reasoning_mode ?? null,
     attachments: m.attachments ?? [],
+    authorName: m.author_name ?? null,
   }
 }
 
@@ -194,6 +198,7 @@ export function reduce(state: ConversationState, event: ConversationEvent): Conv
         content: event.content,
         createdAt: event.created_at ?? null,
         attachments: event.attachments ?? [],
+        authorName: event.author_name ?? null,
       }
       // the optimistic bubble this echo confirms is replaced in place, not appended after
       // matched on the text modulo line endings (multipart turns LF into CRLF), else the oldest one waiting

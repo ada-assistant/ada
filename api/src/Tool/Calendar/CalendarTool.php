@@ -28,7 +28,7 @@ use Psr\Clock\ClockInterface;
 use Symfony\AI\Agent\Toolbox\Attribute\AsTool;
 
 #[AsTool('calendar_list_events', description: 'List calendar events over a date range, from the user\'s iCal calendars. Cancelled and declined events are excluded unless include_cancelled is true.', method: 'listEvents',
-    metadata: [ToolMetadata::KEY => new ToolMetadata('tool.activity.calendar_check', 'lucide:calendar', PolicyDecision::ALLOW, ToolDisclosure::ALWAYS, ToolMetadata::WEB_ONLY)])]
+    metadata: [ToolMetadata::KEY => new ToolMetadata('tool.activity.calendar_check', 'lucide:calendar', PolicyDecision::ALLOW, ToolDisclosure::ALWAYS, ToolMetadata::PERSONAL)])]
 final readonly class CalendarTool implements SetupAwareToolInterface
 {
     private const int STALE_RANGE_DAYS = 30;

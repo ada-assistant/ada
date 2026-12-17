@@ -179,3 +179,41 @@ framework:
             limit: 60
             interval: '1 minute'
             cache_pool: cache.rate_limiter
+
+        # a messaging app's webhook, keyed by IP. A platform sends every workspace's events from a
+        # few addresses, so this is far above webhook_ip: it only caps a flood, the signature is the guard
+        webhook_channel_ip:
+            policy: sliding_window
+            limit: 1200
+            interval: '1 minute'
+            cache_pool: cache.rate_limiter
+
+        # the messages one linked account of a messaging app may send: each one is a turn of a model
+        channel_account:
+            policy: sliding_window
+            limit: 30
+            interval: '5 minutes'
+            cache_pool: cache.rate_limiter
+
+        # the questions one thread several people write in may ask: each one is a turn on its owner's quota,
+        # and a busy channel must not keep both chat workers
+        channel_thread:
+            policy: sliding_window
+            limit: 20
+            interval: '10 minutes'
+            cache_pool: cache.rate_limiter
+
+        # the link prompts one account of a messaging app that is linked to nobody may ask for: each
+        # one is a private message and a token kept ten minutes
+        channel_link:
+            policy: sliding_window
+            limit: 3
+            interval: '10 minutes'
+            cache_pool: cache.rate_limiter
+
+        # confirming a link from the web app, keyed by user: a token is 256 random bits, this only caps noise
+        web_channel_link:
+            policy: sliding_window
+            limit: 20
+            interval: '10 minutes'
+            cache_pool: cache.rate_limiter

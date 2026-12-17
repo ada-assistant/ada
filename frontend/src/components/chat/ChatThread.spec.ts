@@ -69,6 +69,13 @@ describe('ChatThread', () => {
     expect(w.text()).not.toContain('chat.temporary.title')
   })
 
+  it.each(['direct', 'shared'])('says a %s messaging conversation continues in its app and shows no composer', (surface) => {
+    const w = mountThread({ read_only: true, surface })
+
+    expect(w.text()).toContain('chat.messaging.footer')
+    expect(w.findComponent({ name: 'Composer' }).exists()).toBe(false)
+  })
+
   it('says a terminal conversation is read-only here and shows no composer', () => {
     const w = mountThread({ read_only: true, surface: 'cli' })
 

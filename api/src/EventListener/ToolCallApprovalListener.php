@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace App\EventListener;
 
 use App\Ai\ConversationContext;
+use App\Ai\Event\ToolApprovalRequested;
 use App\Ai\Subagent\SubagentScope;
 use App\Entity\Conversation;
 use App\Entity\ToolApprovalRequest;
@@ -28,6 +29,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\AI\Agent\Toolbox\Event\ToolCallRequested;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 // runs inside a Messenger worker (no HTTP session): use ConversationContext, not app.user/flash/csrf.
 #[AsEventListener]
@@ -42,6 +44,7 @@ final readonly class ToolCallApprovalListener
         private ConversationEventPublisher $streamPublisher,
         private McpCatalog $mcpCatalog,
         private LoggerInterface $logger,
+        private EventDispatcherInterface $eventDispatcher,
     ) {
     }
 
@@ -168,6 +171,7 @@ final readonly class ToolCallApprovalListener
         $this->entityManager->flush();
 
         $this->streamPublisher->publishToolApprovalRequest($ownerId, $conversationId, $request);
+        $this->eventDispatcher->dispatch(new ToolApprovalRequested((int) $request->getId(), $conversationId));
 
         $this->logger->info('Tool approval requested from the user.', [
             'tool' => $toolName,

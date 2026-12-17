@@ -34,6 +34,9 @@ use Symfony\Component\Uid\Uuid;
  */
 class ConversationRepository extends ServiceEntityRepository
 {
+    // the owner's own chats; a terminal session is about code and a shared thread is other people talking
+    private const array REMEMBERED_SURFACES = [ConversationSurface::WEB, ConversationSurface::DIRECT];
+
     public function __construct(ManagerRegistry $registry)
     {
         parent::__construct($registry, Conversation::class);
@@ -231,13 +234,13 @@ class ConversationRepository extends ServiceEntityRepository
         return $qb
             ->andWhere('c.owner = :owner')
             ->andWhere('c.type = :type')
-            ->andWhere('c.surface = :surface')
+            ->andWhere('c.surface IN (:surfaces)')
             ->andWhere('c.temporary = false')
             ->andWhere('('.$unread->getDQL().') >= :minNewChars')
             ->setParameter('owner', $owner)
             ->setParameter('minNewChars', max(1, $minNewChars))
             ->setParameter('type', ConversationType::CHAT)
-            ->setParameter('surface', ConversationSurface::WEB)
+            ->setParameter('surfaces', self::REMEMBERED_SURFACES)
             ->orderBy('c.lastActivityAt', \SortDirection::Ascending)
             ->setMaxResults($limit)
             ->getQuery()
@@ -255,11 +258,11 @@ class ConversationRepository extends ServiceEntityRepository
         $qb = $this->createQueryBuilder('c')
             ->andWhere('c.owner = :owner')
             ->andWhere('c.type = :type')
-            ->andWhere('c.surface = :surface')
+            ->andWhere('c.surface IN (:surfaces)')
             ->andWhere('c.temporary = false')
             ->setParameter('owner', $owner)
             ->setParameter('type', ConversationType::CHAT)
-            ->setParameter('surface', ConversationSurface::WEB)
+            ->setParameter('surfaces', self::REMEMBERED_SURFACES)
             ->orderBy('c.lastActivityAt', \SortDirection::Descending)
             ->setMaxResults($limit);
 
@@ -305,13 +308,13 @@ class ConversationRepository extends ServiceEntityRepository
             ->set('c.consolidatedUntilId', ':none')
             ->where('c.owner = :owner')
             ->andWhere('c.type = :type')
-            ->andWhere('c.surface = :surface')
+            ->andWhere('c.surface IN (:surfaces)')
             ->andWhere('c.temporary = false')
             ->andWhere('c.consolidatedUntilId IS NOT NULL')
             ->setParameter('none', null)
             ->setParameter('owner', $owner)
             ->setParameter('type', ConversationType::CHAT)
-            ->setParameter('surface', ConversationSurface::WEB)
+            ->setParameter('surfaces', self::REMEMBERED_SURFACES)
             ->getQuery()
             ->execute();
     }

@@ -36,7 +36,7 @@ final readonly class UserInstructionsInputProcessor extends AbstractSystemSectio
     protected function section(Input $input): ?string
     {
         $conversation = $this->conversationContext->get();
-        if (null === $conversation || $conversation->isCli() || $this->scope->isActive()) {
+        if (null === $conversation || $conversation->isCli() || $conversation->isShared() || $this->scope->isActive()) {
             return null;
         }
 

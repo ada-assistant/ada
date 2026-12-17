@@ -1381,6 +1381,11 @@
                             "$ref": "#/components/schemas/MediaResource"
                         },
                         "default": []
+                    },
+                    "author_name": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
                     }
                 },
                 "type": "object"

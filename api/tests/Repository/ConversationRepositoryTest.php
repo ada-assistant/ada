@@ -109,6 +109,21 @@ final class ConversationRepositoryTest extends KernelTestCase
         self::assertSame([], $this->repository->findConsolidationCandidates($user, 20, 1));
     }
 
+    public function testADirectMessageIsMinedButASharedThreadNeverIs(): void
+    {
+        $user = UserFactory::createOne();
+        $direct = ConversationFactory::createOne(['owner' => $user, 'surface' => ConversationSurface::DIRECT]);
+        ChatMessageFactory::createOne(['conversation' => $direct]);
+        // what colleagues say in a thread is not a fact about its owner
+        $shared = ConversationFactory::createOne(['owner' => $user, 'surface' => ConversationSurface::SHARED]);
+        ChatMessageFactory::createOne(['conversation' => $shared]);
+
+        $candidates = $this->repository->findConsolidationCandidates($user, 20, 1);
+
+        self::assertSame([$direct->getId()], array_map(static fn (Conversation $c): ?int => $c->getId(), $candidates));
+        self::assertSame([$direct->getId()], array_map(static fn (Conversation $c): ?int => $c->getId(), $this->repository->findActiveSince($user, null, 20)));
+    }
+
     public function testExcludesTemporaryConversations(): void
     {
         $user = UserFactory::createOne();

@@ -26,9 +26,9 @@ use Symfony\AI\Agent\Toolbox\Source\Source;
 use Symfony\AI\Platform\Contract\JsonSchema\Attribute\Schema;
 
 #[AsTool('news_headlines', description: "Ranked news headlines: a country's front page, a town's local news or a topic. Keep the feed's order.", method: 'headlines',
-    metadata: [ToolMetadata::KEY => new ToolMetadata('tool.activity.news_check', 'lucide:newspaper', PolicyDecision::ALLOW, ToolDisclosure::ALWAYS, ToolMetadata::WEB_ONLY, bulkRead: true)])]
+    metadata: [ToolMetadata::KEY => new ToolMetadata('tool.activity.news_check', 'lucide:newspaper', PolicyDecision::ALLOW, ToolDisclosure::ALWAYS, ToolMetadata::ASSISTANT, bulkRead: true)])]
 #[AsTool('news_search', description: 'Search news articles by keyword or phrase, optionally restricted to a recent time window.', method: 'search',
-    metadata: [ToolMetadata::KEY => new ToolMetadata('tool.activity.news_check', 'lucide:newspaper', PolicyDecision::ALLOW, ToolDisclosure::ALWAYS, ToolMetadata::WEB_ONLY, bulkRead: true)])]
+    metadata: [ToolMetadata::KEY => new ToolMetadata('tool.activity.news_check', 'lucide:newspaper', PolicyDecision::ALLOW, ToolDisclosure::ALWAYS, ToolMetadata::ASSISTANT, bulkRead: true)])]
 final class GoogleNewsTool implements HasSourcesInterface
 {
     use HasSourcesTrait;

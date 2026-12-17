@@ -83,6 +83,7 @@ final readonly class ConversationPresenter
             $responding,
             $conversation->getSurface()->value,
             $conversation->isArchived(),
+            $conversation->getChannel(),
         );
     }
 
@@ -119,6 +120,7 @@ final readonly class ConversationPresenter
             $awaitingReply ? $this->runningTurn($conversation) : null,
             $conversation->isTemporary(),
             $summary->archived,
+            $summary->channel,
         );
     }
 

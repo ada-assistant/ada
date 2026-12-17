@@ -77,6 +77,12 @@ services:
 
     Symfony\Contracts\HttpClient\HttpClientInterface $publicClient: '@app.http_client.public'
 
+    # for an API whose every URL holds a credential (Telegram's bot token): the framework's clients
+    # log each request with its URL, this one logs nothing
+    app.http_client.unlogged:
+        class: Symfony\Contracts\HttpClient\HttpClientInterface
+        factory: ['Symfony\Component\HttpClient\HttpClient', 'create']
+
     app.ai.http_client.retryable:
         class: Symfony\Component\HttpClient\RetryableHttpClient
         arguments:
@@ -228,5 +234,7 @@ when@test:
 
         # an SSO provider the tests drive by hand (off until a test turns it on)
         App\Tests\Double\FakeSsoProvider: ~
+        # a messaging app the tests drive by hand ("channels.fake" in config.test.json)
+        App\Tests\Double\FakeChannel: ~
         Symfony\Component\Mercure\HubInterface:
             alias: App\Tests\Double\NullMercureHub

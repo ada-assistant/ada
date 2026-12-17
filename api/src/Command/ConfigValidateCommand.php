@@ -13,12 +13,14 @@ declare(strict_types=1);
 
 namespace App\Command;
 
+use App\Channel\ChannelAdapterInterface;
 use App\Config\AdaConfig;
 use Symfony\Component\Console\Attribute\Argument;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 use Symfony\Component\Filesystem\Path;
 
 #[AsCommand(
@@ -27,9 +29,14 @@ use Symfony\Component\Filesystem\Path;
 )]
 final readonly class ConfigValidateCommand
 {
+    /**
+     * @param iterable<ChannelAdapterInterface> $channelAdapters
+     */
     public function __construct(
         #[Autowire('%ada.config_file%')]
         private string $configFile,
+        #[AutowireIterator('app.channel_adapter')]
+        private iterable $channelAdapters = [],
     ) {
     }
 
@@ -53,6 +60,7 @@ final readonly class ConfigValidateCommand
             $tiers = $config->agentTiers();
             $utility = $config->utilityModel();
             $ssoProviders = $config->ssoProviders();
+            $channels = array_keys($config->channels());
             $webSearch = '' !== $config->webSearchApiKey();
         } catch (\RuntimeException $e) {
             $io->error($e->getMessage());
@@ -80,6 +88,14 @@ final readonly class ConfigValidateCommand
             $summary[] = [ucfirst($output).' generation' => $config->mediaModel($output)['model'] ?? '—'];
         }
         $summary[] = ['Single sign-on' => [] !== $ssoProviders ? implode(', ', array_keys($ssoProviders)) : '—'];
+        $knownChannels = [];
+        foreach ($this->channelAdapters as $adapter) {
+            $knownChannels[] = $adapter->name();
+        }
+        foreach (array_diff($channels, $knownChannels) as $unknown) {
+            $io->warning(\sprintf('"channels.%s" names no messaging app this version knows: nothing will listen to it.', $unknown));
+        }
+        $summary[] = ['Messaging apps' => [] !== $channels ? implode(', ', $channels) : '—'];
         $summary[] = ['Web search' => $webSearch ? '✓' : '—'];
 
         $io->definitionList(...$summary);

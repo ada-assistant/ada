@@ -3,6 +3,7 @@ import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import Icon from '@/components/ui/Icon.vue'
 import { useTrans } from '@/composables/useTrans'
+import { appName, isMessaging, surfaceIcon } from '@/lib/conversationSurface'
 import { type ConversationSummary, useSidebarStore } from '@/stores/sidebar'
 import ConversationMenu from './ConversationMenu.vue'
 
@@ -22,8 +23,10 @@ const active = computed(() => route.params.uuid === props.conversation.uuid)
 // every row carries an icon for what it is, so none looks like it lost one
 const kind = computed(() => {
   if (props.conversation.scheduled) return { icon: 'lucide:calendar-clock', label: t('sidebar.conversation.scheduled_label') }
-  if (props.conversation.surface === 'cli') return { icon: 'lucide:terminal', label: t('sidebar.conversation.device_label') }
-  return { icon: 'lucide:message-circle', label: null }
+  const icon = surfaceIcon(props.conversation.surface)
+  if (props.conversation.surface === 'cli') return { icon, label: t('sidebar.conversation.device_label') }
+  if (isMessaging(props.conversation.surface)) return { icon, label: t('sidebar.conversation.messaging_label', { app: appName(props.conversation.channel) }) }
+  return { icon, label: null }
 })
 const title = computed(() => props.conversation.title || t('sidebar.conversation.default_title'))
 

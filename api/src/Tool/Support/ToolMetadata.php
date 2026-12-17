@@ -44,10 +44,19 @@ final readonly class ToolMetadata
      */
     public const string KEY = 'ada';
 
-    /** a tool useful to the assistant and to the terminal agent alike (the web, the CLI) */
-    public const array EVERYWHERE = [ConversationSurface::WEB, ConversationSurface::CLI];
+    /** a tool that reads nothing of the owner's: even a thread shared with other people gets it */
+    public const array EVERYWHERE = [ConversationSurface::WEB, ConversationSurface::CLI, ConversationSurface::DIRECT, ConversationSurface::SHARED];
 
-    /** a personal-assistant tool: a terminal conversation never sees it */
+    /** a tool acting with what belongs to the owner: every conversation but a shared thread */
+    public const array UNSHARED = [ConversationSurface::WEB, ConversationSurface::CLI, ConversationSurface::DIRECT];
+
+    /** an assistant tool that reads nothing of the owner's: everywhere but the terminal */
+    public const array ASSISTANT = [ConversationSurface::WEB, ConversationSurface::DIRECT, ConversationSurface::SHARED];
+
+    /** a personal-assistant tool (memory, calendars, feeds, tasks): the owner's own chats, never a terminal or a shared thread */
+    public const array PERSONAL = [ConversationSurface::WEB, ConversationSurface::DIRECT];
+
+    /** a tool whose result only the web app can show (a generated file, a media) */
     public const array WEB_ONLY = [ConversationSurface::WEB];
 
     /**

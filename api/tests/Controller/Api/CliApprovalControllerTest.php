@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Controller\Api;
 
+use App\Ai\Event\ToolApprovalResolved;
 use App\Entity\ChatMessage;
 use App\Entity\Conversation;
 use App\Entity\DeviceSession;
@@ -23,8 +24,10 @@ use App\Enum\ApprovalStatus;
 use App\Factory\UserFactory;
 use App\Message\UserMessage;
 use Doctrine\ORM\EntityManagerInterface;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
 /**
@@ -55,6 +58,28 @@ final class CliApprovalControllerTest extends WebTestCase
         $em->refresh($request);
         self::assertSame(ApprovalStatus::APPROVED, $request->getStatus());
         self::assertTrue($request->isRememberForConversation());
+    }
+
+    #[TestWith(['approve', true])]
+    #[TestWith(['deny', false])]
+    public function testADecisionIsAnnouncedToWhoeverElseShowsTheQuestion(string $decision, bool $approved): void
+    {
+        $client = self::createClient();
+        $user = UserFactory::createOne();
+        [$token, $device] = $this->createDevice($user);
+        $conversation = $this->conversationFor($user, $device);
+        $request = $this->approvalRequestFor($conversation);
+        $resolved = [];
+        $dispatcher = self::getContainer()->get('event_dispatcher');
+        \assert($dispatcher instanceof EventDispatcherInterface);
+        $dispatcher->addListener(ToolApprovalResolved::class, static function (ToolApprovalResolved $event) use (&$resolved): void {
+            $resolved[] = $event;
+        });
+
+        $this->decide($client, $token, $conversation, $request, ['decision' => $decision]);
+
+        self::assertResponseIsSuccessful();
+        self::assertEquals([new ToolApprovalResolved((int) $request->getId(), (int) $conversation->getId(), $approved)], $resolved);
     }
 
     public function testTheDecidingTerminalTakesTheConversationsTools(): void

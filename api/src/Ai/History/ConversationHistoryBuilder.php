@@ -56,7 +56,7 @@ final readonly class ConversationHistoryBuilder
                 Role::System => Message::forSystem($content),
                 Role::Assistant => Message::ofAssistant($content),
                 // a document is replayed as text with its message, an image never is (cost, and a stable prefix)
-                Role::User => Message::ofUser(UserMessageComposer::textWithDocuments($content, $attachments[$chatMessage->getId() ?? 0] ?? [])),
+                Role::User => Message::ofUser(UserMessageComposer::textWithDocuments($chatMessage->getAttributedContent(), $attachments[$chatMessage->getId() ?? 0] ?? [])),
                 default => null,
             };
 

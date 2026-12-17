@@ -32,6 +32,11 @@ describe('conversation reducer', () => {
     expect(state.busy).toBe(true)
   })
 
+  it('keeps who wrote a message echoed from a conversation several people write in', () => {
+    const state = apply(start(), { type: 'user_message', message_id: 1, content: 'hi', author_name: 'Léa' }, { type: 'user_message', message_id: 2, content: 'yo' })
+    expect(state.messages.map((m) => m.authorName)).toEqual(['Léa', null])
+  })
+
   it('morphs one bubble in place while a tool is announced then cleared', () => {
     const state = apply(
       start(),

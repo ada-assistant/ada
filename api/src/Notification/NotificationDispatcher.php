@@ -13,22 +13,29 @@ declare(strict_types=1);
 
 namespace App\Notification;
 
+use App\Channel\ChannelRegistry;
+use App\Channel\ChannelSettingsProvider;
 use App\Entity\Conversation;
 use App\Entity\Notification;
 use App\Entity\User;
 use App\Enum\NotificationEmailPreference;
 use App\Enum\NotificationImportance;
 use App\Enum\NotificationKind;
+use App\Enum\PrivacyLevel;
 use App\Http\AppUrl;
 use App\Http\UrlRedactor;
 use App\Mailer\Mailer;
 use App\Mercure\UserEventPublisher;
+use App\Message\ChannelPrivateNotice;
+use App\Repository\ChannelAccountRepository;
 use App\Repository\ConversationRepository;
 use App\Repository\NotificationRepository;
 use App\Repository\UserPushSubscriptionRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Contracts\Translation\TranslatorInterface;
 use WebPush\Notification as PushNotification;
 use WebPush\StatusReport;
 use WebPush\WebPush;
@@ -49,6 +56,11 @@ readonly class NotificationDispatcher
         private EntityManagerInterface $entityManager,
         private NotificationRepository $notificationRepository,
         private UserEventPublisher $userEventPublisher,
+        private ChannelAccountRepository $channelAccounts,
+        private ChannelRegistry $channels,
+        private ChannelSettingsProvider $channelSettings,
+        private MessageBusInterface $bus,
+        private TranslatorInterface $translator,
     ) {
     }
 
@@ -79,10 +91,38 @@ readonly class NotificationDispatcher
             // already logged by the publisher; the counter is read again on the next load
         }
 
+        $this->tellMessagingApps($user, $subject, $content, $url);
+
         $pushed = $this->deliverWebPush($user, $subject, $content, $url);
 
         if ($emailEligible && null !== $url && $this->shouldEmail($user, $pushed)) {
             $this->mailer->sendScheduledTask($user, $subject, $content, $this->appUrl->absolute($url));
+        }
+    }
+
+    /**
+     * In private, to the linked accounts that asked for it, and through the queue: this may run in a
+     * chat worker, which never writes to a platform. A platform that is not private is told that
+     * something waits, not what: a notification may carry what the memory holds.
+     */
+    private function tellMessagingApps(User $user, string $subject, ?string $content, ?string $url): void
+    {
+        try {
+            foreach ($this->channelAccounts->findNotified($user) as $account) {
+                $channel = $account->getChannel();
+                if (!$this->channels->isActive($channel)) {
+                    continue;
+                }
+
+                $link = $this->appUrl->absolute($url ?? '/notifications');
+                $text = PrivacyLevel::PRIVATE === $this->channelSettings->for($channel)?->privacy
+                    ? implode("\n", array_filter([$subject, $content, $link], static fn (?string $line): bool => null !== $line && '' !== trim($line)))
+                    : $this->translator->trans('channel.notification.discreet', ['url' => $link], null, $user->getLocale());
+
+                $this->bus->dispatch(new ChannelPrivateNotice($channel, $account->getExternalUserId(), $text));
+            }
+        } catch (\Throwable $e) {
+            $this->logger->warning('A notification could not be queued for a messaging app.', ['owner_id' => $user->getId(), 'exception' => $e]);
         }
     }
 

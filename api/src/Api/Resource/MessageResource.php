@@ -40,6 +40,9 @@ final readonly class MessageResource
         #[SerializedName('duration_ms')]
         public ?int $durationMs = null,
         public array $attachments = [],
+        // who wrote a user message, in a conversation several people write in
+        #[SerializedName('author_name')]
+        public ?string $authorName = null,
     ) {
     }
 }

@@ -21,6 +21,7 @@ use App\Entity\DeviceSession;
 use App\Entity\McpConnector;
 use App\Entity\User;
 use App\Entity\UserDevice;
+use App\Enum\ConversationSurface;
 use App\Enum\ConversationType;
 use App\Enum\McpTrustLevel;
 use App\Enum\PolicyDecision;
@@ -178,7 +179,7 @@ final class McpCatalogTest extends TestCase
         self::assertNotNull($metadata);
         self::assertSame($expected, $metadata->approval);
         self::assertSame(ToolDisclosure::ALWAYS, $metadata->disclosure);
-        self::assertSame(ToolMetadata::EVERYWHERE, $metadata->surfaces);
+        self::assertSame(ToolMetadata::UNSHARED, $metadata->surfaces);
         self::assertSame('lucide:laptop', $metadata->icon);
         self::assertSame('Read', $metadata->label);
     }
@@ -461,6 +462,22 @@ final class McpCatalogTest extends TestCase
 
         self::assertSame(['mcp_cookbook_add', 'mcp_cookbook_search'], array_map(static fn ($t) => $t->getName(), $catalog->tools()));
         self::assertSame('cookbook', $catalog->resolve('mcp_cookbook_search')['source']->getSlug());
+    }
+
+    public function testASharedThreadGetsNoConnector(): void
+    {
+        $context = new ConversationContext();
+        $context->set((new Conversation())->setOwner(new User())->setSurface(ConversationSurface::SHARED));
+
+        self::assertSame([], $this->catalog($context, null, [$this->connector()])->tools());
+    }
+
+    public function testADirectMessageKeepsTheOwnersConnectors(): void
+    {
+        $context = new ConversationContext();
+        $context->set((new Conversation())->setOwner(new User())->setSurface(ConversationSurface::DIRECT));
+
+        self::assertCount(2, $this->catalog($context, null, [$this->connector()])->tools());
     }
 
     public function testConnectorAndDeviceToolsAreOfferedTogether(): void

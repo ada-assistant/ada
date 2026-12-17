@@ -54,6 +54,27 @@ final class ConversationHistoryBuilderTest extends TestCase
         return new ConversationHistoryBuilder($repository, $attachments);
     }
 
+    public function testAnAuthoredMessageIsReplayedWithItsAuthor(): void
+    {
+        $conversation = new Conversation();
+        $history = $this->builderReturning(
+            self::makeMessage($conversation, Role::User, 'Which release is live?')->setAuthorName('Léa Martin'),
+            self::makeMessage($conversation, Role::Assistant, '2.4'),
+            self::makeMessage($conversation, Role::User, 'And the next one?'),
+            self::makeMessage($conversation, Role::Assistant, '2.5'),
+            self::makeMessage($conversation, Role::User, 'current turn'),
+        )->buildWindow($conversation);
+
+        $text = static function (object $message): string {
+            $part = $message->getContent()[0];
+            self::assertInstanceOf(Text::class, $part);
+
+            return $part->getText();
+        };
+        self::assertSame('[Léa Martin] Which release is live?', $text($history[0]));
+        self::assertSame('And the next one?', $text($history[2]));
+    }
+
     public function testSkipsEmptyAssistantTurns(): void
     {
         // a reasoning-only turn (no visible answer, see AssistantStreamer) is persisted with

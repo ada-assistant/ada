@@ -109,6 +109,31 @@ final class SkillCatalogInputProcessorTest extends TestCase
         self::assertStringContainsString('**schedule**', $system(new Conversation()));
     }
 
+    public function testASurfaceDoesNotListASkillNoneOfWhoseToolsItHas(): void
+    {
+        $this->writeSkill('schedule', 'Reminders', tools: ['schedule_list']);
+        $this->writeSkill('files', 'Documents', tools: ['pdf_create']);
+        $metadata = static fn (array $surfaces): array => new ToolMetadata('l', 'lucide:i', PolicyDecision::ALLOW, ToolDisclosure::SKILL, $surfaces)->toArray();
+        $registry = new ToolMetadataRegistry(['schedule_list' => $metadata(ToolMetadata::PERSONAL), 'pdf_create' => $metadata(ToolMetadata::WEB_ONLY)]);
+        $system = function (ConversationSurface $surface) use ($registry): string {
+            $context = new ConversationContext();
+            $context->set((new Conversation())->setSurface($surface));
+            $input = new Input('gpt', new MessageBag(), []);
+            new SkillCatalogInputProcessor(new SkillCatalog($this->skillsDir), new SetupAwareToolRegistry([]), $context, $registry)->processInput($input);
+
+            return (string) $input->getMessageBag()->getSystemMessage()?->getContent();
+        };
+
+        $direct = $system(ConversationSurface::DIRECT);
+        self::assertStringContainsString('**schedule**', $direct);
+        self::assertStringNotContainsString('**files**', $direct);
+
+        $shared = $system(ConversationSurface::SHARED);
+        self::assertStringNotContainsString('**schedule**', $shared);
+        self::assertStringNotContainsString('**files**', $shared);
+        self::assertStringContainsString('**always**', $shared);
+    }
+
     public function testAStaticToolsetIsNotToldThatToolsAppearOnceASkillIsRead(): void
     {
         $system = function (bool $static): string {

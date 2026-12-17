@@ -16,6 +16,7 @@ namespace App\Ai;
 use App\Attachment\AttachmentException;
 use App\Attachment\AttachmentStorage;
 use App\Attachment\PreparedAttachment;
+use App\Entity\ChannelThread;
 use App\Entity\ChatMessage;
 use App\Entity\Conversation;
 use App\Entity\MessageAttachment;
@@ -49,8 +50,13 @@ final readonly class MessageSubmitter
     /**
      * @param list<PreparedAttachment> $attachments
      */
-    public function startConversation(string $content, ?User $owner, ?string $tier = null, ?Project $project = null, ?string $reasoning = null, ?CliOrigin $cli = null, array $attachments = [], bool $temporary = false, bool $interview = false): Conversation
+    public function startConversation(string $content, ?User $owner, ?string $tier = null, ?Project $project = null, ?string $reasoning = null, ?CliOrigin $cli = null, array $attachments = [], bool $temporary = false, bool $interview = false, ?ChannelOrigin $channel = null): Conversation
     {
+        // a messaging app conversation is an ordinary one held elsewhere: listed, remembered (when direct), never a terminal's
+        if ($channel instanceof ChannelOrigin && ($temporary || $interview || $cli instanceof CliOrigin || $project instanceof Project)) {
+            throw new \LogicException('A messaging app conversation cannot be temporary, an interview, a CLI one or part of a project.');
+        }
+
         // an interview feeds the long-term memory, which neither a temporary conversation nor the CLI has
         if ($interview && ($temporary || $cli instanceof CliOrigin)) {
             throw new \LogicException('An interview cannot be temporary or run from the CLI.');
@@ -64,6 +70,10 @@ final readonly class MessageSubmitter
             $conversation->setDevice($cli->device);
             $conversation->setDeviceSession($cli->session);
             $conversation->setAgentDefinition($cli->prompt, $cli->context);
+        }
+        if ($channel instanceof ChannelOrigin) {
+            $conversation->setSurface($channel->surface);
+            $conversation->setChannel($channel->channel);
         }
         $conversation->setTemporary($temporary);
         $conversation->setInterview($interview);
@@ -79,8 +89,8 @@ final readonly class MessageSubmitter
         }
         if ($owner instanceof User) {
             $conversation->setOwner($owner);
-            // the CLI owns its prompt: the person's instructions are for the assistant of the web
-            if (!$cli instanceof CliOrigin) {
+            // the CLI owns its prompt, and the other people of a shared thread are not the ones who wrote them
+            if (!$cli instanceof CliOrigin && !$conversation->isShared()) {
                 $conversation->setUserInstructions($owner->getInstructions());
             }
         }
@@ -92,9 +102,14 @@ final readonly class MessageSubmitter
         $userMessage = (new ChatMessage())
             ->setConversation($conversation)
             ->setRole(Role::User->value)
-            ->setContent($content);
+            ->setContent($content)
+            ->setAuthorName($channel?->authorName);
         $conversation->markActivity($userMessage->getCreatedAt());
         $this->entityManager->persist($userMessage);
+        // in the same flush as the conversation: a turn that ends before its thread exists has nowhere to answer
+        if ($channel instanceof ChannelOrigin) {
+            $this->entityManager->persist((new ChannelThread($conversation, $channel->channel, $channel->threadKey, $channel->generation))->setPlaceholderRef($channel->placeholderRef)->setLastContextRef($channel->contextRef)->beginTurn());
+        }
         $stored = $this->storeAttachments($userMessage, $owner, $attachments);
         // flush before dispatch so the message survives a later AI error
         $this->flushOrDiscard($stored);
@@ -115,7 +130,7 @@ final readonly class MessageSubmitter
     /**
      * @param list<PreparedAttachment> $attachments
      */
-    public function appendMessage(int $conversationId, string $content, ?int $ownerId, string $tier, ?string $reasoning = null, array $attachments = []): void
+    public function appendMessage(int $conversationId, string $content, ?int $ownerId, string $tier, ?string $reasoning = null, array $attachments = [], ?string $authorName = null): void
     {
         /** @var Conversation $conversationRef */
         $conversationRef = $this->entityManager->getReference(Conversation::class, $conversationId);
@@ -125,7 +140,8 @@ final readonly class MessageSubmitter
         $userMessage = (new ChatMessage())
             ->setConversation($conversationRef)
             ->setRole(Role::User->value)
-            ->setContent($content);
+            ->setContent($content)
+            ->setAuthorName($authorName);
         $unarchived = $conversationRef->markActivity($userMessage->getCreatedAt());
         $this->entityManager->persist($userMessage);
         $owner = null === $ownerId || [] === $attachments ? null : $this->entityManager->getReference(User::class, $ownerId);
@@ -143,7 +159,7 @@ final readonly class MessageSubmitter
         $userMessageId = $userMessage->getId();
 
         if (null !== $ownerId) {
-            $this->streamPublisher->publishUserMessage($ownerId, $conversationId, $content, $userMessageId, $userMessage->getCreatedAt(), $stored);
+            $this->streamPublisher->publishUserMessage($ownerId, $conversationId, $content, $userMessageId, $userMessage->getCreatedAt(), $stored, $userMessage->getAuthorName());
             $this->streamPublisher->publishTyping($ownerId, $conversationId);
         }
 

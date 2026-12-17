@@ -51,7 +51,7 @@ final class DelegationKernelSmokeTest extends KernelTestCase
         self::assertSame('lucide:workflow', $activity->icon);
     }
 
-    public function testTheDelegateToolIsAlwaysOnAndOnEverySurfaceWithNoSkill(): void
+    public function testTheDelegateToolIsAlwaysOnWithNoSkillAndNeverInASharedThread(): void
     {
         self::bootKernel();
 
@@ -65,7 +65,7 @@ final class DelegationKernelSmokeTest extends KernelTestCase
         $metadata = $activities->forTool('delegate_task');
 
         self::assertTrue($metadata->disclosure->isAlwaysOn());
-        self::assertSame(ToolMetadata::EVERYWHERE, $metadata->surfaces);
+        self::assertSame(ToolMetadata::UNSHARED, $metadata->surfaces);
         self::assertFalse($metadata->allowsSubagent());
     }
 

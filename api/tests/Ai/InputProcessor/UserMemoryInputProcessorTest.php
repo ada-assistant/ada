@@ -51,6 +51,26 @@ final class UserMemoryInputProcessorTest extends TestCase
         self::assertSame('Base prompt.', (string) $input->getMessageBag()->getSystemMessage()?->getContent());
     }
 
+    public function testASharedThreadGetsNoMemory(): void
+    {
+        $this->context->set((new Conversation())->setSurface(ConversationSurface::SHARED));
+        $input = new Input('gpt', new MessageBag(Message::forSystem('Base prompt.')));
+
+        $this->processor('The user lives in Nantes.')->processInput($input);
+
+        self::assertSame('Base prompt.', (string) $input->getMessageBag()->getSystemMessage()?->getContent());
+    }
+
+    public function testADirectMessageReadsTheOwnersMemory(): void
+    {
+        $this->context->set((new Conversation())->setSurface(ConversationSurface::DIRECT));
+        $input = new Input('gpt', new MessageBag(Message::forSystem('Base prompt.')));
+
+        $this->processor('The user lives in Nantes.')->processInput($input);
+
+        self::assertStringContainsString('Nantes', (string) $input->getMessageBag()->getSystemMessage()?->getContent());
+    }
+
     public function testATemporaryConversationGetsNoMemory(): void
     {
         $this->context->set((new Conversation())->setTemporary(true));

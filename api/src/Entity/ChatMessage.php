@@ -23,6 +23,8 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Index(columns: ['conversation_id', 'created_at'])]
 class ChatMessage
 {
+    public const int AUTHOR_NAME_MAX_LENGTH = 80;
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
@@ -70,6 +72,10 @@ class ChatMessage
 
     #[ORM\Column(length: 64, nullable: true)]
     private ?string $reasoningMode = null;
+
+    // who wrote a user message where several people can (a thread of a messaging app); null everywhere else
+    #[ORM\Column(length: self::AUTHOR_NAME_MAX_LENGTH, nullable: true)]
+    private ?string $authorName = null;
 
     /**
      * Declared so the ORM removes the files of a message with it and the file cleaner hears about it.
@@ -126,6 +132,29 @@ class ChatMessage
     public function getContent(): ?string
     {
         return $this->content;
+    }
+
+    public function getAuthorName(): ?string
+    {
+        return $this->authorName;
+    }
+
+    /**
+     * The name comes from another platform and ends up in the prompt as "[Name] ": it is kept on
+     * one line and without the brackets that would let it close its own label and pose as someone else.
+     */
+    public function setAuthorName(?string $authorName): static
+    {
+        $clean = trim((string) preg_replace('/[\[\]\p{C}\s]+/u', ' ', $authorName ?? ''));
+        $this->authorName = '' === $clean ? null : mb_substr($clean, 0, self::AUTHOR_NAME_MAX_LENGTH);
+
+        return $this;
+    }
+
+    // what the model reads: the same bytes on the turn the message is sent and on every replay
+    public function getAttributedContent(): string
+    {
+        return null === $this->authorName ? (string) $this->content : \sprintf('[%s] %s', $this->authorName, $this->content);
     }
 
     public function setContent(string $content): static

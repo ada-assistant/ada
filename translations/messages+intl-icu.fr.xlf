@@ -1213,6 +1213,10 @@
                 <source>sidebar.conversation.device_label</source>
                 <target>Conversation CLI</target>
             </trans-unit>
+            <trans-unit id="sidebar.conversation.messaging_label">
+                <source>sidebar.conversation.messaging_label</source>
+                <target>Conversation {app}</target>
+            </trans-unit>
             <trans-unit id="sidebar.conversation.responding">
                 <source>sidebar.conversation.responding</source>
                 <target>Ada est en train de répondre</target>
@@ -3212,6 +3216,147 @@ Collez l’URL se terminant par .ics, ou un lien webcal://.</target>
             <trans-unit id="chat.cli.footer">
                 <source>chat.cli.footer</source>
                 <target>Conversation du terminal. En lecture seule ici : reprenez-la dans le terminal avec `/resume`.</target>
+            </trans-unit>
+            <trans-unit id="chat.messaging.footer">
+                <source>chat.messaging.footer</source>
+                <target>Conversation tenue dans {app}. En lecture seule ici : poursuivez-la là-bas.</target>
+            </trans-unit>
+            <trans-unit id="channel_link.title">
+                <source>channel_link.title</source>
+                <target>Lier un compte de messagerie</target>
+            </trans-unit>
+            <trans-unit id="channel_link.unnamed">
+                <source>channel_link.unnamed</source>
+                <target>Un compte sans nom</target>
+            </trans-unit>
+            <trans-unit id="channel_link.confirm.title">
+                <source>channel_link.confirm.title</source>
+                <target>Lier votre compte {app}</target>
+            </trans-unit>
+            <trans-unit id="channel_link.confirm.help">
+                <source>channel_link.confirm.help</source>
+                <target>Quelqu’un a écrit à Ada depuis ce compte et a demandé à le lier. Ne confirmez que si c’était vous.</target>
+            </trans-unit>
+            <trans-unit id="channel_link.confirm.warning">
+                <source>channel_link.confirm.warning</source>
+                <target>Une fois lié, ce qui est écrit depuis ce compte dans {app} reçoit une réponse en votre nom : avec votre mémoire, vos calendriers et votre quota.</target>
+            </trans-unit>
+            <trans-unit id="channel_link.confirm.submit">
+                <source>channel_link.confirm.submit</source>
+                <target>C’est mon compte, le lier</target>
+            </trans-unit>
+            <trans-unit id="channel_link.linked.title">
+                <source>channel_link.linked.title</source>
+                <target>Compte lié</target>
+            </trans-unit>
+            <trans-unit id="channel_link.linked.help">
+                <source>channel_link.linked.help</source>
+                <target>Vous pouvez retourner dans {app} : Ada vous y répond.</target>
+            </trans-unit>
+            <trans-unit id="channel_link.linked.manage">
+                <source>channel_link.linked.manage</source>
+                <target>Gérer les comptes liés</target>
+            </trans-unit>
+            <trans-unit id="channel_link.expired.title">
+                <source>channel_link.expired.title</source>
+                <target>Ce lien ne fonctionne plus</target>
+            </trans-unit>
+            <trans-unit id="channel_link.expired.help">
+                <source>channel_link.expired.help</source>
+                <target>Un lien fonctionne une fois, pendant dix minutes. Écrivez de nouveau à Ada dans la messagerie pour en recevoir un autre.</target>
+            </trans-unit>
+            <trans-unit id="channel_link.taken.title">
+                <source>channel_link.taken.title</source>
+                <target>Ce compte est déjà lié</target>
+            </trans-unit>
+            <trans-unit id="channel_link.taken.help">
+                <source>channel_link.taken.help</source>
+                <target>Il est lié à un autre compte Ada, qui doit d’abord le délier.</target>
+            </trans-unit>
+            <trans-unit id="profile.tab.channels">
+                <source>profile.tab.channels</source>
+                <target>Messageries</target>
+            </trans-unit>
+            <trans-unit id="profile.section.channels">
+                <source>profile.section.channels</source>
+                <target>Messageries</target>
+            </trans-unit>
+            <trans-unit id="profile.channels.help">
+                <source>profile.channels.help</source>
+                <target>Les comptes de messagerie auxquels Ada répond en votre nom. Pour en lier un, écrivez à Ada dans la messagerie : elle vous envoie un lien.</target>
+            </trans-unit>
+            <trans-unit id="profile.channels.empty">
+                <source>profile.channels.empty</source>
+                <target>Aucun compte de messagerie n’est lié.</target>
+            </trans-unit>
+            <trans-unit id="profile.channels.inactive">
+                <source>profile.channels.inactive</source>
+                <target>Plus configurée</target>
+            </trans-unit>
+            <trans-unit id="profile.channels.linked_at">
+                <source>profile.channels.linked_at</source>
+                <target>Lié le {date}</target>
+            </trans-unit>
+            <trans-unit id="profile.channels.notifications">
+                <source>profile.channels.notifications</source>
+                <target>Notifications</target>
+            </trans-unit>
+            <trans-unit id="profile.channels.unlink">
+                <source>profile.channels.unlink</source>
+                <target>Délier</target>
+            </trans-unit>
+            <trans-unit id="profile.channels.unlink_confirm">
+                <source>profile.channels.unlink_confirm</source>
+                <target>Délier ce compte {app} ? Ce qu’il écrit ne recevra plus de réponse.</target>
+            </trans-unit>
+            <trans-unit id="profile.channels.flash.unlinked">
+                <source>profile.channels.flash.unlinked</source>
+                <target>Le compte est délié.</target>
+            </trans-unit>
+            <trans-unit id="channel.command.new">
+                <source>channel.command.new</source>
+                <target>Une nouvelle conversation commence avec votre prochain message.</target>
+            </trans-unit>
+            <trans-unit id="channel.command.start">
+                <source>channel.command.start</source>
+                <target>Bonjour ! Écrivez-moi ici quand vous voulez.</target>
+            </trans-unit>
+            <trans-unit id="channel.link.prompt">
+                <source>channel.link.prompt</source>
+                <target>Pour me parler ici, liez ce compte à votre compte Ada : {url}
+Le lien fonctionne une fois, pendant {minutes} minutes.</target>
+            </trans-unit>
+            <trans-unit id="channel.link.notice">
+                <source>channel.link.notice</source>
+                <target>Je vous ai écrit en message privé pour lier votre compte d’abord.</target>
+            </trans-unit>
+            <trans-unit id="channel.link.done">
+                <source>channel.link.done</source>
+                <target>Votre compte est lié. Vous pouvez me parler ici.</target>
+            </trans-unit>
+            <trans-unit id="channel.reply.sources">
+                <source>channel.reply.sources</source>
+                <target>Sources</target>
+            </trans-unit>
+            <trans-unit id="channel.reply.approval_needed">
+                <source>channel.reply.approval_needed</source>
+                <target>J’ai besoin de votre accord pour continuer.</target>
+            </trans-unit>
+            <trans-unit id="channel.notification.discreet">
+                <source>channel.notification.discreet</source>
+                <target>Vous avez une nouvelle notification dans Ada : {url}</target>
+            </trans-unit>
+            <trans-unit id="channel.attachment.unreadable">
+                <source>channel.attachment.unreadable</source>
+                <target>Je n’ai pas pu lire le fichier envoyé.</target>
+            </trans-unit>
+            <trans-unit id="channel.reply.working">
+                <source>channel.reply.working</source>
+                <target>{tool}…</target>
+            </trans-unit>
+            <trans-unit id="channel.reply.no_answer">
+                <source>channel.reply.no_answer</source>
+                <target>Je n’ai pas de réponse à cela. Pouvez-vous reformuler ?</target>
             </trans-unit>
             <trans-unit id="chat.scheduled.footer">
                 <source>chat.scheduled.footer</source>

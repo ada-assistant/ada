@@ -26,7 +26,7 @@ use Symfony\AI\Agent\Toolbox\Attribute\AsTool;
 #[AsTool(
     'schedule_list',
     description: 'List the user\'s scheduled tasks with their ids and next run times.',
-    metadata: [ToolMetadata::KEY => new ToolMetadata('tool.activity.schedule_check', 'lucide:calendar-clock', PolicyDecision::ALLOW, ToolDisclosure::SKILL, ToolMetadata::WEB_ONLY, temporary: false)],
+    metadata: [ToolMetadata::KEY => new ToolMetadata('tool.activity.schedule_check', 'lucide:calendar-clock', PolicyDecision::ALLOW, ToolDisclosure::SKILL, ToolMetadata::PERSONAL, temporary: false)],
 )]
 final readonly class ScheduleListTool
 {

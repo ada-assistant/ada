@@ -27,6 +27,18 @@ framework:
                 options:
                     queue_name: background
                     redeliver_timeout: 1200
+            # what messaging apps say and what Ada answers there: one consumer (worker-channels), so
+            # the messages of a thread and the posts of an answer keep their order
+            channels:
+                dsn: 'doctrine://default'
+                sign: true
+                options:
+                    queue_name: channels
+                    redeliver_timeout: 300
+                retry_strategy:
+                    max_retries: 3
+                    delay: 2000
+                    multiplier: 3
             failed:
                 dsn: 'doctrine://default?queue_name=failed'
                 sign: true
@@ -45,6 +57,13 @@ framework:
             App\Message\PurgeMemoryArchive: background
             App\Message\RunDueScheduledTasks: background
             App\Message\PollTaskTriggers: background
+            App\Message\ChannelInbound: channels
+            App\Message\ChannelWorking: channels
+            App\Message\ChannelReplyProgress: channels
+            App\Message\ChannelTurnOutcome: channels
+            App\Message\ChannelApprovalAsked: channels
+            App\Message\ChannelApprovalAnswered: channels
+            App\Message\ChannelPrivateNotice: channels
             Symfony\Component\Mailer\Messenger\SendEmailMessage: background
 
 when@test:
@@ -54,6 +73,7 @@ when@test:
                 # The worker is not run in tests: chat messages stay queued in-memory.
                 chat: 'in-memory://'
                 background: 'in-memory://'
+                channels: 'in-memory://'
                 sync: 'sync://'
             routing:
                 # Send emails synchronously in tests so MailerAssertionsTrait can detect them.

@@ -61,6 +61,11 @@ final readonly class UserMemoryInputProcessor extends AbstractSystemSectionInput
             return null;
         }
 
+        // the other people of a shared thread read every answer
+        if ($this->conversationContext->get()?->isShared()) {
+            return null;
+        }
+
         // no section at all rather than the static block, which would invite a memory_read
         if ($this->conversationContext->get()?->isTemporary()) {
             return null;

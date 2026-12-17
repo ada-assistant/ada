@@ -43,7 +43,7 @@ use Symfony\AI\Agent\Toolbox\Attribute\AsTool;
  * classifying its facts was meant to hide.
  */
 #[AsTool('memory_read', description: 'Read memory themes (comma-separated) as notes, or everything. facts=true adds the detail.',
-    metadata: [ToolMetadata::KEY => new ToolMetadata('tool.activity.memory_read', 'lucide:brain', PolicyDecision::ALLOW, ToolDisclosure::ALWAYS, ToolMetadata::WEB_ONLY, temporary: false)])]
+    metadata: [ToolMetadata::KEY => new ToolMetadata('tool.activity.memory_read', 'lucide:brain', PolicyDecision::ALLOW, ToolDisclosure::ALWAYS, ToolMetadata::PERSONAL, temporary: false)])]
 final readonly class MemoryReadTool
 {
     // a global net, like ExplainingToolbox's success-path cap — nothing here should approach it,

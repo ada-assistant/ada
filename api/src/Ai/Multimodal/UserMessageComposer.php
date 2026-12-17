@@ -56,7 +56,7 @@ final readonly class UserMessageComposer
      */
     public function compose(ChatMessage $message, iterable $attachments, bool $vision): AiUserMessage
     {
-        $parts = [self::textWithDocuments((string) $message->getContent(), $attachments)];
+        $parts = [self::textWithDocuments($message->getAttributedContent(), $attachments)];
 
         foreach ($attachments as $attachment) {
             if (AttachmentKind::Image !== $attachment->getKind()) {

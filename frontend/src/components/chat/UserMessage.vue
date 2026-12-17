@@ -54,6 +54,7 @@ function onKeydown(event: KeyboardEvent): void {
 
 <template>
   <div :id="message.id ? `message-${message.id}` : undefined" class="flex flex-col items-end gap-1.5 group">
+    <p v-if="message.authorName" class="max-w-[85%] truncate px-1 text-meta text-ink-secondary" data-author>{{ message.authorName }}</p>
     <MediaGallery v-if="message.attachments.length > 0" :media="message.attachments" class="flex max-w-[85%] flex-col items-end" />
 
     <div

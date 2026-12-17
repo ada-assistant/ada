@@ -17,4 +17,7 @@ enum ConversationSurface: string
 {
     case WEB = 'web';
     case CLI = 'cli';
+    // a messaging app: the owner's own assistant in a direct message, or a thread several people write in
+    case DIRECT = 'direct';
+    case SHARED = 'shared';
 }

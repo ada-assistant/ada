@@ -20,6 +20,7 @@
     "src/Controller/Api/Web/AuthController.php",
     "src/Controller/Api/Web/CalendarController.php",
     "src/Controller/Api/Web/ConversationController.php",
+    "src/MessageHandler/ChannelInboundHandler.php",
     "src/Controller/Api/Web/DeviceController.php",
     "src/Controller/Api/Web/FeedController.php",
     "src/Controller/Api/Web/McpConnectorController.php",

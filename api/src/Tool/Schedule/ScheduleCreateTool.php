@@ -29,7 +29,7 @@ use Symfony\AI\Agent\Toolbox\Attribute\AsTool;
 #[AsTool(
     'schedule_create',
     description: 'Create a task run on a cron, once (run_at) or on a feed/calendar trigger. Read the schedule skill first.',
-    metadata: [ToolMetadata::KEY => new ToolMetadata('tool.activity.schedule_create', 'lucide:calendar-clock', PolicyDecision::ASK_USER, ToolDisclosure::SKILL, ToolMetadata::WEB_ONLY, sticky: true, temporary: false)],
+    metadata: [ToolMetadata::KEY => new ToolMetadata('tool.activity.schedule_create', 'lucide:calendar-clock', PolicyDecision::ASK_USER, ToolDisclosure::SKILL, ToolMetadata::PERSONAL, sticky: true, temporary: false)],
 )]
 final readonly class ScheduleCreateTool
 {

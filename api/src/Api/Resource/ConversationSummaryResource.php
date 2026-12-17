@@ -32,9 +32,11 @@ final readonly class ConversationSummaryResource
         public ?string $lastActivityAt,
         // an assistant turn is running (the last message is the user's)
         public bool $responding = false,
-        // `web` or `cli` (started from the `ada` terminal client)
+        // `web`, `cli` (started from the `ada` terminal client), `direct` or `shared` (held in a messaging app)
         public string $surface = 'web',
         public bool $archived = false,
+        // the messaging app a `direct` or `shared` conversation is held in
+        public ?string $channel = null,
     ) {
     }
 }

@@ -8,8 +8,26 @@ The changes themselves are in the [changelog](CHANGELOG.md).
 
 ## Unreleased
 
-Nothing is required: a model that carries none of the new keys behaves as before. The steps below are for a
-small model you host yourself, whose time to answer is mostly the time it takes to read the prompt.
+Nothing is required: a model that carries none of the new keys behaves as before, and messaging apps stay off
+until `config.json` has a `channels` section. The steps below are for a small model you host yourself, whose
+time to answer is mostly the time it takes to read the prompt, and for answering in Mattermost.
+
+### Add the `worker-channels` service (only to use a messaging app)
+
+The compose file gained a service. Take it from the `compose.yaml` of this release, next to `worker-chat`:
+
+```yaml
+    worker-channels:
+        <<: *ada
+        healthcheck:
+            disable: true
+        depends_on:
+            php:
+                condition: service_healthy
+        command: php bin/console ada:channels:run
+```
+
+Then follow [Messaging apps](docs/configuration/messaging-apps.md).
 
 ### Give a self-hosted model the `small` profile (optional)
 

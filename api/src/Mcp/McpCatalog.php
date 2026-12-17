@@ -211,7 +211,8 @@ class McpCatalog implements ResetInterface
     private function sources(): array
     {
         $conversation = $this->conversationContext->get();
-        if (!$conversation instanceof Conversation) {
+        // a connector acts with the owner's tokens: the other people of a shared thread must not drive it
+        if (!$conversation instanceof Conversation || $conversation->isShared()) {
             return [];
         }
 
@@ -362,7 +363,7 @@ class McpCatalog implements ResetInterface
             $source->icon(),
             $source->approvalFor($entry),
             $source->disclosure(),
-            ToolMetadata::EVERYWHERE,
+            ToolMetadata::UNSHARED,
         );
     }
 

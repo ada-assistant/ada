@@ -51,6 +51,11 @@ api-quality: ## Run php-cs-fixer, PHPStan, igor-php and the container and YAML l
 api-test: ## Run the API tests
 	$(COMPOSER) tests
 
+api-test-mattermost: ## Run the messaging app loop against a throwaway Mattermost server
+	$(DOCKER_COMP) --profile mattermost up -d mattermost
+	$(DOCKER_COMP) exec -e MATTERMOST_TEST_URL=http://mattermost:8065 -w /srv/app/api php vendor/bin/phpunit --group mattermost; \
+		status=$$?; $(DOCKER_COMP) --profile mattermost rm -sf mattermost; exit $$status
+
 api-openapi: ## Dump frontend/openapi.json and cli/openapi.json, then regenerate the client types
 	$(COMPOSER) openapi:dump
 	@$(MAKE) --no-print-directory front-types

@@ -47,6 +47,24 @@ final class SurfaceToolRoundProcessorTest extends TestCase
         self::assertSame(['calendar_list_events', 'device_mac_fs_read', 'memory_save', 'web_fetch'], $this->toolNames($round));
     }
 
+    public function testADirectMessageKeepsThePersonalAssistantTools(): void
+    {
+        $round = $this->round();
+
+        $this->process($round, (new Conversation())->setSurface(ConversationSurface::DIRECT));
+
+        self::assertSame(['calendar_list_events', 'device_mac_fs_read', 'memory_save', 'web_fetch'], $this->toolNames($round));
+    }
+
+    public function testASharedThreadKeepsOnlyWhatReadsNothingOfTheOwner(): void
+    {
+        $round = $this->round();
+
+        $this->process($round, (new Conversation())->setSurface(ConversationSurface::SHARED));
+
+        self::assertSame(['web_fetch'], $this->toolNames($round));
+    }
+
     public function testATemporaryConversationLosesWhatWouldOutliveIt(): void
     {
         $round = $this->round();
@@ -85,9 +103,9 @@ final class SurfaceToolRoundProcessorTest extends TestCase
 
         return new Round('gpt', new MessageBag(Message::forSystem('Base prompt.')), [
             'tools' => [
-                $tool('calendar_list_events', ToolMetadata::WEB_ONLY),
-                $tool('device_mac_fs_read', ToolMetadata::EVERYWHERE),
-                $tool('memory_save', ToolMetadata::WEB_ONLY, false),
+                $tool('calendar_list_events', ToolMetadata::PERSONAL),
+                $tool('device_mac_fs_read', ToolMetadata::UNSHARED),
+                $tool('memory_save', ToolMetadata::PERSONAL, false),
                 $tool('web_fetch', ToolMetadata::EVERYWHERE),
             ],
         ]);

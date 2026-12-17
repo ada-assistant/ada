@@ -34,6 +34,11 @@ make ci      # quality gates, tests, frontend build and bundle budget for the th
 
 `make help` lists the per-project targets (`api-quality`, `api-test`, `cli-test`, `front-test`, …).
 
+A change to the messaging apps (`api/src/Channel/`) is also worth `make api-test-mattermost`: it starts a
+throwaway Mattermost server (a 1.7 GB image, slow to boot on an ARM machine) and plays a whole exchange
+against it, then removes it — linking an account, a private answer, a joined file, a mention in a channel. It is not part of
+`make ci`.
+
 - Add or update the tests that cover your change.
 - A change to an entity ships with its migration: `make api-migration`, then read the result (a rename
   shows up as a drop and an add). Never edit a migration that shipped in a release.
