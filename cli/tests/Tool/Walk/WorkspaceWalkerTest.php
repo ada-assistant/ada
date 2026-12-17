@@ -23,6 +23,39 @@ final class WorkspaceWalkerTest extends TestCase
         self::assertSame(['a', 'a/y', 'a/y/deep.txt', 'a/z.txt', 'b.txt', 'c.txt'], $this->walk(new WalkOptions())['seen']);
     }
 
+    public function testADirectoryItCannotOpenIsSkippedWithoutAnyPhpWarning(): void
+    {
+        if (0 === posix_geteuid()) {
+            self::markTestSkipped('root opens any directory');
+        }
+
+        $this->workspace(['a.txt', 'locked/x.txt', 'z.txt']);
+        chmod($this->root.'/locked', 0o000);
+
+        // PHPUnit narrows error_reporting; with everything on, only an `@` keeps a warning out of the handler
+        $previousLevel = error_reporting(\E_ALL);
+        $warnings = [];
+        set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
+            // what `@` silences is no longer reported, as PHP's own handler does
+            if (0 !== (error_reporting() & $level)) {
+                $warnings[] = $message;
+            }
+
+            return true;
+        });
+
+        try {
+            $seen = $this->walk(new WalkOptions())['seen'];
+        } finally {
+            restore_error_handler();
+            error_reporting($previousLevel);
+            chmod($this->root.'/locked', 0o755);
+        }
+
+        self::assertSame(['a.txt', 'locked', 'z.txt'], $seen);
+        self::assertSame([], $warnings, 'a warning would be written over the terminal UI');
+    }
+
     public function testHonoursTheMaximumDepth(): void
     {
         $this->workspace(['a/b/c.txt', 'top.txt']);

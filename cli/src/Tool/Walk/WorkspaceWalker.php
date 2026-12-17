@@ -55,7 +55,8 @@ final class WorkspaceWalker
      */
     private function descend(string $directory, string $display, string $fromRoot, int $level, IgnoreRules $rules, WalkOptions $options, \Closure $visit, int &$skipped): bool
     {
-        $names = scandir($directory);
+        // a directory the system keeps closed (macOS privacy folders, a locked one) is skipped; a warning would land on the terminal UI
+        $names = @scandir($directory);
         if (false === $names) {
             return true;
         }
