@@ -28,7 +28,6 @@ use App\Mailer\Mailer;
 use App\Mercure\UserEventPublisher;
 use App\Message\ChannelPrivateNotice;
 use App\Repository\ChannelAccountRepository;
-use App\Repository\ConversationRepository;
 use App\Repository\NotificationRepository;
 use App\Repository\UserPushSubscriptionRepository;
 use Doctrine\ORM\EntityManagerInterface;
@@ -51,7 +50,6 @@ readonly class NotificationDispatcher
         private UserPushSubscriptionRepository $pushSubscriptionRepository,
         private LoggerInterface $logger,
         private AppUrl $appUrl,
-        private ConversationRepository $conversationRepository,
         private Mailer $mailer,
         private EntityManagerInterface $entityManager,
         private NotificationRepository $notificationRepository,
@@ -150,8 +148,7 @@ readonly class NotificationDispatcher
 
         $icon = $this->appUrl->absolute('/icons/pwa-icon-512.png');
 
-        // the icon badge counts both what is unread in the sidebar and in the inbox
-        $unreadCount = $this->conversationRepository->countUnreadByOwner($user) + $this->notificationRepository->countUnreadByOwner($user);
+        $unreadCount = $this->notificationRepository->countAttentionByOwner($user);
 
         $payload = json_encode([
             'title' => $subject,

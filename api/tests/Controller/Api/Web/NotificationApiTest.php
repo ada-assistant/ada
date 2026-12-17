@@ -131,6 +131,21 @@ final class NotificationApiTest extends WebTestCase
         self::assertFalse($detail['unread']);
     }
 
+    public function testAScheduledTaskCountsOnceOnTheAppIconAndTwiceInTheViews(): void
+    {
+        $user = $this->signIn();
+        $conversation = $this->unreadConversation($user);
+        NotificationFactory::createOne(['owner' => $user, 'conversation' => $conversation]);
+
+        $session = $this->api($this->client, 'GET', '/api/web/me');
+        $list = $this->api($this->client, 'GET', '/api/web/conversations');
+
+        self::assertSame(1, $session['notifications_unread']);
+        self::assertSame(1, $session['badge_count']);
+        self::assertSame(1, $list['unread_total']);
+        self::assertSame(1, $list['badge']);
+    }
+
     public function testReadingTwicePublishesNothingTheSecondTime(): void
     {
         $user = $this->signIn();

@@ -100,10 +100,10 @@ export type ConversationEvent =
 
 export type UserEvent =
   | { type: 'conversation_updated'; id: number; uuid: string; title: string | null; favorite?: boolean; project_id?: number | null; archived?: boolean }
-  | { type: 'conversation_activity'; id: number; unread: boolean; unread_total: number }
+  | { type: 'conversation_activity'; id: number; unread: boolean; unread_total: number; badge: number }
   | { type: 'conversation_removed'; id: number }
   | { type: 'conversation_turn'; id: number; running: boolean }
-  | { type: 'notification'; unread: number }
+  | { type: 'notification'; unread: number; badge: number }
 
 export type MercureEvent = ConversationEvent | UserEvent
 

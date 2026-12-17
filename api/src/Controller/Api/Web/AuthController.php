@@ -123,6 +123,7 @@ final class AuthController extends AbstractController
             new MercureResource($this->hub->getPublicUrl(), $topics, $patterns),
             $this->uploadValidator->limits(),
             $this->notificationRepository->countUnreadByOwner($user),
+            $this->notificationRepository->countAttentionByOwner($user),
             new SignInMethodsResource($user->hasPassword(), [] !== $passkeys, $sso),
             '' === $this->vapidPublicKey ? null : $this->vapidPublicKey,
         ));

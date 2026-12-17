@@ -43,13 +43,13 @@ final class UserEventPublisherTest extends TestCase
         self::assertSame(5, $payload['project_id']);
     }
 
-    public function testConversationActivityCarriesTheUnreadTotal(): void
+    public function testConversationActivityCarriesTheUnreadTotalAndTheBadge(): void
     {
         $conversation = $this->conversation();
 
         [, $payload] = $this->publish(static fn (UserEventPublisher $p) => $p->conversationActivity($conversation, true), unreadTotal: 3);
 
-        self::assertSame(['type' => 'conversation_activity', 'id' => 42, 'unread' => true, 'unread_total' => 3], $payload);
+        self::assertSame(['type' => 'conversation_activity', 'id' => 42, 'unread' => true, 'unread_total' => 3, 'badge' => 3], $payload);
     }
 
     public function testConversationTurnSaysWhetherTheTurnIsRunning(): void
@@ -82,7 +82,7 @@ final class UserEventPublisherTest extends TestCase
 
         self::assertSame(['user/7'], $update->getTopics());
         self::assertTrue($update->isPrivate());
-        self::assertSame(['type' => 'notification', 'unread' => 2], $payload);
+        self::assertSame(['type' => 'notification', 'unread' => 2, 'badge' => 2], $payload);
     }
 
     public function testNothingIsPublishedForAnOwnerlessConversation(): void
@@ -125,6 +125,7 @@ final class UserEventPublisherTest extends TestCase
 
         $notifications = $this->createStub(NotificationRepository::class);
         $notifications->method('countUnreadByOwner')->willReturn($unreadTotal);
+        $notifications->method('countAttentionByOwner')->willReturn($unreadTotal);
 
         $call(new UserEventPublisher($hub, $repository, $notifications));
 

@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { api, call } from '@/api/client'
 import type { components } from '@/api/schema'
 import type { MercureEvent } from '@/lib/events'
+import { useInboxStore } from './inbox'
 
 export type ConversationSummary = components['schemas']['ConversationSummaryResource']
 type ProjectSummary = components['schemas']['ProjectSummaryResource']
@@ -27,6 +28,7 @@ export const useSidebarStore = defineStore('sidebar', () => {
     recents.value = list.recents
     hasMore.value = list.has_more
     unreadTotal.value = list.unread_total
+    useInboxStore().setBadge(list.badge)
     projects.value = projectList.projects
     loaded.value = true
   }

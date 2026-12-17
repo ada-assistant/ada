@@ -4802,6 +4802,7 @@
                     "mercure",
                     "uploads",
                     "notifications_unread",
+                    "badge_count",
                     "sign_in_methods"
                 ],
                 "properties": {
@@ -4818,6 +4819,9 @@
                         "$ref": "#/components/schemas/UploadLimitsResource"
                     },
                     "notifications_unread": {
+                        "type": "integer"
+                    },
+                    "badge_count": {
                         "type": "integer"
                     },
                     "sign_in_methods": {
@@ -5173,7 +5177,8 @@
                     "favorites",
                     "recents",
                     "has_more",
-                    "unread_total"
+                    "unread_total",
+                    "badge"
                 ],
                 "properties": {
                     "favorites": {
@@ -5192,6 +5197,9 @@
                         "type": "boolean"
                     },
                     "unread_total": {
+                        "type": "integer"
+                    },
+                    "badge": {
                         "type": "integer"
                     }
                 },

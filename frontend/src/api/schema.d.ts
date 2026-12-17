@@ -1810,6 +1810,7 @@ export interface components {
             mercure: components["schemas"]["MercureResource"];
             uploads: components["schemas"]["UploadLimitsResource"];
             notifications_unread: number;
+            badge_count: number;
             sign_in_methods: components["schemas"]["SignInMethodsResource"];
             /** @default null */
             vapid_public_key: string | null;
@@ -1908,6 +1909,7 @@ export interface components {
             recents: components["schemas"]["ConversationSummaryResource"][];
             has_more: boolean;
             unread_total: number;
+            badge: number;
         };
         SourceResource: {
             name: string;
