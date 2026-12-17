@@ -30,11 +30,14 @@ use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use WebPush\Notification as PushNotification;
+use WebPush\StatusReport;
 use WebPush\WebPush;
 
 // runs in a session-free Messenger worker context: no HTTP session, app.user, csrf, or flash.
 readonly class NotificationDispatcher
 {
+    private const MAX_REJECTIONS = 3;
+
     public function __construct(
         #[Autowire(service: 'web_push.service')]
         private WebPush $webPush,
@@ -144,15 +147,32 @@ readonly class NotificationDispatcher
                 }
 
                 if (!$report->isSuccess()) {
-                    // the bundle's StatusReport (unlike the library's) exposes no status code or message
-                    $this->logger->error('Web push rejected by the push service.', [
+                    $status = $report instanceof StatusReport ? $report->getStatusCode() : null;
+                    $context = [
                         'endpoint_host' => UrlRedactor::host($sub->getEndpoint()),
                         'endpoint_id' => UrlRedactor::fingerprint($sub->getEndpoint()),
-                    ]);
+                        'status_code' => $status,
+                    ];
+
+                    // a 400/403 may be ours (payload, VAPID), so one is not enough to give a subscription up
+                    if (\in_array($status, [400, 403], true)) {
+                        $rejections = $this->pushSubscriptionRepository->recordRejection($sub->getEndpoint());
+                        if ($rejections >= self::MAX_REJECTIONS) {
+                            $this->logger->info('Purging a push subscription the push service keeps rejecting.', $context + ['rejections' => $rejections]);
+                            $this->pushSubscriptionRepository->removeByEndpoint($sub->getEndpoint());
+                        } else {
+                            $this->logger->warning('Web push rejected by the push service.', $context + ['rejections' => $rejections]);
+                        }
+
+                        continue;
+                    }
+
+                    $this->logger->error('Web push rejected by the push service.', $context);
 
                     continue;
                 }
 
+                $this->pushSubscriptionRepository->clearRejections($sub->getEndpoint());
                 $this->logger->info('Web push delivered.', [
                     'endpoint_id' => UrlRedactor::fingerprint($sub->getEndpoint()),
                     'unread_count' => $unreadCount,

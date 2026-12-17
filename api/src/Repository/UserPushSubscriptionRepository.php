@@ -64,6 +64,23 @@ class UserPushSubscriptionRepository extends ServiceEntityRepository
         $this->getEntityManager()->flush();
     }
 
+    /** returns the number of refusals in a row, this one included (0 when the endpoint is unknown) */
+    public function recordRejection(string $endpoint): int
+    {
+        $connection = $this->getEntityManager()->getConnection();
+        $connection->executeStatement('UPDATE user_push_subscription SET rejection_count = rejection_count + 1 WHERE endpoint = :endpoint', ['endpoint' => $endpoint]);
+
+        return (int) $connection->fetchOne('SELECT rejection_count FROM user_push_subscription WHERE endpoint = :endpoint', ['endpoint' => $endpoint]);
+    }
+
+    public function clearRejections(string $endpoint): void
+    {
+        $this->getEntityManager()->getConnection()->executeStatement(
+            'UPDATE user_push_subscription SET rejection_count = 0 WHERE endpoint = :endpoint AND rejection_count > 0',
+            ['endpoint' => $endpoint],
+        );
+    }
+
     // with an owner, a subscription that belongs to someone else is left alone: an endpoint is
     // not proof of ownership for a user-facing unsubscribe
     public function removeByEndpoint(string $endpoint, ?User $owner = null): void
