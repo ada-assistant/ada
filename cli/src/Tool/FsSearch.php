@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ada\Cli\Tool;
 
 use Ada\Cli\Policy\PathGuard;
+use Ada\Cli\Support\Dataless;
 use Ada\Cli\Tool\Walk\WalkOptions;
 use Ada\Cli\Tool\Walk\WorkspaceWalker;
 use Symfony\Component\Process\ExecutableFinder;
@@ -26,6 +27,8 @@ final class FsSearch implements LocalToolInterface
     public function __construct(
         private readonly PathGuard $pathGuard,
         private readonly ExecutableFinder $executableFinder = new ExecutableFinder(),
+        /** @var (\Closure(string): bool)|null a file whose content is not on this machine; defaults to Dataless */
+        private readonly ?\Closure $isPlaceholder = null,
     ) {
         $this->walker = new WorkspaceWalker($pathGuard);
     }
@@ -160,8 +163,8 @@ final class FsSearch implements LocalToolInterface
         $regex = self::asRegex($pattern, $isRegex);
         $results = [];
 
-        $this->walker->walk($root, new WalkOptions(includeIgnored: $includeIgnored), static function (string $absolute, string $relative, bool $isDirectory) use ($regex, $glob, $maxResults, &$results): bool {
-            if ($isDirectory || (null !== $glob && !fnmatch($glob, basename($absolute))) || (int) @filesize($absolute) > self::MAX_SCANNED_FILE_BYTES) {
+        $this->walker->walk($root, new WalkOptions(includeIgnored: $includeIgnored), function (string $absolute, string $relative, bool $isDirectory) use ($regex, $glob, $maxResults, &$results): bool {
+            if ($isDirectory || (null !== $glob && !fnmatch($glob, basename($absolute))) || (int) @filesize($absolute) > self::MAX_SCANNED_FILE_BYTES || ($this->isPlaceholder ?? Dataless::isPlaceholder(...))($absolute)) {
                 return true;
             }
 

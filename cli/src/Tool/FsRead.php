@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ada\Cli\Tool;
 
 use Ada\Cli\Policy\PathGuard;
+use Ada\Cli\Support\Dataless;
 
 /**
  * `fs_read` — read-only. Refuses a binary file (finfo mime-encoding, `ext-fileinfo`) rather than
@@ -17,7 +18,10 @@ final class FsRead implements LocalToolInterface
     private const int MAX_CHARS = 12_000;
     private const int MAX_LIMIT = 2000;
 
-    public function __construct(private readonly PathGuard $pathGuard)
+    /**
+     * @param (\Closure(string): bool)|null $isPlaceholder a file whose content is not on this machine; defaults to Dataless
+     */
+    public function __construct(private readonly PathGuard $pathGuard, private readonly ?\Closure $isPlaceholder = null)
     {
     }
 
@@ -76,6 +80,11 @@ final class FsRead implements LocalToolInterface
 
         if (!is_file($resolved)) {
             throw ToolCallException::because(\sprintf('"%s" is not a file.', $path));
+        }
+
+        // opening it would block until the whole file came over the network
+        if (($this->isPlaceholder ?? Dataless::isPlaceholder(...))($resolved)) {
+            throw ToolCallException::because(\sprintf('"%s" is not downloaded on this machine (cloud storage); it cannot be read until it is.', $path));
         }
 
         if ($this->looksBinary($resolved)) {

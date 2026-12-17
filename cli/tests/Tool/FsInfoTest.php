@@ -102,6 +102,20 @@ final class FsInfoTest extends TestCase
         self::assertSame('directory', $files[1]['type']);
     }
 
+    public function testAFileNotDownloadedYetIsDescribedByItsSizeAloneAndNeverOpened(): void
+    {
+        $this->createWorkspace();
+        file_put_contents($this->root.'/cloud.pdf', '%PDF-1.4 content');
+        $tool = new FsInfo(new PathGuard(Workspace::open($this->root), new DenyList()), isPlaceholder: static fn (): bool => true);
+
+        $file = json_decode($tool->call(['paths' => ['cloud.pdf'], 'hash' => true]), true)['files'][0];
+
+        self::assertSame(16, $file['size']);
+        self::assertNull($file['mime']);
+        self::assertNull($file['sha256']);
+        self::assertSame('not downloaded', $file['error']);
+    }
+
     public function testRefusesAMalformedList(): void
     {
         $tool = $this->tool();

@@ -6,6 +6,7 @@ namespace Ada\Cli\Tool;
 
 use Ada\Cli\Policy\PathGuard;
 use Ada\Cli\Policy\PathRefusedException;
+use Ada\Cli\Support\Dataless;
 
 /**
  * `fs_info` — read-only. What a file name does not tell: its real type (from the content, through
@@ -19,7 +20,7 @@ final class FsInfo implements LocalToolInterface
     public const int HASH_BYTES = 256 * 1024 * 1024;
     private const float HASH_SECONDS = 8.0;
 
-    public function __construct(private readonly PathGuard $pathGuard, private readonly int $hashBytes = self::HASH_BYTES, private readonly float $hashSeconds = self::HASH_SECONDS)
+    public function __construct(private readonly PathGuard $pathGuard, private readonly int $hashBytes = self::HASH_BYTES, private readonly float $hashSeconds = self::HASH_SECONDS, private readonly ?\Closure $isPlaceholder = null)
     {
     }
 
@@ -105,6 +106,12 @@ final class FsInfo implements LocalToolInterface
         }
 
         $info['size'] = (int) $stat['size'];
+
+        // its type and hash would mean opening it, which blocks until it is downloaded
+        if (($this->isPlaceholder ?? Dataless::isPlaceholder(...))($absolute)) {
+            return $info + ['mime' => null, 'error' => 'not downloaded'] + ($hash ? ['sha256' => null] : []);
+        }
+
         $mime = @$finfo->file($absolute);
         $info['mime'] = false === $mime ? null : $mime;
 

@@ -13,12 +13,17 @@ use Ada\Cli\Tool\Walk\WorkspaceWalker;
 /**
  * The paths a `@` can complete to. Built by the same walk as the read-only tools — so `.gitignore`,
  * the deny list and symlinks are already out — on first use and at most every few seconds after.
- * Past the cap the list is incomplete, and a query naming a directory is searched there instead.
+ * Past the cap, or the time a walk may take, the list is incomplete, and a query naming a directory is
+ * searched there instead. The top level is always listed whole: the walk goes depth first, and a big
+ * directory sorted early must not hide the ones after it.
  */
 final class FileIndex
 {
     private const float REFRESH_SECONDS = 5.0;
     private const int SUB_WALK_DEPTH = 2;
+
+    // the index is built on the typing thread; a big tree (a home directory) must not freeze it
+    private const float WALK_SECONDS = 0.25;
 
     /** @var list<array{path: string, directory: bool}> */
     private array $entries = [];
@@ -78,7 +83,20 @@ final class FileIndex
 
         $this->builtAt = $now;
         $this->truncated = false;
-        $this->entries = $this->collect($this->guard->base(), '', new WalkOptions(includeHidden: true), $this->cap, $this->truncated);
+
+        $base = $this->guard->base();
+        $topLevelTruncated = false;
+        $entries = $this->collect($base, '', new WalkOptions(includeHidden: true, maxDepth: 1), $this->cap, $topLevelTruncated, null);
+        $this->truncated = $topLevelTruncated;
+
+        $known = array_flip(array_column($entries, 'path'));
+        foreach ($this->collect($base, '', new WalkOptions(includeHidden: true), $this->cap, $this->truncated, $now + self::WALK_SECONDS) as $entry) {
+            if (!isset($known[$entry['path']])) {
+                $entries[] = $entry;
+            }
+        }
+
+        $this->entries = $entries;
     }
 
     /**
@@ -102,17 +120,17 @@ final class FileIndex
 
         $truncated = false;
 
-        return $this->collect($directory, $prefix, new WalkOptions(includeHidden: true, maxDepth: self::SUB_WALK_DEPTH), $this->cap, $truncated);
+        return $this->collect($directory, $prefix, new WalkOptions(includeHidden: true, maxDepth: self::SUB_WALK_DEPTH), $this->cap, $truncated, $this->clock->now() + self::WALK_SECONDS);
     }
 
     /**
      * @return list<array{path: string, directory: bool}>
      */
-    private function collect(string $directory, string $prefix, WalkOptions $options, int $cap, bool &$truncated): array
+    private function collect(string $directory, string $prefix, WalkOptions $options, int $cap, bool &$truncated, ?float $deadline): array
     {
         $entries = [];
-        (new WorkspaceWalker($this->guard))->walk($directory, $options, static function (string $absolute, string $relative, bool $isDirectory) use (&$entries, &$truncated, $prefix, $cap): bool {
-            if (\count($entries) >= $cap) {
+        (new WorkspaceWalker($this->guard))->walk($directory, $options, function (string $absolute, string $relative, bool $isDirectory) use (&$entries, &$truncated, $prefix, $cap, $deadline): bool {
+            if (\count($entries) >= $cap || (null !== $deadline && $this->clock->now() > $deadline)) {
                 $truncated = true;
 
                 return false;
