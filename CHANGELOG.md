@@ -9,14 +9,9 @@ The server, the web interface and the `ada` command-line client are released tog
 
 ## [Unreleased]
 
-### Added
+## [0.3.0] - 2026-12-18
 
-- Model profiles for small self-hosted models: `profile: "small"` in a model of `config.json` sets
-  `tool_disclosure: "static"` (every tool sent from the first request, so the server's prompt cache is not lost
-  when a skill is read), `inline_memory: false`, `compact_prompt: true` and a list of excluded tools (files,
-  notification, news). `exclude_tools` also works on its own and replaces the profile's list.
-- `ada:ai:warmup --tier=<tier>` sends a tier's shared prompt prefix once, so the first message after a restart of
-  the model server does not pay for it.
+### Added
 
 - Ada answers in messaging apps — Mattermost, Telegram and Slack: a direct message to a bot is a conversation of
   the person's own assistant, once they linked their account with a single-use link. Set up in the new
@@ -32,19 +27,47 @@ The server, the web interface and the `ada` command-line client are released tog
 - On Mattermost and Slack, Ada answers when it is mentioned in a channel: the thread belongs to who first asked,
   reads what the others wrote in it and nothing personal of anyone (no memory, calendar, connector or
   confirmation). `allowed_channels` keeps mentions to some channels.
+- Model profiles for small self-hosted models: `profile: "small"` in a model of `config.json` sets
+  `tool_disclosure: "static"` (every tool sent from the first request, so the server's prompt cache is not lost
+  when a skill is read), `inline_memory: false`, `compact_prompt: true` and a list of excluded tools (files,
+  notification, news). `exclude_tools` also works on its own and replaces the profile's list.
+- `ada:ai:warmup --tier=<tier>` sends a tier's shared prompt prefix once, so the first message after a restart of
+  the model server does not pay for it.
+- Every log record carries the version of Ada.
+- Every model call carries a `prompt_cache_key` (one per conversation, its own for a sub-task), so providers that
+  honour it, Mistral among them, reuse the prompt prefix instead of billing it again.
+- Mistral models answering with reasoning on are read correctly: their `thinking` parts are kept as reasoning
+  instead of breaking the answer.
+- Dialogs and sheets animate when they close, the model sheet stays open when the reasoning effort changes, and
+  the edge swipe back follows the finger.
 
 ### Changed
 
 - `ada:debug:prompt` reports the tools and the wording a tier's configuration really sends.
 
+### Fixed
+
+- `ada` no longer freezes when started from a folder synced to the cloud (iCloud on macOS): a file that is not
+  downloaded is never read to check whether it is a private key, `@` completion stops after a short time budget,
+  and a folder that cannot be opened is skipped quietly.
+- On a phone, the keyboard closes when a message is sent, instead of hiding the conversation.
+- The new conversation button is gone from the header of a conversation on mobile: it read as an edit button, and
+  a new conversation stays one tap away in the sidebar and the command palette.
+- The badge on the app icon and the title of the tab show the count of the server, and a conversation and its
+  notification are counted once.
+- A worker stops quietly when it loses its database connection, instead of failing in a loop.
+- A web push subscription that the push service keeps rejecting is purged.
+- The gap above the page header is covered in the iOS app.
+
 ### Security
 
 - The containers run as an unprivileged user (`www-data`) instead of root: the code is read-only, and only
   the `var` and `media` volumes are writable. The volumes of an existing installation must be handed over
-  once, and `config.json` must be readable by that user: see [UPGRADE.md](UPGRADE.md#unreleased).
+  once, and `config.json` must be readable by that user: see [Upgrade to 0.3](UPGRADE.md#upgrade-to-03).
 - The image no longer ships Composer, and the web server executes nothing but the front controller.
 - `compose.prod.yaml` drops every Linux capability, forbids gaining new privileges and publishes the port on
   `127.0.0.1` unless `ADA_PORT` says otherwise.
+- The PHP and JavaScript dependencies are updated to their patched versions, and FrankenPHP to 1.14.2.
 
 ## [0.2.0] - 2026-12-12
 
@@ -122,6 +145,7 @@ First public release.
 - A production image and `compose.prod.yaml`, database migrations, and the guides to install, update
   and back up an installation.
 
-[Unreleased]: https://github.com/ada-assistant/ada/compare/0.2.0...HEAD
+[Unreleased]: https://github.com/ada-assistant/ada/compare/0.3.0...HEAD
+[0.3.0]: https://github.com/ada-assistant/ada/compare/0.2.0...0.3.0
 [0.2.0]: https://github.com/ada-assistant/ada/compare/0.1.0...0.2.0
 [0.1.0]: https://github.com/ada-assistant/ada/releases/tag/0.1.0
