@@ -34,6 +34,12 @@ The server, the web interface and the `ada` command-line client are released tog
 - `ada:ai:warmup --tier=<tier>` sends a tier's shared prompt prefix once, so the first message after a restart of
   the model server does not pay for it.
 - Every log record carries the version of Ada.
+- Every model call carries a `prompt_cache_key` (one per conversation, its own for a sub-task), so providers that
+  honour it, Mistral among them, reuse the prompt prefix instead of billing it again.
+- Mistral models answering with reasoning on are read correctly: their `thinking` parts are kept as reasoning
+  instead of breaking the answer.
+- Dialogs and sheets animate when they close, the model sheet stays open when the reasoning effort changes, and
+  the edge swipe back follows the finger.
 
 ### Changed
 
@@ -41,6 +47,9 @@ The server, the web interface and the `ada` command-line client are released tog
 
 ### Fixed
 
+- On a phone, the keyboard closes when a message is sent, instead of hiding the conversation.
+- The new conversation button is gone from the header of a conversation on mobile: it read as an edit button, and
+  a new conversation stays one tap away in the sidebar and the command palette.
 - The badge on the app icon and the title of the tab show the count of the server, and a conversation and its
   notification are counted once.
 - A worker stops quietly when it loses its database connection, instead of failing in a loop.
