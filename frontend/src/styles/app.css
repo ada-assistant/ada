@@ -238,10 +238,17 @@ input[type="datetime-local"] {
     html[data-nav="forward"]::view-transition-new(page) { animation: page-enter 280ms cubic-bezier(0.32, 0.72, 0, 1) both; z-index: 1; }
     html[data-nav="back"]::view-transition-old(page) { animation: page-leave 280ms cubic-bezier(0.32, 0.72, 0, 1) both; z-index: 1; }
     html[data-nav="back"]::view-transition-new(page) { animation: page-return 280ms cubic-bezier(0.32, 0.72, 0, 1) both; }
+    html[data-nav="swipe"]::view-transition-group(page) { animation: none; }
+    html[data-nav="swipe"]::view-transition-old(page) { animation: page-leave-from 240ms cubic-bezier(0.32, 0.72, 0, 1) both; z-index: 1; }
+    html[data-nav="swipe"]::view-transition-new(page) { animation: page-return 240ms cubic-bezier(0.32, 0.72, 0, 1) both; }
 }
 @keyframes page-enter  { from { transform: translateX(100%); } }
 @keyframes page-recede { to   { transform: translateX(-25%); } }
 @keyframes page-leave  { to   { transform: translateX(100%); } }
+@keyframes page-leave-from { from { transform: translateX(var(--swipe-x, 0px)); } to { transform: translateX(100%); } }
+/* the page under the finger during the edge swipe, and its glide back when it is let go short of the threshold */
+#main-content.page-swiping { box-shadow: -8px 0 24px -12px rgb(0 0 0 / 0.25); will-change: transform; }
+#main-content.page-settling { transition: transform 220ms cubic-bezier(0.32, 0.72, 0, 1); }
 @keyframes page-return { from { transform: translateX(-25%); } }
 
 
@@ -673,12 +680,8 @@ button, a, [role="button"], input, textarea, select, label { touch-action: manip
             /* above every overlay inside <body> (drawer/sources panels 40, prompts 50, toasts 100) */
             z-index: 2147483646;
         }
-        /* the top layer sits above any z-index: keep the dialog backdrops out of the sampled rows.
-           Plain px on purpose — custom properties do not reliably reach ::backdrop in WebKit. */
-        .confirm-dialog::backdrop,
-        .command-palette::backdrop,
-        .reauth-dialog::backdrop,
-        .sheet::backdrop {
+        /* a modal dialog is a full-screen layer that paints its own scrim: keep it out of the sampled rows. */
+        dialog.modal {
             top: 5px;
         }
     }
@@ -938,24 +941,9 @@ button, a, [role="button"], input, textarea, select, label { touch-action: manip
 /* ── Command palette (⌘K) ──────────────────────────────────────────────────
    Same <dialog> recipe as .confirm-dialog, anchored near the top instead of centred:
    a picker the user types into reads better under the caret than in the middle of the screen. */
-.command-palette {
-    /* preflight zeroes margin, which defeats the UA's own `dialog:modal { margin: auto }` */
-    margin: 10dvh auto auto;
-    width: min(34rem, calc(100vw - 2rem));
-    max-width: none;
-    padding: 0;
-    border: none;
-    border-radius: var(--radius-card);
-    background: transparent;
-    color: inherit;
-}
-.command-palette::backdrop {
-    background: var(--color-scrim);
-}
-.command-palette[open] {
-    animation: confirm-dialog-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
-}
+.command-palette { align-items: flex-start; padding-top: 10dvh; }
 .command-palette-panel {
+    width: min(34rem, calc(100vw - 2rem));
     border-radius: var(--radius-card);
     overflow: hidden;
     box-shadow: var(--shadow-dialog);
@@ -1009,51 +997,17 @@ button, a, [role="button"], input, textarea, select, label { touch-action: manip
     line-height: 1;
 }
 
-.reauth-dialog {
-    margin: 10dvh auto auto;
-    width: min(26rem, calc(100vw - 2rem));
-    max-width: none;
-    padding: 0;
-    border: none;
-    border-radius: var(--radius-card);
-    background: transparent;
-    color: inherit;
-}
-.reauth-dialog::backdrop {
-    background: var(--color-scrim);
-}
-.reauth-dialog[open] {
-    animation: confirm-dialog-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
-}
+.reauth-dialog { align-items: flex-start; padding-top: 10dvh; }
 .reauth-dialog-panel {
+    width: min(26rem, calc(100vw - 2rem));
     border-radius: var(--radius-card);
     background: var(--color-surface);
     padding: 1.25rem;
     box-shadow: var(--shadow-dialog);
 }
 
-.confirm-dialog {
-    /* Tailwind's preflight zeroes margin on every element, which defeats the UA's own
-       `dialog:modal { margin: auto }` centering rule — restore it explicitly. */
-    margin: auto;
-    max-width: min(24rem, calc(100vw - 2rem));
-    padding: 0;
-    border: none;
-    border-radius: var(--radius-card);
-    background: transparent;
-    color: inherit;
-}
-.confirm-dialog::backdrop {
-    background: var(--color-scrim);
-}
-@keyframes confirm-dialog-in {
-    from { opacity: 0; transform: scale(0.92); }
-    to   { opacity: 1; transform: scale(1); }
-}
-.confirm-dialog[open] {
-    animation: confirm-dialog-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
-}
 .confirm-dialog-panel {
+    width: min(24rem, calc(100vw - 2rem));
     border-radius: var(--radius-card);
     overflow: hidden;
     box-shadow: var(--shadow-dialog);
@@ -1077,56 +1031,97 @@ button, a, [role="button"], input, textarea, select, label { touch-action: manip
     .confirm-dialog-actions > * { width: 100%; }
 }
 
-/* ---- Sheet (native <dialog>): rises from the bottom edge on a phone (its lower corners sit off screen, the padding keeps the content above the home bar), a centred card on desktop; the model picker and the sources of an answer ---- */
-.sheet {
-    margin: auto 0.875rem calc(-1 * var(--radius-card));
-    width: calc(100% - 1.75rem);
+/* ---- Modal dialogs (Sheet, confirm, rename, reauth, palette) ----
+   A native <dialog> leaves the top layer the moment it closes, and WebKit does not keep it painted for an `overlay` transition:
+   a closing dialog would vanish. So the dialog is a plain fixed layer that paints its own scrim (the ::backdrop stays
+   transparent), and only its `display` is discrete: the panel inside slides or fades while the scrim fades, then the dialog goes. */
+dialog.modal {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    width: 100%;
+    height: 100%;
     max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background-color: transparent;
+    color: inherit;
+    overflow: hidden;
+    pointer-events: none;
+    transition: background-color 180ms ease, display 180ms allow-discrete;
+}
+dialog.modal::backdrop { background: transparent; }
+dialog.modal[open] {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: auto;
+    background-color: var(--color-scrim);
+}
+@starting-style {
+    dialog.modal[open] { background-color: transparent; }
+}
+.modal-panel {
+    transition: opacity 120ms ease, transform 120ms cubic-bezier(0.32, 0.72, 0, 1);
+    opacity: 0;
+    transform: scale(0.96);
+}
+dialog.modal[open] .modal-panel {
+    opacity: 1;
+    transform: none;
+    transition: opacity 180ms ease, transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+@starting-style {
+    dialog.modal[open] .modal-panel { opacity: 0; transform: scale(0.92); }
+}
+@media (prefers-reduced-motion: reduce) {
+    dialog.modal, .modal-panel, .sheet-panel { transition-duration: 1ms !important; }
+}
+
+/* the sheet rises from the bottom edge on a phone (its lower corners sit off screen, the padding keeps the content above the home bar),
+   a centred card on desktop; the model picker, the sources of an answer, the shortcuts. The curve is iOS's own for sheets. */
+dialog.sheet[open] { align-items: flex-end; }
+.sheet-panel {
+    width: calc(100% - 1.75rem);
+    margin-bottom: calc(-1 * var(--radius-card));
     max-height: 85dvh;
     padding: 0 0 calc(var(--radius-card) + env(safe-area-inset-bottom) + 0.5rem);
-    border: none;
     border-radius: var(--radius-card);
     background: var(--color-field);
-    color: inherit;
     overflow: hidden auto;
     overscroll-behavior: contain;
     box-shadow: var(--shadow-dialog);
-}
-/* the open and the close are one transition (display and overlay are discrete so the dialog stays on screen while it leaves),
-   on the curve iOS uses for its own sheets: a fast start that settles slowly. Closing is a little shorter than opening. */
-.sheet {
-    transform: translateY(0);
-    transition: transform 460ms cubic-bezier(0.32, 0.72, 0, 1), overlay 460ms allow-discrete, display 460ms allow-discrete;
-}
-.sheet:not([open]) {
+    opacity: 1;
     transform: translateY(calc(100% + 1rem));
-    transition-duration: 340ms;
+    transition: transform 340ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+dialog.sheet[open] .sheet-panel {
+    opacity: 1;
+    transform: none;
+    transition: transform 460ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 @starting-style {
-    .sheet[open] { transform: translateY(calc(100% + 1rem)); }
+    dialog.sheet[open] .sheet-panel { opacity: 1; transform: translateY(calc(100% + 1rem)); }
 }
-.sheet::backdrop {
-    background: var(--color-scrim);
-    transition: background-color 460ms ease, overlay 460ms allow-discrete, display 460ms allow-discrete;
-}
-.sheet:not([open])::backdrop {
-    background: transparent;
-    transition-duration: 340ms;
-}
-@starting-style {
-    .sheet[open]::backdrop { background: transparent; }
-}
-@media (prefers-reduced-motion: reduce) {
-    .sheet, .sheet::backdrop { transition-duration: 1ms; }
-}
+dialog.sheet { transition-duration: 340ms; }
+dialog.sheet[open] { transition-duration: 460ms; }
 @media (min-width: 768px) {
-    .sheet {
-        margin: auto;
+    dialog.sheet[open] { align-items: center; }
+    .sheet-panel {
         width: 30rem;
         max-width: calc(100% - 2rem);
+        margin-bottom: 0;
         padding-bottom: 0.5rem;
-        border-radius: var(--radius-card);
+        opacity: 0;
+        transform: scale(0.96);
     }
+    dialog.sheet[open] .sheet-panel { opacity: 1; transform: none; transition: opacity 180ms ease, transform 180ms cubic-bezier(0.16, 1, 0.3, 1); }
+    @starting-style {
+        dialog.sheet[open] .sheet-panel { opacity: 0; transform: scale(0.92); }
+    }
+    .sheet-panel { transition: opacity 120ms ease, transform 120ms cubic-bezier(0.32, 0.72, 0, 1); }
 }
 .sheet-header {
     position: sticky;
@@ -1153,6 +1148,16 @@ button, a, [role="button"], input, textarea, select, label { touch-action: manip
     border-radius: 9999px;
     background: var(--color-fill);
     color: var(--color-ink-secondary);
+}
+
+/* ---- Small entrances: the welcome text swapping with the temporary one, the listing search opening ---- */
+.swap-enter-active, .swap-leave-active { transition: opacity 160ms ease, transform 160ms cubic-bezier(0.16, 1, 0.3, 1); }
+.swap-enter-from, .swap-leave-to { opacity: 0; transform: translateY(6px) scale(0.98); }
+.search-reveal-enter-active, .search-reveal-leave-active { transition: opacity 160ms ease, transform 160ms cubic-bezier(0.16, 1, 0.3, 1); }
+.search-reveal-leave-active { position: absolute; }
+.search-reveal-enter-from, .search-reveal-leave-to { opacity: 0; }
+@media (max-width: 639px) {
+    .search-reveal-enter-from[role="search"], .search-reveal-leave-to[role="search"] { transform: translateX(16px); }
 }
 
 /* ---- Inline action under an answer: copy, regenerate, retry ---- */

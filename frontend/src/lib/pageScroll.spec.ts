@@ -87,10 +87,10 @@ describe('pageScroll', () => {
     expect(history.state.back).toBe('/a')
   })
 
-  it('goes up silently when asked for a swipe', async () => {
+  it('goes up from where the finger let go when asked for a swipe', async () => {
     await router.push('/a')
     await router.push('/b')
-    await goUp(router, '/a', { animate: false })
+    await goUp(router, '/a', { swipe: 120 })
     await settle()
     expect(router.currentRoute.value.fullPath).toBe('/a')
   })

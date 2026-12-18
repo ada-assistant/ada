@@ -72,14 +72,14 @@ describe('Composer model sheet on a phone', () => {
     w.unmount()
   })
 
-  it('closes once a reasoning mode is picked', async () => {
+  it('stays open when a reasoning mode is picked', async () => {
     const w = render()
     await w.find('button[aria-haspopup="dialog"]').trigger('click')
     await flush()
     await w.findAll('dialog [role="radio"][aria-checked]').find((r) => r.text() === 'Deep')!.trigger('click')
     await flush()
     expect(w.emitted('update:reasoning')![0]).toEqual(['deep'])
-    expect(w.find('dialog').attributes('open')).toBeUndefined()
+    expect(w.find('dialog').attributes('open')).toBeDefined()
     w.unmount()
   })
 

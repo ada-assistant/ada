@@ -40,13 +40,15 @@ watch(
 </script>
 
 <template>
-  <dialog ref="dialog" class="sheet" :aria-labelledby="titleId" @close="onClose" @click.self="dismiss">
-    <div class="sheet-header">
-      <h2 :id="titleId" class="sheet-title">{{ title }}</h2>
-      <button type="button" data-haptic="selection" class="sheet-close press" :aria-label="t('common.close')" @click="dismiss">
-        <Icon name="lucide:x" class="h-4 w-4" />
-      </button>
+  <dialog ref="dialog" class="modal sheet" :aria-labelledby="titleId" @close="onClose" @click.self="dismiss">
+    <div class="sheet-panel">
+      <div class="sheet-header">
+        <h2 :id="titleId" class="sheet-title">{{ title }}</h2>
+        <button type="button" data-haptic="selection" class="sheet-close press" :aria-label="t('common.close')" @click="dismiss">
+          <Icon name="lucide:x" class="h-4 w-4" />
+        </button>
+      </div>
+      <slot />
     </div>
-    <slot />
   </dialog>
 </template>

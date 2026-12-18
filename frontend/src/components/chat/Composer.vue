@@ -223,9 +223,10 @@ function selectTier(name: string): void {
   emit('update:tier', name)
   closeModelPicker()
 }
+// the sheet stays open on an effort change: it is often tuned together with the tier, and the check moves under the finger
 function selectReasoning(name: string): void {
   emit('update:reasoning', name)
-  closeModelPicker()
+  if (!narrow.value) closeModelPicker()
 }
 
 onMounted(resize)

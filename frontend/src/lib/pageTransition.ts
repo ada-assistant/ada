@@ -4,13 +4,15 @@ import { useShell } from '@/composables/useShell'
 
 // A slide between two levels of one branch, drawn by the View Transitions API on `#main-content` alone
 // (never the root: iOS samples the status bar rows and rejects an animated element there).
-// Only a navigation the app announced animates: the system back gesture already animates itself.
+// Only a navigation the app announced animates. The edge swipe is announced too: the page follows the finger, then the
+// transition takes over from where it was let go (a standalone iOS app has no system gesture of its own to show the way back).
 export type Direction = 'forward' | 'back'
-type Intent = 'back' | 'none' | null
+type Intent = 'back' | 'swipe' | null
 
 const GUARD_MS = 1000
 
 let intent: Intent = null
+let swipeOffset = 0
 let popping = false
 
 // the next navigation goes up, whichever way the router ends up doing it (a push or a history back)
@@ -18,14 +20,22 @@ export function announceBack(): void {
   intent = 'back'
 }
 
-// the next navigation was already shown by the finger or the system: do not play it twice
-export function announceSilent(): void {
-  intent = 'none'
+// the next navigation goes up, and the page already sits `offset` px to the right under the finger
+export function announceSwipe(offset: number): void {
+  intent = 'swipe'
+  swipeOffset = Math.max(0, Math.round(offset))
+}
+
+// the page that followed the finger is put back by the router's own render, or by this when nothing animates
+function releaseSwipe(): void {
+  const main = document.getElementById('main-content')
+  if (!main) return
+  main.classList.remove('page-swiping', 'page-settling')
+  main.style.transform = ''
 }
 
 export function direction(to: Pick<RouteLocationNormalized, 'name' | 'meta'>, from: Pick<RouteLocationNormalized, 'name' | 'meta'>, wanted: Intent, pop: boolean): Direction | null {
-  if (wanted === 'none') return null
-  if (wanted === 'back') return 'back'
+  if (wanted === 'back' || wanted === 'swipe') return 'back'
   if (pop || to.name === from.name) return null
   const [next, last] = [to.meta.depth ?? 0, from.meta.depth ?? 0]
   return next === last ? null : next > last ? 'forward' : 'back'
@@ -55,12 +65,19 @@ export function installPageTransition(router: Router): void {
 
   router.beforeResolve((to, from) => {
     const way = direction(to, from, intent, popping)
-    if (way === null || !animable()) return
+    if (way === null || !animable()) {
+      releaseSwipe()
+      return
+    }
+    const swiped = intent === 'swipe'
     return new Promise<void>((started) => {
       const html = document.documentElement
-      html.dataset.nav = way
+      html.dataset.nav = swiped ? 'swipe' : way
+      if (swiped) html.style.setProperty('--swipe-x', `${swipeOffset}px`)
       // the router must not touch the DOM before the old state is captured: it resumes once the callback runs
       const transition = document.startViewTransition(() => {
+        // the old state is captured with the page where the finger left it
+        releaseSwipe()
         started()
         return new Promise<void>((resolve) => {
           // a promise nobody resolves would freeze the screen
@@ -71,7 +88,10 @@ export function installPageTransition(router: Router): void {
           }
         })
       })
-      void transition.finished.finally(() => delete html.dataset.nav)
+      void transition.finished.finally(() => {
+        delete html.dataset.nav
+        html.style.removeProperty('--swipe-x')
+      })
       setTimeout(started, GUARD_MS)
     })
   })
@@ -79,6 +99,7 @@ export function installPageTransition(router: Router): void {
   router.afterEach(async () => {
     intent = null
     popping = false
+    releaseSwipe()
     await nextTick()
     settle()
   })
