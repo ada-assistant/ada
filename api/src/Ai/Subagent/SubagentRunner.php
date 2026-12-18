@@ -15,6 +15,7 @@ namespace App\Ai\Subagent;
 
 use App\Ai\AgentFactory;
 use App\Ai\ConversationContext;
+use App\Ai\PromptCacheKey;
 use App\Ai\Reasoning\ThinkTagFilter;
 use App\Ai\Tier\Tier;
 use App\Quota\TokenQuotaManager;
@@ -46,6 +47,8 @@ final readonly class SubagentRunner
         private LoggerInterface $logger,
         #[Autowire('%env(int:ADA_SUBAGENT_MAX_OUTPUT_TOKENS)%')]
         private int $maxOutputTokens = 2048,
+        #[Autowire('%kernel.secret%')]
+        private string $cacheKeySecret = '',
     ) {
     }
 
@@ -55,8 +58,10 @@ final readonly class SubagentRunner
 
         // mirrors AssistantStreamer::callOptions() minus the streaming keys — a non-streaming
         // completion reports its usage natively, so stream_options is neither needed nor valid
+        $conversationId = $this->conversationContext->get()?->getId();
         $options = [
             'max_tokens' => $this->maxOutputTokens,
+            ...(null !== $conversationId ? ['prompt_cache_key' => PromptCacheKey::for($this->cacheKeySecret, $conversationId, 'subtask')] : []),
             ...$tier->options,
         ];
 
