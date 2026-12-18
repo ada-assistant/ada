@@ -94,7 +94,7 @@ services:
     # Force identity encoding: some Scaleway model backends gzip the SSE stream, which makes
     # curl deliver decompressed events in bursts (typing freezes, then all tokens at once).
     # Disabling response compression restores token-by-token streaming for every AI provider.
-    app.ai.http_client:
+    app.ai.http_client.configured:
         class: Symfony\Component\HttpClient\RetryableHttpClient
         factory: ['@app.ai.http_client.retryable', 'withOptions']
         arguments:
@@ -103,6 +103,11 @@ services:
                 # when its backend is queued, instead of tripping PHP's default_socket_timeout.
                 timeout: '%env(float:ADA_HTTP_TIMEOUT)%'
                 headers: { 'Accept-Encoding': 'identity' }
+
+    # outermost, so a retried request is flattened once; a no-op for any provider answering with a string
+    app.ai.http_client:
+        class: App\Ai\Http\ChunkedContentHttpClient
+        arguments: ['@app.ai.http_client.configured']
 
     # UtilityLlm: $platform/$model are injected by AdaUtilityModelPass at compile time from the
     # "advanced.utility" model in config.json. Null defaults here prevent autowiring from attempting
