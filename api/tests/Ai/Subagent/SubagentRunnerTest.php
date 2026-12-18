@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace App\Tests\Ai\Subagent;
 
 use App\Ai\ConversationContext;
+use App\Ai\PromptCacheKey;
 use App\Ai\Subagent\SubagentRunner;
 use App\Ai\Subagent\SubagentScope;
 use App\Ai\Subagent\SubagentUsageCollector;
@@ -58,6 +59,16 @@ final class SubagentRunnerTest extends TestCase
         self::assertSame(1024, $agent->options['max_tokens']);
         // per-model options ride along, exactly like AssistantStreamer::callOptions()
         self::assertSame(0.3, $agent->options['temperature']);
+    }
+
+    public function testTheSubTaskHasItsOwnCacheKeyApartFromTheConversations(): void
+    {
+        $agent = new RecordingAgent(new TextResult('Report.'));
+        $this->makeRunner($agent)->run('Compare A and B.', $this->tier());
+
+        self::assertMatchesRegularExpression('/^ada-[A-Za-z0-9_-]{32}$/', $agent->options['prompt_cache_key']);
+        self::assertSame(PromptCacheKey::for('', 7, 'subtask'), $agent->options['prompt_cache_key']);
+        self::assertNotSame(PromptCacheKey::for('', 7), $agent->options['prompt_cache_key']);
     }
 
     public function testAModelOptionOverridesTheGlobalOutputBudget(): void
@@ -313,6 +324,7 @@ final class SubagentRunnerTest extends TestCase
         ?SubagentUsageCollector $collector = null,
     ): SubagentRunner {
         $conversation = (new Conversation())->setOwner($owner ?? new User());
+        (new \ReflectionProperty(Conversation::class, 'id'))->setValue($conversation, 7);
 
         $context = new ConversationContext();
         $context->set($conversation);

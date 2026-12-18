@@ -19,6 +19,7 @@ use App\Ai\Citation\CitedSources;
 use App\Ai\ConversationErrorRecorder;
 use App\Ai\Debug\PromptFingerprintCollector;
 use App\Ai\Debug\PromptFingerprintStore;
+use App\Ai\PromptCacheKey;
 use App\Ai\Reasoning\ThinkTagFilter;
 use App\Ai\Tier\ConfiguredTiers;
 use App\Ai\Tier\Tier;
@@ -79,6 +80,8 @@ final readonly class AssistantStreamer
         // not env-configurable on purpose: an internal throttle for the cancellation poll,
         // not a user-facing tuning knob (unlike flushInterval); 0.0 makes tests deterministic
         private float $cancelCheckInterval = 0.3,
+        #[Autowire('%kernel.secret%')]
+        private string $cacheKeySecret = '',
     ) {
     }
 
@@ -93,11 +96,12 @@ final readonly class AssistantStreamer
      *
      * @return array<string, mixed>
      */
-    private function callOptions(Tier $tier, ?string $reasoningMode): array
+    private function callOptions(Tier $tier, ?string $reasoningMode, int $conversationId): array
     {
         $options = [
             'stream' => true,
             'max_tokens' => $this->maxOutputTokens,
+            'prompt_cache_key' => PromptCacheKey::for($this->cacheKeySecret, $conversationId),
             // an explicit per-model setting outranks the global default
             ...$tier->options,
         ];
@@ -135,7 +139,7 @@ final readonly class AssistantStreamer
         // resolved once: reused below for the agent lookup and every log context (an
         // unconfigured/removed stored tier name falls back to the default tier)
         $tier = $this->configuredTiers->resolve($conversation->getModel());
-        $callOptions = $this->callOptions($tier, $conversation->getReasoning());
+        $callOptions = $this->callOptions($tier, $conversation->getReasoning(), $conversationId);
         $reasoningMode = $tier->reasoning?->resolve($conversation->getReasoning())->name;
 
         // the turn flushes its ChatMessage rows regardless of outcome, so this rides along —

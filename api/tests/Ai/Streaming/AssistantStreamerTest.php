@@ -516,6 +516,23 @@ final class AssistantStreamerTest extends TestCase
         self::assertSame(['include_usage' => true], $captured['stream_options']);
     }
 
+    public function testEveryCallCarriesAStablePerConversationCacheKey(): void
+    {
+        $first = [];
+        [$streamer] = $this->buildStreamer(self::agentCapturingOptions($first));
+        $streamer->stream(self::makeConversation(1), 1, new MessageBag(Message::ofUser('Hi')), '1-0');
+        $again = [];
+        [$streamer] = $this->buildStreamer(self::agentCapturingOptions($again));
+        $streamer->stream(self::makeConversation(1), 1, new MessageBag(Message::ofUser('Hi again')), '1-1');
+        $other = [];
+        [$streamer] = $this->buildStreamer(self::agentCapturingOptions($other));
+        $streamer->stream(self::makeConversation(2), 1, new MessageBag(Message::ofUser('Hi')), '2-0');
+
+        self::assertMatchesRegularExpression('/^ada-[A-Za-z0-9_-]{32}$/', $first['prompt_cache_key']);
+        self::assertSame($first['prompt_cache_key'], $again['prompt_cache_key']);
+        self::assertNotSame($first['prompt_cache_key'], $other['prompt_cache_key']);
+    }
+
     /**
      * The one call site of Conversation::markExposure() — see its docblock for why this has to
      * ride the turn's own flush rather than a separate write.
