@@ -500,7 +500,8 @@ describe('Composer folded and open', () => {
         expect(click).toHaveBeenCalledOnce()
         await flush()
         expect(w.emitted('send')![0]).toEqual([{ message: 'hello', files: [] }])
-        expect(document.activeElement).toBe(textarea.element)
+        expect(document.activeElement).not.toBe(textarea.element)
+        expect(bar(w).attributes('data-expanded')).toBeUndefined()
         w.unmount()
       })
 
@@ -545,6 +546,17 @@ describe('Composer folded and open', () => {
         w.unmount()
       })
     })
+  })
+
+  it('keeps the focus after a send on a pointer that is not coarse', async () => {
+    const w = render()
+    const textarea = w.find('textarea')
+    await textarea.setValue('hello')
+    ;(textarea.element as HTMLTextAreaElement).focus()
+    await w.find('form').trigger('submit')
+    expect(w.emitted('send')).toHaveLength(1)
+    expect(document.activeElement).toBe(textarea.element)
+    w.unmount()
   })
 
   it('stays open on a desktop, where there is no line to fold to', () => {

@@ -202,6 +202,8 @@ function submit(): void {
   emit('send', { message: text.value.trim(), files: chips.value.map((c) => c.file) })
   text.value = ''
   clearFiles()
+  // on a touch screen the keyboard would hide the answer: it closes on send, a desktop keeps typing
+  if (matchMedia('(pointer: coarse)').matches) textarea.value?.blur()
 }
 
 function onKeydown(event: KeyboardEvent): void {
