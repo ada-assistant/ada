@@ -47,6 +47,9 @@ The server, the web interface and the `ada` command-line client are released tog
 
 ### Fixed
 
+- `ada` no longer freezes when started from a folder synced to the cloud (iCloud on macOS): a file that is not
+  downloaded is never read to check whether it is a private key, `@` completion stops after a short time budget,
+  and a folder that cannot be opened is skipped quietly.
 - On a phone, the keyboard closes when a message is sent, instead of hiding the conversation.
 - The new conversation button is gone from the header of a conversation on mobile: it read as an edit button, and
   a new conversation stays one tap away in the sidebar and the command palette.
