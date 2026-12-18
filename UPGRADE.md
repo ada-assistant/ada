@@ -6,18 +6,18 @@ the section of every version you skip, oldest first. A release without a section
 
 The changes themselves are in the [changelog](CHANGELOG.md).
 
-## Unreleased
+## Upgrade to 0.3
 
-One step is required: the containers no longer run as root. The other steps are for a small model you host
-yourself, whose time to answer is mostly the time it takes to read the prompt, and for answering in Mattermost:
-a model that carries none of the new keys behaves as before, and messaging apps stay off until `config.json`
-has a `channels` section.
+From 0.2.0. Step 1 is required, the others are optional: the last two are for answering in a messaging app and
+for a small model you host yourself, whose time to answer is mostly the time it takes to read the prompt. A model
+that carries none of the new keys behaves as before, and messaging apps stay off until `config.json` has a
+`channels` section.
 
-### Hand the volumes and `config.json` over to the unprivileged user (required)
+### 1. Hand the volumes and `config.json` over to the unprivileged user (required)
 
 The image now runs as `www-data` (uid and gid 82). The files an older release wrote in the volumes belong to
 root, and a `config.json` in mode 600 cannot be read any more. From the directory of `compose.yaml`, with the
-new version set in `.env`:
+`ADA_VERSION=0.3.0` set in `.env`:
 
 ```bash
 docker compose pull
@@ -28,7 +28,7 @@ sudo chgrp 82 config.json && chmod 640 config.json
 docker compose up -d
 ```
 
-### Harden the compose file (recommended)
+### 2. Harden the compose file (recommended)
 
 Take three settings from the `compose.yaml` of this release:
 
@@ -52,7 +52,7 @@ Take three settings from the `compose.yaml` of this release:
   a reverse proxy on the same host. If yours reaches Ada from another host, set `ADA_PORT=8080` in `.env` and
   keep the port closed to everything else in the firewall.
 
-### Add the `worker-channels` service (only to use a messaging app)
+### 3. Add the `worker-channels` service (only to use a messaging app)
 
 The compose file gained a service. Take it from the `compose.yaml` of this release, next to `worker-chat`:
 
@@ -69,7 +69,7 @@ The compose file gained a service. Take it from the `compose.yaml` of this relea
 
 Then follow [Messaging apps](docs/configuration/messaging-apps.md).
 
-### Give a self-hosted model the `small` profile (optional)
+### 4. Give a self-hosted model the `small` profile (optional)
 
 1. In `config.json`, add `"profile": "small"` to the model. It sends every tool from the first request (so the
    server's prompt cache survives a skill being read), keeps the user's memory out of the prompt, uses a shorter
@@ -91,6 +91,10 @@ Then follow [Messaging apps](docs/configuration/messaging-apps.md).
 3. With llama.cpp, start the server with `-b 1024` (the default 2048 saves its cache too rarely for a short prompt,
    see [AI providers](docs/configuration/ai-providers.md#a-small-model-you-host-yourself)). Restarting the server
    empties its cache: run the warm-up again.
+
+### 5. Update the `ada` CLI
+
+The client is released with the server: run `ada --update` on every machine that uses it.
 
 ## Upgrade to 0.2
 
