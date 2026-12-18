@@ -24,8 +24,8 @@ function answer(accepted: boolean): void {
 </script>
 
 <template>
-  <dialog ref="dialog" class="confirm-dialog" @cancel.prevent="answer(false)" @click.self="answer(false)">
-    <div class="confirm-dialog-panel">
+  <dialog ref="dialog" class="modal confirm-dialog" @cancel.prevent="answer(false)" @click.self="answer(false)">
+    <div class="modal-panel confirm-dialog-panel">
       <p class="confirm-dialog-message">{{ confirmState.message }}</p>
       <div class="confirm-dialog-actions">
         <Button variant="secondary" data-haptic="light" @click="answer(false)">{{ t('common.cancel') }}</Button>

@@ -270,7 +270,7 @@ onBeforeUnmount(() => {
     </div>
   </div>
   <CommandPalette />
-  <ShortcutsHelp v-if="shell.shortcutsOpen.value" v-model:open="shell.shortcutsOpen.value" />
+  <ShortcutsHelp v-model:open="shell.shortcutsOpen.value" />
   <PasskeyPrompt />
   <NotificationPrompt />
   <OfflineBanner />

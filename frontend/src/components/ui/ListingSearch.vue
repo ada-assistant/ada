@@ -31,6 +31,8 @@ function onBlur(): void {
 </script>
 
 <template>
+  <!-- no out-in: the field must exist in the tap that opens it, or iOS keeps the keyboard shut -->
+  <Transition name="search-reveal">
   <div v-if="open || model !== ''" role="search" class="flex items-center gap-1 max-sm:absolute max-sm:inset-0 max-sm:z-10 max-sm:bg-surface sm:w-64">
     <div class="relative min-w-0 flex-1">
       <Icon name="lucide:search" class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-ink-tertiary" />
@@ -41,4 +43,5 @@ function onBlur(): void {
   <Button v-else ref="opener" variant="ghost" size="icon" :aria-label="placeholder" :title="placeholder" data-search-open @click="show">
     <Icon name="lucide:search" class="h-[18px] w-[18px]" />
   </Button>
+  </Transition>
 </template>

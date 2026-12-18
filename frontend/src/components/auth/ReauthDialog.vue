@@ -90,8 +90,8 @@ function sso(id: string): void {
 </script>
 
 <template>
-  <dialog ref="dialog" class="reauth-dialog" @cancel.prevent="close" @click.self="close">
-    <div class="reauth-dialog-panel">
+  <dialog ref="dialog" class="modal reauth-dialog" @cancel.prevent="close" @click.self="close">
+    <div class="modal-panel reauth-dialog-panel">
       <h2 class="text-lg font-semibold text-ink">{{ t('reauth.title') }}</h2>
       <p class="mt-1 text-sm text-ink-secondary">{{ t(ssoOnly ? 'reauth.sso_notice' : 'reauth.notice') }}</p>
       <p class="mt-3 text-sm font-medium text-ink" data-reauth-email>{{ email }}</p>

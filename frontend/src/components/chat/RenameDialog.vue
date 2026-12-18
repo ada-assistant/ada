@@ -31,8 +31,8 @@ function submit(): void {
 </script>
 
 <template>
-  <dialog ref="dialog" class="confirm-dialog" @cancel.prevent="emit('update:open', false)" @click.self="emit('update:open', false)" @close="emit('update:open', false)">
-    <form class="confirm-dialog-panel bg-surface" @submit.prevent="submit">
+  <dialog ref="dialog" class="modal confirm-dialog" @cancel.prevent="emit('update:open', false)" @click.self="emit('update:open', false)" @close="emit('update:open', false)">
+    <form class="modal-panel confirm-dialog-panel bg-surface" @submit.prevent="submit">
       <p class="confirm-dialog-message">{{ t('sidebar.conversation.rename') }}</p>
       <div class="px-5">
         <Input v-model="value" maxlength="255" autocomplete="off" :aria-label="t('sidebar.conversation.rename')" />

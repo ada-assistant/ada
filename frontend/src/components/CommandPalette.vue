@@ -169,8 +169,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <dialog ref="dialog" class="command-palette" @close="onClosed" @click="onBackdropClick">
-    <div class="command-palette-panel">
+  <dialog ref="dialog" class="modal command-palette" @close="onClosed" @click="onBackdropClick">
+    <div class="modal-panel command-palette-panel">
       <div class="flex items-center gap-2 border-line border-b px-4">
         <Icon name="lucide:search" class="h-4 w-4 shrink-0 text-ink-tertiary" />
         <input

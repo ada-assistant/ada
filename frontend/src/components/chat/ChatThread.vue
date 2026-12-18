@@ -121,11 +121,13 @@ defineExpose({ focus: () => composer.value?.focus() })
     <div v-if="isEmpty && !readOnly" class="chat-empty-state flex flex-1 min-h-0 flex-col items-center justify-center px-4 pt-6 pb-[72px]">
       <div class="w-full max-w-3xl">
         <div class="chat-empty-intro mb-5 text-center">
-          <template v-if="temporary">
-            <Icon name="lucide:ghost" class="mx-auto mb-3 h-8 w-8 text-ink-tertiary" />
-            <p class="text-2xl font-semibold tracking-[-0.02em] text-ink">{{ t('chat.temporary.title') }}</p>
-          </template>
-          <p v-else class="text-2xl font-semibold tracking-[-0.02em] text-ink">{{ greeting }}</p>
+          <Transition name="swap" mode="out-in">
+            <div v-if="temporary" key="temporary">
+              <Icon name="lucide:ghost" class="mx-auto mb-3 h-8 w-8 text-ink-tertiary" />
+              <p class="text-2xl font-semibold tracking-[-0.02em] text-ink">{{ t('chat.temporary.title') }}</p>
+            </div>
+            <p v-else key="greeting" class="text-2xl font-semibold tracking-[-0.02em] text-ink">{{ greeting }}</p>
+          </Transition>
         </div>
         <Composer
           ref="composer"
@@ -140,8 +142,10 @@ defineExpose({ focus: () => composer.value?.focus() })
           @send="send"
           @stop="run(() => store.stop())"
         />
-        <p v-if="temporary" class="mt-3 px-2 text-center text-xs leading-[1.45] text-ink-secondary">{{ t('chat.temporary.intro') }}</p>
-        <p v-else-if="summary" class="mt-3 px-2 text-center text-xs leading-[1.45] text-ink-secondary">{{ summary }}</p>
+        <Transition name="swap" mode="out-in">
+          <p v-if="temporary" key="temporary" class="mt-3 px-2 text-center text-xs leading-[1.45] text-ink-secondary">{{ t('chat.temporary.intro') }}</p>
+          <p v-else-if="summary" key="summary" class="mt-3 px-2 text-center text-xs leading-[1.45] text-ink-secondary">{{ summary }}</p>
+        </Transition>
       </div>
     </div>
 
