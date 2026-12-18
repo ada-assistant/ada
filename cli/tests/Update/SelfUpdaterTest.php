@@ -8,6 +8,8 @@ use Ada\Cli\Tests\Support\FrozenClock;
 use Ada\Cli\Update\ReleaseChecker;
 use Ada\Cli\Update\Runtime;
 use Ada\Cli\Update\SelfUpdater;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -71,6 +73,25 @@ final class SelfUpdaterTest extends TestCase
         self::assertSame(0o755, fileperms($this->target) & 0o777);
         self::assertContains('https://github.com/ada-assistant/ada/releases/download/1.2.0/ada-macos-aarch64', $this->urls);
         self::assertSame([], glob($this->dir.'/.ada-update-*'));
+    }
+
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testNothingIsAutoloadedOnceTheBinaryIsReplaced(): void
+    {
+        $late = [];
+        $spy = function (string $class) use (&$late): void {
+            if (self::NEW_BINARY === @file_get_contents($this->target)) {
+                $late[] = $class;
+            }
+        };
+        $updater = $this->updater();
+        spl_autoload_register($spy, true, true);
+        $result = $updater->update();
+        spl_autoload_unregister($spy);
+
+        self::assertTrue($result->ok, $result->message);
+        self::assertSame([], $late);
     }
 
     public function testAWrongChecksumReplacesNothing(): void

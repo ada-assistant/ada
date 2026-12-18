@@ -88,6 +88,9 @@ final class SelfUpdater
                 return new UpdateResult(false, \sprintf('The checksum of %s does not match SHA256SUMS: nothing was changed.', $artifact));
             }
 
+            // built before the swap: a phar loads classes lazily from its own path, which now holds the new archive
+            $updated = new UpdateResult(true, \sprintf('Updated ada %s → %s.', $this->currentVersion, $latest));
+
             if (!chmod($temporary, 0o755) || !rename($temporary, $this->target)) {
                 return new UpdateResult(false, \sprintf('Cannot replace %s: nothing was changed.', $this->target));
             }
@@ -97,7 +100,7 @@ final class SelfUpdater
             }
         }
 
-        return new UpdateResult(true, \sprintf('Updated ada %s → %s.', $this->currentVersion, $latest));
+        return $updated;
     }
 
     private function artifact(): ?string
