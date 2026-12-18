@@ -1,6 +1,6 @@
 import { nextTick } from 'vue'
 import type { RouteLocationRaw, Router } from 'vue-router'
-import { announceBack, announceSilent } from '@/lib/pageTransition'
+import { announceBack, announceSwipe } from '@/lib/pageTransition'
 
 // the page scrolls inside `PageBody`, not the window: vue-router's `scrollBehavior` never applies.
 // A push or a replace starts at the top, a back/forward returns to where that history entry was left.
@@ -100,10 +100,10 @@ export function installPageScroll(router: Router): void {
 }
 
 // the way up of a page: when the previous entry is that very page, go back to it (it keeps its scroll)
-// `animate: false` is for a swipe: the finger (or iOS) has already shown the way back
-export function goUp(router: Router, to: RouteLocationRaw, { animate = true } = {}): Promise<unknown> {
-  if (animate) announceBack()
-  else announceSilent()
+// `swipe` is how far the finger already carried the page (px): the slide goes on from there
+export function goUp(router: Router, to: RouteLocationRaw, { swipe }: { swipe?: number } = {}): Promise<unknown> {
+  if (swipe === undefined) announceBack()
+  else announceSwipe(swipe)
   if (history.state?.back === router.resolve(to).fullPath) return Promise.resolve(router.back())
   return router.push(to)
 }

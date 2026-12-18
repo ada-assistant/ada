@@ -145,7 +145,7 @@ describe('AppShell', () => {
       wrapper.unmount()
     })
 
-    it('goes back without playing the slide: the finger already did', async () => {
+    it('goes back from where the finger let go', async () => {
       setActivePinia(createPinia())
       useSidebarStore().load = vi.fn(async () => undefined)
       vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => undefined, removeEventListener: () => undefined }))
@@ -162,7 +162,37 @@ describe('AppShell', () => {
       touch('touchmove', 250)
       touch('touchend', 250)
 
-      expect(goUp).toHaveBeenCalledWith(router, '/list', { animate: false })
+      expect(goUp).toHaveBeenCalledWith(router, '/list', { swipe: 245 })
+      shell.backTo.value = null
+      wrapper.unmount()
+    })
+
+    it('moves the page with the finger and lets it glide back when the swipe stops short', async () => {
+      setActivePinia(createPinia())
+      useSidebarStore().load = vi.fn(async () => undefined)
+      vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => undefined, removeEventListener: () => undefined }))
+      const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<i />' } }] })
+      await router.push('/')
+      const stubs = { Sidebar: true, CommandPalette: true, PasskeyPrompt: true, NotificationPrompt: true, OfflineBanner: true }
+      const wrapper = mount(AppShell, { attachTo: document.body, global: { plugins: [router], stubs } })
+      const shell = useShell()
+      shell.backTo.value = '/list'
+      const content = wrapper.find('#main-content').element as HTMLElement
+      vi.mocked(goUp).mockClear()
+
+      touch('touchstart', 5)
+      touch('touchmove', 40)
+      touch('touchmove', 100)
+      expect(content.style.transform).toBe('translateX(95px)')
+      expect(content.classList.contains('page-swiping')).toBe(true)
+      // a slow drag: speed alone must not commit it
+      vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 5000)
+      touch('touchend', 100)
+      vi.mocked(Date.now).mockRestore()
+
+      expect(goUp).not.toHaveBeenCalled()
+      expect(content.style.transform).toBe('')
+      expect(content.classList.contains('page-settling')).toBe(true)
       shell.backTo.value = null
       wrapper.unmount()
     })

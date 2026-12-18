@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { useShell } from '@/composables/useShell'
-import { announceBack, announceSilent, direction, installPageTransition } from './pageTransition'
+import { announceBack, announceSwipe, direction, installPageTransition } from './pageTransition'
 
 const page = { template: '<div />' }
 const route = (name: string, depth?: number) => ({ name, meta: depth === undefined ? {} : { depth } })
@@ -19,7 +19,7 @@ describe('direction', () => {
 
   it('obeys an announcement over the depths', () => {
     expect(direction(route('a'), route('b'), 'back', true)).toBe('back')
-    expect(direction(route('detail', 1), route('list'), 'none', false)).toBeNull()
+    expect(direction(route('a'), route('b'), 'swipe', true)).toBe('back')
   })
 })
 
@@ -93,12 +93,43 @@ describe('installPageTransition', () => {
     expect(start).not.toHaveBeenCalled()
   })
 
-  it('does not animate a silent way up (a swipe)', async () => {
+  it('carries on from where the finger let go for a swipe, and puts the page back before the capture', async () => {
     await router.push('/list/1')
     start.mockClear()
-    announceSilent()
+    const main = document.createElement('div')
+    main.id = 'main-content'
+    main.classList.add('page-swiping')
+    main.style.transform = 'translateX(180px)'
+    document.body.append(main)
+    let seen = ''
+    start.mockImplementationOnce((update: () => Promise<void>) => {
+      seen = `${document.documentElement.dataset.nav}/${document.documentElement.style.getPropertyValue('--swipe-x')}`
+      const done = new Promise<void>((resolve) => (finish = resolve))
+      void Promise.resolve(update()).then(() => finish())
+      return { finished: done }
+    })
+    announceSwipe(180.4)
+    await router.push('/list')
+    await settle()
+    expect(seen).toBe('swipe/180px')
+    expect(main.style.transform).toBe('')
+    expect(main.classList.contains('page-swiping')).toBe(false)
+    expect(document.documentElement.style.getPropertyValue('--swipe-x')).toBe('')
+    main.remove()
+  })
+
+  it('puts the page back when a swipe cannot animate', async () => {
+    media(false, false)
+    await router.push('/list/1')
+    const main = document.createElement('div')
+    main.id = 'main-content'
+    main.style.transform = 'translateX(180px)'
+    document.body.append(main)
+    announceSwipe(180)
     await router.push('/list')
     expect(start).not.toHaveBeenCalled()
+    expect(main.style.transform).toBe('')
+    main.remove()
   })
 
   it('stays still on the same route, whatever the query', async () => {

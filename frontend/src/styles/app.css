@@ -238,10 +238,17 @@ input[type="datetime-local"] {
     html[data-nav="forward"]::view-transition-new(page) { animation: page-enter 280ms cubic-bezier(0.32, 0.72, 0, 1) both; z-index: 1; }
     html[data-nav="back"]::view-transition-old(page) { animation: page-leave 280ms cubic-bezier(0.32, 0.72, 0, 1) both; z-index: 1; }
     html[data-nav="back"]::view-transition-new(page) { animation: page-return 280ms cubic-bezier(0.32, 0.72, 0, 1) both; }
+    html[data-nav="swipe"]::view-transition-group(page) { animation: none; }
+    html[data-nav="swipe"]::view-transition-old(page) { animation: page-leave-from 240ms cubic-bezier(0.32, 0.72, 0, 1) both; z-index: 1; }
+    html[data-nav="swipe"]::view-transition-new(page) { animation: page-return 240ms cubic-bezier(0.32, 0.72, 0, 1) both; }
 }
 @keyframes page-enter  { from { transform: translateX(100%); } }
 @keyframes page-recede { to   { transform: translateX(-25%); } }
 @keyframes page-leave  { to   { transform: translateX(100%); } }
+@keyframes page-leave-from { from { transform: translateX(var(--swipe-x, 0px)); } to { transform: translateX(100%); } }
+/* the page under the finger during the edge swipe, and its glide back when it is let go short of the threshold */
+#main-content.page-swiping { box-shadow: -8px 0 24px -12px rgb(0 0 0 / 0.25); will-change: transform; }
+#main-content.page-settling { transition: transform 220ms cubic-bezier(0.32, 0.72, 0, 1); }
 @keyframes page-return { from { transform: translateX(-25%); } }
 
 

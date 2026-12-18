@@ -152,10 +152,23 @@ interface Drag {
 }
 let drag: Drag | null = null
 
+const main = () => document.getElementById('main-content')
+
+// the page that followed the finger glides back into place
+function settleMain(): void {
+  const el = main()
+  if (!el?.classList.contains('page-swiping')) return
+  el.classList.remove('page-swiping')
+  el.classList.add('page-settling')
+  el.style.transform = ''
+  setTimeout(() => el.classList.remove('page-settling'), 240)
+}
+
 function cancelDrag(): void {
   drag = null
   dragging.value = false
   if (panel.value) panel.value.style.transform = ''
+  settleMain()
 }
 
 function onTouchStart(event: TouchEvent): void {
@@ -187,7 +200,12 @@ function onTouchMove(event: TouchEvent): void {
   }
   // blocks the native back-navigation and scroll for this horizontal swipe
   event.preventDefault()
-  if (drag.mode === 'back') return
+  if (drag.mode === 'back') {
+    const el = main()
+    el?.classList.add('page-swiping')
+    if (el) el.style.transform = `translateX(${Math.max(0, dx)}px)`
+    return
+  }
   const tx = drag.mode === 'open' ? Math.min(0, Math.max(-drag.width, -drag.width + dx)) : Math.min(0, Math.max(-drag.width, dx))
   panel.value.style.transform = `translateX(${tx}px)`
 }
@@ -202,11 +220,11 @@ async function onTouchEnd(event: TouchEvent): Promise<void> {
   const velocity = Math.abs(dx) / (Date.now() - d.startTime)
 
   if (d.mode === 'back') {
-    cancelDrag()
-    if (dx > window.innerWidth / 3 || (velocity > VELOCITY_THRESHOLD && dx > 0)) {
+    drag = null
+    if (shell.backTo.value && (dx > window.innerWidth / 3 || (velocity > VELOCITY_THRESHOLD && dx > 0))) {
       haptic('light')
-      if (shell.backTo.value) void goUp(router, shell.backTo.value, { animate: false })
-    }
+      void goUp(router, shell.backTo.value, { swipe: dx })
+    } else settleMain()
     return
   }
 
