@@ -90,9 +90,6 @@ async function created(newUuid: string): Promise<void> {
     </template>
     <template v-else-if="detail && uuid" #actions>
       <ContextIndicator v-if="contextBudget && state.contextTokens" :used="state.contextTokens" :budget="contextBudget" />
-      <Button :as="RouterLink" :to="{ name: 'new' }" variant="ghost" size="icon" class="header-action md:hidden" :aria-label="t('sidebar.new_conversation')">
-        <Icon name="lucide:square-pen" class="h-[18px] w-[18px]" />
-      </Button>
       <ConversationMenu
         :conversation="detail"
         flyout-prefix="header"
