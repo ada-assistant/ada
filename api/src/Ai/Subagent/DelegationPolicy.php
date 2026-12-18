@@ -79,7 +79,7 @@ class DelegationPolicy
         if ($resolved['fellBack']) {
             $this->logger->info('A delegated sub-task stayed on the conversation tier: the configured one is less private.', [
                 'model_tier' => $resolved['tier']->name,
-                'configured_tier' => $this->tiers->resolve($this->subagentTier)->name,
+                'configured_tier' => $this->tiers->resolveAny($this->subagentTier)->name,
             ]);
 
             return [$resolved['tier'], 'The sub-task ran on this conversation\'s own tier because the configured sub-task tier is not private enough for it.'];
@@ -93,7 +93,7 @@ class DelegationPolicy
      */
     private function resolve(): array
     {
-        $configured = $this->tiers->resolve($this->subagentTier);
+        $configured = $this->tiers->resolveAny($this->subagentTier);
         $conversationTier = $this->activeTier->conversationTier() ?? $configured;
 
         if (PrivacyLevel::PRIVATE === $conversationTier->privacy && PrivacyLevel::PRIVATE !== $configured->privacy) {

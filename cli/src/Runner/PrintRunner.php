@@ -401,12 +401,18 @@ final class PrintRunner
         }
 
         $name = $options->model ?? $this->settings->defaultTier();
+        // a name the server no longer offers falls back to its default, as the server does
         $tier = null;
+        $default = null;
         foreach ($bundle->session->tiers() as $candidate) {
-            if (null === $name ? $candidate->isDefault : $candidate->name === $name) {
+            if ($candidate->name === $name) {
                 $tier = $candidate;
             }
+            if ($candidate->isDefault) {
+                $default = $candidate;
+            }
         }
+        $tier ??= $default;
 
         if (true === $tier?->isPublic()) {
             if ($this->settings->blockToolsOnPublicTier()) {

@@ -45,6 +45,6 @@ final readonly class ActiveTierResolver
     {
         $conversation = $this->conversationContext->get();
 
-        return null !== $conversation ? $this->configuredTiers->resolve($conversation->getModel()) : null;
+        return null !== $conversation ? $this->configuredTiers->resolveFor($conversation) : null;
     }
 }

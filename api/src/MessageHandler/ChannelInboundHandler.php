@@ -33,6 +33,7 @@ use App\Channel\SharedThreadContext;
 use App\Entity\ChannelAccount;
 use App\Entity\ChannelThread;
 use App\Enum\ConversationSurface;
+use App\Enum\TierSurface;
 use App\Message\ChannelInbound;
 use App\Message\ChannelWorking;
 use App\Repository\ChannelAccountRepository;
@@ -182,7 +183,7 @@ final readonly class ChannelInboundHandler
 
         $downloaded = [];
         try {
-            $files = $this->attached($event, $adapter, $this->tiers->resolve($open?->getConversation()->getModel())->vision, $downloaded);
+            $files = $this->attached($event, $adapter, $this->tiers->resolve($open?->getConversation()->getModel(), TierSurface::WEB)->vision, $downloaded);
             if ('' === $text && [] === $files) {
                 return $this->say($message, $adapter, 'channel.attachment.unreadable', $account);
             }
@@ -385,7 +386,7 @@ final readonly class ChannelInboundHandler
         $this->entityManager->flush();
 
         // the owner's turn and quota, whoever wrote
-        $this->submitter->appendMessage($conversationId, $context?->attachedTo($text) ?? $text, $conversation->getOwner()?->getId(), $this->tiers->resolve($conversation->getModel())->name, attachments: $files, authorName: $context?->authorName);
+        $this->submitter->appendMessage($conversationId, $context?->attachedTo($text) ?? $text, $conversation->getOwner()?->getId(), $this->tiers->resolveFor($conversation)->name, attachments: $files, authorName: $context?->authorName);
 
         return $conversationId;
     }

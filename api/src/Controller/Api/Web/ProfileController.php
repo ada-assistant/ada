@@ -25,6 +25,7 @@ use App\Dto\Web\DeleteAccountRequest;
 use App\Dto\Web\UpdatePreferencesRequest;
 use App\Dto\Web\UpdateProfileRequest;
 use App\Entity\User;
+use App\Enum\TierSurface;
 use App\Quota\TokenQuotaManager;
 use App\Repository\UserRepository;
 use App\Security\FreshAuthentication;
@@ -136,7 +137,7 @@ final class ProfileController extends AbstractController
 
         if (null !== $payload->defaultTier) {
             // a tier removed from config.json clamps to "no preference"
-            $user->setDefaultTier(null !== $this->configuredTiers->get($payload->defaultTier) ? $payload->defaultTier : null);
+            $user->setDefaultTier(null !== $this->configuredTiers->get($payload->defaultTier, TierSurface::WEB) ? $payload->defaultTier : null);
         }
 
         $this->em->flush();

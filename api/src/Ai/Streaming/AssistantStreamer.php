@@ -138,7 +138,7 @@ final readonly class AssistantStreamer
 
         // resolved once: reused below for the agent lookup and every log context (an
         // unconfigured/removed stored tier name falls back to the default tier)
-        $tier = $this->configuredTiers->resolve($conversation->getModel());
+        $tier = $this->configuredTiers->resolveFor($conversation);
         $callOptions = $this->callOptions($tier, $conversation->getReasoning(), $conversationId);
         $reasoningMode = $tier->reasoning?->resolve($conversation->getReasoning())->name;
 

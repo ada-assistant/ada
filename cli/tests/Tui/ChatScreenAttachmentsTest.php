@@ -106,6 +106,19 @@ final class ChatScreenAttachmentsTest extends TestCase
         self::assertStringContainsString('1 file attached: notes.csv', $h->screen());
     }
 
+    public function testAStoredTierTheServerNoLongerOffersFallsBackToItsDefault(): void
+    {
+        $h = $this->connected();
+        $h->runtime->settings->setDefaultTier('gone');
+        $h->session->tiers = [new Tier('open', 'Open', '', true, 'public', [], true)];
+        $h->submit('/attach notes.csv');
+
+        $h->submit('read it');
+
+        self::assertSame([], $h->session->calls('startConversation'));
+        self::assertStringContainsString('not private', $h->screen());
+    }
+
     public function testTheLimitsOfTheServerAreAskedOnceAndApplied(): void
     {
         $h = $this->connected();

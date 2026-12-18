@@ -66,7 +66,7 @@ final readonly class ImageReturnRoundProcessor implements RoundProcessorInterfac
     public function process(Round $round): void
     {
         $conversation = $this->conversationContext->get();
-        if (null === $conversation || !$this->configuredTiers->resolve($conversation->getModel())->vision) {
+        if (null === $conversation || !$this->configuredTiers->resolveFor($conversation)->vision) {
             return;
         }
 

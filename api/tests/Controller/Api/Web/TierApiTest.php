@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Controller\Api\Web;
 
+use App\Ai\Tier\ConfiguredTiers;
 use App\Entity\MemoryFact;
 use App\Entity\MemoryTheme;
 use App\Enum\PrivacyLevel;
@@ -47,6 +48,21 @@ final class TierApiTest extends WebTestCase
         self::assertSame(['fast', 'medium', 'private'], array_column($data['tiers'], 'name'));
         self::assertTrue($data['tiers'][0]['is_default']);
         self::assertSame(['name', 'label', 'description', 'is_default', 'privacy', 'reasoning', 'vision', 'withheld_private_fact_count', 'context_budget'], array_keys($data['tiers'][0]));
+    }
+
+    public function testItListsOnlyTheTiersTheWebOffers(): void
+    {
+        $client = self::createClient();
+        self::getContainer()->set(ConfiguredTiers::class, new ConfiguredTiers([
+            'tiny' => ['platform' => 'p', 'model' => 'm', 'options' => [], 'reasoning' => null, 'privacy' => 'public', 'label' => 'Tiny', 'description' => '', 'quota_multiplier' => 1.0, 'is_default' => true, 'surfaces' => ['cli'], 'inline_memory' => true, 'vision' => false],
+            'big' => ['platform' => 'p', 'model' => 'm', 'options' => [], 'reasoning' => null, 'privacy' => 'public', 'label' => 'Big', 'description' => '', 'quota_multiplier' => 1.0, 'is_default' => false, 'surfaces' => ['web'], 'inline_memory' => true, 'vision' => false],
+        ]));
+        $client->loginUser(UserFactory::createOne());
+
+        $data = $this->api($client, 'GET', '/api/web/tiers');
+
+        self::assertSame(['big'], array_column($data['tiers'], 'name'));
+        self::assertSame([true], array_column($data['tiers'], 'is_default'));
     }
 
     public function testItFlagsTheDefaultReasoningMode(): void

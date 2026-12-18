@@ -17,6 +17,7 @@ use App\Ai\Tier\ConfiguredTiers;
 use App\Entity\ScheduledTask;
 use App\Enum\ScheduleFrequency;
 use App\Enum\TaskTrigger;
+use App\Enum\TierSurface;
 use App\Schedule\Trigger\InvalidTriggerConfigException;
 use App\Schedule\Trigger\TriggerConfigurator;
 use App\Schedule\Trigger\TriggerKeywords;
@@ -41,7 +42,7 @@ final readonly class ScheduledTaskFormMapper
         $model->description = $task->getDescription();
         $model->prompt = $task->getPrompt();
         // resolves to the default tier when the stored tier is no longer configured
-        $tier = $this->configuredTiers->resolve($task->getModel());
+        $tier = $this->configuredTiers->resolve($task->getModel(), TierSurface::WEB);
         $model->model = $tier->name;
         // resolves a mode the model no longer declares; null for a tier that declares none
         $model->reasoning = $tier->reasoning?->resolve($task->getReasoning())->name;
@@ -122,7 +123,7 @@ final readonly class ScheduledTaskFormMapper
         $task->setTimezone($task->getOwner()?->getTimezone() ?? date_default_timezone_get());
 
         // resolves: covers a single-tier deployment (field absent) or a tier removed since creation
-        $tier = $this->configuredTiers->resolve($model->model);
+        $tier = $this->configuredTiers->resolve($model->model, TierSurface::WEB);
         $task->setModel($tier->name);
         // an explicit mode name once the tier declares any, so reordering config.json later never
         // silently changes how an existing task reasons

@@ -36,6 +36,7 @@ use App\Dto\CliMessageRequest;
 use App\Dto\CliStartRequest;
 use App\Entity\Conversation;
 use App\Entity\User;
+use App\Enum\TierSurface;
 use App\Memory\WorkingMemoryRefresher;
 use App\Mercure\DeviceMercureTokenFactory;
 use App\Repository\ChatMessageRepository;
@@ -117,7 +118,7 @@ final class CliConversationController extends AbstractController
         $this->rateLimit->consume($this->messageLimiter, (string) $device->getPublicId());
 
         $content = $this->attachmentRequests->content($payload->message, $attachments);
-        $tier = $this->configuredTiers->resolve($payload->tier);
+        $tier = $this->configuredTiers->resolve($payload->tier, TierSurface::CLI);
         $prepared = $this->attachmentRequests->prepare($attachments, $tier);
 
         try {
@@ -164,7 +165,7 @@ final class CliConversationController extends AbstractController
         \assert(null !== $conversationId);
 
         $content = $this->attachmentRequests->content($payload->message, $attachments);
-        $tier = $this->configuredTiers->resolve($payload->tier ?? $conversation->getModel());
+        $tier = $this->configuredTiers->resolve($payload->tier ?? $conversation->getModel(), TierSurface::CLI);
         $prepared = $this->attachmentRequests->prepare($attachments, $tier);
         $reasoning = $payload->reasoning ?? $conversation->getReasoning();
 
@@ -199,7 +200,7 @@ final class CliConversationController extends AbstractController
             $conversation->getTitle(),
             $conversation->getModel(),
             $conversation->getReasoning(),
-            $this->configuredTiers->resolve($conversation->getModel())->privacy->value,
+            $this->configuredTiers->resolveFor($conversation)->privacy->value,
             $messages,
             $approvals,
             Role::User->value === $this->chatMessageRepository->findLastRole($conversation),
