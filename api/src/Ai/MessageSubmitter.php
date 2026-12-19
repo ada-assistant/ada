@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\Ai;
 
+use App\Ai\Tier\ConfiguredTiers;
 use App\Artifact\ManualEditNote;
 use App\Attachment\AttachmentException;
 use App\Attachment\AttachmentStorage;
@@ -46,6 +47,7 @@ final readonly class MessageSubmitter
         private LoggerInterface $logger,
         private UserEventPublisher $userEvents,
         private ManualEditNote $manualEdits,
+        private ConfiguredTiers $tiers,
     ) {
     }
 
@@ -144,7 +146,7 @@ final readonly class MessageSubmitter
             ->setRole(Role::User->value)
             ->setContent($content)
             ->setAuthorName($authorName)
-            ->setModelNote($this->manualEdits->take($conversationId));
+            ->setModelNote($this->manualEdits->take($conversationId, $this->tiers->resolveFor($conversationRef)->privacy->readable()));
         $unarchived = $conversationRef->markActivity($userMessage->getCreatedAt());
         $this->entityManager->persist($userMessage);
         $owner = null === $ownerId || [] === $attachments ? null : $this->entityManager->getReference(User::class, $ownerId);

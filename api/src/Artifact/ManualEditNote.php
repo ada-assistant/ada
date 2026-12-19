@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace App\Artifact;
 
 use App\Entity\Artifact;
+use App\Enum\PrivacyLevel;
 use App\Repository\ArtifactRepository;
 
 /**
@@ -30,10 +31,15 @@ final readonly class ManualEditNote
     /**
      * The note for the next message of this conversation, the edits it names counted as announced. To call
      * before the flush that stores that message.
+     *
+     * An artifact the tier of that message may not read is left out and stays to be announced: its title
+     * and its id are data too.
+     *
+     * @param non-empty-list<PrivacyLevel> $levels
      */
-    public function take(int $conversationId): ?string
+    public function take(int $conversationId, array $levels): ?string
     {
-        $edited = $this->artifacts->findUserEdited($conversationId);
+        $edited = $this->artifacts->findUserEdited($conversationId, $levels);
         if ([] === $edited) {
             return null;
         }

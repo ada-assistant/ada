@@ -18,6 +18,7 @@ use App\Artifact\ArtifactWriter;
 use App\Entity\ChatMessage;
 use App\Enum\ArtifactAuthor;
 use App\Enum\ArtifactType;
+use App\Enum\PrivacyLevel;
 use App\Factory\ConversationFactory;
 use App\Factory\UserFactory;
 use Doctrine\ORM\EntityManagerInterface;
@@ -40,8 +41,8 @@ final class ManualEditNoteTest extends KernelTestCase
         $writer->revise($edited, '# Two', ArtifactAuthor::USER);
         $writer->revise($elsewhere, '# y', ArtifactAuthor::USER);
 
-        $submitter->appendMessage((int) $conversation->getId(), 'Add a section', $user->getId(), 'default');
-        $submitter->appendMessage((int) $conversation->getId(), 'And another', $user->getId(), 'default');
+        $submitter->appendMessage((int) $conversation->getId(), 'Add a section', $user->getId(), 'private');
+        $submitter->appendMessage((int) $conversation->getId(), 'And another', $user->getId(), 'private');
 
         $messages = $em->getRepository(ChatMessage::class)->findBy(['conversation' => $conversation->getId()], ['id' => 'ASC']);
         self::assertCount(2, $messages);
@@ -55,6 +56,29 @@ final class ManualEditNoteTest extends KernelTestCase
         self::assertStringNotContainsString($elsewhere->getUuid()->toRfc4122(), $told);
         // said once: the next message is the user's words alone
         self::assertSame('And another', $messages[1]->getModelContent());
+    }
+
+    public function testAPublicTierIsNotToldAboutAPrivateArtifactWhichWaitsForATierThatMayReadIt(): void
+    {
+        $em = self::getContainer()->get(EntityManagerInterface::class);
+        $writer = self::getContainer()->get(ArtifactWriter::class);
+        $submitter = self::getContainer()->get(MessageSubmitter::class);
+        $user = UserFactory::createOne();
+        $conversation = ConversationFactory::createOne(['owner' => $user]);
+        $secret = $writer->create($user, ArtifactType::DOCUMENT, 'Payslip', '# One', ArtifactAuthor::ASSISTANT, conversation: $conversation);
+        $open = $writer->create($user, ArtifactType::DOCUMENT, 'Recipe', '# One', ArtifactAuthor::ASSISTANT, PrivacyLevel::PUBLIC, $conversation);
+        $writer->revise($secret, '# Two', ArtifactAuthor::USER);
+        $writer->revise($open, '# Two', ArtifactAuthor::USER);
+
+        $submitter->appendMessage((int) $conversation->getId(), 'Go on', $user->getId(), 'fast');
+        $submitter->appendMessage((int) $conversation->getId(), 'Go on', $user->getId(), 'private');
+
+        [$public, $private] = $em->getRepository(ChatMessage::class)->findBy(['conversation' => $conversation->getId()], ['id' => 'ASC']);
+        self::assertStringContainsString('Recipe', $public->getModelContent());
+        self::assertStringNotContainsString('Payslip', $public->getModelContent());
+        self::assertStringNotContainsString($secret->getUuid()->toRfc4122(), $public->getModelContent());
+        self::assertStringContainsString('Payslip', $private->getModelContent());
+        self::assertStringNotContainsString('Recipe', $private->getModelContent());
     }
 
     public function testAnAssistantVersionOnTopOfTheEditLeavesNothingToTell(): void

@@ -119,14 +119,18 @@ class ArtifactRepository extends ServiceEntityRepository
     }
 
     /**
-     * The artifacts of a conversation the user changed by hand since the assistant last wrote them.
+     * The artifacts of a conversation the user changed by hand since the assistant last wrote them, among
+     * those a reader of these levels may see.
+     *
+     * @param non-empty-list<PrivacyLevel> $levels
      *
      * @return list<Artifact>
      */
-    public function findUserEdited(int $conversationId): array
+    public function findUserEdited(int $conversationId, array $levels): array
     {
         return $this->createQueryBuilder('a')
             ->andWhere('IDENTITY(a.conversation) = :conversation')->setParameter('conversation', $conversationId)
+            ->andWhere('a.privacy IN (:levels)')->setParameter('levels', $levels)
             ->andWhere('a.userEditPending = true')
             ->orderBy('a.id', 'ASC')
             ->getQuery()
