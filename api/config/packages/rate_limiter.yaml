@@ -149,6 +149,14 @@ framework:
             interval: '1 minute'
             cache_pool: cache.rate_limiter
 
+        # an artifact exported to PDF, Word or PowerPoint is rendered inside the request, on one of the
+        # server's few threads: keyed by the authenticated user
+        artifact_export:
+            policy: sliding_window
+            limit: 20
+            interval: '1 minute'
+            cache_pool: cache.rate_limiter
+
         # the SPA reporting its own warnings and errors: each entry costs one token, so a looping
         # client is dropped quietly instead of flooding the log and the Sentry quota. Keyed by the user.
         web_client_log:

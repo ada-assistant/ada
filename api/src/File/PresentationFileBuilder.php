@@ -36,7 +36,10 @@ final readonly class PresentationFileBuilder
     private const string MIME = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
     private const int WIDTH = 960;
     private const int MARGIN = 60;
-    private const int MAX_SLIDES = 200;
+    // per slide; what goes past them is left out, like every mark this file cannot hold
+    private const int MAX_BLOCKS = 60;
+    private const int MAX_ROWS = 40;
+    private const int MAX_COLUMNS = 20;
     private const string FONT = 'Arial';
 
     public function __construct(
@@ -52,8 +55,8 @@ final readonly class PresentationFileBuilder
      */
     public function pptx(string $filename, SlideDeck $deck): array
     {
-        if ([] === $deck->slides || \count($deck->slides) > self::MAX_SLIDES) {
-            throw new \InvalidArgumentException(\sprintf('A presentation holds 1 to %d slides.', self::MAX_SLIDES));
+        if ([] === $deck->slides || \count($deck->slides) > SlideDeck::MAX_SLIDES) {
+            throw new \InvalidArgumentException(\sprintf('A presentation holds 1 to %d slides.', SlideDeck::MAX_SLIDES));
         }
 
         [$background, $ink, $accent] = array_map(static fn (string $hex): string => 'FF'.strtoupper(ltrim($hex, '#')), OfficeFileBuilder::SLIDE_THEMES[$deck->theme]);
@@ -160,16 +163,21 @@ final readonly class PresentationFileBuilder
                 continue;
             }
             if ($fenced) {
-                $text[] = ['code', 0, $line];
+                if (\count($text) < self::MAX_BLOCKS) {
+                    $text[] = ['code', 0, $line];
+                }
                 continue;
             }
             if ('' === trim($line)) {
                 continue;
             }
+            if (\count($text) >= self::MAX_BLOCKS && 1 !== preg_match('/^\s*\|/', $line)) {
+                continue;
+            }
             if (1 === preg_match('/^\s*\|(.+)\|\s*$/', $line, $match)) {
                 // the rule under the header row carries no cell
-                if (1 !== preg_match('/^[\s|:-]+$/', $match[1])) {
-                    $rows[] = array_map(static fn (string $cell): string => self::plain($cell), explode('|', $match[1]));
+                if (1 !== preg_match('/^[\s|:-]+$/', $match[1]) && \count($rows) < self::MAX_ROWS) {
+                    $rows[] = array_map(static fn (string $cell): string => self::plain($cell), \array_slice(explode('|', $match[1]), 0, self::MAX_COLUMNS));
                 }
                 continue;
             }

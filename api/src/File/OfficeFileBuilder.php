@@ -119,8 +119,8 @@ final readonly class OfficeFileBuilder
      */
     public function slidesPdf(string $filename, SlideDeck $deck): array
     {
-        if ([] === $deck->slides) {
-            throw new \InvalidArgumentException('The presentation has no slide.');
+        if ([] === $deck->slides || \count($deck->slides) > SlideDeck::MAX_SLIDES) {
+            throw new \InvalidArgumentException(\sprintf('A presentation holds 1 to %d slides.', SlideDeck::MAX_SLIDES));
         }
 
         [$background, $ink, $accent] = self::SLIDE_THEMES[$deck->theme];

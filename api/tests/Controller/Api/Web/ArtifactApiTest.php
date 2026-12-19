@@ -20,6 +20,7 @@ use App\Enum\ArtifactAuthor;
 use App\Enum\ArtifactType;
 use App\Factory\ConversationFactory;
 use App\Factory\UserFactory;
+use App\File\SlideDeck;
 use App\Message\PurgeTemporaryConversations;
 use App\MessageHandler\PurgeTemporaryConversationsHandler;
 use App\Repository\ArtifactRepository;
@@ -235,6 +236,33 @@ final class ArtifactApiTest extends WebTestCase
             $client->request('GET', self::url($artifact, '/export').'?format='.$format);
             self::assertResponseStatusCodeSame(404, $artifact->getType()->value.' as '.$format);
         }
+    }
+
+    public function testADeckTooLongToRenderIsRefusedAndSoIsAnExportTooMany(): void
+    {
+        $client = self::createClient();
+        self::getContainer()->get('cache.rate_limiter')->clear();
+        $user = UserFactory::createOne();
+        $client->loginUser($user);
+        $deck = $this->artifact($user, ArtifactType::SLIDES, implode("\n---\n", array_fill(0, SlideDeck::MAX_SLIDES + 1, '## Slide')));
+        $short = $this->artifact($user, ArtifactType::SLIDES, "# Wide\n---\n## Table\n\n|".str_repeat('x|', 5000)."\n".str_repeat("- line\n", 500));
+
+        foreach (['pdf', 'pptx'] as $format) {
+            $problem = $this->api($client, 'GET', self::url($deck, '/export').'?format='.$format);
+            self::assertResponseStatusCodeSame(422, $format);
+            self::assertSame('artifact_export_failed', $problem['code']);
+        }
+
+        // a table or a slide past what a slide holds is cut, not rendered whole
+        $client->request('GET', self::url($short, '/export').'?format=pptx');
+        self::assertResponseIsSuccessful();
+        self::assertLessThan(200_000, \strlen((string) $client->getResponse()->getContent()));
+
+        // config/packages/rate_limiter.yaml: artifact_export = 20 / minute per user
+        self::getContainer()->get('limiter.artifact_export')->create((string) $user->getId())->consume(17);
+        $this->api($client, 'GET', self::url($short, '/export').'?format=pptx');
+        self::assertResponseStatusCodeSame(429);
+        self::getContainer()->get('cache.rate_limiter')->clear();
     }
 
     public function testATemporaryConversationTakesItsArtifactsWithItAndAnOrdinaryOneLeavesThem(): void

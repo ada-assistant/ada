@@ -15,6 +15,7 @@ namespace App\Controller\Api\Web;
 
 use App\Api\Presenter\ArtifactPresenter;
 use App\Api\Problem\ApiProblemException;
+use App\Api\RateLimitGuard;
 use App\Api\Resource\ArtifactResource;
 use App\Api\Resource\ArtifactVersionListResource;
 use App\Artifact\ArtifactFrame;
@@ -35,8 +36,10 @@ use App\Repository\ArtifactVersionRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Nelmio\ApiDocBundle\Attribute\Model;
 use OpenApi\Attributes as OA;
+use Psr\Log\LoggerInterface;
 use Symfony\Bridge\Doctrine\Attribute\MapEntity;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -44,6 +47,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Requirement\Requirement;
 use Symfony\Component\String\Slugger\AsciiSlugger;
@@ -52,12 +56,16 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 #[Route('/api/web/artifacts/{uuid}', name: 'api_web_artifacts_', requirements: ['uuid' => Requirement::UUID])]
 final class ArtifactController extends AbstractController
 {
+    private const array EXPORTS = ['document' => ['pdf', 'docx'], 'slides' => ['pdf', 'pptx']];
+
     public function __construct(
         private readonly ArtifactPresenter $presenter,
         private readonly ArtifactVersionRepository $versions,
         private readonly ArtifactWriter $writer,
         private readonly EntityManagerInterface $em,
         private readonly TranslatorInterface $translator,
+        private readonly RateLimitGuard $rateLimit,
+        private readonly LoggerInterface $logger,
     ) {
     }
 
@@ -173,21 +181,31 @@ final class ArtifactController extends AbstractController
      */
     #[Route('/export', name: 'export', methods: ['GET'])]
     #[OA\Response(response: 200, description: 'A version exported as a file: pdf or docx for a document, pdf or pptx for slides', content: new OA\MediaType(mediaType: '*/*', schema: new OA\Schema(type: 'string', format: 'binary')))]
-    public function export(#[MapEntity(mapping: ['uuid' => 'uuid'])] Artifact $artifact, OfficeFileBuilder $office, PresentationFileBuilder $presentations, #[MapQueryParameter] string $format = 'pdf', #[MapQueryParameter] ?int $version = null): Response
+    public function export(#[MapEntity(mapping: ['uuid' => 'uuid'])] Artifact $artifact, OfficeFileBuilder $office, PresentationFileBuilder $presentations, #[Autowire(service: 'limiter.artifact_export')] RateLimiterFactory $exportLimiter, #[MapQueryParameter] string $format = 'pdf', #[MapQueryParameter] ?int $version = null): Response
     {
         $this->denyAccessUnlessGranted('OWNER', $artifact);
+
+        $type = $artifact->getType();
+        if (!\in_array($format, self::EXPORTS[$type->value] ?? [], true)) {
+            throw new NotFoundHttpException('This artifact does not export to this format.');
+        }
+        $this->rateLimit->consume($exportLimiter, (string) $artifact->getOwner()->getId());
 
         $content = $this->version($artifact, $version)->getContent();
         $name = $this->filename($artifact);
         try {
-            $file = match ([$artifact->getType(), $format]) {
-                [ArtifactType::DOCUMENT, 'pdf'] => $office->pdf($name, $content),
-                [ArtifactType::DOCUMENT, 'docx'] => $office->docx($name, $content),
-                [ArtifactType::SLIDES, 'pdf'] => $office->slidesPdf($name, SlideDeck::parse($content)),
-                [ArtifactType::SLIDES, 'pptx'] => $presentations->pptx($name, SlideDeck::parse($content)),
-                default => throw new NotFoundHttpException('This artifact does not export to this format.'),
+            $file = match (true) {
+                'docx' === $format => $office->docx($name, $content),
+                'pptx' === $format => $presentations->pptx($name, SlideDeck::parse($content)),
+                ArtifactType::SLIDES === $type => $office->slidesPdf($name, SlideDeck::parse($content)),
+                default => $office->pdf($name, $content),
             };
-        } catch (\InvalidArgumentException $e) {
+        } catch (\Throwable $e) {
+            // a renderer choking on a source is the source's limit to its author, and a defect to us
+            if (!$e instanceof \InvalidArgumentException) {
+                $this->logger->error('Exporting an artifact failed inside the renderer.', ['exception' => $e, 'owner_id' => $artifact->getOwner()->getId(), 'format' => $format]);
+            }
+
             throw new ApiProblemException(Response::HTTP_UNPROCESSABLE_ENTITY, 'artifact_export_failed', $this->translator->trans('artifact.export_failed'), $e);
         }
 

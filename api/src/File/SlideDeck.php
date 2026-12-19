@@ -22,6 +22,9 @@ final readonly class SlideDeck
 {
     public const array THEMES = ['light', 'dark', 'brand'];
 
+    // what an export renders: past it a deck is a document, and a renderer's time and memory are the server's
+    public const int MAX_SLIDES = 200;
+
     /**
      * @param list<array{markdown: string, notes: string}> $slides
      */
