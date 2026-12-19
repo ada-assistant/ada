@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, ref, useTemplateRef, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, ref, useTemplateRef, watch, watchEffect } from 'vue'
 import { ApiError, api, call } from '@/api/client'
 import type { components } from '@/api/schema'
 import RenameDialog from '@/components/chat/RenameDialog.vue'
@@ -13,6 +13,7 @@ import MenuOption from '@/components/ui/menu/MenuOption.vue'
 import MenuSeparator from '@/components/ui/menu/MenuSeparator.vue'
 import MenuTrigger from '@/components/ui/menu/MenuTrigger.vue'
 import Skeleton from '@/components/ui/Skeleton.vue'
+import { unsavedEdit } from '@/composables/useArtifactPanel'
 import { confirm } from '@/composables/useConfirm'
 import { useMediaQuery } from '@/composables/useMediaQuery'
 import { guarded } from '@/composables/useRequest'
@@ -76,17 +77,28 @@ function edited(): string {
   return deck.value ? serializeDeck({ theme: deck.value.theme, slides: parseDeck(markdown).slides }) : markdown
 }
 
-// only what is given changes: a null field is left as it is
-async function patch(change: { title?: string; content?: string; privacy?: 'public' | 'private' }): Promise<boolean> {
-  const body = { title: change.title ?? null, content: change.content ?? null, privacy: change.privacy ?? null }
+// what would take the editor away (another artifact, another page, the tab closing) asks first
+watchEffect(() => (unsavedEdit.value = editing.value && dirty.value))
+onBeforeUnmount(() => (unsavedEdit.value = false))
+
+// only what is given changes: a null field is left as it is. `base` is the version an edit started from
+async function patch(change: { title?: string; content?: string; privacy?: 'public' | 'private' }, base: number | null = null): Promise<boolean> {
+  const send = (base_version: number | null) =>
+    call(api.PATCH('/api/web/artifacts/{uuid}', { params: { path: { uuid: props.id } }, body: { title: change.title ?? null, content: change.content ?? null, privacy: change.privacy ?? null, base_version } }))
   return guarded(async () => {
-    artifact.value = await call(api.PATCH('/api/web/artifacts/{uuid}', { params: { path: { uuid: props.id } }, body }))
+    try {
+      artifact.value = await send(base)
+    } catch (e) {
+      // the assistant wrote meanwhile; its version stays in the history, so writing on top of it is a choice
+      if (!(e instanceof ApiError) || e.code !== 'artifact_conflict' || !(await confirm(t('artifact.conflict_confirm'), { label: t('artifact.conflict_overwrite') }))) throw e
+      artifact.value = await send(null)
+    }
   })
 }
 
 async function save(): Promise<void> {
   saving.value = true
-  const ok = await patch({ content: edited() })
+  const ok = await patch({ content: edited() }, artifact.value?.current_version ?? null)
   saving.value = false
   if (!ok || !artifact.value) return
   editing.value = dirty.value = false

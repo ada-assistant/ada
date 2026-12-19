@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { ApiError } from '@/api/client'
+import { leaveEdit } from '@/composables/useArtifactPanel'
 import { log } from '@/lib/log'
 import { useAuthStore } from '@/stores/auth'
 
@@ -72,6 +73,9 @@ export const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes,
 })
+
+// an artifact edited by hand goes with its page; a change of query alone is the panel's own business
+router.beforeEach((to, from) => to.path === from.path || to.name === 'login' || leaveEdit())
 
 router.beforeEach(async (to) => {
   if (to.name === 'offline') return

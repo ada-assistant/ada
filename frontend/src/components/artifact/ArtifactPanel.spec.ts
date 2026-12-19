@@ -26,7 +26,7 @@ vi.mock('./CodeEditor.vue', () => ({ default: editor('CodeEditor', 'value') }))
 const ID = '019b2f6e-1d2c-7abc-8def-0123456789ab'
 const artifact = (over: Record<string, unknown> = {}) => ({ id: ID, type: 'document', title: 'Plan', privacy: 'private', version: 2, current_version: 2, author: 'assistant', content: '# Plan', size: 6, conversation_id: null, created_at: '2030-01-01T10:00:00+00:00', updated_at: '2030-01-02T10:00:00+00:00', ...over })
 
-async function setup(first: Record<string, unknown> = {}, props: Record<string, unknown> = {}) {
+async function setup(first: Record<string, unknown> = {}, props: Record<string, unknown> = {}, conflict = false) {
   const calls: { method: string; path: string; search: string; body: unknown }[] = []
   let current = artifact(first)
   vi.stubGlobal(
@@ -36,6 +36,12 @@ async function setup(first: Record<string, unknown> = {}, props: Record<string, 
       const url = new URL(request.url)
       const body = request.method === 'GET' || request.method === 'DELETE' ? null : await request.clone().json()
       calls.push({ method: request.method, path: url.pathname, search: url.search, body })
+      // the assistant wrote version 3 while the editor was open
+      if (conflict && request.method === 'PATCH' && (body as { base_version: unknown }).base_version !== null) {
+        const refused = new Response(JSON.stringify({ code: 'artifact_conflict', detail: 'changed' }), { status: 409, headers: { 'Content-Type': 'application/problem+json' } })
+        Object.defineProperty(refused, 'url', { value: request.url })
+        return refused
+      }
       let payload: unknown = current
       if (url.pathname.endsWith('/versions')) payload = { versions: [{ number: 2, author: 'assistant', size: 6, created_at: '2030-01-02T10:00:00+00:00' }, { number: 1, author: 'user', size: 4, created_at: '2030-01-01T10:00:00+00:00' }] }
       else if (request.method === 'PATCH') payload = current = { ...current, ...Object.fromEntries(Object.entries(body as Record<string, unknown>).filter(([, v]) => v !== null)), version: current.version + ((body as { content: unknown }).content === null ? 0 : 1), current_version: current.current_version + ((body as { content: unknown }).content === null ? 0 : 1) }
@@ -88,9 +94,31 @@ describe('ArtifactPanel', () => {
     await save.trigger('click')
     await flushPromises()
 
-    expect(calls.at(-1)).toMatchObject({ method: 'PATCH', body: { title: null, content: '# Plan, edited', privacy: null } })
+    expect(calls.at(-1)).toMatchObject({ method: 'PATCH', body: { title: null, content: '# Plan, edited', privacy: null, base_version: 2 } })
     expect(wrapper.findComponent({ name: 'RichEditor' }).exists()).toBe(false)
     expect(wrapper.findComponent({ name: 'ArtifactView' }).props('version')).toBe(3)
+  })
+
+  it('writes on top of a version the assistant made meanwhile only once the user agrees', async () => {
+    const { wrapper, calls } = await setup({}, {}, true)
+    await click(wrapper, 'common.edit')
+    await flushPromises()
+    typed = '# Mine'
+    wrapper.findComponent({ name: 'RichEditor' }).vm.$emit('change')
+    await flushPromises()
+    const save = wrapper.findAll('button').find((b) => b.text() === 'common.save')!
+
+    confirmed.mockResolvedValue(false)
+    await save.trigger('click')
+    await flushPromises()
+    expect(calls.filter((c) => c.method === 'PATCH')).toHaveLength(1)
+    expect(wrapper.findComponent({ name: 'RichEditor' }).exists()).toBe(true)
+
+    confirmed.mockResolvedValue(true)
+    await save.trigger('click')
+    await flushPromises()
+    expect(calls.at(-1)).toMatchObject({ method: 'PATCH', body: { content: '# Mine', base_version: null } })
+    expect(wrapper.findComponent({ name: 'RichEditor' }).exists()).toBe(false)
   })
 
   it('gives a deck to the rich editor without its settings and puts them back on save', async () => {
@@ -171,7 +199,7 @@ describe('ArtifactPanel', () => {
 
     await menuItem(wrapper, 'artifact.privacy.make_public')!.trigger('click')
     await flushPromises()
-    expect(calls.at(-1)!.body).toEqual({ title: null, content: null, privacy: 'public' })
+    expect(calls.at(-1)!.body).toEqual({ title: null, content: null, privacy: 'public', base_version: null })
 
     await menuItem(wrapper, 'slides.theme.brand')!.trigger('click')
     await flushPromises()

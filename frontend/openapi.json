@@ -94,6 +94,9 @@
                                 }
                             }
                         }
+                    },
+                    "409": {
+                        "description": "The artifact has a newer version than the base_version the content was edited from"
                     }
                 }
             }
@@ -4109,6 +4112,13 @@
                             "public",
                             "private"
                         ]
+                    },
+                    "base_version": {
+                        "type": "integer",
+                        "nullable": true,
+                        "default": null,
+                        "minimum": 0,
+                        "exclusiveMinimum": true
                     }
                 },
                 "type": "object"

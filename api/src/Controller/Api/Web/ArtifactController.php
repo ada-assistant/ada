@@ -89,13 +89,14 @@ final class ArtifactController extends AbstractController
 
     #[Route('', name: 'update', methods: ['PATCH'], defaults: ['_format' => 'json'])]
     #[OA\Response(response: 200, description: 'The artifact once renamed, reclassified or edited by hand (a new version)', content: new OA\JsonContent(ref: new Model(type: ArtifactResource::class)))]
+    #[OA\Response(response: 409, description: 'The artifact has a newer version than the base_version the content was edited from')]
     public function update(#[MapEntity(mapping: ['uuid' => 'uuid'])] Artifact $artifact, #[MapRequestPayload] ArtifactRequest $payload): JsonResponse
     {
         $this->denyAccessUnlessGranted('OWNER', $artifact);
 
         // the content first: the writer reads the artifact again, which would undo a title set before it
         if (null !== $payload->content) {
-            $this->write(fn (): ArtifactVersion => $this->writer->revise($artifact, $payload->content, ArtifactAuthor::USER));
+            $this->write(fn (): ArtifactVersion => $this->writer->revise($artifact, $payload->content, ArtifactAuthor::USER, $payload->baseVersion));
         }
         if (null !== $payload->title) {
             $artifact->setTitle($payload->title);
@@ -239,7 +240,13 @@ final class ArtifactController extends AbstractController
         try {
             return $write();
         } catch (ArtifactRefused $e) {
-            throw new ApiProblemException(ArtifactRefused::UNKNOWN_VERSION === $e->reason ? Response::HTTP_NOT_FOUND : Response::HTTP_UNPROCESSABLE_ENTITY, $e->reason, $this->translator->trans('artifact.refused.'.$e->reason), $e);
+            $status = match ($e->reason) {
+                ArtifactRefused::UNKNOWN_VERSION => Response::HTTP_NOT_FOUND,
+                ArtifactRefused::CONFLICT => Response::HTTP_CONFLICT,
+                default => Response::HTTP_UNPROCESSABLE_ENTITY,
+            };
+
+            throw new ApiProblemException($status, $e->reason, $this->translator->trans('artifact.refused.'.$e->reason), $e);
         }
     }
 }

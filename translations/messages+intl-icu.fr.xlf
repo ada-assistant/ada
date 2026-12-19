@@ -273,6 +273,10 @@
                 <source>artifact.refused.storage_full</source>
                 <target>Votre espace de stockage est plein. Supprimez d’abord des fichiers ou des artifacts de votre bibliothèque.</target>
             </trans-unit>
+            <trans-unit id="artifact.refused.artifact_conflict">
+                <source>artifact.refused.artifact_conflict</source>
+                <target>Cet artefact a changé pendant que vous le modifiiez.</target>
+            </trans-unit>
             <trans-unit id="artifact.refused.artifact_version_not_found">
                 <source>artifact.refused.artifact_version_not_found</source>
                 <target>Cette version n’est plus conservée.</target>
@@ -4281,6 +4285,14 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
             <trans-unit id="artifact.saved">
                 <source>artifact.saved</source>
                 <target>Enregistré comme version {number}</target>
+            </trans-unit>
+            <trans-unit id="artifact.conflict_confirm">
+                <source>artifact.conflict_confirm</source>
+                <target>L’assistant a modifié cet artefact pendant que vous l’éditiez. Enregistrer votre version par-dessus la sienne ? Les deux restent dans l’historique.</target>
+            </trans-unit>
+            <trans-unit id="artifact.conflict_overwrite">
+                <source>artifact.conflict_overwrite</source>
+                <target>Enregistrer la mienne</target>
             </trans-unit>
             <trans-unit id="artifact.discard_confirm">
                 <source>artifact.discard_confirm</source>

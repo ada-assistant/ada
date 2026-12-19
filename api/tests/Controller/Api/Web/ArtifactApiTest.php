@@ -109,6 +109,26 @@ final class ArtifactApiTest extends WebTestCase
         self::assertResponseStatusCodeSame(422);
     }
 
+    public function testAnEditStartedFromAVersionThatIsNoLongerTheCurrentOneIsAConflict(): void
+    {
+        $client = self::createClient();
+        $user = UserFactory::createOne();
+        $client->loginUser($user);
+        $artifact = $this->artifact($user);
+        // the assistant wrote while the editor was open
+        self::getContainer()->get(ArtifactWriter::class)->revise($artifact, '# Theirs', ArtifactAuthor::ASSISTANT);
+
+        $problem = $this->api($client, 'PATCH', self::url($artifact), ['title' => 'Renamed', 'content' => '# Mine', 'base_version' => 1]);
+        self::assertResponseStatusCodeSame(409);
+        self::assertSame('artifact_conflict', $problem['code']);
+        $kept = $this->api($client, 'GET', self::url($artifact));
+        self::assertSame([2, '# Theirs', 'Note'], [$kept['current_version'], $kept['content'], $kept['title']]);
+
+        // knowingly on top of it, or from the version that is the current one
+        self::assertSame(3, $this->api($client, 'PATCH', self::url($artifact), ['content' => '# Mine'])['version']);
+        self::assertSame(4, $this->api($client, 'PATCH', self::url($artifact), ['content' => '# Again', 'base_version' => 3])['version']);
+    }
+
     public function testDeletingAnArtifactDeletesItsVersions(): void
     {
         $client = self::createClient();

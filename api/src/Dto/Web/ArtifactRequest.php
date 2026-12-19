@@ -14,11 +14,12 @@ declare(strict_types=1);
 namespace App\Dto\Web;
 
 use App\Entity\Artifact;
+use Symfony\Component\Serializer\Attribute\SerializedName;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * Payload of `PATCH /api/web/artifacts/{uuid}`: only what is sent changes. A `content` is a new version
- * written by the user.
+ * written by the user, refused when `base_version` is given and is no longer the current one.
  */
 final readonly class ArtifactRequest
 {
@@ -28,6 +29,10 @@ final readonly class ArtifactRequest
         public ?string $content = null,
         #[Assert\Choice(choices: ['public', 'private'])]
         public ?string $privacy = null,
+        // the version the content was edited from: a newer one is a 409 instead of being covered unseen
+        #[SerializedName('base_version')]
+        #[Assert\Positive]
+        public ?int $baseVersion = null,
     ) {
     }
 }

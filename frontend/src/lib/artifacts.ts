@@ -2,7 +2,7 @@ import type { ComputedRef, InjectionKey } from 'vue'
 import type { ArtifactRef, Step } from '@/lib/events'
 
 /** How a message opens an artifact, provided by whatever shows the panel around it. */
-export const ARTIFACT_PANEL: InjectionKey<{ openId: ComputedRef<string | null>; open: (id: string) => void }> = Symbol('artifact-panel')
+export const ARTIFACT_PANEL: InjectionKey<{ openId: ComputedRef<string | null>; open: (id: string) => Promise<void> }> = Symbol('artifact-panel')
 
 export type ArtifactType = 'document' | 'slides' | 'html' | 'svg' | 'diagram'
 

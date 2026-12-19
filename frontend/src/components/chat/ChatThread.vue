@@ -123,7 +123,7 @@ const written = computed(() => artifactsOf([...state.value.messages].reverse().f
 watch(
   () => (written.value ? `${written.value.id}:${written.value.version}` : null),
   (now) => {
-    if (now && written.value && docked.value) artifactPanel.open(written.value.id)
+    if (now && written.value && docked.value) void artifactPanel.open(written.value.id, true)
   },
 )
 

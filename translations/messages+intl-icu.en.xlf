@@ -273,6 +273,10 @@
                 <source>artifact.refused.storage_full</source>
                 <target>Your storage space is full. Delete files or artifacts from your library first.</target>
             </trans-unit>
+            <trans-unit id="artifact.refused.artifact_conflict">
+                <source>artifact.refused.artifact_conflict</source>
+                <target>This artifact changed while you were editing it.</target>
+            </trans-unit>
             <trans-unit id="artifact.refused.artifact_version_not_found">
                 <source>artifact.refused.artifact_version_not_found</source>
                 <target>This version is not kept any more.</target>
@@ -4283,6 +4287,14 @@ The link works once, for {minutes} minutes.</target>
             <trans-unit id="artifact.saved">
                 <source>artifact.saved</source>
                 <target>Saved as version {number}</target>
+            </trans-unit>
+            <trans-unit id="artifact.conflict_confirm">
+                <source>artifact.conflict_confirm</source>
+                <target>The assistant changed this artifact while you were editing it. Save your version on top of its own? Both stay in the history.</target>
+            </trans-unit>
+            <trans-unit id="artifact.conflict_overwrite">
+                <source>artifact.conflict_overwrite</source>
+                <target>Save mine</target>
             </trans-unit>
             <trans-unit id="artifact.discard_confirm">
                 <source>artifact.discard_confirm</source>

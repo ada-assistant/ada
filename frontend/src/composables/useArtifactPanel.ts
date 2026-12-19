@@ -1,5 +1,7 @@
-import { computed, ref, type ComputedRef, type Ref } from 'vue'
+import { computed, ref, watch, type ComputedRef, type Ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { confirm } from '@/composables/useConfirm'
+import { trans } from '@/composables/useTrans'
 import { keepScroll } from '@/lib/pageScroll'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -30,11 +32,25 @@ function setWidth(share: number, persist = false): void {
   }
 }
 
+/** An artifact is being edited by hand and not saved: whatever would take the editor away asks first. */
+export const unsavedEdit = ref(false)
+
+const warn = (event: BeforeUnloadEvent): void => event.preventDefault()
+watch(unsavedEdit, (unsaved) => (unsaved ? window.addEventListener('beforeunload', warn) : window.removeEventListener('beforeunload', warn)))
+
+/** True once nothing unsaved is left behind, the user having agreed to lose it if there was something. */
+export async function leaveEdit(): Promise<boolean> {
+  if (!unsavedEdit.value) return true
+  if (!(await confirm(trans('artifact.discard_confirm'), { label: trans('artifact.discard') }))) return false
+  unsavedEdit.value = false
+  return true
+}
+
 /** Where a panel docks beside the thread instead of covering it. */
 export const DOCKED_QUERY = '(min-width: 1024px)'
 
 /** The artifact open beside the conversation lives in the URL (`?artifact=`), so a reload or a shared tab finds it again. */
-export function useArtifactPanel(): { openId: ComputedRef<string | null>; open: (id: string) => void; close: () => void; width: Ref<number>; setWidth: (share: number, persist?: boolean) => void } {
+export function useArtifactPanel(): { openId: ComputedRef<string | null>; open: (id: string, auto?: boolean) => Promise<void>; close: () => void; width: Ref<number>; setWidth: (share: number, persist?: boolean) => void } {
   const route = useRoute()
   const router = useRouter()
 
@@ -52,5 +68,12 @@ export function useArtifactPanel(): { openId: ComputedRef<string | null>; open: 
     void router.replace({ query })
   }
 
-  return { openId, open: (id) => set(id), close: () => set(null), width, setWidth }
+  // what a turn just wrote opens by itself (`auto`), but never takes the editor from under the user; a click asks
+  async function open(id: string, auto = false): Promise<void> {
+    if (id === openId.value) return
+    if (unsavedEdit.value && (auto || !(await leaveEdit()))) return
+    set(id)
+  }
+
+  return { openId, open, close: () => set(null), width, setWidth }
 }

@@ -23,6 +23,7 @@ final class ArtifactRefused extends \DomainException
     public const string INVALID = 'artifact_invalid';
     public const string TOO_LARGE = 'artifact_too_large';
     public const string STORAGE_FULL = 'storage_full';
+    public const string CONFLICT = 'artifact_conflict';
     public const string UNKNOWN_VERSION = 'artifact_version_not_found';
     public const string PASSAGE_NOT_FOUND = 'artifact_passage_not_found';
     public const string PASSAGE_AMBIGUOUS = 'artifact_passage_ambiguous';

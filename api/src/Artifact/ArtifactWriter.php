@@ -58,10 +58,18 @@ final readonly class ArtifactWriter
      * The artifact is read again under a row lock first: the worker keeps its copy for a whole turn while the
      * editor writes from another process, and a version numbered from a stale copy would collide with theirs.
      * Anything set on the artifact and not flushed yet is lost to that read: write first, rename after.
+     *
+     * @param int|null $onTopOf the version the writer started from, when a newer one must not be covered unseen
      */
-    public function revise(Artifact $artifact, string $content, ArtifactAuthor $author): ArtifactVersion
+    public function revise(Artifact $artifact, string $content, ArtifactAuthor $author, ?int $onTopOf = null): ArtifactVersion
     {
-        return $this->locked($artifact, fn (): ArtifactVersion => $this->replace($artifact, $this->versions->findVersion($artifact), $content, $author));
+        return $this->locked($artifact, function () use ($artifact, $content, $author, $onTopOf): ArtifactVersion {
+            if (null !== $onTopOf && $onTopOf !== $artifact->getCurrentVersion()) {
+                throw new ArtifactRefused(ArtifactRefused::CONFLICT, \sprintf('The artifact is at version %d, no longer at version %d.', $artifact->getCurrentVersion(), $onTopOf));
+            }
+
+            return $this->replace($artifact, $this->versions->findVersion($artifact), $content, $author);
+        });
     }
 
     /**

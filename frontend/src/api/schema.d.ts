@@ -1613,6 +1613,8 @@ export interface components {
              * @enum {string|null}
              */
             privacy: "public" | "private" | null;
+            /** @default null */
+            base_version: number | null;
         };
         ArtifactRestoreRequest: {
             version: number;
@@ -2642,6 +2644,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ArtifactResource"];
                 };
+            };
+            /** @description The artifact has a newer version than the base_version the content was edited from */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
