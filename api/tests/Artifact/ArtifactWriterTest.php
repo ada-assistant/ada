@@ -15,6 +15,7 @@ namespace App\Tests\Artifact;
 
 use App\Artifact\ArtifactRefused;
 use App\Artifact\ArtifactWriter;
+use App\Artifact\StorageQuota;
 use App\Entity\GeneratedMedia;
 use App\Entity\User;
 use App\Enum\ArtifactAuthor;
@@ -22,7 +23,6 @@ use App\Enum\ArtifactType;
 use App\Enum\MediaKind;
 use App\Factory\ConversationFactory;
 use App\Factory\UserFactory;
-use App\Repository\ArtifactRepository;
 use App\Repository\ArtifactVersionRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -42,7 +42,7 @@ final class ArtifactWriterTest extends KernelTestCase
 
     private function writer(int $maxVersions = 50, int $maxStorageMb = 500): ArtifactWriter
     {
-        return new ArtifactWriter(self::getContainer()->get(ArtifactRepository::class), $this->versions(), $this->em, 512, $maxVersions, $maxStorageMb);
+        return new ArtifactWriter(new StorageQuota($this->em, $maxStorageMb), $this->versions(), $this->em, 512, $maxVersions);
     }
 
     private function versions(): ArtifactVersionRepository

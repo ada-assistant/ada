@@ -17,6 +17,7 @@ use App\Ai\ConversationContext;
 use App\Ai\Round\Round;
 use App\Ai\Round\ToolGatingRoundProcessor;
 use App\Ai\Streaming\TurnStepCollector;
+use App\Artifact\StorageQuota;
 use App\Entity\Conversation;
 use App\Entity\GeneratedMedia;
 use App\Enum\MediaKind;
@@ -69,7 +70,7 @@ final class ImageGenerateToolTest extends KernelTestCase
 
         $context = new ConversationContext();
         $context->set($this->conversation);
-        $recorder = new GeneratedMediaRecorder($context, new GeneratedMediaStorage($this->dir, new Filesystem()), $em ?? self::getContainer()->get(EntityManagerInterface::class), $this->steps, self::getContainer()->get(TokenQuotaManager::class), new NullLogger());
+        $recorder = new GeneratedMediaRecorder($context, new GeneratedMediaStorage($this->dir, new Filesystem()), $em ?? self::getContainer()->get(EntityManagerInterface::class), $this->steps, self::getContainer()->get(TokenQuotaManager::class), new NullLogger(), self::getContainer()->get(StorageQuota::class));
 
         return new ImageGenerateTool($generator, $recorder);
     }

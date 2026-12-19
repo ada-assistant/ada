@@ -38,6 +38,7 @@ const userInitials = computed(() => initials(user.value))
 const nav = computed(() => [
   { to: { name: 'conversations' }, icon: 'lucide:messages-square', label: 'sidebar.all_conversations', active: route.path.startsWith('/conversations'), count: 0 },
   { to: { name: 'projects' }, icon: 'lucide:folder', label: 'sidebar.projects', active: route.path.startsWith('/projects'), count: 0 },
+  { to: { name: 'library' }, icon: 'lucide:library', label: 'sidebar.library', active: route.path.startsWith('/library'), count: 0 },
   { to: { name: 'scheduled-tasks' }, icon: 'lucide:calendar-clock', label: 'sidebar.scheduled_tasks', active: route.path.startsWith('/scheduled-tasks'), count: 0 },
   { to: { name: 'notifications' }, icon: 'lucide:bell', label: 'sidebar.inbox', active: route.path.startsWith('/notifications'), count: inbox.unread },
   { to: { name: 'customize' }, icon: 'lucide:sliders-horizontal', label: 'sidebar.section.customize', active: route.path.startsWith('/settings/'), count: 0 },

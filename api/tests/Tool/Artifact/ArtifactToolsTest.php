@@ -18,6 +18,7 @@ use App\Ai\Streaming\TurnStepCollector;
 use App\Ai\Subagent\SubagentScope;
 use App\Ai\Tier\ConfiguredTiers;
 use App\Artifact\ArtifactWriter;
+use App\Artifact\StorageQuota;
 use App\Artifact\TurnArtifacts;
 use App\Entity\Artifact;
 use App\Entity\Conversation;
@@ -69,9 +70,9 @@ final class ArtifactToolsTest extends KernelTestCase
         return new TurnArtifacts($context, new PrivacyPolicy($context, new SubagentScope(), $tiers), self::getContainer()->get(ArtifactRepository::class), $this->steps);
     }
 
-    private function writer(int $maxContentKb = 512, int $maxVersions = 50, int $maxStorageMb = 500): ArtifactWriter
+    private function writer(int $maxContentKb = 512): ArtifactWriter
     {
-        return new ArtifactWriter(self::getContainer()->get(ArtifactRepository::class), self::getContainer()->get(ArtifactVersionRepository::class), $this->em, $maxContentKb, $maxVersions, $maxStorageMb);
+        return new ArtifactWriter(new StorageQuota($this->em), self::getContainer()->get(ArtifactVersionRepository::class), $this->em, $maxContentKb);
     }
 
     private function versions(): ArtifactVersionRepository

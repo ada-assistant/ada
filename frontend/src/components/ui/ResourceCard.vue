@@ -2,7 +2,8 @@
 import { RouterLink } from 'vue-router'
 import Icon from './Icon.vue'
 
-defineProps<{ title: string; to?: string | null; monogram?: string | null; icon?: string | null; description?: string | null }>()
+// `href` is for what is not a page of the app (a file to open or download): it opens beside it
+defineProps<{ title: string; to?: string | null; href?: string | null; download?: string | null; monogram?: string | null; icon?: string | null; description?: string | null }>()
 </script>
 
 <template>
@@ -17,6 +18,7 @@ defineProps<{ title: string; to?: string | null; monogram?: string | null; icon?
         <!-- stretched link: the actions div comes after it in the DOM, so it paints on top with no
              z-index (a numeric one would trap this card's own fixed menu panel in a stacking context) -->
         <RouterLink v-if="to" :to="to" class="before:absolute before:inset-0 before:rounded-xl focus:outline-none focus-visible:before:ring-2 focus-visible:before:ring-brand">{{ title }}</RouterLink>
+        <a v-else-if="href" :href="href" :download="download ?? undefined" :target="download ? undefined : '_blank'" rel="noopener" class="before:absolute before:inset-0 before:rounded-xl focus:outline-none focus-visible:before:ring-2 focus-visible:before:ring-brand">{{ title }}</a>
         <template v-else>{{ title }}</template>
       </p>
       <p v-if="description" class="truncate text-meta leading-[1.45] text-ink-secondary">{{ description }}</p>

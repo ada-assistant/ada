@@ -14,9 +14,9 @@ declare(strict_types=1);
 namespace App\MessageHandler;
 
 use App\Entity\User;
+use App\Media\TemporaryOutput;
 use App\Mercure\UserEventPublisher;
 use App\Message\PurgeTemporaryConversations;
-use App\Repository\ArtifactRepository;
 use App\Repository\ConversationRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
@@ -32,7 +32,7 @@ final readonly class PurgeTemporaryConversationsHandler
 
     public function __construct(
         private ConversationRepository $conversations,
-        private ArtifactRepository $artifacts,
+        private TemporaryOutput $output,
         private EntityManagerInterface $entityManager,
         private UserEventPublisher $userEventPublisher,
         private LoggerInterface $logger,
@@ -50,16 +50,15 @@ final readonly class PurgeTemporaryConversationsHandler
                 break;
             }
 
-            // through the ORM, one entity at a time: a bulk DELETE would leave the attached and
-            // generated files on disk, since only a postRemove reaches their cleaners
+            // through the ORM, one entity at a time: a bulk DELETE would leave the attached files on disk,
+            // since only a postRemove reaches their cleaner
             $gone = [];
             foreach ($expired as $conversation) {
                 $owner = $conversation->getOwner();
                 if ($owner instanceof User && null !== $conversation->getId()) {
                     $gone[] = [$conversation->getId(), $owner];
                 }
-                // an artifact outlives its conversation, except the ones a temporary conversation made
-                $this->artifacts->purgeTemporaryOf($conversation);
+                $this->output->discard($conversation);
                 $this->entityManager->remove($conversation);
             }
             $this->entityManager->flush();

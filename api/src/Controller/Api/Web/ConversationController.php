@@ -43,8 +43,8 @@ use App\Entity\User;
 use App\Enum\ApprovalStatus;
 use App\Enum\ConversationBulkAction;
 use App\Enum\TierSurface;
+use App\Media\TemporaryOutput;
 use App\Mercure\UserEventPublisher;
-use App\Repository\ArtifactRepository;
 use App\Repository\ChatMessageRepository;
 use App\Repository\ConversationRepository;
 use App\Repository\NotificationRepository;
@@ -424,7 +424,7 @@ final class ConversationController extends AbstractController
         #[MapEntity(mapping: ['uuid' => 'uuid'])] Conversation $conversation,
         EntityManagerInterface $em,
         UserEventPublisher $userEventPublisher,
-        ArtifactRepository $artifacts,
+        TemporaryOutput $temporaryOutput,
     ): void {
         $this->denyAccessUnlessGranted('OWNER', $conversation);
 
@@ -432,7 +432,7 @@ final class ConversationController extends AbstractController
         $conversationId = $this->idOf($conversation);
         $owner = $conversation->getOwner();
 
-        $artifacts->purgeTemporaryOf($conversation);
+        $temporaryOutput->discard($conversation);
         $em->remove($conversation);
         $em->flush();
 

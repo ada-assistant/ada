@@ -20,7 +20,6 @@ use App\Entity\User;
 use App\Enum\ArtifactAuthor;
 use App\Enum\ArtifactType;
 use App\Enum\PrivacyLevel;
-use App\Repository\ArtifactRepository;
 use App\Repository\ArtifactVersionRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -32,15 +31,13 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 final readonly class ArtifactWriter
 {
     public function __construct(
-        private ArtifactRepository $artifacts,
+        private StorageQuota $storage,
         private ArtifactVersionRepository $versions,
         private EntityManagerInterface $entityManager,
         #[Autowire('%env(int:ADA_ARTIFACT_MAX_CONTENT_KB)%')]
         private int $maxContentKb = 512,
         #[Autowire('%env(int:ADA_ARTIFACT_MAX_VERSIONS)%')]
         private int $maxVersions = 50,
-        #[Autowire('%env(int:ADA_STORAGE_MAX_MB)%')]
-        private int $maxStorageMb = 500,
     ) {
     }
 
@@ -80,11 +77,6 @@ final readonly class ArtifactWriter
         return $this->revise($artifact, $version->getContent(), ArtifactAuthor::USER);
     }
 
-    public function storageLimit(): int
-    {
-        return $this->maxStorageMb * 1024 * 1024;
-    }
-
     private function append(Artifact $artifact, string $content, ArtifactAuthor $author): ArtifactVersion
     {
         $content = self::normalize($content);
@@ -111,8 +103,8 @@ final readonly class ArtifactWriter
             throw new ArtifactRefused(ArtifactRefused::TOO_LARGE, \sprintf('The content is %d kB, over the %d kB an artifact may hold. Make it shorter or split it.', (int) ceil($bytes / 1024), $this->maxContentKb));
         }
 
-        if ($this->artifacts->storageUsed($artifact->getOwner()) + $bytes > $this->storageLimit()) {
-            throw new ArtifactRefused(ArtifactRefused::STORAGE_FULL, \sprintf('The storage space is full (%d MB). Nothing was saved: tell the user to delete files or artifacts from their library.', $this->maxStorageMb));
+        if (!$this->storage->hasRoomFor($artifact->getOwner(), $bytes)) {
+            throw new ArtifactRefused(ArtifactRefused::STORAGE_FULL, \sprintf('The storage space is full (%d MB). Nothing was saved: tell the user to delete files or artifacts from their library.', $this->storage->megabytes()));
         }
     }
 

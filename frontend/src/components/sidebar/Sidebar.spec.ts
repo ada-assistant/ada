@@ -8,7 +8,7 @@ import { useSidebarStore } from '@/stores/sidebar'
 import Sidebar from './Sidebar.vue'
 
 const page = { template: '<i />' }
-const names = ['notifications', 'conversations', 'projects', 'scheduled-tasks', 'customize', 'feeds', 'new', 'profile', 'memory', 'login']
+const names = ['notifications', 'conversations', 'projects', 'library', 'scheduled-tasks', 'customize', 'feeds', 'new', 'profile', 'memory', 'login']
 const routes = [
   ...names.map((name) => ({ path: `/${name === 'customize' || name === 'feeds' ? `settings/${name}` : name}`, name, component: page })),
   { path: '/chat/:uuid', name: 'chat', component: page },
@@ -33,11 +33,11 @@ describe('Sidebar', () => {
     document.body.innerHTML = ''
   })
 
-  it('has a flat five-entry navigation, the current section marked', async () => {
+  it('has a flat six-entry navigation, the current section marked', async () => {
     const w = await render('/projects')
     const links = w.findAll('nav[aria-label] a')
-    expect(links).toHaveLength(5)
-    expect(links.map((l) => l.attributes('href'))).toEqual(['/conversations', '/projects', '/scheduled-tasks', '/notifications', '/settings/customize'])
+    expect(links).toHaveLength(6)
+    expect(links.map((l) => l.attributes('href'))).toEqual(['/conversations', '/projects', '/library', '/scheduled-tasks', '/notifications', '/settings/customize'])
     expect(links.filter((l) => l.attributes('aria-current') === 'page')).toHaveLength(1)
     expect(links[1].attributes('aria-current')).toBe('page')
     w.unmount()
@@ -45,7 +45,7 @@ describe('Sidebar', () => {
 
   it('counts the unread notifications on the notifications entry, and shows nothing at zero', async () => {
     const w = await render('/projects')
-    const inbox = w.findAll('nav[aria-label] a')[3]
+    const inbox = w.findAll('nav[aria-label] a')[4]
     expect(inbox.text()).toBe('sidebar.inbox')
     useInboxStore().apply({ type: 'notification', unread: 3, badge: 3 })
     await flushPromises()
@@ -56,7 +56,7 @@ describe('Sidebar', () => {
 
   it('keeps Personnaliser current on every settings page', async () => {
     const w = await render('/settings/feeds')
-    expect(w.findAll('nav[aria-label] a')[4].attributes('aria-current')).toBe('page')
+    expect(w.findAll('nav[aria-label] a')[5].attributes('aria-current')).toBe('page')
     w.unmount()
   })
 
@@ -95,7 +95,7 @@ describe('Sidebar', () => {
 
   it('keeps the navigation and the New conversation pill real while the list loads, and only skeletons the rows', async () => {
     const w = await render('/projects', { loaded: false })
-    expect(w.findAll('nav[aria-label] a')).toHaveLength(5)
+    expect(w.findAll('nav[aria-label] a')).toHaveLength(6)
     expect(w.find('a[href="/new"]').exists()).toBe(true)
     expect(w.find('[role="status"]').exists()).toBe(true)
     expect(w.findAll('[data-skeleton-row]')).toHaveLength(8)

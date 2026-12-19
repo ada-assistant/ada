@@ -1999,6 +1999,23 @@
                 }
             }
         },
+        "/api/web/library": {
+            "get": {
+                "operationId": "get_api_web_library_list",
+                "responses": {
+                    "200": {
+                        "description": "Everything the assistant made for the user, artifacts and generated files, with the storage space they take",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/LibraryResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/web/connectors": {
             "get": {
                 "operationId": "get_api_web_connectors_list",
@@ -2358,6 +2375,25 @@
                                 }
                             }
                         }
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "delete_api_web_media_delete",
+                "parameters": [
+                    {
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "[0-9a-f]{8}-[0-9a-f]{4}-[13-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The generated file is deleted, from the library and from the conversation that made it"
                     }
                 }
             }
@@ -6336,6 +6372,74 @@
                         "items": {
                             "$ref": "#/components/schemas/UsedByResource"
                         }
+                    }
+                },
+                "type": "object"
+            },
+            "LibraryItemResource": {
+                "required": [
+                    "id",
+                    "kind",
+                    "type",
+                    "title",
+                    "size",
+                    "updated_at"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "kind": {
+                        "type": "string"
+                    },
+                    "type": {
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "size": {
+                        "type": "integer"
+                    },
+                    "updated_at": {
+                        "type": "string"
+                    },
+                    "url": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "version": {
+                        "type": "integer",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "conversation_id": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
+                    }
+                },
+                "type": "object"
+            },
+            "LibraryResource": {
+                "required": [
+                    "items",
+                    "storage_used",
+                    "storage_limit"
+                ],
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/LibraryItemResource"
+                        }
+                    },
+                    "storage_used": {
+                        "type": "integer"
+                    },
+                    "storage_limit": {
+                        "type": "integer"
                     }
                 },
                 "type": "object"

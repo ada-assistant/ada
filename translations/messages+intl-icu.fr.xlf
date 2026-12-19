@@ -971,7 +971,7 @@
                  ═══════════════════════════════════════════════════════════════ -->
             <trans-unit id="js.confirm.delete_conversation">
                 <source>js.confirm.delete_conversation</source>
-                <target>Supprimer cette conversation ? Cette action est irréversible.</target>
+                <target>Supprimer cette conversation ? Cette action est irréversible. Les fichiers et artifacts qu’elle a produits restent dans votre bibliothèque.</target>
             </trans-unit>
             <trans-unit id="js.confirm.delete">
                 <source>js.confirm.delete</source>
@@ -4133,6 +4133,110 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
             <trans-unit id="artifact.resize">
                 <source>artifact.resize</source>
                 <target>Redimensionner le panneau</target>
+            </trans-unit>
+            <trans-unit id="sidebar.library">
+                <source>sidebar.library</source>
+                <target>Bibliothèque</target>
+            </trans-unit>
+            <trans-unit id="library.heading">
+                <source>library.heading</source>
+                <target>Bibliothèque</target>
+            </trans-unit>
+            <trans-unit id="library.search">
+                <source>library.search</source>
+                <target>Rechercher dans la bibliothèque</target>
+            </trans-unit>
+            <trans-unit id="library.view.label">
+                <source>library.view.label</source>
+                <target>Type</target>
+            </trans-unit>
+            <trans-unit id="library.view.all">
+                <source>library.view.all</source>
+                <target>Tout</target>
+            </trans-unit>
+            <trans-unit id="library.view.document">
+                <source>library.view.document</source>
+                <target>Documents</target>
+            </trans-unit>
+            <trans-unit id="library.view.slides">
+                <source>library.view.slides</source>
+                <target>Présentations</target>
+            </trans-unit>
+            <trans-unit id="library.view.html">
+                <source>library.view.html</source>
+                <target>Pages</target>
+            </trans-unit>
+            <trans-unit id="library.view.visual">
+                <source>library.view.visual</source>
+                <target>Visuels</target>
+            </trans-unit>
+            <trans-unit id="library.view.file">
+                <source>library.view.file</source>
+                <target>Fichiers</target>
+            </trans-unit>
+            <trans-unit id="library.sort.recent">
+                <source>library.sort.recent</source>
+                <target>Plus récents</target>
+            </trans-unit>
+            <trans-unit id="library.sort.name">
+                <source>library.sort.name</source>
+                <target>Nom</target>
+            </trans-unit>
+            <trans-unit id="library.sort.size">
+                <source>library.sort.size</source>
+                <target>Taille</target>
+            </trans-unit>
+            <trans-unit id="library.empty.title">
+                <source>library.empty.title</source>
+                <target>Rien ici pour l’instant</target>
+            </trans-unit>
+            <trans-unit id="library.empty.help">
+                <source>library.empty.help</source>
+                <target>Les documents, pages, présentations, visuels et fichiers qu’Ada crée pour vous sont conservés ici.</target>
+            </trans-unit>
+            <trans-unit id="library.storage">
+                <source>library.storage</source>
+                <target>{used} utilisés sur {limit}</target>
+            </trans-unit>
+            <trans-unit id="library.storage.label">
+                <source>library.storage.label</source>
+                <target>Espace de stockage</target>
+            </trans-unit>
+            <trans-unit id="library.options">
+                <source>library.options</source>
+                <target>Options</target>
+            </trans-unit>
+            <trans-unit id="library.download">
+                <source>library.download</source>
+                <target>Télécharger</target>
+            </trans-unit>
+            <trans-unit id="library.delete_file_confirm">
+                <source>library.delete_file_confirm</source>
+                <target>Supprimer ce fichier ? Il disparaîtra aussi de la conversation qui l’a créé.</target>
+            </trans-unit>
+            <trans-unit id="library.file_deleted">
+                <source>library.file_deleted</source>
+                <target>Fichier supprimé</target>
+            </trans-unit>
+            <trans-unit id="library.type.image">
+                <source>library.type.image</source>
+                <target>Image</target>
+            </trans-unit>
+            <trans-unit id="library.type.audio">
+                <source>library.type.audio</source>
+                <target>Audio</target>
+            </trans-unit>
+            <trans-unit id="library.type.video">
+                <source>library.type.video</source>
+                <target>Vidéo</target>
+            </trans-unit>
+            <trans-unit id="library.type.file">
+                <source>library.type.file</source>
+                <target>Fichier</target>
+            </trans-unit>
+            <trans-unit id="library.back">
+                <source>library.back</source>
+                <target>Retour à la bibliothèque</target>
             </trans-unit>
         </body>
     </file>

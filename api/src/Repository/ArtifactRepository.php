@@ -16,7 +16,6 @@ namespace App\Repository;
 use App\Entity\Artifact;
 use App\Entity\ArtifactVersion;
 use App\Entity\Conversation;
-use App\Entity\GeneratedMedia;
 use App\Entity\User;
 use App\Enum\PrivacyLevel;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
@@ -102,20 +101,20 @@ class ArtifactRepository extends ServiceEntityRepository
             ->setParameter('conversation', $conversation)->execute();
     }
 
-    // what the storage quota counts: every kept version, and the files the assistant generated
-    public function storageUsed(User $owner): int
+    /**
+     * What the owner's library lists: everything but what a temporary conversation made.
+     *
+     * @return list<Artifact>
+     */
+    public function findLibrary(User $owner, int $limit): array
     {
-        $artifacts = (int) $this->createQueryBuilder('a')
-            ->select('COALESCE(SUM(a.byteSize), 0)')
+        return $this->createQueryBuilder('a')
             ->andWhere('a.owner = :owner')->setParameter('owner', $owner)
-            ->getQuery()->getSingleScalarResult();
-
-        $media = (int) $this->getEntityManager()->createQueryBuilder()
-            ->select('COALESCE(SUM(m.byteSize), 0)')
-            ->from(GeneratedMedia::class, 'm')
-            ->andWhere('m.owner = :owner')->setParameter('owner', $owner)
-            ->getQuery()->getSingleScalarResult();
-
-        return $artifacts + $media;
+            ->andWhere('a.temporary = false')
+            ->orderBy('a.updatedAt', 'DESC')
+            ->addOrderBy('a.id', 'DESC')
+            ->setMaxResults($limit)
+            ->getQuery()
+            ->getResult();
     }
 }

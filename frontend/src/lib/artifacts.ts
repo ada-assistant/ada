@@ -12,6 +12,11 @@ const ICONS: Record<string, string> = {
   html: 'lucide:app-window',
   svg: 'lucide:image',
   diagram: 'lucide:workflow',
+  // what the library lists beside artifacts: the kinds of a generated file
+  image: 'lucide:image',
+  audio: 'lucide:audio-lines',
+  video: 'lucide:film',
+  file: 'lucide:file-down',
 }
 
 export const artifactIcon = (type: string): string => ICONS[type] ?? 'lucide:file'

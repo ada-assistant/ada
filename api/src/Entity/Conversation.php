@@ -125,14 +125,6 @@ class Conversation
     private Collection $messages;
 
     /**
-     * Declared so the ORM removes the generated media with the conversation and the file cleaner hears about it.
-     *
-     * @var Collection<int, GeneratedMedia>
-     */
-    #[ORM\OneToMany(targetEntity: GeneratedMedia::class, mappedBy: 'conversation', cascade: ['remove'])]
-    private Collection $media;
-
-    /**
      * Skills read at least once in this conversation, so the tools they unlock stay on the wire
      * for its whole lifetime instead of being withheld again on the next turn — see
      * App\Ai\Round\SkillScopedToolRoundProcessor.
@@ -196,7 +188,6 @@ class Conversation
     {
         $this->uuid = Uuid::v7();
         $this->messages = new ArrayCollection();
-        $this->media = new ArrayCollection();
         $this->lastActivityAt = new \DateTimeImmutable();
     }
 
@@ -381,12 +372,6 @@ class Conversation
     public function getMessages(): Collection
     {
         return $this->messages;
-    }
-
-    /** @return Collection<int, GeneratedMedia> */
-    public function getMedia(): Collection
-    {
-        return $this->media;
     }
 
     /** @return list<string> */

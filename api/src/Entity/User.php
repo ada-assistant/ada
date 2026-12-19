@@ -97,6 +97,14 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, Equatab
     #[ORM\OneToMany(targetEntity: Conversation::class, mappedBy: 'owner', cascade: ['remove'])]
     private Collection $conversations;
 
+    /**
+     * Declared so the ORM removes the generated media with their owner and the file cleaner hears about it.
+     *
+     * @var Collection<int, GeneratedMedia>
+     */
+    #[ORM\OneToMany(targetEntity: GeneratedMedia::class, mappedBy: 'owner', cascade: ['remove'])]
+    private Collection $media;
+
     /** @var Collection<int, Project> */
     #[ORM\OneToMany(targetEntity: Project::class, mappedBy: 'owner', cascade: ['remove'])]
     private Collection $projects;
@@ -124,6 +132,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, Equatab
     public function __construct()
     {
         $this->conversations = new ArrayCollection();
+        $this->media = new ArrayCollection();
         $this->projects = new ArrayCollection();
         $this->memories = new ArrayCollection();
         $this->pushSubscriptions = new ArrayCollection();
@@ -351,6 +360,12 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, Equatab
     public function getConversations(): Collection
     {
         return $this->conversations;
+    }
+
+    /** @return Collection<int, GeneratedMedia> */
+    public function getMedia(): Collection
+    {
+        return $this->media;
     }
 
     /** @return Collection<int, Project> */

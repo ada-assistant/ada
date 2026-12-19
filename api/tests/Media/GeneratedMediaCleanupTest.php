@@ -49,26 +49,38 @@ final class GeneratedMediaCleanupTest extends KernelTestCase
         return $image;
     }
 
-    public function testRemovingAConversationDeletesItsImageFiles(): void
+    public function testRemovingAConversationLeavesItsImagesToTheirOwner(): void
     {
         $user = UserFactory::createOne();
         $conversation = ConversationFactory::createOne(['owner' => $user]);
         $image = $this->storedImage($user, $conversation);
         $path = $this->storage->path($image);
-        self::assertFileExists($path);
 
-        // a delete request starts from a fresh identity map, the collection is read from the database
+        // a delete request starts from a fresh identity map
         $this->em->clear();
         $conversation = $this->em->getRepository(Conversation::class)->find($conversation->getId());
 
         $this->em->remove($conversation);
         $this->em->flush();
 
-        self::assertFileDoesNotExist($path);
-        self::assertSame(0, $this->em->getRepository(GeneratedMedia::class)->count([]));
+        self::assertFileExists($path);
+        self::assertSame(1, $this->em->getRepository(GeneratedMedia::class)->count([]));
     }
 
-    public function testRemovingAUserDeletesTheFilesOfTheirConversations(): void
+    public function testRemovingAnImageDeletesItsFile(): void
+    {
+        $user = UserFactory::createOne();
+        $image = $this->storedImage($user, ConversationFactory::createOne(['owner' => $user]));
+        $path = $this->storage->path($image);
+        self::assertFileExists($path);
+
+        $this->em->remove($image);
+        $this->em->flush();
+
+        self::assertFileDoesNotExist($path);
+    }
+
+    public function testRemovingAUserDeletesTheFilesMadeForThem(): void
     {
         $user = UserFactory::createOne();
         $conversation = ConversationFactory::createOne(['owner' => $user]);

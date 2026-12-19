@@ -12,7 +12,7 @@ function setup(at = '/') {
     routes: [
       { path: '/chat/:uuid', name: 'chat', component: { template: '<i />' } },
       { path: '/', name: 'new', component: { template: '<i />' } },
-      ...['notifications', 'conversations', 'projects', 'scheduled-tasks', 'customize', 'profile', 'memory'].map((name) => ({ path: `/${name}`, name, component: { template: '<i />' } })),
+      ...['notifications', 'conversations', 'projects', 'library', 'scheduled-tasks', 'customize', 'profile', 'memory'].map((name) => ({ path: `/${name}`, name, component: { template: '<i />' } })),
       { path: '/login', name: 'login', component: { template: '<i />' }, meta: { public: true } },
     ],
   })
@@ -26,7 +26,7 @@ describe('App', () => {
     const wrapper = mountApp()
     expect(wrapper.find('[role="status"]').exists()).toBe(true)
     expect(wrapper.find('[data-shell]').exists()).toBe(false)
-    expect(wrapper.findAll('nav[aria-label] a')).toHaveLength(5)
+    expect(wrapper.findAll('nav[aria-label] a')).toHaveLength(6)
     expect(wrapper.find('[data-skeleton-row]').exists()).toBe(true)
 
     await router.push('/')

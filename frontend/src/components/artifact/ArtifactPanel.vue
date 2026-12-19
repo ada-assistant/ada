@@ -125,6 +125,7 @@ defineExpose({ reload: () => load() })
 <template>
   <section class="artifact-panel flex min-h-0 min-w-0 flex-col bg-surface text-ink" :aria-label="artifact?.title ?? t('artifact.options')">
     <header class="artifact-panel__bar flex shrink-0 items-center gap-1 border-b border-line px-3">
+      <slot name="leading" />
       <template v-if="artifact">
         <Icon :name="artifactIcon(artifact.type)" class="ml-1 h-[18px] w-[18px] shrink-0 text-brand" />
         <h2 class="min-w-0 flex-1 truncate px-1.5 text-sm font-semibold">{{ artifact.title }}</h2>
