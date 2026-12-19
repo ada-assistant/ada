@@ -26,6 +26,7 @@ describe('artifacts', () => {
   it('fences a source with more backticks than it holds', () => {
     expect(fenced('a', 'html')).toBe('```html\na\n```')
     expect(fenced('```js\nx\n```` y', 'markdown').split('\n')[0]).toBe('`````markdown')
+    expect(fenced('` '.repeat(200_000), 'markdown').startsWith('```markdown\n')).toBe(true)
   })
 
   it('falls back to a file icon for a type it does not know', () => {

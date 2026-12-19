@@ -48,6 +48,8 @@ final class ArtifactFrame
             'font-src data:',
             'media-src data: blob:',
             "connect-src 'none'",
+            // a peer connection is no fetch: connect-src does not hold it, and a STUN request carries what its host name says
+            "webrtc 'block'",
             "form-action 'none'",
             "base-uri 'none'",
             "frame-ancestors 'self'",

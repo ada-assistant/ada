@@ -47,7 +47,9 @@ export const exportUrl = (id: string, version: number, format: string): string =
 
 /** A fenced block no run of backticks inside the source can close. */
 export function fenced(source: string, language: string): string {
-  const longest = Math.max(2, ...[...source.matchAll(/`+/g)].map((run) => run[0].length))
+  // counted one by one: a source of half a megabyte may hold more runs than a call takes arguments
+  let longest = 2
+  for (const run of source.matchAll(/`+/g)) longest = Math.max(longest, run[0].length)
   const fence = '`'.repeat(longest + 1)
   return `${fence}${language}\n${source}\n${fence}`
 }

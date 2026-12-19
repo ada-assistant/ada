@@ -41,13 +41,16 @@ final readonly class LibraryPresenter
 
     public function present(User $owner): LibraryResource
     {
+        // one more than listed, to know whether something was left out
+        $artifacts = $this->artifacts->findLibrary($owner, self::LIMIT + 1);
+        $media = $this->media->findLibrary($owner, self::LIMIT + 1);
         $items = [
-            ...array_map(self::artifact(...), $this->artifacts->findLibrary($owner, self::LIMIT)),
-            ...array_map(self::media(...), $this->media->findLibrary($owner, self::LIMIT)),
+            ...array_map(self::artifact(...), \array_slice($artifacts, 0, self::LIMIT)),
+            ...array_map(self::media(...), \array_slice($media, 0, self::LIMIT)),
         ];
         usort($items, static fn (LibraryItemResource $a, LibraryItemResource $b): int => $b->updatedAt <=> $a->updatedAt);
 
-        return new LibraryResource($items, $this->storage->used($owner), $this->storage->limit());
+        return new LibraryResource($items, $this->storage->used($owner), $this->storage->limit(), \count($artifacts) > self::LIMIT || \count($media) > self::LIMIT);
     }
 
     private static function artifact(Artifact $artifact): LibraryItemResource

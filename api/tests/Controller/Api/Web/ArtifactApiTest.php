@@ -160,6 +160,7 @@ final class ArtifactApiTest extends WebTestCase
         self::assertMatchesRegularExpression('/(^|; )sandbox allow-scripts(;|$)/', $csp);
         self::assertStringContainsString("default-src 'none'", $csp);
         self::assertStringContainsString("connect-src 'none'", $csp);
+        self::assertStringContainsString("webrtc 'block'", $csp);
         self::assertStringContainsString("form-action 'none'", $csp);
         self::assertStringContainsString("script-src 'unsafe-inline' https://ada.test/artifact-lib/;", $csp);
         self::assertStringContainsString("frame-ancestors 'self'", $csp);

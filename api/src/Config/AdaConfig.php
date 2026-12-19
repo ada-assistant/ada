@@ -1009,6 +1009,26 @@ final class AdaConfig
     /**
      * @return array<string, mixed>
      */
+    private function artifacts(): array
+    {
+        $artifacts = \is_array($this->data['advanced'] ?? null) ? $this->data['advanced']['artifacts'] ?? [] : [];
+        if (!\is_array($artifacts) || ($artifacts && array_is_list($artifacts))) {
+            throw new \RuntimeException('Ada config: "advanced.artifacts" must be a JSON object such as {"max_storage_mb": 500}.');
+        }
+
+        // zero would refuse every write; the ceilings keep the bytes of one artifact (versions x content) inside a 32-bit column
+        foreach (['max_content_kb' => [1, 4096], 'max_versions' => [1, 500], 'max_storage_mb' => [1, 1_000_000]] as $key => [$min, $max]) {
+            if (\array_key_exists($key, $artifacts) && (!\is_int($artifacts[$key]) || $artifacts[$key] < $min || $artifacts[$key] > $max)) {
+                throw new \RuntimeException(\sprintf('Ada config: "advanced.artifacts.%s" must be a whole number between %d and %d.', $key, $min, $max));
+            }
+        }
+
+        return $artifacts;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
     private function subagent(): array
     {
         $advanced = \is_array($this->data['advanced'] ?? null) ? $this->data['advanced'] : [];
@@ -1064,7 +1084,7 @@ final class AdaConfig
         $subagent = $this->subagent();
         $device = \is_array($advanced['device'] ?? null) ? $advanced['device'] : [];
         $attachments = \is_array($advanced['attachments'] ?? null) ? $advanced['attachments'] : [];
-        $artifacts = \is_array($advanced['artifacts'] ?? null) ? $advanced['artifacts'] : [];
+        $artifacts = $this->artifacts();
 
         $values = [
             'ADA_MEMORY_KEEP_RECENT' => $this->str($memory['keep_recent'] ?? null),

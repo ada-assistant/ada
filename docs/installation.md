@@ -150,6 +150,9 @@ Whatever the proxy:
   from private addresses (the host, the Docker network), which is where a proxy reaches it from;
   `TRUSTED_PROXIES` in `.env` narrows that to the addresses of yours.
 - It must not buffer or cut `/.well-known/mercure`, the stream the answers arrive on.
+- It must keep the public host and port in `Host`: the isolated frame of an artifact only loads
+  its charting and diagram scripts from the origin Ada sees. With a rewritten host, HTML artifacts
+  lose their charts and diagrams stay blank.
 - Port 8080 is plain HTTP and trusts those headers: keep it off the internet. It is published on
   `127.0.0.1` only, which is what a proxy on the same host needs. For a proxy on another host, set
   `ADA_PORT=8080` and close the port in the firewall to everything but the proxy (a port published by

@@ -91,6 +91,8 @@ async function remove(item: Item): Promise<void> {
       <span class="shrink-0 text-xs tabular-nums text-ink-secondary">{{ t('library.storage', { used: formatBytes(data.storage_used), limit: formatBytes(data.storage_limit) }) }}</span>
     </div>
 
+    <p v-if="data?.truncated" class="col-span-full text-xs text-ink-secondary" data-truncated>{{ t('library.truncated') }}</p>
+
     <ResourceCard
       v-for="item in filtered"
       :key="item.id"

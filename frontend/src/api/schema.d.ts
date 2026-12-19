@@ -2276,6 +2276,8 @@ export interface components {
             items: components["schemas"]["LibraryItemResource"][];
             storage_used: number;
             storage_limit: number;
+            /** @default false */
+            truncated: boolean;
         };
         McpConnectorResource: {
             id?: number | null;

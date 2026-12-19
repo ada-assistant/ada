@@ -1542,6 +1542,13 @@ final class AdaConfigTest extends TestCase
         self::assertSame(['512', '50', '500'], [$default['ADA_ARTIFACT_MAX_CONTENT_KB'], $default['ADA_ARTIFACT_MAX_VERSIONS'], $default['ADA_STORAGE_MAX_MB']]);
     }
 
+    public function testAnArtifactLimitThatWouldRefuseEveryWriteIsAConfigurationError(): void
+    {
+        $this->expectExceptionMessage('"advanced.artifacts.max_versions" must be a whole number between 1 and 500');
+
+        $this->config('{"advanced": {"artifacts": {"max_versions": 0}}}')->toEnvVars();
+    }
+
     public function testToEnvVarsCarriesTheAttachmentLimitsWithTheirDefaults(): void
     {
         $custom = $this->config('{"advanced": {"attachments": {"max_file_size_mb": 4, "max_per_message": 2, "max_total_mb": 6, "max_extracted_chars": 8000}}}')->toEnvVars();

@@ -4192,6 +4192,10 @@ The link works once, for {minutes} minutes.</target>
                 <source>library.sort.size</source>
                 <target>Size</target>
             </trans-unit>
+            <trans-unit id="library.truncated">
+                <source>library.truncated</source>
+                <target>Only the most recent entries are listed. Older ones still take space: delete recent entries to reach them.</target>
+            </trans-unit>
             <trans-unit id="library.empty.title">
                 <source>library.empty.title</source>
                 <target>Nothing here yet</target>

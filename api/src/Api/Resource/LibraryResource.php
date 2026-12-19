@@ -21,6 +21,7 @@ final readonly class LibraryResource
      * @param list<LibraryItemResource> $items        most recent first
      * @param int                       $storageUsed  bytes
      * @param int                       $storageLimit bytes
+     * @param bool                      $truncated    more exists than is listed: the space counts it all the same
      */
     public function __construct(
         public array $items,
@@ -28,6 +29,7 @@ final readonly class LibraryResource
         public int $storageUsed,
         #[SerializedName('storage_limit')]
         public int $storageLimit,
+        public bool $truncated = false,
     ) {
     }
 }

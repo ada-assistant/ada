@@ -40,3 +40,18 @@ Conversations, scheduled tasks and generated images, audio and videos count; tit
 maintenance do not. A tier's [`quota_multiplier`](configuration/config-json.md#agents) weights what a
 turn on that tier costs. Once a quota is spent, the user is told when it resets and no further turn
 runs until then.
+
+## Artifacts
+
+An HTML page or a diagram the assistant writes runs in a sandboxed frame: it has no cookie, no
+access to the API, no storage, and no network (its Content-Security-Policy allows no request, form,
+peer connection or navigation to another site). Two limits remain, which only a separate domain
+for artifacts would lift:
+
+- A page that loops forever can freeze the browser tab showing it. Open the conversation without
+  `?artifact=…` in its address, then delete the artifact from the library.
+- A browser may still resolve a host name the page mentions (`dns-prefetch`), which can carry a few
+  characters out. What a page holds is only what the assistant wrote into it.
+
+Exports to PDF, Word and PowerPoint are rendered inside the request, 20 a minute per user at most;
+a deck exports up to 200 slides.

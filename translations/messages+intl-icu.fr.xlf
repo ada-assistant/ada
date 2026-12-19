@@ -4190,6 +4190,10 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
                 <source>library.sort.size</source>
                 <target>Taille</target>
             </trans-unit>
+            <trans-unit id="library.truncated">
+                <source>library.truncated</source>
+                <target>Seuls les éléments les plus récents sont listés. Les plus anciens occupent toujours de l’espace : supprimez des éléments récents pour les atteindre.</target>
+            </trans-unit>
             <trans-unit id="library.empty.title">
                 <source>library.empty.title</source>
                 <target>Rien ici pour l’instant</target>
