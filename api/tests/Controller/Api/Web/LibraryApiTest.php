@@ -108,16 +108,25 @@ final class LibraryApiTest extends WebTestCase
         $deleted = ConversationFactory::createOne(['owner' => $user, 'temporary' => true]);
         $expired = ConversationFactory::createOne(['owner' => $user, 'temporary' => true]);
         self::getContainer()->get(EntityManagerInterface::class)->getConnection()->executeStatement('UPDATE conversation SET last_activity_at = :at, updated_at = :at, created_at = :at WHERE id = :id', ['at' => '2020-01-01 00:00:00', 'id' => $expired->getId()]);
-        $paths = [$storage->path($this->media($user, $deleted)), $storage->path($this->media($user, $expired))];
-        self::getContainer()->get(ArtifactWriter::class)->create($user, ArtifactType::DOCUMENT, 'Scratch', '# x', ArtifactAuthor::ASSISTANT, conversation: $deleted);
+        // removed by nothing but the ORM: whatever removes a conversation takes its output along
+        $orphaned = ConversationFactory::createOne(['owner' => $user, 'temporary' => true]);
+        $paths = [$storage->path($this->media($user, $deleted)), $storage->path($this->media($user, $expired)), $storage->path($this->media($user, $orphaned))];
+        foreach ([$deleted, $orphaned] as $conversation) {
+            self::getContainer()->get(ArtifactWriter::class)->create($user, ArtifactType::DOCUMENT, 'Scratch', '# x', ArtifactAuthor::ASSISTANT, conversation: $conversation);
+        }
 
         self::assertSame([], $this->api($client, 'GET', '/api/web/library')['items']);
 
         $this->api($client, 'DELETE', '/api/web/conversations/'.$deleted->getUuid()->toRfc4122());
+        $em = self::getContainer()->get(EntityManagerInterface::class);
+        $em->remove($em->find(Conversation::class, $orphaned->getId()) ?? self::fail('gone already'));
+        $em->flush();
         self::getContainer()->get(PurgeTemporaryConversationsHandler::class)(new PurgeTemporaryConversations());
 
-        self::assertFileDoesNotExist($paths[0]);
-        self::assertFileDoesNotExist($paths[1]);
+        foreach ($paths as $path) {
+            self::assertFileDoesNotExist($path);
+        }
+        self::assertSame(0, (int) self::getContainer()->get(EntityManagerInterface::class)->getConnection()->fetchOne('SELECT COUNT(*) FROM artifact'));
         self::assertSame(0, $this->api($client, 'GET', '/api/web/library')['storage_used']);
     }
 

@@ -14,7 +14,6 @@ declare(strict_types=1);
 namespace App\MessageHandler;
 
 use App\Entity\User;
-use App\Media\TemporaryOutput;
 use App\Mercure\UserEventPublisher;
 use App\Message\PurgeTemporaryConversations;
 use App\Repository\ConversationRepository;
@@ -32,7 +31,6 @@ final readonly class PurgeTemporaryConversationsHandler
 
     public function __construct(
         private ConversationRepository $conversations,
-        private TemporaryOutput $output,
         private EntityManagerInterface $entityManager,
         private UserEventPublisher $userEventPublisher,
         private LoggerInterface $logger,
@@ -50,15 +48,14 @@ final readonly class PurgeTemporaryConversationsHandler
                 break;
             }
 
-            // through the ORM, one entity at a time: a bulk DELETE would leave the attached files on disk,
-            // since only a postRemove reaches their cleaner
+            // through the ORM, one entity at a time: a bulk DELETE would leave the attached and generated
+            // files on disk, since only an entity removal reaches their cleaners (see TemporaryOutput)
             $gone = [];
             foreach ($expired as $conversation) {
                 $owner = $conversation->getOwner();
                 if ($owner instanceof User && null !== $conversation->getId()) {
                     $gone[] = [$conversation->getId(), $owner];
                 }
-                $this->output->discard($conversation);
                 $this->entityManager->remove($conversation);
             }
             $this->entityManager->flush();
