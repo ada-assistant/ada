@@ -25,7 +25,7 @@ const DYNAMIC = [
   /^connector\.(auth\.|oauth\.error\.)/,
   /^(calendar|feed)\.(delete_confirm|flash\.deleted)$/,
   /^profile\.sessions\.method\./,
-  /^artifact\.(refused|type|author|viewport|export)\./,
+  /^artifact\.(refused|type|author|view|viewport|export)\./,
   /^library\.(view|sort|type)\./,
   /^editor\./,
   /^slides\.theme\./,

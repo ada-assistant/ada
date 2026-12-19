@@ -196,7 +196,10 @@ final class ArtifactApiTest extends WebTestCase
         self::assertStringContainsString('A --&gt; B&lt;/pre&gt;&lt;script&gt;alert(1)&lt;/script&gt;', $html);
         self::assertStringNotContainsString('<script>alert(1)', $html);
         self::assertStringContainsString('src="/artifact-lib/mermaid.js"', $html);
-        self::assertStringContainsString("theme: 'dark'", $html);
+        self::assertStringContainsString("securityLevel: 'strict'", $html);
+        self::assertStringContainsString('"darkMode":true', $html);
+        // the canvas around the frame is told a size and nothing else
+        self::assertStringContainsString("parent.postMessage(Object.assign({ ada: 'diagram' }, size), '*')", $html);
     }
 
     public function testAnSvgIsServedAsAnInertImageAndAnySourceAsADownload(): void

@@ -63,13 +63,25 @@ final class ArtifactFrame
         return $response;
     }
 
-    // the source is data for Mermaid, never markup of this page
+    // the source is data for Mermaid, never markup of this page. The drawing fills the frame, whatever size the
+    // canvas around it gives it, and tells that canvas how large it came out: two numbers, read as such
     private static function diagram(string $source, bool $dark): string
     {
         $escaped = htmlspecialchars($source, \ENT_QUOTES | \ENT_SUBSTITUTE | \ENT_HTML5, 'UTF-8');
         $background = $dark ? '#17181a' : '#ffffff';
-        $ink = $dark ? '#e8e8e6' : '#1c1c1a';
-        $theme = $dark ? 'dark' : 'neutral';
+        $ink = $dark ? '#e5e5e5' : '#1a1a1a';
+        $look = json_encode([
+            'darkMode' => $dark,
+            'background' => $background,
+            'fontFamily' => 'system-ui, -apple-system, "Segoe UI", sans-serif',
+            'fontSize' => '15px',
+            'primaryColor' => $dark ? '#12302d' : '#e6f6f3',
+            'primaryBorderColor' => $dark ? '#2dd4bf' : '#0f766e',
+            'primaryTextColor' => $ink,
+            'lineColor' => $dark ? '#9e9ea4' : '#64646a',
+            'secondaryColor' => $dark ? '#232326' : '#f4f4f5',
+            'tertiaryColor' => $dark ? '#1c1c1e' : '#fafafa',
+        ], \JSON_THROW_ON_ERROR | \JSON_HEX_TAG | \JSON_HEX_AMP | \JSON_HEX_APOS | \JSON_HEX_QUOT);
         $library = self::LIBRARY_PATH.'mermaid.js';
 
         return <<<HTML
@@ -79,10 +91,10 @@ final class ArtifactFrame
             <meta charset="utf-8">
             <meta name="viewport" content="width=device-width, initial-scale=1">
             <style>
-            html, body { margin: 0; min-height: 100%; background: {$background}; color: {$ink}; font: 14px/1.5 system-ui, sans-serif; }
-            #diagram { display: flex; justify-content: center; padding: 24px; }
-            #diagram svg { max-width: 100%; height: auto; }
-            #error { margin: 24px; white-space: pre-wrap; font-family: ui-monospace, monospace; font-size: 13px; }
+            html, body { margin: 0; height: 100%; overflow: hidden; background: {$background}; color: {$ink}; font: 14px/1.5 system-ui, sans-serif; }
+            #diagram { width: 100%; height: 100%; }
+            #diagram svg { display: block; width: 100% !important; height: 100% !important; max-width: none !important; }
+            #error { box-sizing: border-box; height: 100%; margin: 0; padding: 24px; overflow: auto; white-space: pre-wrap; font-family: ui-monospace, monospace; font-size: 13px; }
             </style>
             </head>
             <body>
@@ -92,12 +104,24 @@ final class ArtifactFrame
             <script src="{$library}"></script>
             <script>
             (async () => {
-              const fail = (message) => { const box = document.getElementById('error'); box.textContent = message; box.hidden = false; };
+              const tell = (size) => parent.postMessage(Object.assign({ ada: 'diagram' }, size), '*');
+              const fail = (message) => {
+                document.getElementById('diagram').hidden = true;
+                const box = document.getElementById('error');
+                box.textContent = message;
+                box.hidden = false;
+                tell({ error: true });
+              };
               if (!window.mermaid) { fail('The diagram renderer could not be loaded.'); return; }
               try {
-                mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: '{$theme}' });
+                mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'base', themeVariables: {$look} });
                 const { svg } = await mermaid.render('graph', document.getElementById('source').textContent);
-                document.getElementById('diagram').innerHTML = svg;
+                const host = document.getElementById('diagram');
+                host.innerHTML = svg;
+                // the margin is part of the drawing, so it scales with it
+                const box = host.querySelector('svg').viewBox.baseVal;
+                box.x -= 24; box.y -= 24; box.width += 48; box.height += 48;
+                tell({ width: box.width, height: box.height });
               } catch (error) {
                 fail(String(error && error.message || error));
               }

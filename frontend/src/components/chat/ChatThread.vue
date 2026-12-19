@@ -107,6 +107,7 @@ const ArtifactPanel = defineAsyncComponent(() => import('@/components/artifact/A
 const artifactPanel = useArtifactPanel()
 provide(ARTIFACT_PANEL, artifactPanel)
 const docked = useMediaQuery(DOCKED_QUERY)
+const wide = computed(() => docked.value && artifactPanel.expanded.value)
 
 // the newest version of each artifact the thread knows of, so an open panel follows the conversation
 const knownVersions = computed(() => {
@@ -259,9 +260,9 @@ defineExpose({ focus: () => composer.value?.focus() })
             </div>
           </div>
         </div>
-        <aside v-if="artifactPanel.openId.value" class="artifact-dock" :style="docked ? { width: `${artifactPanel.width.value * 100}%` } : undefined">
-          <div v-if="docked" class="artifact-dock__handle" role="separator" aria-orientation="vertical" :aria-label="t('artifact.resize')" @pointerdown.prevent="resize" />
-          <ArtifactPanel :id="artifactPanel.openId.value" :revision="openRevision" closable class="h-full" @close="artifactPanel.close()" @deleted="artifactPanel.close()" />
+        <aside v-if="artifactPanel.openId.value" :class="['artifact-dock', wide && 'artifact-dock--expanded']" :style="docked && !wide ? { width: `${artifactPanel.width.value * 100}%` } : undefined">
+          <div v-if="docked && !wide" class="artifact-dock__handle" role="separator" aria-orientation="vertical" :aria-label="t('artifact.resize')" @pointerdown.prevent="resize" />
+          <ArtifactPanel :id="artifactPanel.openId.value" :revision="openRevision" closable :expandable="docked" :expanded="wide" class="h-full" @close="artifactPanel.close()" @deleted="artifactPanel.close()" @expand="(to) => (artifactPanel.expanded.value = to)" />
         </aside>
       </div>
     </template>

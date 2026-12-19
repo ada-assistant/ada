@@ -206,6 +206,30 @@ describe('ArtifactPanel', () => {
     expect((calls.at(-1)!.body as { content: string }).content).toBe('---\ntheme: brand\n---\n\n# Kickoff\n')
   })
 
+  it('switches between the artifact and its source', async () => {
+    const { wrapper } = await setup()
+    const view = () => wrapper.findComponent({ name: 'ArtifactView' })
+
+    expect(view().props('mode')).toBe('preview')
+    expect(wrapper.find('[aria-label="artifact.view.preview"]').attributes('aria-pressed')).toBe('true')
+    await click(wrapper, 'artifact.view.source')
+    expect(view().props('mode')).toBe('source')
+    expect(wrapper.find('[aria-label="artifact.view.source"]').attributes('aria-pressed')).toBe('true')
+  })
+
+  it('offers the whole window only where it is docked, and asks for it', async () => {
+    const { wrapper } = await setup()
+    expect(wrapper.find('[aria-label="artifact.expand"]').exists()).toBe(false)
+
+    await wrapper.setProps({ expandable: true })
+    await click(wrapper, 'artifact.expand')
+    expect(wrapper.emitted('expand')).toEqual([[true]])
+
+    await wrapper.setProps({ expanded: true })
+    await click(wrapper, 'artifact.collapse')
+    expect(wrapper.emitted('expand')).toEqual([[true], [false]])
+  })
+
   it('deletes the artifact once confirmed and says so to what shows it', async () => {
     confirmed.mockResolvedValue(true)
     const { wrapper, calls } = await setup()

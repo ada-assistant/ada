@@ -6,14 +6,14 @@ import { EditorState } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
 import { basicSetup } from 'codemirror'
-import { onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
+import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue'
 import { useTrans } from '@/composables/useTrans'
 
 /**
- * The editor of a source that is code: a page, an svg, a diagram. It only ever holds text: what is typed
- * here runs nowhere but in the isolated frame, once saved.
+ * The source of an artifact, edited when it is code (a page, an svg, a diagram) or only read (`readonly`).
+ * It only ever holds text: what is typed here runs nowhere but in the isolated frame, once saved.
  */
-const props = defineProps<{ content: string; type: string }>()
+const props = defineProps<{ content: string; type: string; readonly?: boolean }>()
 const emit = defineEmits<{ change: [] }>()
 const { t } = useTrans()
 const host = useTemplateRef<HTMLElement>('host')
@@ -50,13 +50,23 @@ onMounted(() => {
         theme,
         syntaxHighlighting(highlight),
         EditorView.lineWrapping,
-        EditorView.contentAttributes.of({ 'aria-label': t('editor.source') }),
+        EditorState.readOnly.of(props.readonly === true),
+        EditorView.editable.of(props.readonly !== true),
+        EditorView.contentAttributes.of({ 'aria-label': t('editor.source'), ...(props.readonly ? { 'aria-readonly': 'true', tabindex: '0' } : {}) }),
         EditorView.updateListener.of((update) => update.docChanged && emit('change')),
       ],
     }),
   })
 })
 onBeforeUnmount(() => view?.destroy())
+
+// a source being read follows the version shown; one being edited is the user's until it is saved
+watch(
+  () => props.content,
+  (content) => {
+    if (props.readonly && view && content !== view.state.doc.toString()) view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: content } })
+  },
+)
 
 defineExpose({ value: (): string => view?.state.doc.toString() ?? props.content })
 </script>

@@ -1,0 +1,529 @@
+/* What an artifact is shown with. Loaded with the artifact panel, never with the app: nothing here may be
+   needed by a page that shows no artifact. Unlayered like app.css, and through the same tokens. */
+
+/* the bar of a panel as narrow as a phone keeps the title readable: the version is a letter and a number */
+.artifact-panel { container-type: inline-size; }
+.artifact-panel__narrow { display: none; }
+@container (max-width: 520px) {
+    .artifact-panel__wide { display: none; }
+    .artifact-panel__narrow { display: inline; }
+}
+
+/* the stage a frame, a sheet or a slide sits on: a page keeps its own background, so the surround is the neutral fill */
+.artifact-stage {
+    background: var(--color-surface-2);
+}
+.artifact-frame {
+    background: #ffffff;
+}
+
+/* ---- Canvas (an svg, a diagram) ----
+   A dotted ground the drawing is dragged over. The drawing is an artboard: it has its own background,
+   whatever the app's theme, because that is what it was drawn for. */
+.artifact-canvas__stage {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    outline: none;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    background-color: var(--color-surface-2);
+    background-image: radial-gradient(circle, var(--color-line-strong) 1px, transparent 1.4px);
+    background-size: 22px 22px;
+}
+.artifact-canvas__stage.is-dragging { cursor: grabbing; }
+.artifact-canvas__stage:focus-visible { box-shadow: inset 0 0 0 2px var(--color-brand); }
+.artifact-canvas__content {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform-origin: 0 0;
+}
+.canvas-artboard {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    border-radius: 4px;
+    background: #ffffff;
+    box-shadow: 0 0 0 1px rgb(16 24 24 / 0.08), 0 12px 32px -14px rgb(16 24 24 / 0.3);
+}
+.dark .canvas-artboard { box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08), 0 12px 32px -14px rgb(0 0 0 / 0.7); }
+/* transparency shows as a checkerboard, light or dark: a white logo needs the dark one to be seen */
+.canvas-artboard--checker { background: repeating-conic-gradient(#ececee 0 25%, #ffffff 0 50%) 0 0 / 16px 16px; }
+.canvas-artboard--checker[data-ground="dark"] { background: repeating-conic-gradient(#2a2a2c 0 25%, #1c1c1e 0 50%) 0 0 / 16px 16px; }
+
+/* the floating tools of a stage: zoom on a canvas, the devices of a page */
+.canvas-tools {
+    position: absolute;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    left: 50%;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 4px;
+    translate: -50% 0;
+    border-radius: 10px;
+    background: var(--color-field);
+    box-shadow: var(--shadow-3);
+}
+.canvas-tools__scale {
+    min-width: 3.5rem;
+    height: 28px;
+    padding: 0 6px;
+    border-radius: 6px;
+    font-size: var(--text-meta);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-ink-secondary);
+}
+.canvas-tools__scale:hover:not(:disabled) { background: var(--color-hover); color: var(--color-ink); }
+.canvas-tools__scale:focus-visible { outline: 2px solid var(--color-brand); outline-offset: -2px; }
+.canvas-tools__scale:disabled { opacity: 0.45; }
+.canvas-tools__rule {
+    width: 1px;
+    height: 16px;
+    margin: 0 4px;
+    background: var(--color-line-strong);
+}
+@media (pointer: coarse) {
+    .canvas-tools__scale { height: 44px; }
+}
+
+/* the bar under a stage: the slides of a deck, the devices of a page */
+.artifact-bar {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px calc(6px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--color-line);
+    background: var(--color-surface);
+}
+
+/* ---- Page (an html artifact) ----
+   Whole, the frame is the stage. As a tablet or a phone it is a device standing on it. */
+.page-stage {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    justify-content: center;
+    overflow: auto;
+}
+.page-stage--device {
+    align-items: flex-start;
+    padding: 24px 16px;
+}
+.page-device {
+    width: 100%;
+    height: 100%;
+}
+.page-device--tablet,
+.page-device--mobile {
+    box-sizing: content-box;
+    flex-shrink: 0;
+    max-width: calc(100% - 20px);
+    max-height: calc(100% - 20px);
+    overflow: hidden;
+    border: 10px solid #1c1c1f;
+    border-radius: 28px;
+    background: #ffffff;
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1), 0 24px 48px -24px rgb(16 24 24 / 0.5);
+}
+.page-device--mobile { border-radius: 44px; }
+
+/* ---- Document ----
+   A sheet on a desk, as in a word processor. The sheet is the app's raised surface, so it follows the
+   theme; below 560px of panel there is no room for a desk and the sheet is the whole stage. */
+.doc-stage {
+    container-type: inline-size;
+    outline: none;
+    background: var(--color-surface-2);
+}
+.doc-sheet {
+    box-sizing: border-box;
+    width: min(816px, 100% - 48px);
+    min-height: 1056px;
+    margin: 28px auto 56px;
+    padding: 88px 96px 96px;
+    border-radius: 2px;
+    background: var(--color-field);
+    box-shadow: 0 0 0 1px var(--color-line), 0 1px 3px rgb(16 24 24 / 0.06), 0 16px 36px -22px rgb(16 24 24 / 0.3);
+}
+@container (max-width: 820px) {
+    .doc-sheet { padding: 56px 52px 72px; }
+}
+@container (max-width: 560px) {
+    .doc-sheet {
+        width: 100%;
+        min-height: 100%;
+        margin: 0;
+        padding: 28px 20px 56px;
+        border-radius: 0;
+        box-shadow: none;
+    }
+}
+.doc-prose.prose {
+    font-size: 15.5px;
+    line-height: 1.68;
+    color: var(--color-ink);
+}
+.doc-prose.prose :is(h1, h2, h3, h4) { color: var(--color-ink); text-wrap: balance; }
+.doc-prose.prose h1 { margin: 1.4em 0 0.55em; font-size: 1.9em; font-weight: 700; line-height: 1.15; letter-spacing: -0.022em; }
+/* the heading a document opens with is its title */
+.doc-prose.prose > h1:first-child {
+    margin: 0 0 0.9em;
+    padding-bottom: 0.5em;
+    border-bottom: 1px solid var(--color-line);
+    font-size: 2.3em;
+    letter-spacing: -0.028em;
+}
+.doc-prose.prose h2 { margin: 1.9em 0 0.5em; font-size: 1.42em; font-weight: 650; line-height: 1.25; letter-spacing: -0.012em; }
+.doc-prose.prose h3 { margin: 1.6em 0 0.4em; font-size: 1.14em; font-weight: 600; line-height: 1.35; }
+.doc-prose.prose h4 { margin: 1.4em 0 0.3em; font-size: 1em; font-weight: 600; }
+.doc-prose.prose :is(p, ul, ol, pre, blockquote, table) { margin-top: 0.8em; margin-bottom: 0.8em; }
+.doc-prose.prose li { margin-top: 0.3em; margin-bottom: 0.3em; }
+.doc-prose.prose li::marker { color: var(--color-ink-secondary); }
+.doc-prose.prose blockquote {
+    padding: 0.1em 0 0.1em 1.1em;
+    border-left: 3px solid var(--color-brand);
+    font-style: normal;
+    font-weight: 400;
+    color: var(--color-ink-secondary);
+}
+.doc-prose.prose blockquote p::before,
+.doc-prose.prose blockquote p::after { content: none; }
+.doc-prose.prose hr { margin: 2.2em 0; border-color: var(--color-line); }
+.doc-prose.prose table { width: 100%; border-collapse: collapse; font-size: 0.94em; line-height: 1.5; }
+.doc-prose.prose :is(th, td) { padding: 0.5em 0.8em; border: 1px solid var(--color-line-strong); text-align: left; vertical-align: top; }
+.doc-prose.prose th { background: var(--color-fill); font-weight: 600; color: var(--color-ink); }
+.doc-prose.prose a { color: var(--color-brand-ink); text-underline-offset: 2px; }
+
+/* the bar under the sheet */
+.doc-status {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 4px;
+    min-height: 36px;
+    padding: 2px 8px calc(2px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--color-line);
+    background: var(--color-surface);
+    font-size: var(--text-caption);
+    font-variant-numeric: tabular-nums;
+    color: var(--color-ink-secondary);
+}
+.doc-status__button {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 8px;
+    border-radius: 6px;
+    font-weight: 500;
+}
+.doc-status__button:hover { background: var(--color-hover); color: var(--color-ink); }
+.doc-status__button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: -2px; }
+.doc-outline__item--1 { font-weight: 600; }
+.doc-outline__item--2 { padding-left: 1.5rem; }
+.doc-outline__item--3 { padding-left: 2.5rem; color: var(--color-ink-secondary); }
+
+/* the ribbon over the sheet being edited */
+.doc-ribbon {
+    display: flex;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px;
+    padding: 6px 12px;
+    border-bottom: 1px solid var(--color-line);
+    background: var(--color-surface);
+}
+.doc-ribbon__rule {
+    width: 1px;
+    height: 18px;
+    margin: 0 6px;
+    background: var(--color-line-strong);
+}
+.doc-ribbon__style {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 8.5rem;
+    height: 28px;
+    margin-right: 4px;
+    padding: 0 8px;
+    border-radius: 6px;
+    background: var(--color-field);
+    box-shadow: inset 0 0 0 1px var(--color-line-strong);
+    font-size: var(--text-meta);
+    color: var(--color-ink);
+}
+.doc-ribbon__style:focus-visible { outline: 2px solid var(--color-brand); outline-offset: -1px; }
+@media (pointer: coarse) {
+    .doc-status__button,
+    .doc-ribbon__style { height: 40px; }
+}
+.rich-editor .ProseMirror { min-height: 40vh; }
+.rich-editor .ProseMirror :is(td, th) { min-width: 3rem; }
+.rich-editor .ProseMirror .selectedCell { background: var(--color-brand-soft); }
+/* in a deck a rule is where a slide ends: it reads as a cut, not as a hairline */
+.rich-editor--slides .ProseMirror hr { margin-block: 2rem; border: 0; border-top: 2px dashed var(--color-line-strong); }
+
+/* ---- Slide deck ----
+   A slide is drawn on a 1280 by 720 stage and scaled to its box (SlideFrame), so every size below is in
+   the pixels of that stage. The three themes are the deck's own look, not the app's: the same in light
+   and dark mode, and the colours the PDF and PowerPoint exports use (OfficeFileBuilder::SLIDE_THEMES). */
+.slide-frame {
+    --slide-bg: #ffffff;
+    --slide-ink: #1a1a1a;
+    --slide-accent: #0f766e;
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    background: var(--slide-bg);
+}
+.slide-frame[data-theme="dark"] { --slide-bg: #15171a; --slide-ink: #f2f2f0; --slide-accent: #2dd4bf; }
+.slide-frame[data-theme="brand"] { --slide-bg: #0f766e; --slide-ink: #ffffff; --slide-accent: #b6e8e0; }
+.slide-stage {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1280px;
+    height: 720px;
+    transform-origin: 0 0;
+    text-align: left;
+    color: var(--slide-ink);
+}
+.slide-prose.prose {
+    --tw-prose-body: var(--slide-ink);
+    --tw-prose-headings: var(--slide-ink);
+    --tw-prose-bold: var(--slide-ink);
+    --tw-prose-bullets: var(--slide-accent);
+    --tw-prose-counters: var(--slide-accent);
+    --tw-prose-links: var(--slide-accent);
+    --tw-prose-code: var(--slide-ink);
+    --tw-prose-quotes: var(--slide-ink);
+    --tw-prose-th-borders: var(--slide-accent);
+    --tw-prose-td-borders: color-mix(in srgb, var(--slide-ink) 18%, transparent);
+    box-sizing: border-box;
+    height: 100%;
+    max-width: none;
+    padding: 76px 96px 84px;
+    overflow: hidden;
+    font-size: calc(31px * var(--slide-fit, 1));
+    line-height: 1.42;
+    color: var(--slide-ink);
+}
+.slide-prose.prose :is(h1, h2, h3) { margin-top: 0; color: var(--slide-ink); text-wrap: balance; }
+.slide-prose.prose h1 { margin-bottom: 0.35em; font-size: 2.2em; font-weight: 700; line-height: 1.08; letter-spacing: -0.03em; }
+.slide-prose.prose h2 { margin-bottom: 0.75em; font-size: 1.5em; font-weight: 650; line-height: 1.15; letter-spacing: -0.02em; }
+.slide-prose.prose h3 { margin-bottom: 0.5em; font-size: 1.1em; font-weight: 600; color: var(--slide-accent); }
+/* the mark every slide opens with, in the accent of its theme */
+.slide-prose.prose > :is(h1, h2):first-child::before {
+    content: "";
+    display: block;
+    width: 64px;
+    height: 7px;
+    margin-bottom: 26px;
+    border-radius: 4px;
+    background: var(--slide-accent);
+}
+.slide-prose.prose :is(p, ul, ol, pre, blockquote, table) { margin-top: 0.55em; margin-bottom: 0.55em; }
+.slide-prose.prose li { margin-top: 0.38em; margin-bottom: 0.38em; }
+.slide-prose.prose :is(th, td, strong, code, li, p) { color: inherit; }
+.slide-prose.prose a { color: var(--slide-accent); }
+.slide-prose.prose table { font-size: 0.86em; }
+.slide-prose.prose th { font-weight: 600; border-bottom-width: 2px; }
+.slide-prose.prose pre { font-size: 0.62em; }
+.slide-prose.prose blockquote { border-left-color: var(--slide-accent); font-weight: 400; }
+.slide-stage--title .slide-prose.prose { display: flex; flex-direction: column; justify-content: center; padding-bottom: 110px; }
+.slide-stage--title .slide-prose.prose h1 { font-size: 2.7em; }
+.slide-stage--title .slide-prose.prose p { margin: 0.2em 0; font-size: 1.12em; opacity: 0.78; }
+.slide-number {
+    position: absolute;
+    right: 44px;
+    bottom: 30px;
+    font-size: 18px;
+    font-variant-numeric: tabular-nums;
+    opacity: 0.5;
+}
+
+.slide-deck { container-type: inline-size; }
+.slide-deck__body {
+    display: flex;
+    flex: 1;
+    flex-direction: column-reverse;
+    min-height: 0;
+}
+.slide-deck__main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+/* the slide takes what the stage has, in width or in height, whichever runs out first */
+.slide-deck__stage {
+    container-type: size;
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+    padding: 20px;
+    outline: none;
+}
+.slide-deck__stage > .slide-frame {
+    width: min(100cqw, 100cqh * 16 / 9);
+    border-radius: 6px;
+    box-shadow: 0 0 0 1px var(--color-line), 0 18px 40px -22px rgb(16 24 24 / 0.4);
+}
+.slide-deck__stage:focus-visible > .slide-frame { outline: 2px solid var(--color-brand); outline-offset: 3px; }
+.slide-strip {
+    display: flex;
+    flex-shrink: 0;
+    gap: 10px;
+    padding: 10px 12px;
+    overflow-x: auto;
+    border-top: 1px solid var(--color-line);
+    background: var(--color-surface);
+}
+.slide-thumb {
+    flex-shrink: 0;
+    width: 112px;
+    border-radius: 5px;
+}
+.slide-thumb:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 3px; }
+.slide-thumb__number { display: none; }
+.slide-thumb__frame {
+    border-radius: 4px;
+    box-shadow: 0 0 0 1px var(--color-line-strong);
+}
+.slide-thumb:hover .slide-thumb__frame { box-shadow: 0 0 0 1px var(--color-ink-tertiary); }
+.slide-thumb[aria-current="true"] .slide-thumb__frame { box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-brand); }
+@container (min-width: 720px) {
+    .slide-deck__body { flex-direction: row; }
+    .slide-strip {
+        flex-direction: column;
+        width: 188px;
+        gap: 12px;
+        padding: 14px 14px 14px 8px;
+        overflow: hidden auto;
+        border-top: 0;
+        border-right: 1px solid var(--color-line);
+    }
+    .slide-thumb {
+        display: grid;
+        grid-template-columns: 18px 1fr;
+        gap: 8px;
+        width: auto;
+    }
+    .slide-thumb__number {
+        display: block;
+        padding-top: 1px;
+        font-size: var(--text-2xs);
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+        color: var(--color-ink-secondary);
+    }
+    .slide-thumb[aria-current="true"] .slide-thumb__number { font-weight: 600; color: var(--color-brand-ink); }
+    .slide-deck__stage { padding: 28px; }
+}
+@container (max-width: 400px) {
+    .artifact-bar__label { display: none; }
+}
+.slide-notes {
+    flex-shrink: 0;
+    max-height: 30%;
+    margin: 0 20px 14px;
+    padding: 10px 14px;
+    overflow: auto;
+    border-radius: 8px;
+    background: var(--color-field);
+    box-shadow: 0 0 0 1px var(--color-line);
+    font-size: var(--text-meta);
+    line-height: 1.5;
+    white-space: pre-wrap;
+    color: var(--color-ink-secondary);
+}
+
+/* the dot of a deck theme in the artifact menu: the theme's own background, whatever the app's */
+.slide-swatch { width: 14px; height: 14px; flex-shrink: 0; border-radius: 9999px; box-shadow: 0 0 0 1px var(--color-line-strong); }
+.slide-swatch--light { background: #ffffff; }
+.slide-swatch--dark { background: #15171a; }
+.slide-swatch--brand { background: #0f766e; }
+
+/* ---- Slide show ----
+   One slide over the whole screen, on black. Where there is no full screen (an iPhone) the layer starts
+   under the iOS status-bar sampler band, like every layer of the app that reaches the top. */
+.slide-show {
+    container-type: size;
+    position: fixed;
+    inset: var(--status-bar-sampler-h, 0px) 0 0 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    outline: none;
+    background: #000000;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
+.slide-show:fullscreen { inset: 0; }
+.slide-show.is-idle { cursor: none; }
+.slide-show__slide { width: min(100cqw, 100cqh * 16 / 9); }
+.slide-show__progress {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 3px;
+    background: rgb(255 255 255 / 0.14);
+}
+.slide-show__progress span {
+    display: block;
+    height: 100%;
+    background: #2dd4bf;
+    transition: width 0.2s ease;
+}
+.slide-show__bar {
+    position: absolute;
+    bottom: calc(18px + env(safe-area-inset-bottom));
+    left: 50%;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 4px;
+    translate: -50% 0;
+    border-radius: 12px;
+    background: rgb(24 24 27 / 0.94);
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14), 0 12px 32px -12px rgb(0 0 0 / 0.8);
+    color: #fafafa;
+    transition: opacity 0.25s ease;
+}
+.slide-show.is-idle .slide-show__bar:not(:focus-within) { opacity: 0; pointer-events: none; }
+.slide-show__bar button {
+    display: grid;
+    width: 36px;
+    height: 36px;
+    place-items: center;
+    border-radius: 8px;
+}
+.slide-show__bar button:hover:not(:disabled) { background: rgb(255 255 255 / 0.14); }
+.slide-show__bar button:focus-visible { outline: 2px solid #2dd4bf; outline-offset: -2px; }
+.slide-show__bar button:disabled { opacity: 0.35; }
+.slide-show__position { min-width: 4.25rem; font-size: 13px; font-variant-numeric: tabular-nums; text-align: center; }
+.slide-show__rule { width: 1px; height: 18px; margin: 0 4px; background: rgb(255 255 255 / 0.2); }
+@media (pointer: coarse) {
+    .slide-show__bar button { width: 44px; height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .slide-show__progress span,
+    .slide-show__bar { transition: none; }
+}

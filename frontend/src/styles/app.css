@@ -619,6 +619,16 @@ label.required:after {
         border-left: 1px solid var(--color-line);
     }
 }
+/* expanded, the docked panel is the layer it is on a phone: over the thread and the sidebar */
+@media (min-width: 1024px) {
+    .artifact-dock--expanded {
+        position: fixed;
+        inset: 0;
+        z-index: 40;
+        min-width: 0;
+        border-left: 0;
+    }
+}
 .artifact-dock__handle {
     position: absolute;
     top: 0;
@@ -641,73 +651,6 @@ label.required:after {
 @media (min-width: 1024px) {
     .artifact-panel__bar { padding-top: 0; }
 }
-/* the stage a frame or an image sits on: a page keeps its own background, so the surround is the neutral fill */
-.artifact-stage {
-    background: var(--color-surface-2);
-}
-.artifact-frame {
-    background: #ffffff;
-}
-
-/* ---- Slide deck (a slides artifact) ----
-   The stage is a 16:9 box and every size inside it is relative to its width (cqw), so a slide reads the
-   same in a narrow panel and full screen. The three themes are the deck's own look, not the app's: they
-   are the same in light and dark mode, and the same colours the PDF and PowerPoint exports use
-   (OfficeFileBuilder::SLIDE_THEMES). */
-.slide-stage {
-    --slide-bg: #ffffff;
-    --slide-ink: #1a1a1a;
-    --slide-accent: #0f766e;
-    container-type: inline-size;
-    width: min(100%, calc((100dvh - 14rem) * 16 / 9));
-    aspect-ratio: 16 / 9;
-    overflow: hidden;
-    border-radius: 8px;
-    background: var(--slide-bg);
-    color: var(--slide-ink);
-    box-shadow: var(--shadow-1), 0 0 0 1px var(--color-line);
-}
-.slide-stage:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
-.slide-stage[data-theme="dark"] { --slide-bg: #15171a; --slide-ink: #f2f2f0; --slide-accent: #2dd4bf; }
-.slide-stage[data-theme="brand"] { --slide-bg: #0f766e; --slide-ink: #ffffff; --slide-accent: #b6e8e0; }
-.slide-stage--presenting { width: 100vw; height: 100vh; aspect-ratio: auto; border-radius: 0; display: flex; align-items: center; cursor: pointer; }
-.slide-stage--presenting .slide-prose { width: min(100vw, calc(100vh * 16 / 9)); margin-inline: auto; aspect-ratio: 16 / 9; }
-.slide-prose.prose {
-    --tw-prose-body: var(--slide-ink);
-    --tw-prose-headings: var(--slide-ink);
-    --tw-prose-bold: var(--slide-ink);
-    --tw-prose-bullets: var(--slide-ink);
-    --tw-prose-counters: var(--slide-ink);
-    --tw-prose-links: var(--slide-accent);
-    --tw-prose-code: var(--slide-ink);
-    --tw-prose-quotes: var(--slide-ink);
-    --tw-prose-th-borders: var(--slide-accent);
-    --tw-prose-td-borders: var(--slide-accent);
-    height: 100%;
-    padding: 6cqw 7cqw;
-    font-size: 2.8cqw;
-    line-height: 1.4;
-    color: var(--slide-ink);
-}
-.slide-prose.prose :is(h1, h2, h3) { margin-top: 0; color: var(--slide-ink); }
-.slide-prose.prose h1 { font-size: 2.2em; margin-bottom: 0.4em; }
-.slide-prose.prose h2 { font-size: 1.6em; margin-bottom: 0.7em; color: var(--slide-accent); }
-.slide-prose.prose :is(th, td, a, strong, code, li, p) { color: inherit; }
-.slide-prose.prose a { color: var(--slide-accent); }
-.slide-stage--title .slide-prose.prose { display: flex; flex-direction: column; justify-content: center; text-align: center; }
-
-/* the dot of a deck theme in the artifact menu: the theme's own background, whatever the app's */
-.slide-swatch { width: 14px; height: 14px; flex-shrink: 0; border-radius: 9999px; box-shadow: 0 0 0 1px var(--color-line-strong); }
-.slide-swatch--light { background: #ffffff; }
-.slide-swatch--dark { background: #15171a; }
-.slide-swatch--brand { background: #0f766e; }
-
-/* ---- Rich editor (documents and slides) ---- */
-.rich-editor .ProseMirror { min-height: 100%; max-width: 48rem; margin-inline: auto; }
-.rich-editor .ProseMirror :is(td, th) { min-width: 3rem; border: 1px solid var(--color-line-strong); padding: 0.25rem 0.5rem; }
-.rich-editor .ProseMirror .selectedCell { background: var(--color-brand-soft); }
-/* in a deck a rule is where a slide ends: it reads as a cut, not as a hairline */
-.rich-editor--slides .ProseMirror hr { margin-block: 1.5rem; border: 0; border-top: 2px dashed var(--color-line-strong); }
 
 /* ---- PWA / Mobile native feel ---- */
 

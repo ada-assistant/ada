@@ -90,4 +90,13 @@ describe('useArtifactPanel', () => {
     expect(panel.width.value).toBe(0.3)
     expect(localStorage.getItem('artifact-panel-width')).toBe('0.3')
   })
+
+  it('is no longer expanded once closed: the next artifact opens beside the thread', () => {
+    query = { artifact: ID }
+    const panel = useArtifactPanel()
+    panel.expanded.value = true
+
+    panel.close()
+    expect(panel.expanded.value).toBe(false)
+  })
 })

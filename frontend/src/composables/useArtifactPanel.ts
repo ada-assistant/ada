@@ -32,6 +32,9 @@ function setWidth(share: number, persist = false): void {
   }
 }
 
+// the docked panel taking the whole window, the thread and the sidebar under it
+const expanded = ref(false)
+
 /** An artifact is being edited by hand and not saved: whatever would take the editor away asks first. */
 export const unsavedEdit = ref(false)
 
@@ -50,7 +53,7 @@ export async function leaveEdit(): Promise<boolean> {
 export const DOCKED_QUERY = '(min-width: 1024px)'
 
 /** The artifact open beside the conversation lives in the URL (`?artifact=`), so a reload or a shared tab finds it again. */
-export function useArtifactPanel(): { openId: ComputedRef<string | null>; open: (id: string, auto?: boolean) => Promise<void>; close: () => void; width: Ref<number>; setWidth: (share: number, persist?: boolean) => void } {
+export function useArtifactPanel(): { openId: ComputedRef<string | null>; open: (id: string, auto?: boolean) => Promise<void>; close: () => void; width: Ref<number>; setWidth: (share: number, persist?: boolean) => void; expanded: Ref<boolean> } {
   const route = useRoute()
   const router = useRouter()
 
@@ -62,8 +65,12 @@ export function useArtifactPanel(): { openId: ComputedRef<string | null>; open: 
   function set(id: string | null): void {
     if (id === openId.value) return
     const query = { ...route.query }
-    if (id === null) delete query.artifact
-    else query.artifact = id
+    if (id === null) {
+      delete query.artifact
+      expanded.value = false
+    } else {
+      query.artifact = id
+    }
     keepScroll()
     void router.replace({ query })
   }
@@ -75,5 +82,5 @@ export function useArtifactPanel(): { openId: ComputedRef<string | null>; open: 
     set(id)
   }
 
-  return { openId, open, close: () => set(null), width, setWidth }
+  return { openId, open, close: () => set(null), width, setWidth, expanded }
 }

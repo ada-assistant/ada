@@ -141,7 +141,7 @@ describe('ChatThread', () => {
 
   describe('artifact panel', () => {
     const ID = '019b2f6e-1d2c-7abc-8def-0123456789ab'
-    const stubs = { MessageList: true, Composer: true, Icon: true, Button: true, ArtifactPanel: { name: 'ArtifactPanel', props: ['id', 'revision'], template: '<div />' } }
+    const stubs = { MessageList: true, Composer: true, Icon: true, Button: true, ArtifactPanel: { name: 'ArtifactPanel', props: ['id', 'revision', 'expandable', 'expanded'], emits: ['expand'], template: '<div />' } }
     const wide = (matches: boolean) => vi.stubGlobal('matchMedia', () => ({ matches, addEventListener: () => undefined, removeEventListener: () => undefined }))
     const wrote = (version: number) => ({
       type: 'assistant_steps' as const,
@@ -167,6 +167,31 @@ describe('ChatThread', () => {
 
       expect(w.find('.artifact-dock').exists()).toBe(true)
       expect(w.findComponent({ name: 'ArtifactPanel' }).props()).toMatchObject({ id: ID, revision: 3 })
+
+      w.unmount()
+      vi.unstubAllGlobals()
+    })
+
+    it('lets the docked panel take the whole window and gives the row back', async () => {
+      wide(true)
+      routeQuery = { artifact: ID }
+      const { w } = threadWriting(1)
+      await flushPromises()
+      const panel = w.findComponent({ name: 'ArtifactPanel' })
+
+      expect(panel.props()).toMatchObject({ expandable: true, expanded: false })
+      expect(w.find('.artifact-dock').attributes('style')).toContain('width: 50%')
+      expect(w.find('.artifact-dock__handle').exists()).toBe(true)
+
+      panel.vm.$emit('expand', true)
+      await flushPromises()
+      expect(w.find('.artifact-dock').classes()).toContain('artifact-dock--expanded')
+      expect(w.find('.artifact-dock').attributes('style')).toBeUndefined()
+      expect(w.find('.artifact-dock__handle').exists()).toBe(false)
+
+      panel.vm.$emit('expand', false)
+      await flushPromises()
+      expect(w.find('.artifact-dock').classes()).not.toContain('artifact-dock--expanded')
 
       w.unmount()
       vi.unstubAllGlobals()

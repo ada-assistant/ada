@@ -4274,10 +4274,6 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
                 <source>slides.position</source>
                 <target>{current} / {total}</target>
             </trans-unit>
-            <trans-unit id="slides.fullscreen">
-                <source>slides.fullscreen</source>
-                <target>Présenter en plein écran</target>
-            </trans-unit>
             <trans-unit id="slides.notes">
                 <source>slides.notes</source>
                 <target>Notes de l’orateur</target>
@@ -4389,6 +4385,126 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
             <trans-unit id="slides.theme.brand">
                 <source>slides.theme.brand</source>
                 <target>Thème coloré</target>
+            </trans-unit>
+            <trans-unit id="canvas.label">
+                <source>canvas.label</source>
+                <target>Canvas de {title} : faites glisser pour déplacer, molette ou pincement pour zoomer</target>
+            </trans-unit>
+            <trans-unit id="canvas.toolbar">
+                <source>canvas.toolbar</source>
+                <target>Zoom</target>
+            </trans-unit>
+            <trans-unit id="canvas.zoom_in">
+                <source>canvas.zoom_in</source>
+                <target>Zoom avant</target>
+            </trans-unit>
+            <trans-unit id="canvas.zoom_out">
+                <source>canvas.zoom_out</source>
+                <target>Zoom arrière</target>
+            </trans-unit>
+            <trans-unit id="canvas.actual_size">
+                <source>canvas.actual_size</source>
+                <target>Taille réelle</target>
+            </trans-unit>
+            <trans-unit id="canvas.fit">
+                <source>canvas.fit</source>
+                <target>Ajuster à l’écran</target>
+            </trans-unit>
+            <trans-unit id="canvas.percent">
+                <source>canvas.percent</source>
+                <target>{value} %</target>
+            </trans-unit>
+            <trans-unit id="canvas.ground">
+                <source>canvas.ground</source>
+                <target>Fond sombre</target>
+            </trans-unit>
+            <trans-unit id="artifact.viewport.label">
+                <source>artifact.viewport.label</source>
+                <target>Taille d’écran</target>
+            </trans-unit>
+            <trans-unit id="artifact.reload">
+                <source>artifact.reload</source>
+                <target>Recharger la page</target>
+            </trans-unit>
+            <trans-unit id="artifact.expand">
+                <source>artifact.expand</source>
+                <target>Plein écran</target>
+            </trans-unit>
+            <trans-unit id="artifact.collapse">
+                <source>artifact.collapse</source>
+                <target>Quitter le plein écran</target>
+            </trans-unit>
+            <trans-unit id="document.outline">
+                <source>document.outline</source>
+                <target>Plan</target>
+            </trans-unit>
+            <trans-unit id="document.words">
+                <source>document.words</source>
+                <target>{count, plural, one {# mot} other {# mots}}</target>
+            </trans-unit>
+            <trans-unit id="document.reading">
+                <source>document.reading</source>
+                <target>{minutes} min de lecture</target>
+            </trans-unit>
+            <trans-unit id="editor.style">
+                <source>editor.style</source>
+                <target>Style de texte</target>
+            </trans-unit>
+            <trans-unit id="editor.paragraph">
+                <source>editor.paragraph</source>
+                <target>Texte normal</target>
+            </trans-unit>
+            <trans-unit id="editor.strike">
+                <source>editor.strike</source>
+                <target>Barré</target>
+            </trans-unit>
+            <trans-unit id="editor.code">
+                <source>editor.code</source>
+                <target>Code</target>
+            </trans-unit>
+            <trans-unit id="editor.row_add">
+                <source>editor.row_add</source>
+                <target>Insérer une ligne en dessous</target>
+            </trans-unit>
+            <trans-unit id="editor.column_add">
+                <source>editor.column_add</source>
+                <target>Insérer une colonne à droite</target>
+            </trans-unit>
+            <trans-unit id="editor.row_delete">
+                <source>editor.row_delete</source>
+                <target>Supprimer la ligne</target>
+            </trans-unit>
+            <trans-unit id="editor.column_delete">
+                <source>editor.column_delete</source>
+                <target>Supprimer la colonne</target>
+            </trans-unit>
+            <trans-unit id="editor.table_delete">
+                <source>editor.table_delete</source>
+                <target>Supprimer le tableau</target>
+            </trans-unit>
+            <trans-unit id="slides.all">
+                <source>slides.all</source>
+                <target>Diapositives</target>
+            </trans-unit>
+            <trans-unit id="slides.go_to">
+                <source>slides.go_to</source>
+                <target>Diapositive {number}</target>
+            </trans-unit>
+            <trans-unit id="slides.present">
+                <source>slides.present</source>
+                <target>Présenter</target>
+            </trans-unit>
+            <trans-unit id="slides.presenting">
+                <source>slides.presenting</source>
+                <target>Diaporama</target>
+            </trans-unit>
+            <trans-unit id="slides.exit">
+                <source>slides.exit</source>
+                <target>Quitter le diaporama</target>
+            </trans-unit>
+            <trans-unit id="artifact.version_short">
+                <source>artifact.version_short</source>
+                <target>v{number}</target>
             </trans-unit>
         </body>
     </file>
