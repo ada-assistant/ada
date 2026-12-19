@@ -27,7 +27,8 @@ export default defineConfig({
       filename: 'sw.ts',
       registerType: 'prompt',
       injectRegister: false,
-      injectManifest: { globPatterns: ['index.html', 'theme.js','app/**/*.{js,css,woff2}', 'icons/*.{png,svg}'] },
+      // a device downloads one launch image, so precaching the 40 of them would cost every install their weight
+      injectManifest: { globPatterns: ['index.html', 'theme.js','app/**/*.{js,css,woff2}', 'icons/*.{png,svg}'], globIgnores: ['icons/apple-splash-*'] },
       manifest: {
         id: base,
         scope: base,
