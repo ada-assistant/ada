@@ -25,6 +25,7 @@ const DYNAMIC = [
   /^connector\.(auth\.|oauth\.error\.)/,
   /^(calendar|feed)\.(delete_confirm|flash\.deleted)$/,
   /^profile\.sessions\.method\./,
+  /^artifact\.(refused|type|author|viewport)\./,
 ]
 
 function files(dir: string, pattern: RegExp, keep: (file: string) => boolean = () => true): string[] {

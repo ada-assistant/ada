@@ -52,8 +52,32 @@ final class CaddyfileSecurityHeadersTest extends TestCase
         self::assertStringContainsString("object-src 'none'", $csp);
         // the browser's Sentry SDK reports through the API (/api/web/client-envelope), never to another origin
         self::assertMatchesRegularExpression("/(?:^|; )connect-src 'self'(?:;|$)/", $csp);
+        // an artifact's frame is same-origin: nothing else may be framed, and that frame cannot leave for another origin
+        self::assertMatchesRegularExpression("/(?:^|; )frame-src 'self'(?:;|$)/", $csp);
         self::assertStringNotContainsString('unsafe-eval', $csp);
         self::assertDoesNotMatchRegularExpression("/script-src[^;]*'unsafe-inline'/", $csp);
+    }
+
+    #[DataProvider('caddyfiles')]
+    public function testOnlyTheFrameOfAnArtifactMayBeFramed(string $caddyfile): void
+    {
+        self::assertSame(1, preg_match('/@notArtifactFrame not path_regexp (\S+)\n\s*header @notArtifactFrame X-Frame-Options "DENY"/', $caddyfile, $m));
+
+        $framable = '#'.$m[1].'#';
+        self::assertSame(1, preg_match($framable, '/api/web/artifacts/019b2f6e-1d2c-7abc-8def-0123456789ab/frame'));
+        foreach (['/', '/api/web/me', '/api/web/artifacts/019b2f6e-1d2c-7abc-8def-0123456789ab', '/api/web/artifacts/019b2f6e-1d2c-7abc-8def-0123456789ab/frame/x', '/x/api/web/artifacts/019b2f6e-1d2c-7abc-8def-0123456789ab/frame', '/api/web/media/019b2f6e-1d2c-7abc-8def-0123456789ab/frame'] as $path) {
+            self::assertSame(0, preg_match($framable, $path), $path.' must keep X-Frame-Options');
+        }
+    }
+
+    #[DataProvider('caddyfiles')]
+    public function testAnArtifactLibraryIsAFileOrA404NeverTheShell(string $caddyfile): void
+    {
+        self::assertSame(1, preg_match('/handle @artifactLib \{(.*?)\n\t\t\}\n/s', $caddyfile, $m), 'a dedicated /artifact-lib/* handle is expected');
+
+        self::assertStringContainsString('@artifactLib path /artifact-lib/*', $caddyfile);
+        self::assertStringNotContainsString('try_files', $m[1]);
+        self::assertStringContainsString('file_server', $m[1]);
     }
 
     #[DataProvider('caddyfiles')]

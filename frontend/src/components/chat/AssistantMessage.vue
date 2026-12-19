@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, inject, ref } from 'vue'
+import ArtifactCard from '@/components/artifact/ArtifactCard.vue'
 import Icon from '@/components/ui/Icon.vue'
 import Markdown from '@/components/Markdown.vue'
 import TraceCollapsible from '@/components/ui/TraceCollapsible.vue'
 import TraceLine from '@/components/ui/TraceLine.vue'
 import { useTrans } from '@/composables/useTrans'
+import { ARTIFACT_PANEL, artifactsOf } from '@/lib/artifacts'
 import { type ChatMessage, currentStep } from '@/lib/conversationReducer'
 import type { Source } from '@/lib/events'
 import { formatDayTime, formatDuration, formatTime } from '@/lib/dates'
@@ -34,6 +36,8 @@ const manual = ref<boolean | null>(null)
 const expanded = computed(() => manual.value ?? running.value)
 
 const media = computed(() => props.message.steps.flatMap((s) => s.media ?? []))
+const artifacts = computed(() => artifactsOf(props.message.steps))
+const artifactPanel = inject(ARTIFACT_PANEL, null)
 
 const usedSources = computed(() => citedSources(props.message.content, props.message.sources))
 const numberOf = (source: Source) => source.index ?? props.message.sources.indexOf(source) + 1
@@ -101,6 +105,9 @@ const time = (iso: string) => formatTime(iso, locale.value)
     </p>
     <CitationCard v-if="preview" :source="preview.source" :anchor="preview.anchor" @close="preview = null" />
 
+    <div v-if="artifacts.length > 0" class="mt-3 flex flex-col gap-2">
+      <ArtifactCard v-for="artifact in artifacts" :key="artifact.id" :artifact="artifact" :active="artifactPanel?.openId.value === artifact.id" @open="artifactPanel?.open" />
+    </div>
     <MediaGallery v-if="media.length > 0" :media="media" />
 
     <div v-if="message.showActions || !message.streaming" class="mt-2 flex flex-wrap items-center gap-x-1 gap-y-1">

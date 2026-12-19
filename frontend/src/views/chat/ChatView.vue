@@ -10,7 +10,9 @@ import ConversationMenu from '@/components/sidebar/ConversationMenu.vue'
 import Button from '@/components/ui/Button.vue'
 import Icon from '@/components/ui/Icon.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
+import { DOCKED_QUERY, useArtifactPanel } from '@/composables/useArtifactPanel'
 import { usePageTitle } from '@/composables/useDocumentTitle'
+import { useMediaQuery } from '@/composables/useMediaQuery'
 import { useReadMark } from '@/composables/useReadMark'
 import { useTrans } from '@/composables/useTrans'
 import { useConversationStore } from '@/stores/conversation'
@@ -32,6 +34,11 @@ const detail = computed(() => store.detail)
 const state = computed(() => store.state)
 // the budget of the tier that answered, the one the context figure was measured on
 const contextBudget = computed(() => tiers.resolve(detail.value?.model)?.context_budget ?? null)
+
+// the docked artifact panel takes the right of the row: the bar ends where it starts, so its actions stay reachable
+const artifactPanel = useArtifactPanel()
+const docked = useMediaQuery(DOCKED_QUERY)
+const headerRoom = computed(() => (docked.value && artifactPanel.openId.value && !loading.value ? { right: `${artifactPanel.width.value * 100}%` } : undefined))
 
 useReadMark(computed(() => uuid.value))
 usePageTitle(() => (detail.value && detail.value.uuid === uuid.value ? (detail.value.title ?? null) : null))
@@ -67,7 +74,7 @@ async function created(newUuid: string): Promise<void> {
 </script>
 
 <template>
-  <PageHeader class="pr-3 pl-4 sm:pr-3 sm:pl-4">
+  <PageHeader class="pr-3 pl-4 sm:pr-3 sm:pl-4" :style="headerRoom">
     <template v-if="loading && uuid" #actions>
       <Button variant="ghost" size="icon" disabled class="header-action" :aria-label="t('sidebar.conversation.options')">
         <Icon name="lucide:ellipsis" class="h-[18px] w-[18px]" />

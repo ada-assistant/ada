@@ -10,9 +10,13 @@
 	# what only a deployment knows, e.g. the HSTS header of compose.prod.yaml
 	{$CADDY_SERVER_EXTRA_DIRECTIVES}
 
+	# Nothing of Ada is ever framed, except the isolated document of an artifact, which the app itself
+	# frames (sandboxed, opaque origin) and which carries its own frame-ancestors 'self'.
+	@notArtifactFrame not path_regexp ^/api/web/artifacts/[0-9a-f-]{36}/frame$
+	header @notArtifactFrame X-Frame-Options "DENY"
+
 	header {
 		X-Content-Type-Options "nosniff"
-		X-Frame-Options "DENY"
 		Referrer-Policy "strict-origin-when-cross-origin"
 		Permissions-Policy "camera=(), geolocation=(), microphone=()"
 		-Server
@@ -67,6 +71,15 @@
 				hide *.php
 			}
 		}
+		# What an artifact's isolated frame may load, and nothing else of the app: a missing library is
+		# a 404, never the shell. The names are stable (artifacts keep referring to them), so the cache is short.
+		@artifactLib path /artifact-lib/*
+		handle @artifactLib {
+			header Cache-Control "public, max-age=86400"
+			file_server {
+				hide *.php
+			}
+		}
 		handle {
 			# Only the built SPA carries a CSP: the JSON API needs none, the dev profiler has inline
 			# scripts and Vite's dev server injects inline styles. A new image/connection origin must
@@ -74,8 +87,10 @@
 			# The route keeps the written order: @noCache is matched after try_files rewrote a client
 			# route (/, /chat/…) to /index.html, so the shell, the service worker and the manifest are
 			# always revalidated (ETag/Last-Modified still spare the re-download).
+			# frame-src 'self' is for an artifact's frame, the one same-origin document without X-Frame-Options;
+			# it also keeps that frame from navigating to another origin.
 			route {
-				header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://www.google.com; font-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+				header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://www.google.com; font-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'self'; frame-ancestors 'none'"
 				try_files {path} /index.html
 				@noCache path /index.html /theme.js /sw.js /manifest.webmanifest
 				header @noCache Cache-Control "no-cache"

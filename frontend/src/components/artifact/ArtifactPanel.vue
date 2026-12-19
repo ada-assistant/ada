@@ -1,0 +1,211 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { ApiError, api, call } from '@/api/client'
+import type { components } from '@/api/schema'
+import Banner from '@/components/ui/Banner.vue'
+import Button from '@/components/ui/Button.vue'
+import EmptyState from '@/components/ui/EmptyState.vue'
+import Icon from '@/components/ui/Icon.vue'
+import Menu from '@/components/ui/Menu.vue'
+import MenuItem from '@/components/ui/menu/MenuItem.vue'
+import MenuOption from '@/components/ui/menu/MenuOption.vue'
+import MenuSeparator from '@/components/ui/menu/MenuSeparator.vue'
+import MenuTrigger from '@/components/ui/menu/MenuTrigger.vue'
+import Skeleton from '@/components/ui/Skeleton.vue'
+import { confirm } from '@/composables/useConfirm'
+import { useMediaQuery } from '@/composables/useMediaQuery'
+import { guarded } from '@/composables/useRequest'
+import { useTrans } from '@/composables/useTrans'
+import { artifactIcon, isFramed, sourceUrl } from '@/lib/artifacts'
+import { formatDayTime } from '@/lib/dates'
+import { log } from '@/lib/log'
+import { useThemeStore } from '@/stores/theme'
+import { useToastStore } from '@/stores/toasts'
+import ArtifactView from './ArtifactView.vue'
+
+type Artifact = components['schemas']['ArtifactResource']
+type Version = components['schemas']['ArtifactVersionResource']
+
+/**
+ * An artifact with its versions, beside a conversation or on its own page. `revision` is the newest version
+ * the surroundings know of: when it moves, the panel follows it.
+ */
+const props = defineProps<{ id: string; revision?: number | null; closable?: boolean }>()
+const emit = defineEmits<{ close: []; deleted: [] }>()
+
+const { t, locale } = useTrans()
+const toasts = useToastStore()
+const theme = useThemeStore()
+const systemDark = useMediaQuery('(prefers-color-scheme: dark)', false)
+const dark = computed(() => theme.mode === 'dark' || (theme.mode === 'system' && systemDark.value))
+
+const artifact = ref<Artifact | null>(null)
+const versions = ref<Version[]>([])
+const failed = ref(false)
+const mode = ref<'preview' | 'source'>('preview')
+const viewport = ref<'full' | 'tablet' | 'mobile'>('full')
+const WIDTHS = { full: null, tablet: 768, mobile: 390 } as const
+const VIEWPORTS = [
+  { value: 'full', icon: 'lucide:monitor' },
+  { value: 'tablet', icon: 'lucide:tablet' },
+  { value: 'mobile', icon: 'lucide:smartphone' },
+] as const
+
+const outdated = computed(() => artifact.value !== null && artifact.value.version !== artifact.value.current_version)
+
+let request = 0
+async function load(version?: number): Promise<void> {
+  const mine = ++request
+  try {
+    const loaded = await call(api.GET('/api/web/artifacts/{uuid}', { params: { path: { uuid: props.id }, query: version ? { version } : {} } }))
+    if (mine !== request) return
+    artifact.value = loaded
+    failed.value = false
+  } catch (e) {
+    if (mine !== request) return
+    if (!(e instanceof ApiError)) log.error('Loading an artifact failed with something other than an API error', {}, e)
+    failed.value = true
+  }
+}
+
+async function loadVersions(): Promise<void> {
+  await guarded(async () => {
+    versions.value = (await call(api.GET('/api/web/artifacts/{uuid}/versions', { params: { path: { uuid: props.id } } }))).versions
+  })
+}
+
+watch(
+  () => props.id,
+  () => {
+    artifact.value = null
+    versions.value = []
+    mode.value = 'preview'
+    void load()
+  },
+  { immediate: true },
+)
+// the conversation just wrote a newer version: show it, unless the user is reading an older one on purpose
+watch(
+  () => props.revision,
+  (revision) => {
+    if (revision && artifact.value && revision > artifact.value.current_version && !outdated.value) void load()
+  },
+)
+
+async function restore(): Promise<void> {
+  const current = artifact.value
+  if (!current) return
+  const ok = await guarded(async () => {
+    artifact.value = await call(api.POST('/api/web/artifacts/{uuid}/restore', { params: { path: { uuid: props.id } }, body: { version: current.version } }))
+  })
+  if (ok) {
+    versions.value = []
+    toasts.success(t('artifact.restored'))
+  }
+}
+
+async function remove(): Promise<void> {
+  if (!(await confirm(t('artifact.delete_confirm')))) return
+  const ok = await guarded(() => call(api.DELETE('/api/web/artifacts/{uuid}', { params: { path: { uuid: props.id } } })))
+  if (!ok) return
+  toasts.success(t('artifact.deleted'))
+  emit('deleted')
+}
+
+function copy(): void {
+  void navigator.clipboard.writeText(artifact.value?.content ?? '').then(
+    () => toasts.success(t('artifact.copied')),
+    () => undefined,
+  )
+}
+
+defineExpose({ reload: () => load() })
+</script>
+
+<template>
+  <section class="artifact-panel flex min-h-0 min-w-0 flex-col bg-surface text-ink" :aria-label="artifact?.title ?? t('artifact.options')">
+    <header class="artifact-panel__bar flex shrink-0 items-center gap-1 border-b border-line px-3">
+      <template v-if="artifact">
+        <Icon :name="artifactIcon(artifact.type)" class="ml-1 h-[18px] w-[18px] shrink-0 text-brand" />
+        <h2 class="min-w-0 flex-1 truncate px-1.5 text-sm font-semibold">{{ artifact.title }}</h2>
+
+        <Menu :label="t('artifact.versions')" panel-width="w-[260px]">
+          <template #trigger>
+            <MenuTrigger class="flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-meta font-medium text-ink-secondary transition-colors hover:bg-hover hover:text-ink pointer-coarse:h-11" @click="versions.length === 0 && loadVersions()">
+              {{ t('artifact.version', { number: artifact.version }) }}
+              <Icon name="lucide:chevron-down" class="h-3.5 w-3.5" />
+            </MenuTrigger>
+          </template>
+          <MenuOption
+            v-for="version in versions"
+            :key="version.number"
+            :label="t('artifact.version', { number: version.number })"
+            :description="`${formatDayTime(version.created_at, locale)} · ${t(`artifact.author.${version.author}`)}`"
+            :selected="version.number === artifact.version"
+            @click="load(version.number)"
+          />
+          <div v-if="versions.length === 0" class="px-2 py-2"><Skeleton class="h-4 w-32" /></div>
+        </Menu>
+
+        <div class="flex shrink-0 items-center" role="group" :aria-label="t('artifact.view.label')">
+          <Button variant="ghost" size="icon" :aria-pressed="mode === 'preview'" :title="t('artifact.view.preview')" :aria-label="t('artifact.view.preview')" :class="mode === 'preview' && 'bg-selected text-ink'" @click="mode = 'preview'">
+            <Icon name="lucide:eye" class="h-[18px] w-[18px]" />
+          </Button>
+          <Button variant="ghost" size="icon" :aria-pressed="mode === 'source'" :title="t('artifact.view.source')" :aria-label="t('artifact.view.source')" :class="mode === 'source' && 'bg-selected text-ink'" @click="mode = 'source'">
+            <Icon name="lucide:code" class="h-[18px] w-[18px]" />
+          </Button>
+        </div>
+
+        <Menu :label="t('artifact.options')">
+          <template #trigger>
+            <MenuTrigger :aria-label="t('artifact.options')" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-secondary transition-colors hover:bg-hover hover:text-ink pointer-coarse:h-11 pointer-coarse:w-11">
+              <Icon name="lucide:ellipsis" class="h-[18px] w-[18px]" />
+            </MenuTrigger>
+          </template>
+          <template v-if="isFramed(artifact.type)">
+            <MenuItem v-for="option in VIEWPORTS" :key="option.value" role="menuitemradio" :aria-checked="viewport === option.value" @click="viewport = option.value">
+              <Icon :name="option.icon" class="h-4 w-4 text-ink-secondary" />
+              <span class="flex-1 text-left">{{ t(`artifact.viewport.${option.value}`) }}</span>
+              <Icon v-if="viewport === option.value" name="lucide:check" class="h-4 w-4 text-brand-ink" />
+            </MenuItem>
+            <MenuSeparator />
+          </template>
+          <MenuItem @click="copy"><Icon name="lucide:copy" class="h-4 w-4 text-ink-secondary" />{{ t('artifact.copy') }}</MenuItem>
+          <MenuItem as="a" :href="sourceUrl(artifact.id, artifact.version, true)" download><Icon name="lucide:download" class="h-4 w-4 text-ink-secondary" />{{ t('artifact.download') }}</MenuItem>
+          <slot name="menu" :artifact="artifact" />
+          <MenuSeparator />
+          <MenuItem destructive @click="remove"><Icon name="lucide:trash-2" class="h-4 w-4" />{{ t('artifact.delete') }}</MenuItem>
+        </Menu>
+      </template>
+      <div v-else class="flex-1 px-2"><Skeleton v-if="!failed" class="h-4 w-40" /></div>
+
+      <Button v-if="closable" variant="ghost" size="icon" class="shrink-0" :aria-label="t('artifact.close')" :title="t('artifact.close')" @click="emit('close')">
+        <Icon name="lucide:x" class="h-[18px] w-[18px]" />
+      </Button>
+    </header>
+
+    <Banner v-if="artifact && outdated" tone="info" icon="lucide:history" class="mx-3 mt-3 shrink-0 text-meta">
+      {{ t('artifact.old_version', { number: artifact.version }) }}
+      <template #action>
+        <span class="flex items-center gap-1">
+          <Button variant="ghost" size="sm" @click="load()">{{ t('artifact.back_to_current') }}</Button>
+          <Button variant="ghost" size="sm" @click="restore">{{ t('artifact.restore') }}</Button>
+        </span>
+      </template>
+    </Banner>
+
+    <ArtifactView
+      v-if="artifact"
+      :id="artifact.id"
+      :type="artifact.type"
+      :title="artifact.title"
+      :version="artifact.version"
+      :content="artifact.content"
+      :mode="mode"
+      :dark="dark"
+      :viewport="WIDTHS[viewport]"
+    />
+    <EmptyState v-else-if="failed" class="flex-1" icon="lucide:file-x" :title="t('artifact.unavailable')" />
+    <div v-else class="flex-1 space-y-3 px-6 py-6"><Skeleton class="h-5 w-2/3" /><Skeleton class="h-4 w-full" /><Skeleton class="h-4 w-5/6" /></div>
+  </section>
+</template>

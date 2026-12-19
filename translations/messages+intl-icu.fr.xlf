@@ -4010,6 +4010,130 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
                 <source>chat.composer.drop_files</source>
                 <target>Déposez des fichiers pour les joindre</target>
             </trans-unit>
+            <trans-unit id="artifact.open">
+                <source>artifact.open</source>
+                <target>Ouvrir {title}</target>
+            </trans-unit>
+            <trans-unit id="artifact.type.document">
+                <source>artifact.type.document</source>
+                <target>Document</target>
+            </trans-unit>
+            <trans-unit id="artifact.type.slides">
+                <source>artifact.type.slides</source>
+                <target>Présentation</target>
+            </trans-unit>
+            <trans-unit id="artifact.type.html">
+                <source>artifact.type.html</source>
+                <target>Page</target>
+            </trans-unit>
+            <trans-unit id="artifact.type.svg">
+                <source>artifact.type.svg</source>
+                <target>Image</target>
+            </trans-unit>
+            <trans-unit id="artifact.type.diagram">
+                <source>artifact.type.diagram</source>
+                <target>Diagramme</target>
+            </trans-unit>
+            <trans-unit id="artifact.version">
+                <source>artifact.version</source>
+                <target>Version {number}</target>
+            </trans-unit>
+            <trans-unit id="artifact.versions">
+                <source>artifact.versions</source>
+                <target>Versions</target>
+            </trans-unit>
+            <trans-unit id="artifact.author.assistant">
+                <source>artifact.author.assistant</source>
+                <target>par Ada</target>
+            </trans-unit>
+            <trans-unit id="artifact.author.user">
+                <source>artifact.author.user</source>
+                <target>par vous</target>
+            </trans-unit>
+            <trans-unit id="artifact.view.preview">
+                <source>artifact.view.preview</source>
+                <target>Aperçu</target>
+            </trans-unit>
+            <trans-unit id="artifact.view.source">
+                <source>artifact.view.source</source>
+                <target>Source</target>
+            </trans-unit>
+            <trans-unit id="artifact.view.label">
+                <source>artifact.view.label</source>
+                <target>Vue</target>
+            </trans-unit>
+            <trans-unit id="artifact.viewport.mobile">
+                <source>artifact.viewport.mobile</source>
+                <target>Téléphone</target>
+            </trans-unit>
+            <trans-unit id="artifact.viewport.tablet">
+                <source>artifact.viewport.tablet</source>
+                <target>Tablette</target>
+            </trans-unit>
+            <trans-unit id="artifact.viewport.full">
+                <source>artifact.viewport.full</source>
+                <target>Pleine largeur</target>
+            </trans-unit>
+            <trans-unit id="artifact.close">
+                <source>artifact.close</source>
+                <target>Fermer l’artifact</target>
+            </trans-unit>
+            <trans-unit id="artifact.options">
+                <source>artifact.options</source>
+                <target>Options de l’artifact</target>
+            </trans-unit>
+            <trans-unit id="artifact.download">
+                <source>artifact.download</source>
+                <target>Télécharger la source</target>
+            </trans-unit>
+            <trans-unit id="artifact.copy">
+                <source>artifact.copy</source>
+                <target>Copier la source</target>
+            </trans-unit>
+            <trans-unit id="artifact.copied">
+                <source>artifact.copied</source>
+                <target>Source copiée</target>
+            </trans-unit>
+            <trans-unit id="artifact.restore">
+                <source>artifact.restore</source>
+                <target>Restaurer cette version</target>
+            </trans-unit>
+            <trans-unit id="artifact.restored">
+                <source>artifact.restored</source>
+                <target>Version restaurée</target>
+            </trans-unit>
+            <trans-unit id="artifact.back_to_current">
+                <source>artifact.back_to_current</source>
+                <target>Revenir à la version actuelle</target>
+            </trans-unit>
+            <trans-unit id="artifact.old_version">
+                <source>artifact.old_version</source>
+                <target>Vous consultez la version {number}, pas la version actuelle.</target>
+            </trans-unit>
+            <trans-unit id="artifact.delete">
+                <source>artifact.delete</source>
+                <target>Supprimer l’artifact</target>
+            </trans-unit>
+            <trans-unit id="artifact.delete_confirm">
+                <source>artifact.delete_confirm</source>
+                <target>Supprimer cet artifact et toutes ses versions ?</target>
+            </trans-unit>
+            <trans-unit id="artifact.deleted">
+                <source>artifact.deleted</source>
+                <target>Artifact supprimé</target>
+            </trans-unit>
+            <trans-unit id="artifact.unavailable">
+                <source>artifact.unavailable</source>
+                <target>Cet artifact n’est plus disponible.</target>
+            </trans-unit>
+            <trans-unit id="artifact.frame_title">
+                <source>artifact.frame_title</source>
+                <target>Aperçu de {title}</target>
+            </trans-unit>
+            <trans-unit id="artifact.resize">
+                <source>artifact.resize</source>
+                <target>Redimensionner le panneau</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>
