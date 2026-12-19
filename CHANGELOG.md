@@ -9,6 +9,23 @@ The server, the web interface and the `ada` command-line client are released tog
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-19
+
+### Added
+
+- Each agent tier of `config.json` takes a `surfaces` key (`"web"`, `"cli"`) to choose where it is offered, so a
+  small model can be kept out of the `ada` terminal app, or a tier kept for it. Each surface falls back to its own
+  default tier. See [`surfaces`](docs/configuration/config-json.md#surfaces).
+
+### Fixed
+
+- Ada works with the Mistral API: a tool without arguments is sent with an empty `parameters` object, the replayed
+  reasoning is sent as `thinking` parts instead of the `reasoning_content` field Mistral refuses, and the reasoning
+  that a tool call round repeated is dropped.
+- `ada --update` no longer ends with a "phar internal corruption" error once the update succeeded. The fix applies
+  to updates made from a build that contains it: updating to 0.4.0 from an older build still shows the error once,
+  harmlessly.
+
 ## [0.3.0] - 2026-12-18
 
 ### Added
@@ -145,7 +162,8 @@ First public release.
 - A production image and `compose.prod.yaml`, database migrations, and the guides to install, update
   and back up an installation.
 
-[Unreleased]: https://github.com/ada-assistant/ada/compare/0.3.0...HEAD
+[Unreleased]: https://github.com/ada-assistant/ada/compare/0.4.0...HEAD
+[0.4.0]: https://github.com/ada-assistant/ada/compare/0.3.0...0.4.0
 [0.3.0]: https://github.com/ada-assistant/ada/compare/0.2.0...0.3.0
 [0.2.0]: https://github.com/ada-assistant/ada/compare/0.1.0...0.2.0
 [0.1.0]: https://github.com/ada-assistant/ada/releases/tag/0.1.0
