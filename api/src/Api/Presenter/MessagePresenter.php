@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\Api\Presenter;
 
+use App\Api\Resource\ArtifactRefResource;
 use App\Api\Resource\MediaResource;
 use App\Api\Resource\MessageResource;
 use App\Api\Resource\SourceResource;
@@ -81,7 +82,7 @@ final readonly class MessagePresenter
     }
 
     /**
-     * @param list<array{tool: string, detail: string|null, started_at: string, ended_at: string|null, ok: bool|null, media?: list<array{id: string, kind: string, filename?: string, size?: int}>, hosts?: list<string>, arguments?: list<array{name: string, value: string|null}>, children?: list<array{tool: string, detail: string|null, started_at: string, ended_at: string|null, ok: bool|null, arguments?: list<array{name: string, value: string|null}>}>}> $steps
+     * @param list<array{tool: string, detail: string|null, started_at: string, ended_at: string|null, ok: bool|null, media?: list<array{id: string, kind: string, filename?: string, size?: int}>, hosts?: list<string>, artifact?: array{id: string, version: int, type: string, title: string}, arguments?: list<array{name: string, value: string|null}>, children?: list<array{tool: string, detail: string|null, started_at: string, ended_at: string|null, ok: bool|null, arguments?: list<array{name: string, value: string|null}>}>}> $steps
      *
      * @return list<StepResource>
      */
@@ -98,7 +99,7 @@ final readonly class MessagePresenter
     }
 
     /**
-     * @param array{tool: string, detail: string|null, started_at: string, ended_at: string|null, ok: bool|null, media?: list<array{id: string, kind: string, filename?: string, size?: int}>, hosts?: list<string>, arguments?: list<array{name: string, value: string|null}>, children?: list<array{tool: string, detail: string|null, started_at: string, ended_at: string|null, ok: bool|null, arguments?: list<array{name: string, value: string|null}>}>} $step
+     * @param array{tool: string, detail: string|null, started_at: string, ended_at: string|null, ok: bool|null, media?: list<array{id: string, kind: string, filename?: string, size?: int}>, hosts?: list<string>, artifact?: array{id: string, version: int, type: string, title: string}, arguments?: list<array{name: string, value: string|null}>, children?: list<array{tool: string, detail: string|null, started_at: string, ended_at: string|null, ok: bool|null, arguments?: list<array{name: string, value: string|null}>}>} $step
      */
     private function step(array $step): StepResource
     {
@@ -117,6 +118,7 @@ final readonly class MessagePresenter
             array_map($this->step(...), $step['children'] ?? []),
             $step['hosts'] ?? [],
             array_map(static fn (array $argument): StepArgumentResource => new StepArgumentResource($argument['name'], $argument['value']), $step['arguments'] ?? []),
+            isset($step['artifact']) ? ArtifactRefResource::of($step['artifact']) : null,
         );
     }
 }

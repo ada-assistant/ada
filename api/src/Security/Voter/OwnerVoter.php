@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\Security\Voter;
 
+use App\Entity\Artifact;
 use App\Entity\Calendar;
 use App\Entity\Conversation;
 use App\Entity\Feed;
@@ -34,7 +35,7 @@ use Symfony\Component\Security\Core\Authorization\Voter\Vote;
 use Symfony\Component\Security\Core\Authorization\Voter\Voter;
 
 /**
- * @extends Voter<'OWNER', Memory|MemoryFact|MemoryFactArchive|MemoryTheme|ScheduledTask|Calendar|Feed|Project|UserDevice|WebSession|Conversation|GeneratedMedia|MessageAttachment|Notification>
+ * @extends Voter<'OWNER', Artifact|Memory|MemoryFact|MemoryFactArchive|MemoryTheme|ScheduledTask|Calendar|Feed|Project|UserDevice|WebSession|Conversation|GeneratedMedia|MessageAttachment|Notification>
  */
 final class OwnerVoter extends Voter
 {
@@ -42,6 +43,7 @@ final class OwnerVoter extends Voter
     {
         return 'OWNER' === $attribute
             && ($subject instanceof Memory
+                || $subject instanceof Artifact
                 || $subject instanceof MemoryFact
                 || $subject instanceof MemoryFactArchive
                 || $subject instanceof MemoryTheme

@@ -37,6 +37,7 @@ final readonly class StepResource
         public array $children = [],
         public array $hosts = [],
         public array $arguments = [],
+        public ?ArtifactRefResource $artifact = null,
     ) {
     }
 }

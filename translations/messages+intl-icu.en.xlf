@@ -257,6 +257,38 @@
                 <source>tool.activity.file_create</source>
                 <target>Writing a file</target>
             </trans-unit>
+            <trans-unit id="artifact.refused.artifact_empty">
+                <source>artifact.refused.artifact_empty</source>
+                <target>An artifact cannot be empty.</target>
+            </trans-unit>
+            <trans-unit id="artifact.refused.artifact_invalid">
+                <source>artifact.refused.artifact_invalid</source>
+                <target>This content is not valid for this type of artifact.</target>
+            </trans-unit>
+            <trans-unit id="artifact.refused.artifact_too_large">
+                <source>artifact.refused.artifact_too_large</source>
+                <target>This artifact is too large to be saved.</target>
+            </trans-unit>
+            <trans-unit id="artifact.refused.storage_full">
+                <source>artifact.refused.storage_full</source>
+                <target>Your storage space is full. Delete files or artifacts from your library first.</target>
+            </trans-unit>
+            <trans-unit id="artifact.refused.artifact_version_not_found">
+                <source>artifact.refused.artifact_version_not_found</source>
+                <target>This version is not kept any more.</target>
+            </trans-unit>
+            <trans-unit id="tool.activity.artifact_create">
+                <source>tool.activity.artifact_create</source>
+                <target>Creating an artifact</target>
+            </trans-unit>
+            <trans-unit id="tool.activity.artifact_update">
+                <source>tool.activity.artifact_update</source>
+                <target>Updating an artifact</target>
+            </trans-unit>
+            <trans-unit id="tool.activity.artifact_read">
+                <source>tool.activity.artifact_read</source>
+                <target>Reading an artifact</target>
+            </trans-unit>
             <trans-unit id="tool.activity.csv_create">
                 <source>tool.activity.csv_create</source>
                 <target>Building a table</target>

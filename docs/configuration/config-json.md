@@ -336,6 +336,9 @@ All optional.
 | `attachments.max_per_message` | `5` | Files in one message (10 at most). |
 | `attachments.max_total_mb` | `30` | All the files of one message together (40 MB at most). |
 | `attachments.max_extracted_chars` | `24000` | Characters of text kept from one attached document. |
+| `artifacts.max_content_kb` | `512` | Largest source one version of an artifact may hold. |
+| `artifacts.max_versions` | `50` | Versions kept for one artifact; older ones are dropped. |
+| `artifacts.max_storage_mb` | `500` | Storage space of one user: every kept version of their artifacts plus the files and media Ada generated for them. |
 | `triggers.max_runs_per_day` | `24` | Runs a feed, calendar or webhook may start for one scheduled task over 24 hours (1 to 1000). Past it the task is switched off and its owner notified. |
 
 ### `advanced.subagent`

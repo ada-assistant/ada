@@ -229,6 +229,7 @@ class ConversationEventPublisher implements ResetInterface
             'children' => array_map(fn (array $child): array => $this->stepPayload($child, $locale), $step['children'] ?? []),
             'hosts' => $step['hosts'] ?? [],
             'arguments' => $step['arguments'] ?? [],
+            'artifact' => $step['artifact'] ?? null,
         ];
     }
 

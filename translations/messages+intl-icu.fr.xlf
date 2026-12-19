@@ -257,6 +257,38 @@
                 <source>tool.activity.file_create</source>
                 <target>Écriture d’un fichier</target>
             </trans-unit>
+            <trans-unit id="artifact.refused.artifact_empty">
+                <source>artifact.refused.artifact_empty</source>
+                <target>Un artifact ne peut pas être vide.</target>
+            </trans-unit>
+            <trans-unit id="artifact.refused.artifact_invalid">
+                <source>artifact.refused.artifact_invalid</source>
+                <target>Ce contenu n’est pas valide pour ce type d’artifact.</target>
+            </trans-unit>
+            <trans-unit id="artifact.refused.artifact_too_large">
+                <source>artifact.refused.artifact_too_large</source>
+                <target>Cet artifact est trop volumineux pour être enregistré.</target>
+            </trans-unit>
+            <trans-unit id="artifact.refused.storage_full">
+                <source>artifact.refused.storage_full</source>
+                <target>Votre espace de stockage est plein. Supprimez d’abord des fichiers ou des artifacts de votre bibliothèque.</target>
+            </trans-unit>
+            <trans-unit id="artifact.refused.artifact_version_not_found">
+                <source>artifact.refused.artifact_version_not_found</source>
+                <target>Cette version n’est plus conservée.</target>
+            </trans-unit>
+            <trans-unit id="tool.activity.artifact_create">
+                <source>tool.activity.artifact_create</source>
+                <target>Création d’un artifact</target>
+            </trans-unit>
+            <trans-unit id="tool.activity.artifact_update">
+                <source>tool.activity.artifact_update</source>
+                <target>Mise à jour d’un artifact</target>
+            </trans-unit>
+            <trans-unit id="tool.activity.artifact_read">
+                <source>tool.activity.artifact_read</source>
+                <target>Lecture d’un artifact</target>
+            </trans-unit>
             <trans-unit id="tool.activity.csv_create">
                 <source>tool.activity.csv_create</source>
                 <target>Création d’un tableau</target>

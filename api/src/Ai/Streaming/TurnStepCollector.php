@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\Ai\Streaming;
 
+use App\Enum\ArtifactType;
 use App\Enum\MediaKind;
 use Psr\Clock\ClockInterface;
 use Symfony\Contracts\Service\ResetInterface;
@@ -25,8 +26,8 @@ use Symfony\Contracts\Service\ResetInterface;
  *
  * A call made by a sub-task (delegate_task) is a child of the delegation's own step, one level deep.
  *
- * @phpstan-type Call array{tool: string, detail: string|null, started_at: string, ended_at: string|null, ok: bool|null, sources?: list<array{type: string, id: int}>, media?: list<array{id: string, kind: string, filename?: string, size?: int}>, hosts?: list<string>, arguments?: list<array{name: string, value: string|null}>}
- * @phpstan-type Step array{tool: string, detail: string|null, started_at: string, ended_at: string|null, ok: bool|null, sources?: list<array{type: string, id: int}>, media?: list<array{id: string, kind: string, filename?: string, size?: int}>, hosts?: list<string>, arguments?: list<array{name: string, value: string|null}>, children?: list<Call>}
+ * @phpstan-type Call array{tool: string, detail: string|null, started_at: string, ended_at: string|null, ok: bool|null, sources?: list<array{type: string, id: int}>, media?: list<array{id: string, kind: string, filename?: string, size?: int}>, hosts?: list<string>, artifact?: array{id: string, version: int, type: string, title: string}, arguments?: list<array{name: string, value: string|null}>}
+ * @phpstan-type Step array{tool: string, detail: string|null, started_at: string, ended_at: string|null, ok: bool|null, sources?: list<array{type: string, id: int}>, media?: list<array{id: string, kind: string, filename?: string, size?: int}>, hosts?: list<string>, artifact?: array{id: string, version: int, type: string, title: string}, arguments?: list<array{name: string, value: string|null}>, children?: list<Call>}
  */
 class TurnStepCollector implements ResetInterface
 {
@@ -153,6 +154,15 @@ class TurnStepCollector implements ResetInterface
 
             return $call;
         });
+    }
+
+    /**
+     * The artifact the running call wrote, at the version it left it: the client opens it from the step.
+     */
+    public function attachArtifact(string $uuid, int $version, ArtifactType $type, string $title): void
+    {
+        $artifact = ['id' => $uuid, 'version' => $version, 'type' => $type->value, 'title' => $title];
+        $this->change(static fn (array $call): array => array_replace($call, ['artifact' => $artifact]));
     }
 
     /**

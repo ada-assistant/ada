@@ -1,0 +1,184 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * This file is part of the Ada application.
+ *
+ * (c) Loïc Sapone <loic@sapone.fr>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+namespace App\Controller\Api\Web;
+
+use App\Api\Presenter\ArtifactPresenter;
+use App\Api\Problem\ApiProblemException;
+use App\Api\Resource\ArtifactResource;
+use App\Api\Resource\ArtifactVersionListResource;
+use App\Artifact\ArtifactFrame;
+use App\Artifact\ArtifactRefused;
+use App\Artifact\ArtifactWriter;
+use App\Dto\Web\ArtifactRequest;
+use App\Dto\Web\ArtifactRestoreRequest;
+use App\Entity\Artifact;
+use App\Entity\ArtifactVersion;
+use App\Enum\ArtifactAuthor;
+use App\Enum\ArtifactType;
+use App\Enum\PrivacyLevel;
+use App\Media\InertFile;
+use App\Repository\ArtifactVersionRepository;
+use Doctrine\ORM\EntityManagerInterface;
+use Nelmio\ApiDocBundle\Attribute\Model;
+use OpenApi\Attributes as OA;
+use Symfony\Bridge\Doctrine\Attribute\MapEntity;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\HeaderUtils;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
+use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Routing\Requirement\Requirement;
+use Symfony\Component\String\Slugger\AsciiSlugger;
+use Symfony\Contracts\Translation\TranslatorInterface;
+
+#[Route('/api/web/artifacts/{uuid}', name: 'api_web_artifacts_', requirements: ['uuid' => Requirement::UUID])]
+final class ArtifactController extends AbstractController
+{
+    public function __construct(
+        private readonly ArtifactPresenter $presenter,
+        private readonly ArtifactVersionRepository $versions,
+        private readonly ArtifactWriter $writer,
+        private readonly EntityManagerInterface $em,
+        private readonly TranslatorInterface $translator,
+    ) {
+    }
+
+    #[Route('', name: 'show', methods: ['GET'], defaults: ['_format' => 'json'])]
+    #[OA\Response(response: 200, description: 'The artifact with the source of its current version, or of the one asked', content: new OA\JsonContent(ref: new Model(type: ArtifactResource::class)))]
+    public function show(#[MapEntity(mapping: ['uuid' => 'uuid'])] Artifact $artifact, #[MapQueryParameter] ?int $version = null): JsonResponse
+    {
+        $this->denyAccessUnlessGranted('OWNER', $artifact);
+
+        return $this->json($this->presenter->present($artifact, $this->version($artifact, $version)));
+    }
+
+    #[Route('/versions', name: 'versions', methods: ['GET'], defaults: ['_format' => 'json'])]
+    #[OA\Response(response: 200, description: 'The versions kept, newest first, without their source', content: new OA\JsonContent(ref: new Model(type: ArtifactVersionListResource::class)))]
+    public function versions(#[MapEntity(mapping: ['uuid' => 'uuid'])] Artifact $artifact): JsonResponse
+    {
+        $this->denyAccessUnlessGranted('OWNER', $artifact);
+
+        return $this->json($this->presenter->versions($artifact));
+    }
+
+    #[Route('', name: 'update', methods: ['PATCH'], defaults: ['_format' => 'json'])]
+    #[OA\Response(response: 200, description: 'The artifact once renamed, reclassified or edited by hand (a new version)', content: new OA\JsonContent(ref: new Model(type: ArtifactResource::class)))]
+    public function update(#[MapEntity(mapping: ['uuid' => 'uuid'])] Artifact $artifact, #[MapRequestPayload] ArtifactRequest $payload): JsonResponse
+    {
+        $this->denyAccessUnlessGranted('OWNER', $artifact);
+
+        if (null !== $payload->title) {
+            $artifact->setTitle($payload->title);
+        }
+        if (null !== $payload->privacy) {
+            $artifact->setPrivacy(PrivacyLevel::from($payload->privacy));
+        }
+        if (null !== $payload->content) {
+            $this->write(fn (): ArtifactVersion => $this->writer->revise($artifact, $payload->content, ArtifactAuthor::USER));
+        }
+        $this->em->flush();
+
+        return $this->json($this->presenter->present($artifact, $this->version($artifact, null)));
+    }
+
+    #[Route('/restore', name: 'restore', methods: ['POST'], defaults: ['_format' => 'json'])]
+    #[OA\Response(response: 200, description: 'The artifact, whose new current version holds the restored source', content: new OA\JsonContent(ref: new Model(type: ArtifactResource::class)))]
+    public function restore(#[MapEntity(mapping: ['uuid' => 'uuid'])] Artifact $artifact, #[MapRequestPayload] ArtifactRestoreRequest $payload): JsonResponse
+    {
+        $this->denyAccessUnlessGranted('OWNER', $artifact);
+
+        $version = $this->write(fn (): ArtifactVersion => $this->writer->restore($artifact, $payload->version));
+
+        return $this->json($this->presenter->present($artifact, $version));
+    }
+
+    #[Route('', name: 'delete', methods: ['DELETE'], defaults: ['_format' => 'json'])]
+    #[OA\Response(response: 204, description: 'The artifact and every version of it are deleted')]
+    public function delete(#[MapEntity(mapping: ['uuid' => 'uuid'])] Artifact $artifact): void
+    {
+        $this->denyAccessUnlessGranted('OWNER', $artifact);
+
+        $this->em->remove($artifact);
+        $this->em->flush();
+    }
+
+    /**
+     * The page an html or diagram artifact runs in. Only ever a frame of the app: opened on its own it
+     * would lose the frame-src of the page around it, which is what keeps it from navigating away.
+     */
+    #[Route('/frame', name: 'frame', methods: ['GET'])]
+    #[OA\Response(response: 200, description: 'The isolated document of an html or diagram artifact, for a sandboxed frame only', content: new OA\MediaType(mediaType: 'text/html', schema: new OA\Schema(type: 'string')))]
+    public function frame(#[MapEntity(mapping: ['uuid' => 'uuid'])] Artifact $artifact, Request $request, #[MapQueryParameter] ?int $version = null, #[MapQueryParameter] string $theme = 'light'): Response
+    {
+        $this->denyAccessUnlessGranted('OWNER', $artifact);
+
+        $destination = $request->headers->get('Sec-Fetch-Dest');
+        if (!$artifact->getType()->isFramed() || (null !== $destination && 'iframe' !== $destination)) {
+            throw new NotFoundHttpException('This artifact has no frame.');
+        }
+
+        return ArtifactFrame::respond(ArtifactFrame::document($this->version($artifact, $version), 'dark' === $theme), $request->getSchemeAndHttpHost());
+    }
+
+    /**
+     * The source as a file: what an <img> shows for an svg, and what the download link saves for every type.
+     */
+    #[Route('/source', name: 'source', methods: ['GET'])]
+    #[OA\Response(response: 200, description: 'The source of a version, inert: an image for an svg, a download otherwise', content: new OA\MediaType(mediaType: '*/*', schema: new OA\Schema(type: 'string', format: 'binary')))]
+    public function source(#[MapEntity(mapping: ['uuid' => 'uuid'])] Artifact $artifact, #[MapQueryParameter] ?int $version = null, #[MapQueryParameter] bool $download = false): Response
+    {
+        $this->denyAccessUnlessGranted('OWNER', $artifact);
+
+        $type = $artifact->getType();
+        $image = ArtifactType::SVG === $type && !$download;
+        $response = new Response($this->version($artifact, $version)->getContent());
+        $response->headers->set('Content-Type', $image ? 'image/svg+xml' : 'text/plain; charset=utf-8');
+
+        $name = new AsciiSlugger()->slug($artifact->getTitle())->lower()->toString();
+        $response->headers->set('Content-Disposition', HeaderUtils::makeDisposition(
+            $image ? HeaderUtils::DISPOSITION_INLINE : HeaderUtils::DISPOSITION_ATTACHMENT,
+            ('' === $name ? 'artifact' : $name).'.'.$type->extension(),
+        ));
+        InertFile::neutralize($response);
+        if ($image) {
+            // an svg shown by <img> runs no script and loads nothing; its own inline styles still have to apply
+            $response->headers->set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; sandbox");
+        }
+        $response->setPrivate();
+        $response->headers->addCacheControlDirective('no-store');
+
+        return $response;
+    }
+
+    private function version(Artifact $artifact, ?int $number): ArtifactVersion
+    {
+        return $this->versions->findVersion($artifact, $number) ?? throw new NotFoundHttpException('This version is not kept.');
+    }
+
+    /**
+     * @param \Closure(): ArtifactVersion $write
+     */
+    private function write(\Closure $write): ArtifactVersion
+    {
+        try {
+            return $write();
+        } catch (ArtifactRefused $e) {
+            throw new ApiProblemException(ArtifactRefused::UNKNOWN_VERSION === $e->reason ? Response::HTTP_NOT_FOUND : Response::HTTP_UNPROCESSABLE_ENTITY, $e->reason, $this->translator->trans('artifact.refused.'.$e->reason), $e);
+        }
+    }
+}
