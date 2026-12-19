@@ -5,6 +5,7 @@ import vue from '@vitejs/plugin-vue'
 import { visualizer } from 'rollup-plugin-visualizer'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { copyArtifactLibs } from './scripts/artifact-libs'
 import { cleanBuild } from './scripts/clean-build'
 import { extractSourceMaps } from './scripts/extract-sourcemaps'
 
@@ -15,6 +16,7 @@ export default defineConfig({
   base,
   plugins: [
     { name: 'clean-build', apply: 'build', buildStart: cleanBuild },
+    { name: 'artifact-libs', buildStart: copyArtifactLibs },
     vue(),
     tailwindcss(),
     // debug ids only: no token, no network, nothing uploaded (the release job sends the maps, see docs). The release

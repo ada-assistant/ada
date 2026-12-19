@@ -23,6 +23,8 @@
 /frontend/dist-maps/
 /api/public/index.html
 /api/public/app/
+/api/public/artifact-lib/
+/frontend/public/artifact-lib/
 /api/public/icons/
 /api/public/theme.js
 /api/public/sw.js
