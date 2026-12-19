@@ -696,6 +696,19 @@ label.required:after {
 .slide-prose.prose a { color: var(--slide-accent); }
 .slide-stage--title .slide-prose.prose { display: flex; flex-direction: column; justify-content: center; text-align: center; }
 
+/* the dot of a deck theme in the artifact menu: the theme's own background, whatever the app's */
+.slide-swatch { width: 14px; height: 14px; flex-shrink: 0; border-radius: 9999px; box-shadow: 0 0 0 1px var(--color-line-strong); }
+.slide-swatch--light { background: #ffffff; }
+.slide-swatch--dark { background: #15171a; }
+.slide-swatch--brand { background: #0f766e; }
+
+/* ---- Rich editor (documents and slides) ---- */
+.rich-editor .ProseMirror { min-height: 100%; max-width: 48rem; margin-inline: auto; }
+.rich-editor .ProseMirror :is(td, th) { min-width: 3rem; border: 1px solid var(--color-line-strong); padding: 0.25rem 0.5rem; }
+.rich-editor .ProseMirror .selectedCell { background: var(--color-brand-soft); }
+/* in a deck a rule is where a slide ends: it reads as a cut, not as a hairline */
+.rich-editor--slides .ProseMirror hr { margin-block: 1.5rem; border: 0; border-top: 2px dashed var(--color-line-strong); }
+
 /* ---- PWA / Mobile native feel ---- */
 
 /* Remove the grey tap-highlight on iOS/Android */

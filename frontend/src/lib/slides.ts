@@ -18,7 +18,8 @@ export interface Deck {
 const RULE = /^---\s*$/
 const FENCE = /^\s*(`{3,}|~{3,})/
 const SETTING = /^([a-z_]+):\s*(\S.*)$/
-const NOTES = /^Notes?:\s*$/i
+// the editor writes a mark it does not need to escape, but it may escape the colon
+const NOTES = /^Notes?\\?:\s*$/i
 
 // settings sit between two rules at the very top: "key: value" lines only, or it is a slide
 function settings(lines: string[]): Record<string, string> | null {
@@ -62,4 +63,19 @@ export function parseDeck(source: string): Deck {
   }
 
   return { theme, slides }
+}
+
+/**
+ * A deck written back as source, in the one shape every reader cuts alike: settings first (left out for the
+ * default theme), then the slides between rules standing alone on their line. A rule glued under a line of
+ * text is a heading to a Markdown editor, which is why the rich editor is only ever given this shape.
+ */
+export function serializeDeck(deck: Deck): string {
+  const settings = deck.theme === 'light' ? '' : `---\ntheme: ${deck.theme}\n---\n\n`
+  return settings + serializeSlides(deck.slides) + '\n'
+}
+
+/** The slides alone, without the settings block: what the rich editor edits. */
+export function serializeSlides(slides: Slide[]): string {
+  return slides.map((slide) => (slide.notes === '' ? slide.markdown : `${slide.markdown}\n\nNote:\n\n${slide.notes}`)).join('\n\n---\n\n')
 }

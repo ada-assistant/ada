@@ -58,7 +58,8 @@ final readonly class SlideDeck
         foreach ($blocks as $lines) {
             $notes = [];
             foreach ($lines as $index => $line) {
-                if (1 === preg_match('/^Notes?:\s*$/i', $line)) {
+                // the rich editor may escape the colon when it writes the mark back
+                if (1 === preg_match('/^Notes?\\\\?:\s*$/i', $line)) {
                     $notes = \array_slice($lines, $index + 1);
                     $lines = \array_slice($lines, 0, $index);
                     break;

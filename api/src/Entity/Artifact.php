@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
+use App\Enum\ArtifactAuthor;
 use App\Enum\ArtifactType;
 use App\Enum\PrivacyLevel;
 use App\Repository\ArtifactRepository;
@@ -70,6 +71,10 @@ class Artifact
 
     #[ORM\Column]
     private int $currentVersion = 0;
+
+    // the user edited it by hand and the assistant of its conversation has not been told yet
+    #[ORM\Column(options: ['default' => false])]
+    private bool $userEditPending = false;
 
     // every kept version, which is what the storage quota counts
     #[ORM\Column]
@@ -188,10 +193,22 @@ class Artifact
         return $this->versions;
     }
 
+    public function hasUserEditPending(): bool
+    {
+        return $this->userEditPending;
+    }
+
+    public function userEditAnnounced(): void
+    {
+        $this->userEditPending = false;
+    }
+
     public function addVersion(ArtifactVersion $version): void
     {
         $this->versions->add($version);
         $this->currentVersion = $version->getNumber();
+        // whoever writes last decides: an assistant version means it has read what was there
+        $this->userEditPending = ArtifactAuthor::USER === $version->getAuthor();
         $this->byteSize += $version->getByteSize();
         $this->updatedAt = new \DateTimeImmutable();
     }

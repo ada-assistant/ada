@@ -4278,6 +4278,102 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
                 <source>slides.empty</source>
                 <target>Cette présentation n’a pas encore de diapositive.</target>
             </trans-unit>
+            <trans-unit id="artifact.saved">
+                <source>artifact.saved</source>
+                <target>Enregistré comme version {number}</target>
+            </trans-unit>
+            <trans-unit id="artifact.discard_confirm">
+                <source>artifact.discard_confirm</source>
+                <target>Abandonner vos modifications ?</target>
+            </trans-unit>
+            <trans-unit id="artifact.discard">
+                <source>artifact.discard</source>
+                <target>Abandonner</target>
+            </trans-unit>
+            <trans-unit id="artifact.privacy.make_public">
+                <source>artifact.privacy.make_public</source>
+                <target>Autoriser les modèles publics à le lire</target>
+            </trans-unit>
+            <trans-unit id="artifact.privacy.make_private">
+                <source>artifact.privacy.make_private</source>
+                <target>Le réserver aux modèles privés</target>
+            </trans-unit>
+            <trans-unit id="editor.toolbar">
+                <source>editor.toolbar</source>
+                <target>Mise en forme</target>
+            </trans-unit>
+            <trans-unit id="editor.bold">
+                <source>editor.bold</source>
+                <target>Gras</target>
+            </trans-unit>
+            <trans-unit id="editor.italic">
+                <source>editor.italic</source>
+                <target>Italique</target>
+            </trans-unit>
+            <trans-unit id="editor.heading1">
+                <source>editor.heading1</source>
+                <target>Titre</target>
+            </trans-unit>
+            <trans-unit id="editor.heading2">
+                <source>editor.heading2</source>
+                <target>Intertitre</target>
+            </trans-unit>
+            <trans-unit id="editor.heading3">
+                <source>editor.heading3</source>
+                <target>Sous-titre</target>
+            </trans-unit>
+            <trans-unit id="editor.bullet_list">
+                <source>editor.bullet_list</source>
+                <target>Liste à puces</target>
+            </trans-unit>
+            <trans-unit id="editor.ordered_list">
+                <source>editor.ordered_list</source>
+                <target>Liste numérotée</target>
+            </trans-unit>
+            <trans-unit id="editor.quote">
+                <source>editor.quote</source>
+                <target>Citation</target>
+            </trans-unit>
+            <trans-unit id="editor.code_block">
+                <source>editor.code_block</source>
+                <target>Bloc de code</target>
+            </trans-unit>
+            <trans-unit id="editor.table">
+                <source>editor.table</source>
+                <target>Insérer un tableau</target>
+            </trans-unit>
+            <trans-unit id="editor.rule">
+                <source>editor.rule</source>
+                <target>Séparateur</target>
+            </trans-unit>
+            <trans-unit id="editor.new_slide">
+                <source>editor.new_slide</source>
+                <target>Nouvelle diapositive</target>
+            </trans-unit>
+            <trans-unit id="editor.undo">
+                <source>editor.undo</source>
+                <target>Annuler la dernière action</target>
+            </trans-unit>
+            <trans-unit id="editor.redo">
+                <source>editor.redo</source>
+                <target>Rétablir</target>
+            </trans-unit>
+            <trans-unit id="editor.source">
+                <source>editor.source</source>
+                <target>Source de l’artifact</target>
+            </trans-unit>
+            <trans-unit id="slides.theme.light">
+                <source>slides.theme.light</source>
+                <target>Thème clair</target>
+            </trans-unit>
+            <trans-unit id="slides.theme.dark">
+                <source>slides.theme.dark</source>
+                <target>Thème sombre</target>
+            </trans-unit>
+            <trans-unit id="slides.theme.brand">
+                <source>slides.theme.brand</source>
+                <target>Thème coloré</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

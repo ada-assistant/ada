@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, useTemplateRef, watch } from 'vue'
 import { ApiError, api, call } from '@/api/client'
 import type { components } from '@/api/schema'
+import RenameDialog from '@/components/chat/RenameDialog.vue'
 import Banner from '@/components/ui/Banner.vue'
 import Button from '@/components/ui/Button.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
@@ -19,6 +20,7 @@ import { useTrans } from '@/composables/useTrans'
 import { artifactIcon, exportFormats, exportUrl, isFramed, sourceUrl } from '@/lib/artifacts'
 import { formatDayTime } from '@/lib/dates'
 import { log } from '@/lib/log'
+import { parseDeck, serializeDeck, serializeSlides, SLIDE_THEMES, type SlideTheme } from '@/lib/slides'
 import { useThemeStore } from '@/stores/theme'
 import { useToastStore } from '@/stores/toasts'
 import ArtifactView from './ArtifactView.vue'
@@ -53,6 +55,60 @@ const VIEWPORTS = [
 
 const outdated = computed(() => artifact.value !== null && artifact.value.version !== artifact.value.current_version)
 
+// ---- editing by hand ----
+// each editor is its own chunk: reading an artifact loads neither
+const RichEditor = defineAsyncComponent(() => import('./RichEditor.vue').then((module) => module.default))
+const CodeEditor = defineAsyncComponent(() => import('./CodeEditor.vue').then((module) => module.default))
+const rich = useTemplateRef<{ markdown: () => string }>('rich')
+const code = useTemplateRef<{ value: () => string }>('code')
+const editing = ref(false)
+const dirty = ref(false)
+const saving = ref(false)
+const renaming = ref(false)
+const isRich = computed(() => artifact.value?.type === 'document' || artifact.value?.type === 'slides')
+const deck = computed(() => (artifact.value?.type === 'slides' ? parseDeck(artifact.value.content) : null))
+// a deck's settings stay out of the rich editor, which would read them as a heading
+const editable = computed(() => (deck.value ? serializeSlides(deck.value.slides) : (artifact.value?.content ?? '')))
+
+function edited(): string {
+  if (!isRich.value) return code.value?.value() ?? artifact.value?.content ?? ''
+  const markdown = rich.value?.markdown() ?? editable.value
+  return deck.value ? serializeDeck({ theme: deck.value.theme, slides: parseDeck(markdown).slides }) : markdown
+}
+
+// only what is given changes: a null field is left as it is
+async function patch(change: { title?: string; content?: string; privacy?: 'public' | 'private' }): Promise<boolean> {
+  const body = { title: change.title ?? null, content: change.content ?? null, privacy: change.privacy ?? null }
+  return guarded(async () => {
+    artifact.value = await call(api.PATCH('/api/web/artifacts/{uuid}', { params: { path: { uuid: props.id } }, body }))
+  })
+}
+
+async function save(): Promise<void> {
+  saving.value = true
+  const ok = await patch({ content: edited() })
+  saving.value = false
+  if (!ok || !artifact.value) return
+  editing.value = dirty.value = false
+  versions.value = []
+  toasts.success(t('artifact.saved', { number: artifact.value.version }))
+}
+
+// true once nothing unsaved is left behind
+async function settle(): Promise<boolean> {
+  if (editing.value && dirty.value && !(await confirm(t('artifact.discard_confirm'), { label: t('artifact.discard') }))) return false
+  editing.value = dirty.value = false
+  return true
+}
+
+async function close(): Promise<void> {
+  if (await settle()) emit('close')
+}
+
+async function setTheme(theme: SlideTheme): Promise<void> {
+  if (deck.value && (await patch({ content: serializeDeck({ theme, slides: deck.value.slides }) }))) versions.value = []
+}
+
 let request = 0
 async function load(version?: number): Promise<void> {
   const mine = ++request
@@ -80,6 +136,7 @@ watch(
     artifact.value = null
     versions.value = []
     mode.value = 'preview'
+    editing.value = dirty.value = false
     void load()
   },
   { immediate: true },
@@ -88,7 +145,7 @@ watch(
 watch(
   () => props.revision,
   (revision) => {
-    if (revision && artifact.value && revision > artifact.value.current_version && !outdated.value) void load()
+    if (revision && artifact.value && revision > artifact.value.current_version && !outdated.value && !editing.value) void load()
   },
 )
 
@@ -130,6 +187,11 @@ defineExpose({ reload: () => load() })
         <Icon :name="artifactIcon(artifact.type)" class="ml-1 h-[18px] w-[18px] shrink-0 text-brand" />
         <h2 class="min-w-0 flex-1 truncate px-1.5 text-sm font-semibold">{{ artifact.title }}</h2>
 
+        <template v-if="editing">
+          <Button variant="ghost" size="sm" :disabled="saving" @click="settle">{{ t('common.cancel') }}</Button>
+          <Button :disabled="saving || !dirty" @click="save">{{ t('common.save') }}</Button>
+        </template>
+        <template v-else>
         <Menu :label="t('artifact.versions')" panel-width="w-[260px]">
           <template #trigger>
             <MenuTrigger class="flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-meta font-medium text-ink-secondary transition-colors hover:bg-hover hover:text-ink pointer-coarse:h-11" @click="versions.length === 0 && loadVersions()">
@@ -155,6 +217,9 @@ defineExpose({ reload: () => load() })
           <Button variant="ghost" size="icon" :aria-pressed="mode === 'source'" :title="t('artifact.view.source')" :aria-label="t('artifact.view.source')" :class="mode === 'source' && 'bg-selected text-ink'" @click="mode = 'source'">
             <Icon name="lucide:code" class="h-[18px] w-[18px]" />
           </Button>
+          <Button v-if="!outdated" variant="ghost" size="icon" :title="t('common.edit')" :aria-label="t('common.edit')" @click="editing = true">
+            <Icon name="lucide:pencil" class="h-[18px] w-[18px]" />
+          </Button>
         </div>
 
         <Menu :label="t('artifact.options')">
@@ -171,6 +236,18 @@ defineExpose({ reload: () => load() })
             </MenuItem>
             <MenuSeparator />
           </template>
+          <template v-if="deck && !outdated">
+            <MenuItem v-for="look in SLIDE_THEMES" :key="look" role="menuitemradio" :aria-checked="deck.theme === look" @click="setTheme(look)">
+              <span :class="['slide-swatch', `slide-swatch--${look}`]" aria-hidden="true" />
+              <span class="flex-1 text-left">{{ t(`slides.theme.${look}`) }}</span>
+              <Icon v-if="deck.theme === look" name="lucide:check" class="h-4 w-4 text-brand-ink" />
+            </MenuItem>
+            <MenuSeparator />
+          </template>
+          <MenuItem @click="renaming = true"><Icon name="lucide:text-cursor-input" class="h-4 w-4 text-ink-secondary" />{{ t('common.rename') }}</MenuItem>
+          <MenuItem @click="patch({ privacy: artifact.privacy === 'private' ? 'public' : 'private' })">
+            <Icon :name="artifact.privacy === 'private' ? 'lucide:lock-open' : 'lucide:lock'" class="h-4 w-4 text-ink-secondary" />{{ t(artifact.privacy === 'private' ? 'artifact.privacy.make_public' : 'artifact.privacy.make_private') }}
+          </MenuItem>
           <MenuItem @click="copy"><Icon name="lucide:copy" class="h-4 w-4 text-ink-secondary" />{{ t('artifact.copy') }}</MenuItem>
           <MenuItem as="a" :href="sourceUrl(artifact.id, artifact.version, true)" download><Icon name="lucide:download" class="h-4 w-4 text-ink-secondary" />{{ t('artifact.download') }}</MenuItem>
           <MenuItem v-for="format in exportFormats(artifact.type)" :key="format" as="a" :href="exportUrl(artifact.id, artifact.version, format)" download>
@@ -179,10 +256,11 @@ defineExpose({ reload: () => load() })
           <MenuSeparator />
           <MenuItem destructive @click="remove"><Icon name="lucide:trash-2" class="h-4 w-4" />{{ t('artifact.delete') }}</MenuItem>
         </Menu>
+        </template>
       </template>
       <div v-else class="flex-1 px-2"><Skeleton v-if="!failed" class="h-4 w-40" /></div>
 
-      <Button v-if="closable" variant="ghost" size="icon" class="shrink-0" :aria-label="t('artifact.close')" :title="t('artifact.close')" @click="emit('close')">
+      <Button v-if="closable" variant="ghost" size="icon" class="shrink-0" :aria-label="t('artifact.close')" :title="t('artifact.close')" @click="close">
         <Icon name="lucide:x" class="h-[18px] w-[18px]" />
       </Button>
     </header>
@@ -197,8 +275,12 @@ defineExpose({ reload: () => load() })
       </template>
     </Banner>
 
+    <template v-if="artifact && editing">
+      <RichEditor v-if="isRich" ref="rich" :content="editable" :slides="artifact.type === 'slides'" @change="dirty = true" />
+      <CodeEditor v-else ref="code" :content="artifact.content" :type="artifact.type" @change="dirty = true" />
+    </template>
     <ArtifactView
-      v-if="artifact"
+      v-else-if="artifact"
       :id="artifact.id"
       :type="artifact.type"
       :title="artifact.title"
@@ -210,5 +292,6 @@ defineExpose({ reload: () => load() })
     />
     <EmptyState v-else-if="failed" class="flex-1" icon="lucide:file-x" :title="t('artifact.unavailable')" />
     <div v-else class="flex-1 space-y-3 px-6 py-6"><Skeleton class="h-5 w-2/3" /><Skeleton class="h-4 w-full" /><Skeleton class="h-4 w-5/6" /></div>
+    <RenameDialog v-if="artifact" v-model:open="renaming" :title="artifact.title" @save="(title) => patch({ title })" />
   </section>
 </template>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseDeck } from './slides'
+import { parseDeck, serializeDeck } from './slides'
 
 // the same deck as api/tests/File/SlideDeckTest.php: the two parsers must cut it alike
 const DECK = '---\ntheme: dark\n---\n# Kickoff\n\nProject **Ada**\n\n---\n\n## Goals\n\n- Documents\n- [Pages](https://example.com/x)\n  - nested\n\nNote:\nSay hello first.\n\n---\n\n## Code\n\n```yaml\na: 1\n---\nb: 2\n```\n\n---\n\n## Table\n\n| Phase | Weeks |\n|---|---|\n| Design | 2 |\n'
@@ -26,5 +26,21 @@ describe('parseDeck', () => {
     expect(parseDeck('---\n\n---\n# Only\n---\n   \n').slides).toHaveLength(1)
     expect(parseDeck('').slides).toEqual([])
     expect(parseDeck('# One\r\n---\r\n# Two').slides).toHaveLength(2)
+  })
+
+  it('finds the notes however the editor wrote their mark', () => {
+    expect(parseDeck('# One\n\nNote\\:\n\nSay it.').slides[0].notes).toBe('Say it.')
+    expect(parseDeck('# One\n\nnotes:\nSay it.').slides[0].notes).toBe('Say it.')
+  })
+
+  it('writes a deck back in a shape that reads as the same deck', () => {
+    const deck = parseDeck(DECK)
+    const written = serializeDeck(deck)
+
+    expect(written.startsWith('---\ntheme: dark\n---\n\n# Kickoff')).toBe(true)
+    expect(parseDeck(written)).toEqual(deck)
+    // every rule stands alone on its line, a blank line on each side
+    expect(written).toContain('\n\n---\n\n## Goals')
+    expect(serializeDeck({ theme: 'light', slides: [{ markdown: '# One', notes: '' }] })).toBe('# One\n')
   })
 })

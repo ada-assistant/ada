@@ -62,6 +62,10 @@ class ChatMessage
     #[ORM\Column(type: Types::JSON, nullable: true)]
     private ?array $steps = null;
 
+    // a line for the model only, about something that happened outside the conversation (see getModelContent())
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $modelNote = null;
+
     // from the start of the turn to its final answer
     #[ORM\Column(nullable: true)]
     private ?int $durationMs = null;
@@ -155,6 +159,27 @@ class ChatMessage
     public function getAttributedContent(): string
     {
         return null === $this->authorName ? (string) $this->content : \sprintf('[%s] %s', $this->authorName, $this->content);
+    }
+
+    /**
+     * The message as the model gets it in a turn: with what Ada adds for it alone, which the author never
+     * wrote and the app never shows. Stored with the message, so a replay sends the same bytes.
+     */
+    public function getModelContent(): string
+    {
+        return null === $this->modelNote ? $this->getAttributedContent() : $this->getAttributedContent()."\n\n".$this->modelNote;
+    }
+
+    public function getModelNote(): ?string
+    {
+        return $this->modelNote;
+    }
+
+    public function setModelNote(?string $modelNote): static
+    {
+        $this->modelNote = $modelNote;
+
+        return $this;
     }
 
     public function setContent(string $content): static

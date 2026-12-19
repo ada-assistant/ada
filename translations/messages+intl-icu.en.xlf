@@ -4280,6 +4280,102 @@ The link works once, for {minutes} minutes.</target>
                 <source>slides.empty</source>
                 <target>This presentation has no slide yet.</target>
             </trans-unit>
+            <trans-unit id="artifact.saved">
+                <source>artifact.saved</source>
+                <target>Saved as version {number}</target>
+            </trans-unit>
+            <trans-unit id="artifact.discard_confirm">
+                <source>artifact.discard_confirm</source>
+                <target>Discard your changes?</target>
+            </trans-unit>
+            <trans-unit id="artifact.discard">
+                <source>artifact.discard</source>
+                <target>Discard</target>
+            </trans-unit>
+            <trans-unit id="artifact.privacy.make_public">
+                <source>artifact.privacy.make_public</source>
+                <target>Let public models read it</target>
+            </trans-unit>
+            <trans-unit id="artifact.privacy.make_private">
+                <source>artifact.privacy.make_private</source>
+                <target>Keep it to private models</target>
+            </trans-unit>
+            <trans-unit id="editor.toolbar">
+                <source>editor.toolbar</source>
+                <target>Formatting</target>
+            </trans-unit>
+            <trans-unit id="editor.bold">
+                <source>editor.bold</source>
+                <target>Bold</target>
+            </trans-unit>
+            <trans-unit id="editor.italic">
+                <source>editor.italic</source>
+                <target>Italic</target>
+            </trans-unit>
+            <trans-unit id="editor.heading1">
+                <source>editor.heading1</source>
+                <target>Title</target>
+            </trans-unit>
+            <trans-unit id="editor.heading2">
+                <source>editor.heading2</source>
+                <target>Heading</target>
+            </trans-unit>
+            <trans-unit id="editor.heading3">
+                <source>editor.heading3</source>
+                <target>Subheading</target>
+            </trans-unit>
+            <trans-unit id="editor.bullet_list">
+                <source>editor.bullet_list</source>
+                <target>Bulleted list</target>
+            </trans-unit>
+            <trans-unit id="editor.ordered_list">
+                <source>editor.ordered_list</source>
+                <target>Numbered list</target>
+            </trans-unit>
+            <trans-unit id="editor.quote">
+                <source>editor.quote</source>
+                <target>Quote</target>
+            </trans-unit>
+            <trans-unit id="editor.code_block">
+                <source>editor.code_block</source>
+                <target>Code block</target>
+            </trans-unit>
+            <trans-unit id="editor.table">
+                <source>editor.table</source>
+                <target>Insert a table</target>
+            </trans-unit>
+            <trans-unit id="editor.rule">
+                <source>editor.rule</source>
+                <target>Separator</target>
+            </trans-unit>
+            <trans-unit id="editor.new_slide">
+                <source>editor.new_slide</source>
+                <target>New slide</target>
+            </trans-unit>
+            <trans-unit id="editor.undo">
+                <source>editor.undo</source>
+                <target>Undo</target>
+            </trans-unit>
+            <trans-unit id="editor.redo">
+                <source>editor.redo</source>
+                <target>Redo</target>
+            </trans-unit>
+            <trans-unit id="editor.source">
+                <source>editor.source</source>
+                <target>Source of the artifact</target>
+            </trans-unit>
+            <trans-unit id="slides.theme.light">
+                <source>slides.theme.light</source>
+                <target>Light theme</target>
+            </trans-unit>
+            <trans-unit id="slides.theme.dark">
+                <source>slides.theme.dark</source>
+                <target>Dark theme</target>
+            </trans-unit>
+            <trans-unit id="slides.theme.brand">
+                <source>slides.theme.brand</source>
+                <target>Colour theme</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

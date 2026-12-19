@@ -117,4 +117,19 @@ class ArtifactRepository extends ServiceEntityRepository
             ->getQuery()
             ->getResult();
     }
+
+    /**
+     * The artifacts of a conversation the user changed by hand since the assistant last wrote them.
+     *
+     * @return list<Artifact>
+     */
+    public function findUserEdited(int $conversationId): array
+    {
+        return $this->createQueryBuilder('a')
+            ->andWhere('IDENTITY(a.conversation) = :conversation')->setParameter('conversation', $conversationId)
+            ->andWhere('a.userEditPending = true')
+            ->orderBy('a.id', 'ASC')
+            ->getQuery()
+            ->getResult();
+    }
 }

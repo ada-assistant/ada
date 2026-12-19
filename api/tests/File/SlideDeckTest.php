@@ -65,6 +65,12 @@ final class SlideDeckTest extends TestCase
         self::assertSame([], SlideDeck::parse('')->slides);
     }
 
+    public function testNotesAreFoundHoweverTheEditorWroteTheirMark(): void
+    {
+        self::assertSame('Say it.', SlideDeck::parse("# One\n\nNote\\:\n\nSay it.")->slides[0]['notes']);
+        self::assertSame('Say it.', SlideDeck::parse("# One\n\nnotes:\nSay it.")->slides[0]['notes']);
+    }
+
     public function testADeckExportsToAPdfWithOnePagePerSlide(): void
     {
         $pdf = new OfficeFileBuilder(new GeneratedFileBuilder(), $this->dir)->slidesPdf('kickoff', SlideDeck::parse(self::DECK));
