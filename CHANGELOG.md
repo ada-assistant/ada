@@ -9,6 +9,23 @@ The server, the web interface and the `ada` command-line client are released tog
 
 ## [Unreleased]
 
+### Added
+
+- **Artifacts**: Ada makes documents, slide decks, interactive HTML pages, SVG images and Mermaid diagrams that open
+  in a panel beside the conversation. An artifact keeps living: Ada changes it by targeted edits, every change is a
+  version that can be read again and restored, and you edit it by hand (a rich editor for documents and slides, a
+  code editor for pages, images and diagrams). A page runs isolated from Ada and from the network.
+- **Library**: a new section lists everything Ada made for you, artifacts and generated files alike, with the storage
+  space it takes. See [`advanced.artifacts`](docs/configuration/config-json.md#advanced) for the limits.
+- A document exports to PDF and Word, a slide deck to PDF and PowerPoint.
+
+### Changed
+
+- Deleting a conversation no longer deletes the images, sounds, videos and files Ada generated in it: they stay in
+  the library, where each one is deleted on its own. A temporary conversation still takes everything it made with it.
+- Generated files now count towards a storage space per user (500 MB by default). Once it is full Ada creates
+  nothing more until something is deleted from the library.
+
 ### Fixed
 
 - The app installed on an iPhone or iPad opens on a splash screen (the Ada mark on its teal background) instead of a

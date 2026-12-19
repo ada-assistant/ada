@@ -25,6 +25,7 @@ Scaleway, OVHcloud, a local Ollama, …), give it the tools you need, and extend
 - **MCP connectors** — plug any MCP server in from the web interface, with a permission per tool.
 - **Terminal client** — the `ada` CLI is a sandboxed agent working in your project directory, with approvals and `/undo`.
 - **Attachments and generated files** — send images, PDFs and Office documents; get PDF, Word and Excel files back.
+- **Artifacts and library** — documents, slide decks, interactive pages and diagrams that open beside the conversation, stay editable by you and by Ada, keep their versions and live in your library.
 - **Sign-in** — password, passkeys, TOTP, and any OpenID Connect provider (Authelia, Keycloak, …) declared in `config.json`.
 - **Human-in-the-loop** — sensitive actions (scheduling…) require explicit
   approval.
