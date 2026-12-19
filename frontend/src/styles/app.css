@@ -941,7 +941,6 @@ button, a, [role="button"], input, textarea, select, label { touch-action: manip
 /* ── Command palette (⌘K) ──────────────────────────────────────────────────
    Same <dialog> recipe as .confirm-dialog, anchored near the top instead of centred:
    a picker the user types into reads better under the caret than in the middle of the screen. */
-.command-palette { align-items: flex-start; padding-top: 10dvh; }
 .command-palette-panel {
     width: min(34rem, calc(100vw - 2rem));
     border-radius: var(--radius-card);
@@ -997,7 +996,6 @@ button, a, [role="button"], input, textarea, select, label { touch-action: manip
     line-height: 1;
 }
 
-.reauth-dialog { align-items: flex-start; padding-top: 10dvh; }
 .reauth-dialog-panel {
     width: min(26rem, calc(100vw - 2rem));
     border-radius: var(--radius-card);
@@ -1034,7 +1032,8 @@ button, a, [role="button"], input, textarea, select, label { touch-action: manip
 /* ---- Modal dialogs (Sheet, confirm, rename, reauth, palette) ----
    A native <dialog> leaves the top layer the moment it closes, and WebKit does not keep it painted for an `overlay` transition:
    a closing dialog would vanish. So the dialog is a plain fixed layer that paints its own scrim (the ::backdrop stays
-   transparent), and only its `display` is discrete: the panel inside slides or fades while the scrim fades, then the dialog goes. */
+   transparent), and only its `display` is discrete: the panel inside slides or fades while the scrim fades, then the dialog goes.
+   The placement (align/justify) lives outside [open]: the dialog stays displayed while it closes, and it must not move then. */
 dialog.modal {
     position: fixed;
     inset: 0;
@@ -1050,13 +1049,13 @@ dialog.modal {
     color: inherit;
     overflow: hidden;
     pointer-events: none;
+    align-items: center;
+    justify-content: center;
     transition: background-color 180ms ease, display 180ms allow-discrete;
 }
 dialog.modal::backdrop { background: transparent; }
 dialog.modal[open] {
     display: flex;
-    align-items: center;
-    justify-content: center;
     pointer-events: auto;
     background-color: var(--color-scrim);
 }
@@ -1082,7 +1081,8 @@ dialog.modal[open] .modal-panel {
 
 /* the sheet rises from the bottom edge on a phone (its lower corners sit off screen, the padding keeps the content above the home bar),
    a centred card on desktop; the model picker, the sources of an answer, the shortcuts. The curve is iOS's own for sheets. */
-dialog.sheet[open] { align-items: flex-end; }
+dialog.sheet { align-items: flex-end; }
+dialog.command-palette, dialog.reauth-dialog { align-items: flex-start; padding-top: 10dvh; }
 .sheet-panel {
     width: calc(100% - 1.75rem);
     margin-bottom: calc(-1 * var(--radius-card));
@@ -1108,7 +1108,7 @@ dialog.sheet[open] .sheet-panel {
 dialog.sheet { transition-duration: 340ms; }
 dialog.sheet[open] { transition-duration: 460ms; }
 @media (min-width: 768px) {
-    dialog.sheet[open] { align-items: center; }
+    dialog.sheet { align-items: center; }
     .sheet-panel {
         width: 30rem;
         max-width: calc(100% - 2rem);
