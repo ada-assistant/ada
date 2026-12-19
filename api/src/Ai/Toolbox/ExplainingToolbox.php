@@ -47,7 +47,7 @@ final readonly class ExplainingToolbox implements ToolboxInterface
 
     // above the largest per-tool cap (web_fetch's 15k chars): a filter of last resort, not a
     // budget — App\Ai\Round\ContextBudgetRoundProcessor handles the bag as a whole
-    private const int MAX_RESULT_LENGTH = 20_000;
+    public const int MAX_RESULT_LENGTH = 20_000;
 
     public function __construct(
         #[AutowireDecorated]

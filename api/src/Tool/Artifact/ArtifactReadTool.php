@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\Tool\Artifact;
 
+use App\Ai\Toolbox\ExplainingToolbox;
 use App\Artifact\TurnArtifacts;
 use App\Enum\PolicyDecision;
 use App\Enum\ToolDisclosure;
@@ -28,7 +29,7 @@ final readonly class ArtifactReadTool
 {
     use ToolArgumentGuards;
 
-    // under ExplainingToolbox's own cap, so a long source is paged rather than cut blindly
+    // a long source is paged rather than cut blindly by ExplainingToolbox's own cap
     private const int PAGE_CHARS = 16_000;
 
     public function __construct(
@@ -51,20 +52,29 @@ final readonly class ArtifactReadTool
         $content = $found->getContent();
         $length = mb_strlen($content);
         $offset = max(0, min($offset, $length));
-        $output = [
+        $head = [
             'id' => $artifact->getUuid()->toRfc4122(),
             'type' => $artifact->getType()->value,
             'title' => $artifact->getTitle(),
             'version' => $found->getNumber(),
             'current_version' => $artifact->getCurrentVersion(),
             'last_edited_by' => $found->getAuthor()->value,
-            'content' => mb_substr($content, $offset, self::PAGE_CHARS),
         ];
-        if ($offset + self::PAGE_CHARS < $length) {
-            $output['next_offset'] = $offset + self::PAGE_CHARS;
-            $output['note'] = 'The source continues: call again with offset = next_offset.';
-        }
 
-        return ToolOutput::encode($output);
+        // the cap counts the encoded result, where a quote or a line break is two characters: a page of
+        // dense markup is shortened until it fits, and where to go on is said before the content, never after
+        for ($size = self::PAGE_CHARS;; $size = intdiv($size * 3, 4)) {
+            $output = $head;
+            if ($offset + $size < $length) {
+                $output['next_offset'] = $offset + $size;
+                $output['note'] = 'The source continues: call again with offset = next_offset.';
+            }
+            $output['content'] = mb_substr($content, $offset, $size);
+            $encoded = ToolOutput::encode($output);
+
+            if (mb_strlen($encoded) <= ExplainingToolbox::MAX_RESULT_LENGTH || $size <= 1) {
+                return $encoded;
+            }
+        }
     }
 }

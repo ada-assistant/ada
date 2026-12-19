@@ -191,6 +191,26 @@ final class ArtifactToolsTest extends KernelTestCase
         self::assertArrayNotHasKey('next_offset', $rest);
     }
 
+    public function testAPageOfDenseMarkupIsShortenedSoTheWayOnIsNeverCutOff(): void
+    {
+        // every character of it is two once encoded
+        $source = str_repeat("\"\n", 15_000).'the end';
+        $id = $this->create('html', $source)['id'];
+        $read = new ArtifactReadTool($this->turn(), $this->versions());
+
+        $whole = '';
+        $offset = 0;
+        do {
+            $encoded = $read->__invoke($id, 0, $offset);
+            self::assertLessThanOrEqual(20_000, mb_strlen($encoded));
+            $page = json_decode($encoded, true, flags: \JSON_THROW_ON_ERROR);
+            $whole .= $page['content'];
+            $offset = $page['next_offset'] ?? null;
+        } while (null !== $offset);
+
+        self::assertSame($source, $whole);
+    }
+
     public function testAPublicTierNeitherFindsNorListsAPrivateArtifact(): void
     {
         $private = $this->create()['id'];
