@@ -105,6 +105,64 @@ final class ChunkedContentHttpClientTest extends TestCase
         self::assertSame($body, $client->request('POST', self::URL)->getContent(false));
     }
 
+    private function sentBody(string $url, string $body): string
+    {
+        $sent = '';
+        $client = new ChunkedContentHttpClient(new MockHttpClient(static function (string $method, string $url, array $options) use (&$sent): MockResponse {
+            $sent = $options['body'];
+
+            return new MockResponse('{}', ['response_headers' => ['content-type' => 'application/json']]);
+        }));
+        $client->request('POST', $url, ['body' => $body])->getContent();
+
+        return $sent;
+    }
+
+    public function testAToolWithoutArgumentsGetsAnEmptyParametersObject(): void
+    {
+        $body = '{"tools":[{"type":"function","function":{"name":"a","description":"d"}},{"type":"function","function":{"name":"b","parameters":{"type":"object","properties":{"x":{"type":"string"}}}}}]}';
+
+        $sent = $this->sentBody('https://api.example.test/v1/chat/completions', $body);
+
+        self::assertStringContainsString('"name":"a","description":"d","parameters":{"type":"object","properties":{}}', $sent);
+        self::assertStringContainsString('"properties":{"x":{"type":"string"}}', $sent);
+    }
+
+    public function testMistralGetsTheReplayedReasoningAsThinkingParts(): void
+    {
+        $body = json_encode(['messages' => [
+            ['role' => 'user', 'content' => 'hi'],
+            ['role' => 'assistant', 'content' => null, 'reasoning_content' => 'plan', 'tool_calls' => [['id' => '1']]],
+            ['role' => 'assistant', 'content' => 'Answer', 'reasoning_content' => 'more'],
+        ]]);
+
+        $messages = json_decode($this->sentBody('https://api.mistral.ai/v1/chat/completions', $body), true)['messages'];
+
+        self::assertSame('hi', $messages[0]['content']);
+        self::assertSame([['type' => 'thinking', 'thinking' => [['type' => 'text', 'text' => 'plan']]]], $messages[1]['content']);
+        self::assertSame([['id' => '1']], $messages[1]['tool_calls']);
+        self::assertSame([
+            ['type' => 'thinking', 'thinking' => [['type' => 'text', 'text' => 'more']]],
+            ['type' => 'text', 'text' => 'Answer'],
+        ], $messages[2]['content']);
+        self::assertArrayNotHasKey('reasoning_content', $messages[1]);
+        self::assertArrayNotHasKey('reasoning_content', $messages[2]);
+    }
+
+    public function testAnotherHostKeepsReasoningContent(): void
+    {
+        $body = '{"messages":[{"role":"assistant","content":"a","reasoning_content":"r"}]}';
+
+        self::assertSame($body, $this->sentBody('https://llm.example.test/v1/chat/completions', $body));
+    }
+
+    public function testARequestNeedingNoRewriteIsSentByteForByte(): void
+    {
+        $body = '{"messages":[{"role":"user","content":"hi"}],"tools":[{"type":"function","function":{"name":"a","parameters":{"type":"object","properties":{}}}}]}';
+
+        self::assertSame($body, $this->sentBody('https://api.mistral.ai/v1/chat/completions', $body));
+    }
+
     public function testOtherEndpointsAreNotTouched(): void
     {
         $body = '{"data":[{"content":[{"type":"text","text":"x"}]}]}';

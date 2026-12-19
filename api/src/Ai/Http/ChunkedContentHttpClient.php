@@ -26,6 +26,10 @@ use Symfony\Contracts\HttpClient\ResponseInterface;
  * generic bridge only reads a string `content`, with the trace in `reasoning_content`, so the parts
  * are rewritten into that shape before it sees them. A response whose `content` is already a string
  * goes through byte for byte, which keeps every other provider untouched.
+ *
+ * The request goes the other way: a tool without arguments gets an empty `parameters` object (the
+ * vendor omits it, Mistral's schema requires it), and on Mistral's own platform a replayed
+ * `reasoning_content` is sent back as the same typed parts, the field being refused there.
  */
 final class ChunkedContentHttpClient implements HttpClientInterface
 {
@@ -38,6 +42,10 @@ final class ChunkedContentHttpClient implements HttpClientInterface
     {
         if ('POST' !== strtoupper($method) || !str_contains($url, '/chat/completions')) {
             return new AsyncResponse($this->client, $method, $url, $options);
+        }
+
+        if (\is_string($options['body'] ?? null)) {
+            $options['body'] = self::rewriteRequest($options['body'], 'api.mistral.ai' === parse_url($url, \PHP_URL_HOST));
         }
 
         $mode = 'none';
@@ -115,6 +123,48 @@ final class ChunkedContentHttpClient implements HttpClientInterface
         }
 
         return $payload;
+    }
+
+    public static function rewriteRequest(string $body, bool $mistral): string
+    {
+        $toolsToFix = str_contains($body, '"tools"') && str_contains($body, '"function"');
+        $reasoningToMove = $mistral && str_contains($body, 'reasoning_content');
+        if (!$toolsToFix && !$reasoningToMove) {
+            return $body;
+        }
+
+        // objects stay objects: an empty `{}` decoded as an array would come back as `[]`
+        $payload = json_decode($body);
+        if (!$payload instanceof \stdClass) {
+            return $body;
+        }
+
+        $changed = false;
+        foreach (\is_array($payload->tools ?? null) ? $payload->tools : [] as $tool) {
+            if ($tool instanceof \stdClass && 'function' === ($tool->type ?? null) && ($tool->function ?? null) instanceof \stdClass && !isset($tool->function->parameters)) {
+                $tool->function->parameters = (object) ['type' => 'object', 'properties' => new \stdClass()];
+                $changed = true;
+            }
+        }
+
+        if ($mistral) {
+            foreach (\is_array($payload->messages ?? null) ? $payload->messages : [] as $message) {
+                if (!$message instanceof \stdClass || 'assistant' !== ($message->role ?? null) || !\is_string($message->reasoning_content ?? null)) {
+                    continue;
+                }
+
+                $parts = [['type' => 'thinking', 'thinking' => [['type' => 'text', 'text' => $message->reasoning_content]]]];
+                if (\is_string($message->content ?? null) && '' !== $message->content) {
+                    $parts[] = ['type' => 'text', 'text' => $message->content];
+                }
+                $message->content = $parts;
+                unset($message->reasoning_content);
+                $changed = true;
+            }
+        }
+
+        // same flags as the vendor's body encoder, so the bytes stay stable from one turn to the next
+        return $changed ? json_encode($payload, \JSON_HEX_TAG | \JSON_HEX_APOS | \JSON_HEX_AMP | \JSON_HEX_QUOT | \JSON_PRESERVE_ZERO_FRACTION | \JSON_INVALID_UTF8_SUBSTITUTE | \JSON_THROW_ON_ERROR) : $body;
     }
 
     private static function rewriteLines(string $lines): string
