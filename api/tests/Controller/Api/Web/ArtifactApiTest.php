@@ -47,7 +47,7 @@ final class ArtifactApiTest extends WebTestCase
         $client = self::createClient();
         $artifact = $this->artifact(UserFactory::createOne(), ArtifactType::HTML, '<p>x</p>');
 
-        foreach (['', '/versions', '/frame', '/source'] as $suffix) {
+        foreach (['', '/versions', '/frame', '/source', '/export'] as $suffix) {
             $this->api($client, 'GET', self::url($artifact, $suffix));
             self::assertResponseStatusCodeSame(401);
         }
@@ -59,7 +59,7 @@ final class ArtifactApiTest extends WebTestCase
         $artifact = $this->artifact(UserFactory::createOne(), ArtifactType::HTML, '<p>x</p>');
         $client->loginUser(UserFactory::createOne());
 
-        foreach ([['GET', ''], ['GET', '/versions'], ['GET', '/frame'], ['GET', '/source'], ['PATCH', ''], ['POST', '/restore'], ['DELETE', '']] as [$method, $suffix]) {
+        foreach ([['GET', ''], ['GET', '/versions'], ['GET', '/frame'], ['GET', '/source'], ['GET', '/export'], ['PATCH', ''], ['POST', '/restore'], ['DELETE', '']] as [$method, $suffix]) {
             $this->api($client, $method, self::url($artifact, $suffix), 'GET' === $method ? null : ['version' => 1, 'title' => 'Mine']);
             self::assertResponseStatusCodeSame(403, $method.' '.$suffix);
         }
@@ -196,6 +196,45 @@ final class ArtifactApiTest extends WebTestCase
         self::assertSame('text/plain; charset=utf-8', $download->headers->get('Content-Type'));
         self::assertSame('attachment; filename=note.html', $download->headers->get('Content-Disposition'));
         self::assertSame("default-src 'none'; sandbox", $download->headers->get('Content-Security-Policy'));
+    }
+
+    public function testADocumentAndADeckExportToFilesThatAreNeverStored(): void
+    {
+        $client = self::createClient();
+        $user = UserFactory::createOne();
+        $client->loginUser($user);
+        $document = $this->artifact($user, ArtifactType::DOCUMENT, "# Report\n\nBody");
+        $deck = $this->artifact($user, ArtifactType::SLIDES, "# Kickoff\n---\n## Goals\n\n- One");
+
+        foreach ([[$document, 'pdf', '%PDF-', 'application/pdf'], [$document, 'docx', 'PK', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'], [$deck, 'pdf', '%PDF-', 'application/pdf'], [$deck, 'pptx', 'PK', 'application/vnd.openxmlformats-officedocument.presentationml.presentation']] as [$artifact, $format, $magic, $mime]) {
+            $client->request('GET', self::url($artifact, '/export').'?format='.$format);
+
+            self::assertResponseIsSuccessful($format);
+            $response = $client->getResponse();
+            self::assertStringStartsWith($magic, (string) $response->getContent());
+            self::assertSame($mime, $response->headers->get('Content-Type'));
+            self::assertSame('attachment; filename=note.'.$format, $response->headers->get('Content-Disposition'));
+            self::assertSame("default-src 'none'; sandbox", $response->headers->get('Content-Security-Policy'));
+        }
+
+        self::assertSame(0, (int) self::getContainer()->get(EntityManagerInterface::class)->getConnection()->fetchOne('SELECT COUNT(*) FROM generated_media'));
+    }
+
+    public function testAnArtifactOnlyExportsToTheFormatsOfItsType(): void
+    {
+        $client = self::createClient();
+        $user = UserFactory::createOne();
+        $client->loginUser($user);
+
+        // made before the first request: the kernel reboots between two of them
+        $page = $this->artifact($user, ArtifactType::HTML, '<p>x</p>');
+        $document = $this->artifact($user);
+        $deck = $this->artifact($user, ArtifactType::SLIDES, '# x');
+
+        foreach ([[$page, 'pdf'], [$document, 'pptx'], [$deck, 'docx'], [$document, 'exe']] as [$artifact, $format]) {
+            $client->request('GET', self::url($artifact, '/export').'?format='.$format);
+            self::assertResponseStatusCodeSame(404, $artifact->getType()->value.' as '.$format);
+        }
     }
 
     public function testATemporaryConversationTakesItsArtifactsWithItAndAnOrdinaryOneLeavesThem(): void

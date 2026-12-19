@@ -41,6 +41,10 @@ const base = (id: string): string => `/api/web/artifacts/${encodeURIComponent(id
 export const frameUrl = (id: string, version: number, dark: boolean): string => `${base(id)}/frame?version=${version}&theme=${dark ? 'dark' : 'light'}`
 export const sourceUrl = (id: string, version: number, download = false): string => `${base(id)}/source?version=${version}${download ? '&download=1' : ''}`
 
+/** The files a type exports to, made by the server on request. */
+export const exportFormats = (type: string): string[] => ({ document: ['pdf', 'docx'], slides: ['pdf', 'pptx'] })[type] ?? []
+export const exportUrl = (id: string, version: number, format: string): string => `${base(id)}/export?version=${version}&format=${format}`
+
 /** A fenced block no run of backticks inside the source can close. */
 export function fenced(source: string, language: string): string {
   const longest = Math.max(2, ...[...source.matchAll(/`+/g)].map((run) => run[0].length))

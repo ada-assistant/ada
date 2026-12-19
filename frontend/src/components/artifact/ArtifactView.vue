@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import Markdown from '@/components/Markdown.vue'
 import { useTrans } from '@/composables/useTrans'
+import SlideDeck from './SlideDeck.vue'
 import { fenced, frameUrl, isFramed, sourceLanguage, sourceUrl } from '@/lib/artifacts'
 
 /**
@@ -34,6 +35,7 @@ const code = computed(() => fenced(props.content, sourceLanguage(props.type)))
   <div v-else-if="type === 'svg'" class="artifact-stage flex min-h-0 flex-1 items-center justify-center overflow-auto p-6">
     <img :key="version" :src="sourceUrl(id, version)" :alt="title" class="max-h-full max-w-full" />
   </div>
+  <SlideDeck v-else-if="type === 'slides'" :content="content" />
   <div v-else class="min-h-0 flex-1 overflow-auto px-5 py-6 sm:px-8">
     <Markdown :source="content" class="mx-auto max-w-3xl" />
   </div>

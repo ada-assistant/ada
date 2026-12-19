@@ -38,8 +38,8 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Filesystem\Filesystem;
 
 /**
- * Builds the office documents the assistant may attach: a PDF or a Word file from Markdown, an Excel
- * workbook from rows. The Markdown is the model's, so nothing in it may make the renderer read a file
+ * Builds the office documents the assistant may attach or an artifact exports to: a PDF or a Word file
+ * from Markdown, a PDF from a slide deck, an Excel workbook from rows. The Markdown is the model's, so nothing in it may make the renderer read a file
  * or a URL: raw HTML is escaped and an image is reduced to its caption before any library sees it.
  */
 final readonly class OfficeFileBuilder
@@ -63,6 +63,37 @@ final readonly class OfficeFileBuilder
         a { color: #0f766e; }
         CSS;
 
+    // 16:9 in points, the size of a PowerPoint slide
+    private const int SLIDE_WIDTH = 960;
+    private const int SLIDE_HEIGHT = 540;
+
+    // background, text, accent
+    public const array SLIDE_THEMES = [
+        'light' => ['#ffffff', '#1a1a1a', '#0f766e'],
+        'dark' => ['#15171a', '#f2f2f0', '#2dd4bf'],
+        'brand' => ['#0f766e', '#ffffff', '#b6e8e0'],
+    ];
+
+    // the three placeholders are the theme's background, text and accent; dompdf sizes a box by its content, so
+    // the padding is taken off the 960 x 540 pt of the page by hand
+    private const string SLIDE_STYLE = <<<'CSS'
+        @page { margin: 0; }
+        body { margin: 0; font-family: "DejaVu Sans", sans-serif; font-size: 17pt; line-height: 1.4; background: %1$s; color: %2$s; }
+        .slide { width: 840pt; height: 448pt; padding: 46pt 60pt; overflow: hidden; page-break-after: always; }
+        .slide:last-child { page-break-after: auto; }
+        .slide.title { height: 324pt; padding-top: 170pt; text-align: center; }
+        h1 { font-size: 38pt; margin: 0 0 14pt; }
+        h2 { font-size: 28pt; margin: 0 0 18pt; color: %3$s; }
+        h3 { font-size: 20pt; margin: 0 0 10pt; }
+        p, ul, ol, table, pre, blockquote { margin: 0 0 10pt; }
+        li { margin-bottom: 5pt; }
+        table { border-collapse: collapse; width: 100%%; font-size: 14pt; }
+        th, td { border: 0.5pt solid %3$s; padding: 5pt 8pt; text-align: left; vertical-align: top; }
+        code, pre { font-family: "DejaVu Sans Mono", monospace; font-size: 12pt; }
+        pre { white-space: pre-wrap; border-left: 2pt solid %3$s; padding-left: 10pt; }
+        a { color: %3$s; }
+        CSS;
+
     private const array HEADING_SIZES = [1 => 20, 2 => 16, 3 => 13, 4 => 12, 5 => 11, 6 => 11];
 
     public function __construct(
@@ -78,8 +109,36 @@ final readonly class OfficeFileBuilder
      */
     public function pdf(string $filename, string $markdown): array
     {
-        $html = $this->html($markdown);
+        return $this->render($filename, self::PDF_STYLE, $this->html($markdown), 'A4');
+    }
 
+    /**
+     * One landscape page per slide, in the colours of the deck's theme.
+     *
+     * @return array{bytes: string, mime: string, filename: string}
+     */
+    public function slidesPdf(string $filename, SlideDeck $deck): array
+    {
+        if ([] === $deck->slides) {
+            throw new \InvalidArgumentException('The presentation has no slide.');
+        }
+
+        [$background, $ink, $accent] = self::SLIDE_THEMES[$deck->theme];
+        $pages = '';
+        foreach ($deck->slides as $index => $slide) {
+            $pages .= \sprintf('<div class="slide%s">%s</div>', 0 === $index ? ' title' : '', $this->html($slide['markdown']));
+        }
+
+        return $this->render($filename, \sprintf(self::SLIDE_STYLE, $background, $ink, $accent), $pages, [0, 0, self::SLIDE_WIDTH, self::SLIDE_HEIGHT]);
+    }
+
+    /**
+     * @param string|array{0: int, 1: int, 2: int, 3: int} $paper
+     *
+     * @return array{bytes: string, mime: string, filename: string}
+     */
+    private function render(string $filename, string $style, string $body, string|array $paper): array
+    {
         // no remote fetch, no embedded PHP or script, and a chroot with nothing in it: the document can name no file
         $options = new PdfOptions();
         $options->setIsRemoteEnabled(false);
@@ -91,8 +150,8 @@ final readonly class OfficeFileBuilder
         $options->setTempDir($this->dir('tmp'));
 
         $pdf = new Dompdf($options);
-        $pdf->setPaper('A4');
-        $pdf->loadHtml(\sprintf('<!DOCTYPE html><html><head><meta charset="utf-8"><style>%s</style></head><body>%s</body></html>', self::PDF_STYLE, $html), 'UTF-8');
+        $pdf->setPaper($paper);
+        $pdf->loadHtml(\sprintf('<!DOCTYPE html><html><head><meta charset="utf-8"><style>%s</style></head><body>%s</body></html>', $style, $body), 'UTF-8');
         $pdf->render();
 
         return $this->files->binary($this->name($filename, 'pdf'), (string) $pdf->output(), 'application/pdf');

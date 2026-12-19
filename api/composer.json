@@ -38,6 +38,7 @@
         "league/commonmark": "^2.10.12",
         "mcp/sdk": "~0.10.0",
         "openspout/openspout": "^5.15.4",
+        "phpoffice/phppresentation": "^1.2",
         "phpoffice/phpword": "^1.4",
         "phrity/websocket": "^4.1",
         "sabre/vobject": "^5.0",

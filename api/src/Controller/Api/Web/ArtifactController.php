@@ -27,6 +27,9 @@ use App\Entity\ArtifactVersion;
 use App\Enum\ArtifactAuthor;
 use App\Enum\ArtifactType;
 use App\Enum\PrivacyLevel;
+use App\File\OfficeFileBuilder;
+use App\File\PresentationFileBuilder;
+use App\File\SlideDeck;
 use App\Media\InertFile;
 use App\Repository\ArtifactVersionRepository;
 use Doctrine\ORM\EntityManagerInterface;
@@ -149,10 +152,9 @@ final class ArtifactController extends AbstractController
         $response = new Response($this->version($artifact, $version)->getContent());
         $response->headers->set('Content-Type', $image ? 'image/svg+xml' : 'text/plain; charset=utf-8');
 
-        $name = new AsciiSlugger()->slug($artifact->getTitle())->lower()->toString();
         $response->headers->set('Content-Disposition', HeaderUtils::makeDisposition(
             $image ? HeaderUtils::DISPOSITION_INLINE : HeaderUtils::DISPOSITION_ATTACHMENT,
-            ('' === $name ? 'artifact' : $name).'.'.$type->extension(),
+            $this->filename($artifact).'.'.$type->extension(),
         ));
         InertFile::neutralize($response);
         if ($image) {
@@ -163,6 +165,46 @@ final class ArtifactController extends AbstractController
         $response->headers->addCacheControlDirective('no-store');
 
         return $response;
+    }
+
+    /**
+     * A file made from the source on request: nothing is stored, the artifact stays the one copy.
+     */
+    #[Route('/export', name: 'export', methods: ['GET'])]
+    #[OA\Response(response: 200, description: 'A version exported as a file: pdf or docx for a document, pdf or pptx for slides', content: new OA\MediaType(mediaType: '*/*', schema: new OA\Schema(type: 'string', format: 'binary')))]
+    public function export(#[MapEntity(mapping: ['uuid' => 'uuid'])] Artifact $artifact, OfficeFileBuilder $office, PresentationFileBuilder $presentations, #[MapQueryParameter] string $format = 'pdf', #[MapQueryParameter] ?int $version = null): Response
+    {
+        $this->denyAccessUnlessGranted('OWNER', $artifact);
+
+        $content = $this->version($artifact, $version)->getContent();
+        $name = $this->filename($artifact);
+        try {
+            $file = match ([$artifact->getType(), $format]) {
+                [ArtifactType::DOCUMENT, 'pdf'] => $office->pdf($name, $content),
+                [ArtifactType::DOCUMENT, 'docx'] => $office->docx($name, $content),
+                [ArtifactType::SLIDES, 'pdf'] => $office->slidesPdf($name, SlideDeck::parse($content)),
+                [ArtifactType::SLIDES, 'pptx'] => $presentations->pptx($name, SlideDeck::parse($content)),
+                default => throw new NotFoundHttpException('This artifact does not export to this format.'),
+            };
+        } catch (\InvalidArgumentException $e) {
+            throw new ApiProblemException(Response::HTTP_UNPROCESSABLE_ENTITY, 'artifact_export_failed', $this->translator->trans('artifact.export_failed'), $e);
+        }
+
+        $response = new Response($file['bytes']);
+        $response->headers->set('Content-Type', $file['mime']);
+        $response->headers->set('Content-Disposition', HeaderUtils::makeDisposition(HeaderUtils::DISPOSITION_ATTACHMENT, $file['filename']));
+        InertFile::neutralize($response);
+        $response->setPrivate();
+        $response->headers->addCacheControlDirective('no-store');
+
+        return $response;
+    }
+
+    private function filename(Artifact $artifact): string
+    {
+        $name = new AsciiSlugger()->slug($artifact->getTitle())->lower()->toString();
+
+        return '' === $name ? 'artifact' : $name;
     }
 
     private function version(Artifact $artifact, ?int $number): ArtifactVersion

@@ -649,6 +649,53 @@ label.required:after {
     background: #ffffff;
 }
 
+/* ---- Slide deck (a slides artifact) ----
+   The stage is a 16:9 box and every size inside it is relative to its width (cqw), so a slide reads the
+   same in a narrow panel and full screen. The three themes are the deck's own look, not the app's: they
+   are the same in light and dark mode, and the same colours the PDF and PowerPoint exports use
+   (OfficeFileBuilder::SLIDE_THEMES). */
+.slide-stage {
+    --slide-bg: #ffffff;
+    --slide-ink: #1a1a1a;
+    --slide-accent: #0f766e;
+    container-type: inline-size;
+    width: min(100%, calc((100dvh - 14rem) * 16 / 9));
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    border-radius: 8px;
+    background: var(--slide-bg);
+    color: var(--slide-ink);
+    box-shadow: var(--shadow-1), 0 0 0 1px var(--color-line);
+}
+.slide-stage:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+.slide-stage[data-theme="dark"] { --slide-bg: #15171a; --slide-ink: #f2f2f0; --slide-accent: #2dd4bf; }
+.slide-stage[data-theme="brand"] { --slide-bg: #0f766e; --slide-ink: #ffffff; --slide-accent: #b6e8e0; }
+.slide-stage--presenting { width: 100vw; height: 100vh; aspect-ratio: auto; border-radius: 0; display: flex; align-items: center; cursor: pointer; }
+.slide-stage--presenting .slide-prose { width: min(100vw, calc(100vh * 16 / 9)); margin-inline: auto; aspect-ratio: 16 / 9; }
+.slide-prose.prose {
+    --tw-prose-body: var(--slide-ink);
+    --tw-prose-headings: var(--slide-ink);
+    --tw-prose-bold: var(--slide-ink);
+    --tw-prose-bullets: var(--slide-ink);
+    --tw-prose-counters: var(--slide-ink);
+    --tw-prose-links: var(--slide-accent);
+    --tw-prose-code: var(--slide-ink);
+    --tw-prose-quotes: var(--slide-ink);
+    --tw-prose-th-borders: var(--slide-accent);
+    --tw-prose-td-borders: var(--slide-accent);
+    height: 100%;
+    padding: 6cqw 7cqw;
+    font-size: 2.8cqw;
+    line-height: 1.4;
+    color: var(--slide-ink);
+}
+.slide-prose.prose :is(h1, h2, h3) { margin-top: 0; color: var(--slide-ink); }
+.slide-prose.prose h1 { font-size: 2.2em; margin-bottom: 0.4em; }
+.slide-prose.prose h2 { font-size: 1.6em; margin-bottom: 0.7em; color: var(--slide-accent); }
+.slide-prose.prose :is(th, td, a, strong, code, li, p) { color: inherit; }
+.slide-prose.prose a { color: var(--slide-accent); }
+.slide-stage--title .slide-prose.prose { display: flex; flex-direction: column; justify-content: center; text-align: center; }
+
 /* ---- PWA / Mobile native feel ---- */
 
 /* Remove the grey tap-highlight on iOS/Android */

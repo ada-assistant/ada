@@ -89,6 +89,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/web/artifacts/{uuid}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A file made from the source on request: nothing is stored, the artifact stays the one copy. */
+        get: operations["get_api_web_artifacts_export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/web/attachments/{uuid}": {
         parameters: {
             query?: never;
@@ -2716,6 +2733,31 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description The source of a version, inert: an image for an svg, a download otherwise */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    get_api_web_artifacts_export: {
+        parameters: {
+            query?: {
+                format?: string;
+                version?: number | null;
+            };
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A version exported as a file: pdf or docx for a document, pdf or pptx for slides */
             200: {
                 headers: {
                     [name: string]: unknown;

@@ -4238,6 +4238,46 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
                 <source>library.back</source>
                 <target>Retour à la bibliothèque</target>
             </trans-unit>
+            <trans-unit id="artifact.export_failed">
+                <source>artifact.export_failed</source>
+                <target>Cet artifact n’a pas pu être exporté : il est vide ou trop long.</target>
+            </trans-unit>
+            <trans-unit id="artifact.export.pdf">
+                <source>artifact.export.pdf</source>
+                <target>Exporter en PDF</target>
+            </trans-unit>
+            <trans-unit id="artifact.export.docx">
+                <source>artifact.export.docx</source>
+                <target>Exporter en Word</target>
+            </trans-unit>
+            <trans-unit id="artifact.export.pptx">
+                <source>artifact.export.pptx</source>
+                <target>Exporter en PowerPoint</target>
+            </trans-unit>
+            <trans-unit id="slides.previous">
+                <source>slides.previous</source>
+                <target>Diapositive précédente</target>
+            </trans-unit>
+            <trans-unit id="slides.next">
+                <source>slides.next</source>
+                <target>Diapositive suivante</target>
+            </trans-unit>
+            <trans-unit id="slides.position">
+                <source>slides.position</source>
+                <target>{current} / {total}</target>
+            </trans-unit>
+            <trans-unit id="slides.fullscreen">
+                <source>slides.fullscreen</source>
+                <target>Présenter en plein écran</target>
+            </trans-unit>
+            <trans-unit id="slides.notes">
+                <source>slides.notes</source>
+                <target>Notes de l’orateur</target>
+            </trans-unit>
+            <trans-unit id="slides.empty">
+                <source>slides.empty</source>
+                <target>Cette présentation n’a pas encore de diapositive.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

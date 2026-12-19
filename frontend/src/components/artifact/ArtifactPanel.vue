@@ -16,7 +16,7 @@ import { confirm } from '@/composables/useConfirm'
 import { useMediaQuery } from '@/composables/useMediaQuery'
 import { guarded } from '@/composables/useRequest'
 import { useTrans } from '@/composables/useTrans'
-import { artifactIcon, isFramed, sourceUrl } from '@/lib/artifacts'
+import { artifactIcon, exportFormats, exportUrl, isFramed, sourceUrl } from '@/lib/artifacts'
 import { formatDayTime } from '@/lib/dates'
 import { log } from '@/lib/log'
 import { useThemeStore } from '@/stores/theme'
@@ -173,7 +173,9 @@ defineExpose({ reload: () => load() })
           </template>
           <MenuItem @click="copy"><Icon name="lucide:copy" class="h-4 w-4 text-ink-secondary" />{{ t('artifact.copy') }}</MenuItem>
           <MenuItem as="a" :href="sourceUrl(artifact.id, artifact.version, true)" download><Icon name="lucide:download" class="h-4 w-4 text-ink-secondary" />{{ t('artifact.download') }}</MenuItem>
-          <slot name="menu" :artifact="artifact" />
+          <MenuItem v-for="format in exportFormats(artifact.type)" :key="format" as="a" :href="exportUrl(artifact.id, artifact.version, format)" download>
+            <Icon name="lucide:file-output" class="h-4 w-4 text-ink-secondary" />{{ t(`artifact.export.${format}`) }}
+          </MenuItem>
           <MenuSeparator />
           <MenuItem destructive @click="remove"><Icon name="lucide:trash-2" class="h-4 w-4" />{{ t('artifact.delete') }}</MenuItem>
         </Menu>

@@ -4240,6 +4240,46 @@ The link works once, for {minutes} minutes.</target>
                 <source>library.back</source>
                 <target>Back to the library</target>
             </trans-unit>
+            <trans-unit id="artifact.export_failed">
+                <source>artifact.export_failed</source>
+                <target>This artifact could not be exported: it is empty or too long.</target>
+            </trans-unit>
+            <trans-unit id="artifact.export.pdf">
+                <source>artifact.export.pdf</source>
+                <target>Export as PDF</target>
+            </trans-unit>
+            <trans-unit id="artifact.export.docx">
+                <source>artifact.export.docx</source>
+                <target>Export as Word</target>
+            </trans-unit>
+            <trans-unit id="artifact.export.pptx">
+                <source>artifact.export.pptx</source>
+                <target>Export as PowerPoint</target>
+            </trans-unit>
+            <trans-unit id="slides.previous">
+                <source>slides.previous</source>
+                <target>Previous slide</target>
+            </trans-unit>
+            <trans-unit id="slides.next">
+                <source>slides.next</source>
+                <target>Next slide</target>
+            </trans-unit>
+            <trans-unit id="slides.position">
+                <source>slides.position</source>
+                <target>{current} / {total}</target>
+            </trans-unit>
+            <trans-unit id="slides.fullscreen">
+                <source>slides.fullscreen</source>
+                <target>Present full screen</target>
+            </trans-unit>
+            <trans-unit id="slides.notes">
+                <source>slides.notes</source>
+                <target>Speaker notes</target>
+            </trans-unit>
+            <trans-unit id="slides.empty">
+                <source>slides.empty</source>
+                <target>This presentation has no slide yet.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>
