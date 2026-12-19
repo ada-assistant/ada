@@ -138,7 +138,7 @@ final class ArtifactToolsTest extends KernelTestCase
         $this->steps->begin(1, 1, 's');
         $this->steps->open('artifact_update', null);
 
-        $output = json_decode(new ArtifactUpdateTool($this->turn(), $this->writer(), $this->versions(), $this->em)->__invoke($id, 'First line.', 'Opening line.'), true, flags: \JSON_THROW_ON_ERROR);
+        $output = json_decode(new ArtifactUpdateTool($this->turn(), $this->writer(), $this->em)->__invoke($id, 'First line.', 'Opening line.'), true, flags: \JSON_THROW_ON_ERROR);
 
         $artifact = $this->stored($id);
         self::assertSame(2, $output['version']);
@@ -150,7 +150,7 @@ final class ArtifactToolsTest extends KernelTestCase
     public function testAnUpdateWhosePassageIsMissingOrAmbiguousChangesNothing(): void
     {
         $id = $this->create()['id'];
-        $update = new ArtifactUpdateTool($this->turn(), $this->writer(), $this->versions(), $this->em);
+        $update = new ArtifactUpdateTool($this->turn(), $this->writer(), $this->em);
 
         foreach (['Third line.' => 'is not in the artifact', 'line.' => 'occurs 2 times'] as $old => $reason) {
             try {

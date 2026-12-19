@@ -21,6 +21,7 @@ use App\Enum\ArtifactAuthor;
 use App\Enum\ArtifactType;
 use App\Enum\PrivacyLevel;
 use App\Repository\ArtifactVersionRepository;
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
@@ -53,28 +54,83 @@ final readonly class ArtifactWriter
 
     /**
      * A new version holding the whole content. Writing what is already there changes nothing.
+     *
+     * The artifact is read again under a row lock first: the worker keeps its copy for a whole turn while the
+     * editor writes from another process, and a version numbered from a stale copy would collide with theirs.
+     * Anything set on the artifact and not flushed yet is lost to that read: write first, rename after.
      */
     public function revise(Artifact $artifact, string $content, ArtifactAuthor $author): ArtifactVersion
     {
-        $current = $this->versions->findVersion($artifact);
+        return $this->locked($artifact, fn (): ArtifactVersion => $this->replace($artifact, $this->versions->findVersion($artifact), $content, $author));
+    }
+
+    /**
+     * A new version where one passage of the current source is replaced. The passage is looked for in the
+     * source read under the lock, never in a copy the caller read earlier.
+     */
+    public function amend(Artifact $artifact, string $old, string $new, ArtifactAuthor $author): ArtifactVersion
+    {
+        return $this->locked($artifact, function () use ($artifact, $old, $new, $author): ArtifactVersion {
+            $current = $this->versions->findVersion($artifact);
+            $source = $current?->getContent() ?? '';
+            $old = self::normalize($old);
+            $count = '' === $old ? 0 : substr_count($source, $old);
+            if (0 === $count) {
+                throw new ArtifactRefused(ArtifactRefused::PASSAGE_NOT_FOUND, '"old_text" is not in the artifact. It must match the current source exactly, spaces and line breaks included: read it with artifact_read first.');
+            }
+            if ($count > 1) {
+                throw new ArtifactRefused(ArtifactRefused::PASSAGE_AMBIGUOUS, \sprintf('"old_text" occurs %d times in the artifact. Include more of the surrounding text so it occurs once.', $count));
+            }
+
+            return $this->replace($artifact, $current, str_replace($old, $new, $source), $author);
+        });
+    }
+
+    // going back is a new version too: nothing after the restored one is lost
+    public function restore(Artifact $artifact, int $number): ArtifactVersion
+    {
+        return $this->locked($artifact, function () use ($artifact, $number): ArtifactVersion {
+            $version = $this->versions->findVersion($artifact, $number)
+                ?? throw new ArtifactRefused(ArtifactRefused::UNKNOWN_VERSION, \sprintf('Version %d is not kept any more.', $number));
+
+            return $this->replace($artifact, $this->versions->findVersion($artifact), $version->getContent(), ArtifactAuthor::USER);
+        });
+    }
+
+    private function replace(Artifact $artifact, ?ArtifactVersion $current, string $content, ArtifactAuthor $author): ArtifactVersion
+    {
         if (null !== $current && $current->getContent() === self::normalize($content)) {
             return $current;
         }
 
         $version = $this->append($artifact, $content, $author);
         $this->prune($artifact);
-        $this->entityManager->flush();
 
         return $version;
     }
 
-    // going back is a new version too: nothing after the restored one is lost
-    public function restore(Artifact $artifact, int $number): ArtifactVersion
+    /**
+     * The transaction is driven by hand: wrapInTransaction() closes the entity manager on any exception, and
+     * a refused write is an ordinary answer that must leave the rest of the turn standing.
+     *
+     * @param \Closure(): ArtifactVersion $write
+     */
+    private function locked(Artifact $artifact, \Closure $write): ArtifactVersion
     {
-        $version = $this->versions->findVersion($artifact, $number)
-            ?? throw new ArtifactRefused(ArtifactRefused::UNKNOWN_VERSION, \sprintf('Version %d is not kept any more.', $number));
+        $connection = $this->entityManager->getConnection();
+        $connection->beginTransaction();
+        try {
+            $this->entityManager->refresh($artifact, LockMode::PESSIMISTIC_WRITE);
+            $version = $write();
+            $this->entityManager->flush();
+            $connection->commit();
 
-        return $this->revise($artifact, $version->getContent(), ArtifactAuthor::USER);
+            return $version;
+        } catch (\Throwable $e) {
+            $connection->rollBack();
+
+            throw $e;
+        }
     }
 
     private function append(Artifact $artifact, string $content, ArtifactAuthor $author): ArtifactVersion

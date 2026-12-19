@@ -85,14 +85,15 @@ final class ArtifactController extends AbstractController
     {
         $this->denyAccessUnlessGranted('OWNER', $artifact);
 
+        // the content first: the writer reads the artifact again, which would undo a title set before it
+        if (null !== $payload->content) {
+            $this->write(fn (): ArtifactVersion => $this->writer->revise($artifact, $payload->content, ArtifactAuthor::USER));
+        }
         if (null !== $payload->title) {
             $artifact->setTitle($payload->title);
         }
         if (null !== $payload->privacy) {
             $artifact->setPrivacy(PrivacyLevel::from($payload->privacy));
-        }
-        if (null !== $payload->content) {
-            $this->write(fn (): ArtifactVersion => $this->writer->revise($artifact, $payload->content, ArtifactAuthor::USER));
         }
         $this->em->flush();
 

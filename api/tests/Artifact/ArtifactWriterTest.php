@@ -116,6 +116,39 @@ final class ArtifactWriterTest extends KernelTestCase
         self::assertSame(1, $writer->create(UserFactory::createOne(), ArtifactType::DOCUMENT, 'Note', 'abc', ArtifactAuthor::ASSISTANT)->getCurrentVersion());
     }
 
+    public function testAWriterHoldingAStaleCopyWritesOnTopOfWhatAnotherProcessWrote(): void
+    {
+        $writer = $this->writer();
+        $artifact = $writer->create($this->owner, ArtifactType::DOCUMENT, 'Note', 'one', ArtifactAuthor::ASSISTANT);
+        // the editor saving from another process while a turn still holds this copy
+        $connection = $this->em->getConnection();
+        $connection->insert('artifact_version', ['artifact_id' => $artifact->getId(), 'number' => 2, 'content' => 'theirs', 'byte_size' => 6, 'author' => 'user', 'created_at' => '2026-01-01 00:00:00']);
+        $connection->update('artifact', ['current_version' => 2, 'byte_size' => 9], ['id' => $artifact->getId()]);
+
+        $version = $writer->amend($artifact, 'theirs', 'theirs and mine', ArtifactAuthor::ASSISTANT);
+
+        self::assertSame(3, $version->getNumber());
+        self::assertSame('theirs and mine', $version->getContent());
+        self::assertSame(\strlen('onetheirstheirs and mine'), $artifact->getByteSize());
+    }
+
+    public function testARefusedWriteChangesNothingAndLeavesTheEntityManagerOpen(): void
+    {
+        $writer = $this->writer();
+        $artifact = $writer->create($this->owner, ArtifactType::DOCUMENT, 'Note', 'one', ArtifactAuthor::ASSISTANT);
+
+        try {
+            $writer->revise($artifact, ' ', ArtifactAuthor::ASSISTANT);
+            self::fail('refused');
+        } catch (ArtifactRefused $e) {
+            self::assertSame(ArtifactRefused::EMPTY, $e->reason);
+        }
+
+        self::assertTrue($this->em->isOpen());
+        self::assertFalse($this->em->getConnection()->isTransactionActive());
+        self::assertSame(2, $writer->revise($artifact, 'two', ArtifactAuthor::ASSISTANT)->getNumber());
+    }
+
     public function testAnEmptyContentIsRefused(): void
     {
         $this->expectException(ArtifactRefused::class);

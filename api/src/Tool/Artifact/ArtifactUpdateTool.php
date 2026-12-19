@@ -19,7 +19,6 @@ use App\Artifact\TurnArtifacts;
 use App\Enum\ArtifactAuthor;
 use App\Enum\PolicyDecision;
 use App\Enum\ToolDisclosure;
-use App\Repository\ArtifactVersionRepository;
 use App\Tool\Support\ToolArgumentGuards;
 use App\Tool\Support\ToolMetadata;
 use App\Tool\Support\ToolOutput;
@@ -35,7 +34,6 @@ final readonly class ArtifactUpdateTool
     public function __construct(
         private TurnArtifacts $turn,
         private ArtifactWriter $writer,
-        private ArtifactVersionRepository $versions,
         private EntityManagerInterface $entityManager,
     ) {
     }
@@ -50,18 +48,8 @@ final readonly class ArtifactUpdateTool
         $artifact = $this->turn->find($this->requireString(trim($id), 'id'));
         $this->requireString($old_text, 'old_text');
 
-        $source = $this->versions->findVersion($artifact)?->getContent() ?? '';
-        $old = str_replace(["\r\n", "\r"], "\n", $old_text);
-        $count = substr_count($source, $old);
-        if (0 === $count) {
-            throw new \InvalidArgumentException('"old_text" is not in the artifact. It must match the current source exactly, spaces and line breaks included: read it with artifact_read first.');
-        }
-        if ($count > 1) {
-            throw new \InvalidArgumentException(\sprintf('"old_text" occurs %d times in the artifact. Include more of the surrounding text so it occurs once.', $count));
-        }
-
         try {
-            $version = $this->writer->revise($artifact, str_replace($old, $new_text, $source), ArtifactAuthor::ASSISTANT);
+            $version = $this->writer->amend($artifact, $old_text, $new_text, ArtifactAuthor::ASSISTANT);
         } catch (ArtifactRefused $e) {
             throw new \InvalidArgumentException($e->getMessage(), previous: $e);
         }
