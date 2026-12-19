@@ -1133,14 +1133,19 @@ final class ChatScreen
             return null;
         }
 
+        // a name the server no longer offers falls back to its default, as the server does
         $name = $this->effectiveTierName();
+        $default = null;
         foreach ($tiers as $tier) {
-            if (null === $name ? $tier->isDefault : $tier->name === $name) {
+            if ($tier->name === $name) {
                 return $tier;
+            }
+            if ($tier->isDefault) {
+                $default = $tier;
             }
         }
 
-        return null;
+        return $default;
     }
 
     private function togglePlanMode(): void

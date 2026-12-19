@@ -86,8 +86,8 @@ final class AdaConfigTest extends TestCase
         }');
 
         self::assertSame([
-            'fast' => ['platform' => 'openai', 'model' => 'gpt-4o', 'options' => [], 'reasoning' => null, 'privacy' => 'public', 'label' => 'fast', 'description' => '', 'quota_multiplier' => 1.0, 'is_default' => true, 'inline_memory' => true, 'vision' => false, 'context_budget_tokens' => null, 'static_tools' => false, 'compact_prompt' => false, 'exclude_tools' => []],
-            'medium' => ['platform' => 'mistral', 'model' => 'mistral-large-latest', 'options' => ['temperature' => 0.3], 'reasoning' => null, 'privacy' => 'public', 'label' => 'medium', 'description' => '', 'quota_multiplier' => 1.0, 'is_default' => false, 'inline_memory' => true, 'vision' => false, 'context_budget_tokens' => null, 'static_tools' => false, 'compact_prompt' => false, 'exclude_tools' => []],
+            'fast' => ['platform' => 'openai', 'model' => 'gpt-4o', 'options' => [], 'reasoning' => null, 'privacy' => 'public', 'label' => 'fast', 'description' => '', 'quota_multiplier' => 1.0, 'is_default' => true, 'surfaces' => ['web', 'cli'], 'inline_memory' => true, 'vision' => false, 'context_budget_tokens' => null, 'static_tools' => false, 'compact_prompt' => false, 'exclude_tools' => []],
+            'medium' => ['platform' => 'mistral', 'model' => 'mistral-large-latest', 'options' => ['temperature' => 0.3], 'reasoning' => null, 'privacy' => 'public', 'label' => 'medium', 'description' => '', 'quota_multiplier' => 1.0, 'is_default' => false, 'surfaces' => ['web', 'cli'], 'inline_memory' => true, 'vision' => false, 'context_budget_tokens' => null, 'static_tools' => false, 'compact_prompt' => false, 'exclude_tools' => []],
         ], $config->agentTiers());
     }
 
@@ -152,6 +152,51 @@ final class AdaConfigTest extends TestCase
         $this->expectExceptionMessage('invalid agent tier name');
 
         $this->config('{'.self::MODELS_SECTION.', "agents": {"Bad_Name": {"model": "gpt"}}}')->agentTiers();
+    }
+
+    public function testAgentTierSurfacesDefaultToBoth(): void
+    {
+        $config = $this->config('{'.self::MODELS_SECTION.', "agents": {"fast": {"model": "gpt"}}}');
+
+        self::assertSame(['web', 'cli'], $config->agentTiers()['fast']['surfaces']);
+    }
+
+    public function testAgentTierSurfacesAreReadPerTier(): void
+    {
+        $config = $this->config('{'.self::MODELS_SECTION.', "agents": {"fast": {"model": "gpt", "surfaces": ["web"]}, "big": {"model": "large", "surfaces": ["cli", "web"]}, "local": {"model": "gpt", "surfaces": ["cli"]}}}');
+
+        self::assertSame(['web'], $config->agentTiers()['fast']['surfaces']);
+        self::assertSame(['cli', 'web'], $config->agentTiers()['big']['surfaces']);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function invalidSurfaces(): iterable
+    {
+        yield 'a string' => ['"web"'];
+        yield 'empty' => ['[]'];
+        yield 'unknown' => ['["mobile"]'];
+        yield 'duplicate' => ['["web", "web"]'];
+        yield 'not a string' => ['[1]'];
+        yield 'an object' => ['{"a": "web"}'];
+    }
+
+    #[DataProvider('invalidSurfaces')]
+    public function testAgentTierSurfacesAreValidated(string $surfaces): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('agent tier "fast" key "surfaces"');
+
+        $this->config('{'.self::MODELS_SECTION.', "agents": {"fast": {"model": "gpt", "surfaces": '.$surfaces.'}, "other": {"model": "gpt"}}}')->agentTiers();
+    }
+
+    public function testAgentTiersRefuseASurfaceNoTierServes(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('no agent tier is available on "cli"');
+
+        $this->config('{'.self::MODELS_SECTION.', "agents": {"fast": {"model": "gpt", "surfaces": ["web"]}}}')->agentTiers();
     }
 
     public function testAgentTiersDefaultsLabelToTheTierName(): void

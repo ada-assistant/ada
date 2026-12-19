@@ -75,7 +75,7 @@ final readonly class PromptBudgetReporter
 
     public function report(?string $tierName = null): PromptBudgetReport
     {
-        $tier = $this->configuredTiers->resolve($tierName);
+        $tier = $this->configuredTiers->resolveAny($tierName);
         [$system, $tools] = $this->assemble($tier);
 
         return new PromptBudgetReport(
@@ -102,7 +102,7 @@ final readonly class PromptBudgetReporter
      */
     public function allTools(?string $tierName = null): array
     {
-        return $this->tools($this->configuredTiers->resolve($tierName)->name);
+        return $this->tools($this->configuredTiers->resolveAny($tierName)->name);
     }
 
     /**
@@ -120,7 +120,7 @@ final readonly class PromptBudgetReporter
      */
     public function requestBody(?string $tierName = null): string
     {
-        $tier = $this->configuredTiers->resolve($tierName);
+        $tier = $this->configuredTiers->resolveAny($tierName);
         [$system, $tools] = $this->assemble($tier);
 
         return $this->encode([

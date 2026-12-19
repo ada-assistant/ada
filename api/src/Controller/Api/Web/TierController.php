@@ -19,6 +19,7 @@ use App\Api\Presenter\TierPresenter;
 use App\Api\Resource\TierListResource;
 use App\Api\Resource\TierResource;
 use App\Entity\User;
+use App\Enum\TierSurface;
 use Nelmio\ApiDocBundle\Attribute\Model;
 use OpenApi\Attributes as OA;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -41,6 +42,8 @@ final class TierController extends AbstractController
     #[OA\Response(response: 200, description: 'The configured tiers', content: new OA\JsonContent(ref: new Model(type: TierListResource::class)))]
     public function __invoke(#[CurrentUser] User $user): JsonResponse
     {
-        return $this->json(new TierListResource(array_map(fn (Tier $tier): TierResource => $this->tierPresenter->present($tier, $user), $this->configuredTiers->all())));
+        $default = $this->configuredTiers->default(TierSurface::WEB);
+
+        return $this->json(new TierListResource(array_map(fn (Tier $tier): TierResource => $this->tierPresenter->present($tier, $user, $tier === $default), $this->configuredTiers->all(TierSurface::WEB))));
     }
 }

@@ -14,7 +14,9 @@ declare(strict_types=1);
 namespace App\Ai\Tier;
 
 use App\Config\AdaConfig;
+use App\Entity\Conversation;
 use App\Enum\PrivacyLevel;
+use App\Enum\TierSurface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
@@ -61,6 +63,8 @@ final readonly class ConfiguredTiers
                 staticTools: $row['static_tools'] ?? false,
                 compactPrompt: $row['compact_prompt'] ?? false,
                 excludedTools: $row['exclude_tools'] ?? [],
+                // absent is every surface (also a stale compiled parameter)
+                surfaces: array_map(TierSurface::from(...), $row['surfaces'] ?? array_column(TierSurface::cases(), 'value')),
             );
         }
 
@@ -68,26 +72,34 @@ final readonly class ConfiguredTiers
     }
 
     /**
-     * @return list<Tier> in config.json declaration order (= UI order)
+     * @return list<Tier> in config.json declaration order (= UI order); all of them without a surface
      */
-    public function all(): array
+    public function all(?TierSurface $surface = null): array
     {
-        return array_values($this->tiers);
+        return array_values(null === $surface ? $this->tiers : array_filter($this->tiers, static fn (Tier $tier): bool => $tier->availableOn($surface)));
     }
 
-    public function get(string $name): ?Tier
+    // without a surface, any configured tier (a sub-task's tier is the operator's, not a surface's)
+    public function get(string $name, ?TierSurface $surface = null): ?Tier
     {
-        return $this->tiers[$name] ?? null;
+        $tier = $this->tiers[$name] ?? null;
+
+        return null === $tier || (null !== $surface && !$tier->availableOn($surface)) ? null : $tier;
     }
 
-    // the single clamp for a stored tier name: null, '' or a tier removed since fall back to the default
-    public function resolve(?string $name): Tier
+    // the single clamp for a stored tier name: null, '', a tier removed since or one this surface does not offer falls back to its default
+    public function resolve(?string $name, TierSurface $surface): Tier
     {
-        return (null !== $name && '' !== $name ? $this->tiers[$name] ?? null : null) ?? $this->default();
+        return (null !== $name && '' !== $name ? $this->get($name, $surface) : null) ?? $this->default($surface);
     }
 
-    public function default(): Tier
+    // for what belongs to no surface (a sub-task, the debug commands): any tier, else the flagged default
+    public function resolveAny(?string $name): Tier
     {
+        if (null !== $name && null !== $tier = $this->get($name)) {
+            return $tier;
+        }
+
         foreach ($this->tiers as $tier) {
             if ($tier->isDefault) {
                 return $tier;
@@ -95,5 +107,23 @@ final readonly class ConfiguredTiers
         }
 
         throw new \RuntimeException('Ada config: no agent tier is configured. Add at least one entry to "agents" in config.json, then run "bin/console cache:clear".');
+    }
+
+    public function resolveFor(Conversation $conversation): Tier
+    {
+        return $this->resolve($conversation->getModel(), TierSurface::of($conversation));
+    }
+
+    // the flagged tier when the surface offers it, else the first one it does
+    public function default(TierSurface $surface): Tier
+    {
+        $offered = $this->all($surface);
+        foreach ($offered as $tier) {
+            if ($tier->isDefault) {
+                return $tier;
+            }
+        }
+
+        return $offered[0] ?? throw new \RuntimeException(\sprintf('Ada config: no agent tier is available on "%s". Add at least one entry to "agents" in config.json, then run "bin/console cache:clear".', $surface->value));
     }
 }

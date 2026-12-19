@@ -158,7 +158,7 @@ readonly class ConversationRunner
 
         $this->conversationContext->set($conversation);
 
-        $tier = $this->configuredTiers->resolve($conversation->getModel());
+        $tier = $this->configuredTiers->resolveFor($conversation);
 
         $history = $this->historyBuilder->buildWindow($conversation);
         $messages = new MessageBag(...$history, ...[$this->currentUserMessage($message, $conversation, $tier->vision)]);
@@ -308,7 +308,7 @@ readonly class ConversationRunner
         // it can mark the just-written activity read
         $this->streamPublisher->publishTurnComplete($userId, $channelId);
 
-        $this->tokenQuotaManager->recordUsage($channelOwner, $streamResult->promptTokens, $streamResult->completionTokens, $this->configuredTiers->resolve($channel->getModel()));
+        $this->tokenQuotaManager->recordUsage($channelOwner, $streamResult->promptTokens, $streamResult->completionTokens, $this->configuredTiers->resolveFor($channel));
 
         return new ScheduledTaskRunResult(true, null, $accumulatedText, $assistantMessage->getId());
     }
@@ -361,7 +361,7 @@ readonly class ConversationRunner
         $this->errorRecorder->record($channel, $failure);
 
         // the tokens were spent whatever the outcome
-        $this->tokenQuotaManager->recordUsage($owner, $streamResult->promptTokens, $streamResult->completionTokens, $this->configuredTiers->resolve($channel->getModel()));
+        $this->tokenQuotaManager->recordUsage($owner, $streamResult->promptTokens, $streamResult->completionTokens, $this->configuredTiers->resolveFor($channel));
 
         $this->streamPublisher->publishError($userId, $channelId, $failure, $streamId, false);
 

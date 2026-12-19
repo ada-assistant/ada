@@ -30,7 +30,8 @@ final readonly class TierPresenter
     ) {
     }
 
-    public function present(Tier $tier, User $viewer): TierResource
+    // $isDefault is the default of the surface the list is for, which the tier alone cannot know
+    public function present(Tier $tier, User $viewer, bool $isDefault): TierResource
     {
         // same precedence as ContextBudgetRoundProcessor: the model's own budget, else the installation's
         $contextBudget = $tier->contextBudgetTokens ?? $this->contextBudgetTokens;
@@ -39,7 +40,7 @@ final readonly class TierPresenter
             $tier->name,
             $tier->label,
             $tier->description,
-            $tier->isDefault,
+            $isDefault,
             $tier->privacy->value,
             $tier->reasoning?->isSelectable() ?? false
                 ? array_map(static fn (ReasoningMode $mode): ReasoningModeResource => new ReasoningModeResource($mode->name, $mode->label, $mode->description, $mode->isDefault), $tier->reasoning->all())

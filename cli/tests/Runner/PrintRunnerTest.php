@@ -164,6 +164,18 @@ final class PrintRunnerTest extends TestCase
         self::assertSame([], $this->session->calls('startConversation'));
     }
 
+    public function testATierTheServerNoLongerOffersFallsBackToItsDefault(): void
+    {
+        $this->session->tiers = [new Tier('open', 'Open', '', true, 'public', [], true)];
+        $this->beforeWorkspace = static fn (string $root) => file_put_contents($root.'/notes.txt', 'hello');
+
+        $code = $this->runPrint(new RunOptions(prompt: 'go', print: true, model: 'gone', attach: ['notes.txt']));
+
+        self::assertNotSame(0, $code);
+        self::assertStringContainsString('not private', $this->stderr->fetch());
+        self::assertSame([], $this->session->calls('startConversation'));
+    }
+
     public function testAnImageIsRefusedForATierThatCannotSee(): void
     {
         $this->session->tiers = [new Tier('blind', 'Blind', '', true, 'private', [], false)];

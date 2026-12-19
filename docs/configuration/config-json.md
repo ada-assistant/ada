@@ -220,8 +220,26 @@ The tiers users choose from: as many as you want, named as you like.
 | `description` | none | Shown under the label. |
 | `quota_multiplier` | `1` | Weights the tokens spent on this tier against the user's monthly quota. `0` makes the tier free. |
 | `default` | the first tier | `true` on the tier used when none is selected. One tier at most. |
+| `surfaces` | `["web", "cli"]` | Where the tier is offered: `"web"` (the web app, scheduled tasks and messaging apps) and/or `"cli"` (the `ada` terminal app). |
 
 A tier's key is made of lowercase letters, digits and hyphens.
+
+### `surfaces`
+
+Use it to keep a model out of the place it does not suit, for example a small model that cannot drive the CLI's tools:
+
+```json
+"agents": {
+    "fast":   { "model": "small", "default": true, "surfaces": ["web"] },
+    "medium": { "model": "large" },
+    "local":  { "model": "selfhosted", "surfaces": ["cli"] }
+}
+```
+
+- Every surface needs at least one tier, or `cache:clear` fails.
+- The default of a surface is the tier marked `default` when that surface offers it, else the first tier it offers. Above, the CLI's default is `medium`.
+- A tier a surface does not offer is never refused: a stored choice (an old conversation, the CLI's saved model, a profile default) falls back to the surface's default, like a tier removed from the file.
+- [`advanced.subagent.tier`](#advancedsubagent) is not filtered: it may name any tier.
 
 ## `web_search`
 

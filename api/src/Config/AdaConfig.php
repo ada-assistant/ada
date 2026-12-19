@@ -26,7 +26,7 @@ use Symfony\Component\Filesystem\Path;
  *   reasoning: ReasoningConfig|null, is_utility: bool, privacy: string, inline_memory: bool, static_tools: bool, compact_prompt: bool, exclude_tools: list<string>, output: string, path: string|null, vision: bool, quota_cost: int, quota_multiplier: float, context_budget_tokens?: int|null}
  * @phpstan-type AgentTier array{platform: string, model: string, options: array<string, mixed>,
  *   reasoning: ReasoningConfig|null, label: string, description: string, quota_multiplier: float,
- *   is_default: bool, privacy: string, inline_memory: bool, static_tools?: bool, compact_prompt?: bool, exclude_tools?: list<string>, vision: bool, context_budget_tokens?: int|null}
+ *   is_default: bool, surfaces?: list<string>, privacy: string, inline_memory: bool, static_tools?: bool, compact_prompt?: bool, exclude_tools?: list<string>, vision: bool, context_budget_tokens?: int|null}
  */
 final class AdaConfig
 {
@@ -91,6 +91,7 @@ final class AdaConfig
 
     public const string NAME_PATTERN = '/^[a-z0-9][a-z0-9-]*$/';
 
+    private const TIER_SURFACES = ['web', 'cli'];
     private const ROOT_KEYS = ['platforms', 'models', 'agents', 'sso', 'channels', 'web_search', 'advanced'];
 
     private const ADVANCED_KEYS = ['utility', 'max_tool_calls', 'max_output_tokens', 'http_timeout', 'streaming_flush_interval', 'context_budget_tokens', 'context_keep_tool_results', 'memory', 'subagent', 'device', 'attachments', 'triggers'];
@@ -264,6 +265,7 @@ final class AdaConfig
             }
 
             $label = $this->str($entry['label'] ?? null);
+            $surfaces = $this->tierSurfaces($name, $entry['surfaces'] ?? null);
 
             $tiers[$name] = [
                 'platform' => $models[$modelRef]['platform'],
@@ -275,6 +277,7 @@ final class AdaConfig
                 'description' => $this->str($entry['description'] ?? null),
                 'quota_multiplier' => (float) $multiplier,
                 'is_default' => false,
+                'surfaces' => $surfaces,
                 'inline_memory' => $models[$modelRef]['inline_memory'],
                 'vision' => $models[$modelRef]['vision'],
                 'context_budget_tokens' => $models[$modelRef]['context_budget_tokens'] ?? null,
@@ -288,12 +291,43 @@ final class AdaConfig
             return [];
         }
 
+        foreach (self::TIER_SURFACES as $surface) {
+            $offered = array_filter($tiers, static fn (array $tier): bool => \in_array($surface, $tier['surfaces'], true));
+            if ([] === $offered) {
+                throw new \RuntimeException(\sprintf('Ada config: no agent tier is available on "%s". Add "%s" to the "surfaces" of at least one tier in "agents".', $surface, $surface));
+            }
+        }
+
         // no explicit flag: the first declared tier is the default
         $defaultName ??= array_key_first($tiers);
 
         $tiers[$defaultName]['is_default'] = true;
 
         return $tiers;
+    }
+
+    /**
+     * Where a tier is offered: "web" is everything but the CLI (composer, scheduled tasks, messaging
+     * apps), "cli" is the terminal app. Absent means both, so an existing config.json is unchanged.
+     *
+     * @return list<string>
+     */
+    private function tierSurfaces(string $tier, mixed $value): array
+    {
+        if (null === $value) {
+            return self::TIER_SURFACES;
+        }
+
+        $valid = \is_array($value) && array_is_list($value) && [] !== $value;
+        foreach ($valid ? $value : [] as $surface) {
+            $valid = $valid && \is_string($surface) && \in_array($surface, self::TIER_SURFACES, true);
+        }
+        if (!$valid || \count($value) !== \count(array_unique($value))) {
+            throw new \RuntimeException(\sprintf('Ada config: agent tier "%s" key "surfaces" must be a non-empty list without duplicates of "%s".', $tier, implode('", "', self::TIER_SURFACES)));
+        }
+
+        /* @var list<string> $value */
+        return $value;
     }
 
     /**

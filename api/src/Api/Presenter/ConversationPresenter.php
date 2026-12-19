@@ -91,7 +91,7 @@ final readonly class ConversationPresenter
     {
         $summary = $this->summaryOf($conversation, false);
         $page = $this->messages($conversation, null);
-        $tier = [] === $this->configuredTiers->all() ? null : $this->configuredTiers->resolve($conversation->getModel());
+        $tier = [] === $this->configuredTiers->all() ? null : $this->configuredTiers->resolveFor($conversation);
         $awaitingReply = Role::User->value === $this->chatMessageRepository->findLastRole($conversation);
 
         return new ConversationDetailResource(

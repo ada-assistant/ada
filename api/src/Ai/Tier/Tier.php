@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace App\Ai\Tier;
 
 use App\Enum\PrivacyLevel;
+use App\Enum\TierSurface;
 
 /**
  * One configured agent tier (config.json "agents.<name>"). Built only by ConfiguredTiers
@@ -54,6 +55,13 @@ final readonly class Tier
         public bool $compactPrompt = false,
         /** @var list<string> tools never offered to this model */
         public array $excludedTools = [],
+        /** @var list<TierSurface> where the tier is offered */
+        public array $surfaces = [TierSurface::WEB, TierSurface::CLI],
     ) {
+    }
+
+    public function availableOn(TierSurface $surface): bool
+    {
+        return \in_array($surface, $this->surfaces, true);
     }
 }

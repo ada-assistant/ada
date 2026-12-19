@@ -42,7 +42,7 @@ final readonly class WarmUpPromptCacheCommand
         #[Option(description: 'Agent tier to warm up (defaults to the configured default tier)')]
         ?string $tier = null,
     ): int {
-        $resolved = $this->tiers->resolve($tier);
+        $resolved = $this->tiers->resolveAny($tier);
 
         // the real agent, so the prefix is the one a turn sends: system prompt, sections and tools.
         // Nothing user-specific is in it (no owner, no memory, no per-user setup), which is also why

@@ -14,6 +14,9 @@ declare(strict_types=1);
 namespace App\Tests\Ai\Tier;
 
 use App\Ai\Tier\ConfiguredTiers;
+use App\Entity\Conversation;
+use App\Enum\ConversationSurface;
+use App\Enum\TierSurface;
 use PHPUnit\Framework\TestCase;
 
 final class ConfiguredTiersTest extends TestCase
@@ -21,7 +24,7 @@ final class ConfiguredTiersTest extends TestCase
     /**
      * @param array<string, mixed> $overrides
      *
-     * @return array{platform: string, model: string, options: array<string, mixed>, reasoning: array<string, array{label: string, description: string, options: array<string, mixed>, is_internal: bool, is_default: bool}>|null, privacy: string, label: string, description: string, quota_multiplier: float, is_default: bool, inline_memory: bool, vision: bool, context_budget_tokens?: int|null}
+     * @return array{platform: string, model: string, options: array<string, mixed>, reasoning: array<string, array{label: string, description: string, options: array<string, mixed>, is_internal: bool, is_default: bool}>|null, privacy: string, label: string, description: string, quota_multiplier: float, is_default: bool, surfaces: list<string>, inline_memory: bool, vision: bool, context_budget_tokens?: int|null}
      */
     private function row(array $overrides = []): array
     {
@@ -35,6 +38,7 @@ final class ConfiguredTiersTest extends TestCase
             'description' => 'Quick answers',
             'quota_multiplier' => 1.0,
             'is_default' => false,
+            'surfaces' => ['web', 'cli'],
             'inline_memory' => true,
             'vision' => false,
         ], $overrides);
@@ -238,7 +242,7 @@ final class ConfiguredTiersTest extends TestCase
             'raisonnement' => $this->row(),
         ]);
 
-        self::assertSame('raisonnement', $tiers->resolve('raisonnement')->name);
+        self::assertSame('raisonnement', $tiers->resolve('raisonnement', TierSurface::WEB)->name);
     }
 
     public function testResolveFallsBackToTheDefaultForNullEmptyOrUnknown(): void
@@ -248,9 +252,66 @@ final class ConfiguredTiersTest extends TestCase
             'rapide' => $this->row(['is_default' => true]),
         ]);
 
-        self::assertSame('rapide', $tiers->resolve(null)->name);
-        self::assertSame('rapide', $tiers->resolve('')->name);
-        self::assertSame('rapide', $tiers->resolve('gone')->name);
+        self::assertSame('rapide', $tiers->resolve(null, TierSurface::WEB)->name);
+        self::assertSame('rapide', $tiers->resolve('', TierSurface::WEB)->name);
+        self::assertSame('rapide', $tiers->resolve('gone', TierSurface::WEB)->name);
+    }
+
+    private function surfaced(): ConfiguredTiers
+    {
+        return new ConfiguredTiers([
+            'tiny' => $this->row(['is_default' => true, 'surfaces' => ['web']]),
+            'big' => $this->row(),
+            'local' => $this->row(['surfaces' => ['cli']]),
+        ]);
+    }
+
+    public function testAllKeepsDeclarationOrderPerSurface(): void
+    {
+        $tiers = $this->surfaced();
+
+        self::assertSame(['tiny', 'big'], array_map(static fn ($t) => $t->name, $tiers->all(TierSurface::WEB)));
+        self::assertSame(['big', 'local'], array_map(static fn ($t) => $t->name, $tiers->all(TierSurface::CLI)));
+        self::assertCount(3, $tiers->all());
+    }
+
+    public function testDefaultFallsBackToTheFirstTierTheSurfaceOffers(): void
+    {
+        $tiers = $this->surfaced();
+
+        self::assertSame('tiny', $tiers->default(TierSurface::WEB)->name);
+        self::assertSame('big', $tiers->default(TierSurface::CLI)->name);
+    }
+
+    public function testResolveFallsBackWhenTheSurfaceDoesNotOfferTheTier(): void
+    {
+        $tiers = $this->surfaced();
+
+        self::assertSame('big', $tiers->resolve('tiny', TierSurface::CLI)->name);
+        self::assertSame('tiny', $tiers->resolve('local', TierSurface::WEB)->name);
+        self::assertSame('local', $tiers->resolve('local', TierSurface::CLI)->name);
+        self::assertNull($tiers->get('tiny', TierSurface::CLI));
+        self::assertSame('tiny', $tiers->get('tiny')?->name);
+    }
+
+    public function testResolveForFollowsTheConversationSurface(): void
+    {
+        $tiers = $this->surfaced();
+        $of = static fn (ConversationSurface $surface, string $model): Conversation => (new Conversation())->setSurface($surface)->setModel($model);
+
+        self::assertSame('big', $tiers->resolveFor($of(ConversationSurface::CLI, 'tiny'))->name);
+        foreach ([ConversationSurface::WEB, ConversationSurface::DIRECT, ConversationSurface::SHARED] as $surface) {
+            self::assertSame('tiny', $tiers->resolveFor($of($surface, 'local'))->name, $surface->value);
+        }
+    }
+
+    public function testResolveAnyIgnoresSurfacesAndFallsBackToTheFlaggedTier(): void
+    {
+        $tiers = $this->surfaced();
+
+        self::assertSame('local', $tiers->resolveAny('local')->name);
+        self::assertSame('tiny', $tiers->resolveAny('')->name);
+        self::assertSame('tiny', $tiers->resolveAny(null)->name);
     }
 
     public function testDefaultThrowsWhenNothingIsConfigured(): void
@@ -258,14 +319,14 @@ final class ConfiguredTiersTest extends TestCase
         $this->expectException(\RuntimeException::class);
         $this->expectExceptionMessage('config.json');
 
-        (new ConfiguredTiers([]))->default();
+        (new ConfiguredTiers([]))->default(TierSurface::WEB);
     }
 
     public function testResolveThrowsWhenNothingIsConfigured(): void
     {
         $this->expectException(\RuntimeException::class);
 
-        (new ConfiguredTiers([]))->resolve('anything');
+        (new ConfiguredTiers([]))->resolve('anything', TierSurface::WEB);
     }
 
     public function testATierCarriesItsModelsContextBudget(): void

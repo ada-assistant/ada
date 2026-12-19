@@ -42,6 +42,7 @@ use App\Entity\Project;
 use App\Entity\User;
 use App\Enum\ApprovalStatus;
 use App\Enum\ConversationBulkAction;
+use App\Enum\TierSurface;
 use App\Mercure\UserEventPublisher;
 use App\Repository\ChatMessageRepository;
 use App\Repository\ConversationRepository;
@@ -171,7 +172,7 @@ final class ConversationController extends AbstractController
         $this->rateLimit->consume($this->messageLimiter, (string) $user->getId());
 
         $content = $this->attachmentRequests->content($payload->message, $attachments);
-        $tier = $this->configuredTiers->resolve($payload->tier);
+        $tier = $this->configuredTiers->resolve($payload->tier, TierSurface::WEB);
         $prepared = $this->attachmentRequests->prepare($attachments, $tier);
 
         $project = null;
@@ -235,7 +236,7 @@ final class ConversationController extends AbstractController
         $this->rateLimit->consume($this->messageLimiter, (string) $user->getId());
 
         $content = $this->attachmentRequests->content($payload->message, $attachments);
-        $tier = $this->configuredTiers->resolve($payload->tier ?? $conversation->getModel());
+        $tier = $this->configuredTiers->resolve($payload->tier ?? $conversation->getModel(), TierSurface::WEB);
         $prepared = $this->attachmentRequests->prepare($attachments, $tier);
 
         try {
@@ -300,7 +301,7 @@ final class ConversationController extends AbstractController
         if ($conversation->isReadOnly()) {
             throw new ApiProblemException(Response::HTTP_CONFLICT, 'read_only');
         }
-        if (null !== $payload->tier && null === $this->configuredTiers->get($payload->tier)) {
+        if (null !== $payload->tier && null === $this->configuredTiers->get($payload->tier, TierSurface::WEB)) {
             throw $this->violations->unprocessable('tier', 'This value is not valid.', $payload->tier);
         }
         $this->rateLimit->consume($this->messageLimiter, (string) $user->getId());
