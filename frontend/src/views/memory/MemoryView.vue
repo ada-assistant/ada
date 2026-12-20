@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { api, ApiError, call } from '@/api/client'
 import FactRow from '@/components/memory/FactRow.vue'
 import MemorySkeleton from '@/components/memory/MemorySkeleton.vue'
@@ -26,10 +26,14 @@ import { useForm } from '@/composables/useForm'
 import { useMediaQuery } from '@/composables/useMediaQuery'
 import { useTrans } from '@/composables/useTrans'
 import { cn } from '@/lib/cn'
+import { useAuthStore } from '@/stores/auth'
 import { useMemoryStore } from '@/stores/memory'
 import { useToastStore } from '@/stores/toasts'
 
 const { t } = useTrans()
+// switched off in the profile: Ada reads this memory but no longer adds to it
+const auth = useAuthStore()
+const generating = computed(() => auth.session?.user.memory_generation !== false)
 const route = useRoute()
 const router = useRouter()
 const store = useMemoryStore()
@@ -193,10 +197,16 @@ watch(
 
           <div class="rounded-xl bg-fill p-3.5">
             <p class="text-body-sm font-semibold text-ink">{{ t('memory.interview.title') }}</p>
-            <p class="mt-1 mb-3 text-caption text-ink-secondary">{{ t('memory.interview.help') }}</p>
-            <Button variant="secondary" @click="startInterview">
-              <Icon name="lucide:sparkles" class="h-3.5 w-3.5 shrink-0" />{{ t('memory.interview.start') }}
-            </Button>
+            <template v-if="generating">
+              <p class="mt-1 mb-3 text-caption text-ink-secondary">{{ t('memory.interview.help') }}</p>
+              <Button variant="secondary" @click="startInterview">
+                <Icon name="lucide:sparkles" class="h-3.5 w-3.5 shrink-0" />{{ t('memory.interview.start') }}
+              </Button>
+            </template>
+            <template v-else>
+              <p class="mt-1 mb-3 text-caption text-ink-secondary">{{ t('memory.generation_off.help') }}</p>
+              <Button :as="RouterLink" :to="{ name: 'profile-assistant' }" variant="secondary">{{ t('memory.generation_off.action') }}</Button>
+            </template>
           </div>
         </aside>
 

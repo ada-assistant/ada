@@ -34,6 +34,12 @@ final readonly class UpdatePreferencesRequest
         public ?NotificationEmailPreference $notificationEmail = null,
         #[Assert\Length(max: 2000)]
         public ?string $instructions = null,
+        #[SerializedName('memory_generation')]
+        public ?bool $memoryGeneration = null,
+        #[SerializedName('web_access')]
+        public ?bool $webAccess = null,
+        #[SerializedName('conversation_search')]
+        public ?bool $conversationSearch = null,
     ) {
     }
 }

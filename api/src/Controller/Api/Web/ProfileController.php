@@ -115,6 +115,18 @@ final class ProfileController extends AbstractController
             $user->setLocale('' === $payload->locale ? null : $payload->locale);
         }
 
+        if (null !== $payload->memoryGeneration) {
+            $user->setMemoryGeneration($payload->memoryGeneration);
+        }
+
+        if (null !== $payload->webAccess) {
+            $user->setWebAccess($payload->webAccess);
+        }
+
+        if (null !== $payload->conversationSearch) {
+            $user->setConversationSearch($payload->conversationSearch);
+        }
+
         if (null !== $payload->notificationEmail) {
             $user->setNotificationEmail($payload->notificationEmail);
         }

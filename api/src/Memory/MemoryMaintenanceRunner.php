@@ -270,6 +270,20 @@ final readonly class MemoryMaintenanceRunner
             return ['conversations' => 0, 'skipped' => 0, 'calls' => 0, 'memories' => 0, 'dropped' => 0];
         }
 
+        if (!$user->isMemoryGenerationEnabled()) {
+            // read, never mined: switching it back on must not memorise what was said while it was off
+            if (!$dryRun) {
+                foreach ($candidates as $conversation) {
+                    $untilId = $this->window($conversation, $ignoreMarks ? 0 : ($conversation->getConsolidatedUntilId() ?? 0))[1];
+                    if (null !== $untilId) {
+                        $this->conversationRepository->persistConsolidationMark((int) $conversation->getId(), $untilId);
+                    }
+                }
+            }
+
+            return ['conversations' => 0, 'skipped' => \count($candidates), 'calls' => 0, 'memories' => 0, 'dropped' => 0];
+        }
+
         $themes = $this->knownThemes($user);
         $consolidated = 0;
         $skipped = 0;

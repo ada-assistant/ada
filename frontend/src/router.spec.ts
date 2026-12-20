@@ -57,15 +57,15 @@ describe('source routes', () => {
 
 describe('profile anchors', () => {
   it.each([
-    ['/profile?tab=devices', '#devices'],
-    ['/profile?tab=usage', '#usage'],
-    ['/profile?tab=nope', ''],
-  ])('%s lands on the single page at %s', async (path, hash) => {
+    ['/profile?tab=devices', 'profile-devices', '/profile/devices'],
+    ['/profile?tab=usage', 'profile-usage', '/profile/usage'],
+    ['/profile#security', 'profile-security', '/profile/security'],
+    ['/profile?tab=nope', 'profile', '/profile?tab=nope'],
+  ])('%s lands on %s', async (path, name, fullPath) => {
     useAuthStore().session = { user: { email: 'ada@example.com' } } as never
     await router.push(path)
-    expect(router.currentRoute.value.name).toBe('profile')
-    expect(router.currentRoute.value.query).toEqual({})
-    expect(router.currentRoute.value.hash).toBe(hash)
+    expect(router.currentRoute.value.name).toBe(name)
+    expect(router.currentRoute.value.fullPath).toBe(fullPath)
   })
 })
 

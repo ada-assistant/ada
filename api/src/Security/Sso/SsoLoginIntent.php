@@ -22,7 +22,7 @@ use Symfony\Component\HttpFoundation\Session\SessionInterface;
  */
 final readonly class SsoLoginIntent
 {
-    public const string PROFILE = '/profile';
+    public const string PROFILE_SECURITY = '/profile/security';
 
     private const string KEY = '_sso.intent';
 
@@ -73,7 +73,7 @@ final readonly class SsoLoginIntent
     {
         $query = ['sso_error' => \in_array($code, SsoException::CODES, true) ? $code : SsoException::FAILED];
         if (null !== $intent?->linkUserId) {
-            return self::PROFILE.'?'.http_build_query($query).'#security';
+            return self::PROFILE_SECURITY.'?'.http_build_query($query);
         }
         if (null !== $intent?->redirect) {
             $query['redirect'] = $intent->redirect;

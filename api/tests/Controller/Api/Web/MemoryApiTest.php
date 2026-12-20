@@ -320,6 +320,17 @@ final class MemoryApiTest extends WebTestCase
         self::assertStringContainsString('Faisons connaissance', (string) $first?->getContent());
     }
 
+    public function testTheInterviewIsRefusedWhileMemoryGenerationIsOff(): void
+    {
+        $client = self::createClient();
+        $client->loginUser(UserFactory::createOne()->setMemoryGeneration(false));
+
+        $data = $this->api($client, 'POST', '/api/web/memory/interview');
+
+        self::assertResponseStatusCodeSame(409);
+        self::assertSame('memory_generation_disabled', $data['code']);
+    }
+
     public function testTheInterviewNeedsASessionAndTheFixedTopicsAreGone(): void
     {
         $client = self::createClient();

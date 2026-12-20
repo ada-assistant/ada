@@ -16,6 +16,7 @@ namespace App\Tool\Support;
 use App\Enum\ConversationSurface;
 use App\Enum\PolicyDecision;
 use App\Enum\ToolDisclosure;
+use App\Enum\UserCapability;
 use Symfony\AI\Platform\Tool\Tool;
 
 /**
@@ -34,7 +35,7 @@ use Symfony\AI\Platform\Tool\Tool;
  * closed (see self::fallback()).
  *
  * @phpstan-type MetadataArray array{label: string, icon: string, approval: string,
- *   disclosure: string, surfaces: list<string>, sticky: bool, subagent: bool|null, bulkRead: bool, temporary: bool}
+ *   disclosure: string, surfaces: list<string>, sticky: bool, subagent: bool|null, bulkRead: bool, temporary: bool, capability: string|null}
  */
 final readonly class ToolMetadata
 {
@@ -60,12 +61,13 @@ final readonly class ToolMetadata
     public const array WEB_ONLY = [ConversationSurface::WEB];
 
     /**
-     * @param string                    $label     a translation key
-     * @param string                    $icon      a full Iconify name, e.g. "lucide:cloud-sun"
-     * @param list<ConversationSurface> $surfaces  the conversations that get the tool at all
-     * @param bool                      $sticky    whether approving it once covers the whole conversation
-     * @param bool|null                 $subagent  null derives it from $approval; see allowsSubagent()
-     * @param bool                      $temporary false for a tool that reads or leaves something outliving the conversation
+     * @param string                    $label      a translation key
+     * @param string                    $icon       a full Iconify name, e.g. "lucide:cloud-sun"
+     * @param list<ConversationSurface> $surfaces   the conversations that get the tool at all
+     * @param bool                      $sticky     whether approving it once covers the whole conversation
+     * @param bool|null                 $subagent   null derives it from $approval; see allowsSubagent()
+     * @param bool                      $temporary  false for a tool that reads or leaves something outliving the conversation
+     * @param UserCapability|null       $capability the owner's setting that switches the tool off; null for a tool they cannot turn off
      */
     public function __construct(
         public string $label,
@@ -77,6 +79,7 @@ final readonly class ToolMetadata
         public ?bool $subagent = null,
         public bool $bulkRead = false,
         public bool $temporary = true,
+        public ?UserCapability $capability = null,
     ) {
     }
 
@@ -139,6 +142,7 @@ final readonly class ToolMetadata
             'subagent' => $this->subagent,
             'bulkRead' => $this->bulkRead,
             'temporary' => $this->temporary,
+            'capability' => $this->capability?->value,
         ];
     }
 
@@ -157,6 +161,7 @@ final readonly class ToolMetadata
             $metadata['subagent'],
             $metadata['bulkRead'],
             $metadata['temporary'],
+            null === $metadata['capability'] ? null : UserCapability::from($metadata['capability']),
         );
     }
 }

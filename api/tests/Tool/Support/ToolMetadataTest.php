@@ -50,7 +50,7 @@ final class ToolMetadataTest extends TestCase
 
         new ToolMetadataPass()->process($container);
 
-        /** @var array<string, array{label: string, icon: string, approval: string, disclosure: string, surfaces: list<string>, sticky: bool, subagent: bool|null, bulkRead: bool, temporary: bool}> $metadata */
+        /** @var array<string, array{label: string, icon: string, approval: string, disclosure: string, surfaces: list<string>, sticky: bool, subagent: bool|null, bulkRead: bool, temporary: bool, capability: string|null}> $metadata */
         $metadata = $container->getDefinition(ToolMetadataRegistry::class)->getArgument('$metadata');
 
         return new ToolMetadataRegistry($metadata);

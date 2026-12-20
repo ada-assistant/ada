@@ -55,6 +55,13 @@ final readonly class RunMemoryDreamHandler
                 continue;
             }
 
+            if (!$user->isMemoryGenerationEnabled()) {
+                // the reflection window moves on, so switching it back on never reads what was said meanwhile
+                $this->userRepository->markDreamed($userId, new \DateTimeImmutable());
+
+                continue;
+            }
+
             if (!$this->guard->claim($userId)) {
                 continue;
             }

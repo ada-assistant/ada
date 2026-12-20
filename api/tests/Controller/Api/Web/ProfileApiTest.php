@@ -146,6 +146,26 @@ final class ProfileApiTest extends WebTestCase
         self::assertSame('dark', $data['user']['theme']);
     }
 
+    public function testTheAssistantSwitchesAreOnByDefaultAndSavedOneByOne(): void
+    {
+        $client = self::createClient();
+        $client->loginUser(UserFactory::createOne());
+
+        $data = $this->api($client, 'PATCH', '/api/web/me/preferences', ['theme' => 'dark']);
+        self::assertTrue($data['user']['memory_generation']);
+        self::assertTrue($data['user']['web_access']);
+        self::assertTrue($data['user']['conversation_search']);
+
+        $data = $this->api($client, 'PATCH', '/api/web/me/preferences', ['web_access' => false]);
+        self::assertFalse($data['user']['web_access']);
+        self::assertTrue($data['user']['memory_generation']);
+
+        $data = $this->api($client, 'PATCH', '/api/web/me/preferences', ['memory_generation' => false, 'conversation_search' => false]);
+        self::assertFalse($data['user']['memory_generation']);
+        self::assertFalse($data['user']['conversation_search']);
+        self::assertFalse($data['user']['web_access']);
+    }
+
     public function testTimezoneIsSetExposedAndReset(): void
     {
         $client = self::createClient();

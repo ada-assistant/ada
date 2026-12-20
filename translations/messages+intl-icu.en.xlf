@@ -289,6 +289,14 @@
                 <source>tool.activity.artifact_update</source>
                 <target>Updating an artifact</target>
             </trans-unit>
+            <trans-unit id="tool.activity.conversation_search">
+                <source>tool.activity.conversation_search</source>
+                <target>Searching past conversations</target>
+            </trans-unit>
+            <trans-unit id="tool.activity.conversation_read">
+                <source>tool.activity.conversation_read</source>
+                <target>Reading a past conversation</target>
+            </trans-unit>
             <trans-unit id="tool.activity.artifact_read">
                 <source>tool.activity.artifact_read</source>
                 <target>Reading an artifact</target>
@@ -1397,7 +1405,7 @@
             </trans-unit>
             <trans-unit id="profile.help">
                 <source>profile.help</source>
-                <target>Your account, your notifications and how Ada looks.</target>
+                <target>Your account, your preferences and what Ada may do for you.</target>
             </trans-unit>
             <trans-unit id="profile.tab.account">
                 <source>profile.tab.account</source>
@@ -1414,6 +1422,54 @@
             <trans-unit id="profile.tab.devices">
                 <source>profile.tab.devices</source>
                 <target>Devices</target>
+            </trans-unit>
+            <trans-unit id="profile.tab.notifications">
+                <source>profile.tab.notifications</source>
+                <target>Notifications</target>
+            </trans-unit>
+            <trans-unit id="profile.tab.assistant">
+                <source>profile.tab.assistant</source>
+                <target>Assistant</target>
+            </trans-unit>
+            <trans-unit id="profile.notifications.help">
+                <source>profile.notifications.help</source>
+                <target>How Ada reaches you when something happens.</target>
+            </trans-unit>
+            <trans-unit id="profile.assistant.help">
+                <source>profile.assistant.help</source>
+                <target>What Ada may do for you. Saved as soon as you change them.</target>
+            </trans-unit>
+            <trans-unit id="profile.assistant.memory.label">
+                <source>profile.assistant.memory.label</source>
+                <target>Generate memory</target>
+            </trans-unit>
+            <trans-unit id="profile.assistant.memory.help">
+                <source>profile.assistant.memory.help</source>
+                <target>Ada learns from your conversations to remember lasting facts about you. Turn off to stop it: what she already knows stays, and you can still edit it in Memory.</target>
+            </trans-unit>
+            <trans-unit id="profile.assistant.web.label">
+                <source>profile.assistant.web.label</source>
+                <target>Web requests</target>
+            </trans-unit>
+            <trans-unit id="profile.assistant.web.help">
+                <source>profile.assistant.web.help</source>
+                <target>Lets Ada search the web and open pages. Turn off to keep conversations offline; news, weather and feeds are not affected.</target>
+            </trans-unit>
+            <trans-unit id="profile.assistant.search.label">
+                <source>profile.assistant.search.label</source>
+                <target>Search past conversations</target>
+            </trans-unit>
+            <trans-unit id="profile.assistant.search.help">
+                <source>profile.assistant.search.help</source>
+                <target>Lets Ada look into your earlier conversations when you refer to them. Only the models you mark as private can read them.</target>
+            </trans-unit>
+            <trans-unit id="memory.generation_off.help">
+                <source>memory.generation_off.help</source>
+                <target>Memory generation is off: Ada reads this memory but no longer adds to it.</target>
+            </trans-unit>
+            <trans-unit id="memory.generation_off.action">
+                <source>memory.generation_off.action</source>
+                <target>Turn it on</target>
             </trans-unit>
             <trans-unit id="profile.tab.usage">
                 <source>profile.tab.usage</source>
@@ -2899,10 +2955,6 @@ Paste the URL ending in .ics, or a webcal:// link.</target>
                 <source>feed.discovered</source>
                 <target>{count} feeds found on {domain} — pick one.</target>
             </trans-unit>
-            <trans-unit id="profile.toc">
-                <source>profile.toc</source>
-                <target>On this page</target>
-            </trans-unit>
             <trans-unit id="profile.account.help">
                 <source>profile.account.help</source>
                 <target>Ada calls you by your first name. Saved as soon as you leave a field.</target>
@@ -3027,16 +3079,16 @@ Paste the URL ending in .ics, or a webcal:// link.</target>
                 <source>profile.preferences.tier_help</source>
                 <target>For new conversations. You can change it at any time.</target>
             </trans-unit>
-            <trans-unit id="profile.preferences.instructions.label">
-                <source>profile.preferences.instructions.label</source>
+            <trans-unit id="profile.assistant.instructions.label">
+                <source>profile.assistant.instructions.label</source>
                 <target>Instructions for Ada</target>
             </trans-unit>
-            <trans-unit id="profile.preferences.instructions.help">
-                <source>profile.preferences.instructions.help</source>
+            <trans-unit id="profile.assistant.instructions.help">
+                <source>profile.assistant.instructions.help</source>
                 <target>Tone, format, what to avoid. Applies to new conversations and scheduled tasks, and is sent to every model, public ones included.</target>
             </trans-unit>
-            <trans-unit id="profile.preferences.instructions.placeholder">
-                <source>profile.preferences.instructions.placeholder</source>
+            <trans-unit id="profile.assistant.instructions.placeholder">
+                <source>profile.assistant.instructions.placeholder</source>
                 <target>Keep answers short. No bullet lists.</target>
             </trans-unit>
             <trans-unit id="profile.preferences.push_on">
@@ -3434,6 +3486,10 @@ Paste the URL ending in .ics, or a webcal:// link.</target>
             <trans-unit id="memory.interview.start">
                 <source>memory.interview.start</source>
                 <target>Get to know me</target>
+            </trans-unit>
+            <trans-unit id="memory.interview.disabled">
+                <source>memory.interview.disabled</source>
+                <target>Memory generation is switched off. Turn it on in your profile to start an interview.</target>
             </trans-unit>
             <trans-unit id="memory.interview.opening">
                 <source>memory.interview.opening</source>

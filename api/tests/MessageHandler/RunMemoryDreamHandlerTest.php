@@ -37,11 +37,13 @@ final class RunMemoryDreamHandlerTest extends TestCase
         return $user;
     }
 
-    private function handler(User $user, MemoryDreamer $dreamer, bool $enabled, ?MemoryMaintenanceGuard $guard = null, ?EntityManagerInterface $em = null): RunMemoryDreamHandler
+    private function handler(User $user, MemoryDreamer $dreamer, bool $enabled, ?MemoryMaintenanceGuard $guard = null, ?EntityManagerInterface $em = null, ?UserRepository $users = null): RunMemoryDreamHandler
     {
-        $users = $this->createStub(UserRepository::class);
-        $users->method('findAllIds')->willReturn([1]);
-        $users->method('find')->willReturn($user);
+        if (null === $users) {
+            $users = $this->createStub(UserRepository::class);
+            $users->method('findAllIds')->willReturn([1]);
+            $users->method('find')->willReturn($user);
+        }
 
         return new RunMemoryDreamHandler($users, $dreamer, $guard ?? new MemoryMaintenanceGuard(new ArrayAdapter()), $em ?? $this->createStub(EntityManagerInterface::class), $this->createStub(LoggerInterface::class), $enabled, 7);
     }
@@ -62,6 +64,18 @@ final class RunMemoryDreamHandlerTest extends TestCase
 
             ($this->handler($this->user($last), $dreamer, true))(new RunMemoryDream());
         }
+    }
+
+    public function testAPersonWhoSwitchedMemoryOffIsNeverReadButTheirWindowMovesOn(): void
+    {
+        $dreamer = $this->createMock(MemoryDreamer::class);
+        $dreamer->expects($this->never())->method('dream');
+        $users = $this->createMock(UserRepository::class);
+        $users->method('findAllIds')->willReturn([1]);
+        $users->method('find')->willReturn($this->user(null)->setMemoryGeneration(false));
+        $users->expects($this->once())->method('markDreamed')->with(1, $this->isInstanceOf(\DateTimeImmutable::class));
+
+        ($this->handler($this->user(null), $dreamer, true, users: $users))(new RunMemoryDream());
     }
 
     public function testAPersonReflectedOnRecentlyIsSkipped(): void

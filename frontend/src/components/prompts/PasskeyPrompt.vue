@@ -52,7 +52,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
       <h2 id="passkey-prompt-title" class="mb-1 text-base font-semibold text-ink">{{ t('passkey.prompt.title') }}</h2>
       <p class="mb-5 text-sm text-ink-secondary">{{ t('passkey.prompt.description') }}</p>
       <div class="flex flex-col gap-2">
-        <Button :as="RouterLink" :to="{ name: 'profile', hash: '#security' }" class="w-full" @click="dismiss">{{ t('passkey.prompt.create') }}</Button>
+        <Button :as="RouterLink" :to="{ name: 'profile-security' }" class="w-full" @click="dismiss">{{ t('passkey.prompt.create') }}</Button>
         <div class="flex flex-col gap-2 sm:flex-row">
           <Button variant="secondary" class="w-full sm:flex-1" @click="dismiss">{{ t('passkey.prompt.later') }}</Button>
           <Button variant="ghost" class="w-full sm:flex-1" @click="dismissForever">{{ t('passkey.prompt.never') }}</Button>

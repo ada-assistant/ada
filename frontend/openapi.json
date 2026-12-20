@@ -4000,7 +4000,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "Where to send the browser so the person signs in at the provider; it comes back to `/profile#security`, with `?sso_error=<code>` on a failure",
+                        "description": "Where to send the browser so the person signs in at the provider; it comes back to `/profile/security`, with `?sso_error=<code>` on a failure",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -5000,6 +5000,21 @@
                         "nullable": true,
                         "default": null,
                         "maxLength": 2000
+                    },
+                    "memory_generation": {
+                        "type": "boolean",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "web_access": {
+                        "type": "boolean",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "conversation_search": {
+                        "type": "boolean",
+                        "nullable": true,
+                        "default": null
                     }
                 },
                 "type": "object"
@@ -5590,6 +5605,18 @@
                         "default": null
                     },
                     "has_password": {
+                        "type": "boolean",
+                        "default": true
+                    },
+                    "memory_generation": {
+                        "type": "boolean",
+                        "default": true
+                    },
+                    "web_access": {
+                        "type": "boolean",
+                        "default": true
+                    },
+                    "conversation_search": {
                         "type": "boolean",
                         "default": true
                     }
