@@ -4,9 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toasts'
-import ProfileView from './ProfileView.vue'
+import { routes } from '@/router'
 
-const user = { id: 1, first_name: 'Ada', last_name: 'Lovelace', email: 'ada@example.com', name: 'Ada Lovelace', locale: 'en', theme: 'system', default_tier: null, timezone: null, notification_email: 'fallback', password_changed_at: null, instructions: null }
+const user = { id: 1, first_name: 'Ada', last_name: 'Lovelace', email: 'ada@example.com', name: 'Ada Lovelace', locale: 'en', theme: 'system', default_tier: null, timezone: null, notification_email: 'fallback', password_changed_at: null, instructions: null, memory_generation: true, web_access: true, conversation_search: true }
 
 let calls: Array<{ method: string; path: string; body: unknown }>
 let patchStatus = 200
@@ -40,18 +40,25 @@ function stubFetch(): void {
   )
 }
 
-async function setup(path = '/profile', settle = true) {
-  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/profile', name: 'profile', component: ProfileView }, { path: '/login', name: 'login', component: { template: '<i />' } }] })
+let wide = true
+
+// the real profile routes, under a stand-in login: what the page does depends on how they nest
+async function setup(path = '/profile/account', settle = true) {
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: wide && query.includes('1200px'), addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+  const profile = routes.filter((r) => r.path === '/profile')
+  const router = createRouter({ history: createMemoryHistory(), routes: [...profile, { path: '/login', name: 'login', component: { template: '<i />' } }] })
   await router.push(path)
-  const wrapper = mount(ProfileView, { global: { plugins: [router], stubs: { PageHeader: true } }, attachTo: document.body })
+  await router.isReady()
+  const wrapper = mount({ template: '<RouterView />' }, { global: { plugins: [router], stubs: { PageHeader: true } }, attachTo: document.body })
   if (settle) await flushPromises()
   return { wrapper, router }
 }
 
-describe('ProfileView', () => {
+describe('profile', () => {
   beforeEach(() => {
     calls = []
     patchStatus = 200
+    wide = true
     setActivePinia(createPinia())
     const auth = useAuthStore()
     auth.session = { user, vapid_public_key: null } as never
@@ -62,28 +69,67 @@ describe('ProfileView', () => {
   })
   afterEach(() => vi.unstubAllGlobals())
 
-  it('while its data loads, each section keeps its static text and places the data in placeholders', async () => {
-    const { wrapper } = await setup('/profile', false)
+  it('while its data loads, a page keeps its static text and places the data in placeholders', async () => {
+    const { wrapper } = await setup('/profile/usage', false)
     const usage = wrapper.find('#usage')
     expect(usage.attributes('aria-busy')).toBe('true')
     expect(usage.text()).toContain('profile.quota.input')
     expect(usage.text()).toContain('profile.quota.note')
     expect(usage.findAll('[data-skeleton-figure]')).toHaveLength(2)
-    expect(wrapper.find('#devices').findAll('[data-skeleton-row]')).toHaveLength(2)
-    expect(wrapper.find('#preferences [data-skeleton-control]').exists()).toBe(true)
     await flushPromises()
     expect(wrapper.find('#usage [data-skeleton-figure]').exists()).toBe(false)
-    expect(wrapper.find('#devices [data-skeleton-row]').exists()).toBe(false)
+
+    const devices = await setup('/profile/devices', false)
+    expect(devices.wrapper.find('#devices').findAll('[data-skeleton-row]')).toHaveLength(2)
+    await flushPromises()
+    expect(devices.wrapper.text()).toContain('Laptop')
   })
 
-  it('renders the five sections as anchors of one page, with no tab state', async () => {
-    const { wrapper } = await setup()
-    for (const id of ['account', 'preferences', 'security', 'devices', 'usage']) expect(wrapper.find(`#${id}`).exists()).toBe(true)
-    expect(wrapper.text()).toContain('Laptop')
+  it('renders one section per page, with the list of pages beside it when there is room', async () => {
+    const { wrapper } = await setup('/profile/security')
+    expect(wrapper.find('#security').exists()).toBe(true)
+    expect(wrapper.find('#account').exists()).toBe(false)
+    const links = wrapper.findAll('nav a')
+    expect(links.map((a) => a.attributes('href'))).toEqual(['account', 'preferences', 'notifications', 'assistant', 'security', 'devices', 'channels', 'usage'].map((id) => `/profile/${id}`))
+    expect(wrapper.find('nav [aria-current="page"]').attributes('href')).toBe('/profile/security')
+  })
+
+  it('is a list of pages on a narrow screen, and goes straight to the account on a wide one', async () => {
+    wide = false
+    const narrow = await setup('/profile')
+    expect(narrow.router.currentRoute.value.name).toBe('profile')
+    expect(narrow.wrapper.findAll('ul a')).toHaveLength(8)
+    expect(narrow.wrapper.find('nav').exists()).toBe(false)
+    expect(narrow.wrapper.text()).toContain('Ada Lovelace')
+
+    wide = true
+    const roomy = await setup('/profile')
+    await vi.waitFor(() => expect(roomy.router.currentRoute.value.name).toBe('profile-account'))
+  })
+
+  it.each([
+    ['/profile?tab=devices', '/profile/devices'],
+    ['/profile#security', '/profile/security'],
+    ['/profile?tab=usage&sso_error=sso_denied', '/profile/usage?sso_error=sso_denied'],
+  ])('sends the former anchor %s to %s', async (from, to) => {
+    const { router } = await setup(from)
+    expect(router.currentRoute.value.fullPath).toBe(to)
+  })
+
+  it('lets the security page consume the error an attachment came back with', async () => {
+    const { router } = await setup('/profile/security?sso_error=sso_denied')
+    expect(useToastStore().items).toHaveLength(1)
+    expect(router.currentRoute.value.fullPath).toBe('/profile/security')
+  })
+
+  it('keeps a profile with an unknown anchor on its list', async () => {
+    wide = false
+    const { router } = await setup('/profile?tab=nothing')
+    expect(router.currentRoute.value.name).toBe('profile')
   })
 
   it('saves a changed field on blur and toasts, but not an untouched one', async () => {
-    const { wrapper } = await setup()
+    const { wrapper } = await setup('/profile/account')
     const first = wrapper.find('#first_name')
     await first.trigger('blur')
     expect(calls.filter((c) => c.method === 'PATCH')).toHaveLength(0)
@@ -97,7 +143,7 @@ describe('ProfileView', () => {
   })
 
   it('offers the time zones and saves the picked one', async () => {
-    const { wrapper } = await setup()
+    const { wrapper } = await setup('/profile/preferences')
     const select = wrapper.find('#timezone')
     expect(select.findAll('option').map((o) => o.element.value)).toContain('UTC')
 
@@ -108,7 +154,7 @@ describe('ProfileView', () => {
   })
 
   it('saves the instructions once the field is left', async () => {
-    const { wrapper } = await setup()
+    const { wrapper } = await setup('/profile/assistant')
     const field = wrapper.find('#instructions')
 
     await field.setValue('Keep it short.')
@@ -121,8 +167,27 @@ describe('ProfileView', () => {
     expect(patch?.body).toMatchObject({ instructions: 'Keep it short.' })
   })
 
+  it('saves each assistant switch the moment it is flipped, and only its own page\'s fields', async () => {
+    const { wrapper } = await setup('/profile/assistant')
+    for (const id of ['memory_generation', 'web_access', 'conversation_search']) expect((wrapper.find(`#${id}`).element as HTMLInputElement).checked).toBe(true)
+
+    await wrapper.find('#web_access').setValue(false)
+    await flushPromises()
+    const patch = calls.find((c) => c.method === 'PATCH' && c.path === '/api/web/me/preferences')
+    expect(patch?.body).toEqual({ instructions: '', memory_generation: true, web_access: false, conversation_search: true })
+  })
+
+  it('puts a switch back when the save fails', async () => {
+    const { wrapper } = await setup('/profile/assistant')
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ detail: 'nope' }), { status: 500, headers: { 'Content-Type': 'application/problem+json' } })))
+
+    await wrapper.find('#memory_generation').setValue(false)
+    await flushPromises()
+    expect((wrapper.find('#memory_generation').element as HTMLInputElement).checked).toBe(true)
+  })
+
   it('offers the notification e-mail choices and saves the picked one', async () => {
-    const { wrapper } = await setup()
+    const { wrapper } = await setup('/profile/notifications')
     const select = wrapper.find('#notification_email')
     expect(select.findAll('option').map((o) => o.element.value)).toEqual(['never', 'fallback', 'always'])
     expect((select.element as HTMLSelectElement).value).toBe('fallback')
@@ -135,7 +200,7 @@ describe('ProfileView', () => {
 
   it('shows a 422 under the field and keeps what was typed', async () => {
     patchStatus = 422
-    const { wrapper } = await setup()
+    const { wrapper } = await setup('/profile/account')
     const email = wrapper.find('#email')
     await email.setValue('taken@example.com')
     await email.trigger('blur')

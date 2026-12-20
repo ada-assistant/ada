@@ -369,7 +369,7 @@ final class SsoApiTest extends WebTestCase
 
         $this->returnFromProvider();
 
-        self::assertResponseRedirects('/profile#security');
+        self::assertResponseRedirects('/profile/security');
         $links = $this->em()->getRepository(UserIdentity::class)->findBy(['provider' => 'fake', 'subject' => 'sub-7']);
         self::assertCount(1, $links);
         self::assertSame($user->getId(), $links[0]->getUser()->getId());
@@ -386,7 +386,7 @@ final class SsoApiTest extends WebTestCase
 
         $this->returnFromProvider();
 
-        self::assertResponseRedirects('/profile?sso_error=sso_identity_taken#security');
+        self::assertResponseRedirects('/profile/security?sso_error=sso_identity_taken');
         $data = $this->api($this->client, 'GET', '/api/web/me');
         self::assertSame('owner@example.test', $data['user']['email']);
         self::assertSame([], $this->api($this->client, 'GET', '/api/web/me/identities')['identities']);
@@ -401,7 +401,7 @@ final class SsoApiTest extends WebTestCase
 
         $this->returnFromProvider();
 
-        self::assertResponseRedirects('/profile?sso_error=sso_invalid_state#security');
+        self::assertResponseRedirects('/profile/security?sso_error=sso_invalid_state');
         self::assertSame([], $this->em()->getRepository(UserIdentity::class)->findAll());
     }
 

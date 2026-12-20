@@ -77,7 +77,7 @@ async function decide(approve: boolean): Promise<void> {
         :description="t(`device_verify.${outcome}.help`, { name: deviceName })"
       />
       <div v-if="outcome === 'approved'" class="mt-6 flex justify-center">
-        <Button :as="RouterLink" :to="{ name: 'profile', hash: '#devices' }" variant="secondary">{{ t('device_verify.approved.manage_devices') }}</Button>
+        <Button :as="RouterLink" :to="{ name: 'profile-devices' }" variant="secondary">{{ t('device_verify.approved.manage_devices') }}</Button>
       </div>
     </template>
 

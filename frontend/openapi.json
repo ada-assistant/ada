@@ -4000,7 +4000,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "Where to send the browser so the person signs in at the provider; it comes back to `/profile#security`, with `?sso_error=<code>` on a failure",
+                        "description": "Where to send the browser so the person signs in at the provider; it comes back to `/profile/security`, with `?sso_error=<code>` on a failure",
                         "content": {
                             "application/json": {
                                 "schema": {

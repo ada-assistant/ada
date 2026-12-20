@@ -1335,7 +1335,7 @@
             </trans-unit>
             <trans-unit id="profile.help">
                 <source>profile.help</source>
-                <target>Votre compte, vos notifications et l’apparence d’Ada.</target>
+                <target>Votre compte, vos préférences et ce qu’Ada peut faire pour vous.</target>
             </trans-unit>
             <trans-unit id="profile.tab.account">
                 <source>profile.tab.account</source>
@@ -1348,6 +1348,54 @@
             <trans-unit id="profile.tab.security">
                 <source>profile.tab.security</source>
                 <target>Sécurité</target>
+            </trans-unit>
+            <trans-unit id="profile.tab.notifications">
+                <source>profile.tab.notifications</source>
+                <target>Notifications</target>
+            </trans-unit>
+            <trans-unit id="profile.tab.assistant">
+                <source>profile.tab.assistant</source>
+                <target>Assistant</target>
+            </trans-unit>
+            <trans-unit id="profile.notifications.help">
+                <source>profile.notifications.help</source>
+                <target>Comment Ada vous prévient quand il se passe quelque chose.</target>
+            </trans-unit>
+            <trans-unit id="profile.assistant.help">
+                <source>profile.assistant.help</source>
+                <target>Ce qu’Ada peut faire pour vous. Enregistré dès que vous changez un réglage.</target>
+            </trans-unit>
+            <trans-unit id="profile.assistant.memory.label">
+                <source>profile.assistant.memory.label</source>
+                <target>Générer la mémoire</target>
+            </trans-unit>
+            <trans-unit id="profile.assistant.memory.help">
+                <source>profile.assistant.memory.help</source>
+                <target>Ada apprend de vos conversations pour retenir des faits durables sur vous. Désactivez pour l’arrêter : ce qu’elle sait déjà reste, et vous pouvez toujours le modifier dans Mémoire.</target>
+            </trans-unit>
+            <trans-unit id="profile.assistant.web.label">
+                <source>profile.assistant.web.label</source>
+                <target>Requêtes web</target>
+            </trans-unit>
+            <trans-unit id="profile.assistant.web.help">
+                <source>profile.assistant.web.help</source>
+                <target>Permet à Ada de chercher sur le web et d’ouvrir des pages. Désactivez pour garder les conversations hors ligne ; l’actualité, la météo et les flux ne sont pas concernés.</target>
+            </trans-unit>
+            <trans-unit id="profile.assistant.search.label">
+                <source>profile.assistant.search.label</source>
+                <target>Rechercher dans les conversations</target>
+            </trans-unit>
+            <trans-unit id="profile.assistant.search.help">
+                <source>profile.assistant.search.help</source>
+                <target>Permet à Ada de consulter vos conversations passées quand vous y faites référence. Seuls les modèles que vous marquez comme privés peuvent les lire.</target>
+            </trans-unit>
+            <trans-unit id="memory.generation_off.help">
+                <source>memory.generation_off.help</source>
+                <target>La génération de la mémoire est désactivée : Ada lit cette mémoire mais ne l’enrichit plus.</target>
+            </trans-unit>
+            <trans-unit id="memory.generation_off.action">
+                <source>memory.generation_off.action</source>
+                <target>Activer</target>
             </trans-unit>
             <trans-unit id="profile.tab.usage">
                 <source>profile.tab.usage</source>
@@ -2905,10 +2953,6 @@ Collez l’URL se terminant par .ics, ou un lien webcal://.</target>
                 <source>feed.discovered</source>
                 <target>{count} flux trouvés sur {domain} — choisissez-en un.</target>
             </trans-unit>
-            <trans-unit id="profile.toc">
-                <source>profile.toc</source>
-                <target>Sur cette page</target>
-            </trans-unit>
             <trans-unit id="profile.account.help">
                 <source>profile.account.help</source>
                 <target>Ada vous appelle par votre prénom. Enregistré dès que vous quittez un champ.</target>
@@ -3033,16 +3077,16 @@ Collez l’URL se terminant par .ics, ou un lien webcal://.</target>
                 <source>profile.preferences.tier_help</source>
                 <target>Pour les nouvelles conversations. Modifiable à tout moment.</target>
             </trans-unit>
-            <trans-unit id="profile.preferences.instructions.label">
-                <source>profile.preferences.instructions.label</source>
+            <trans-unit id="profile.assistant.instructions.label">
+                <source>profile.assistant.instructions.label</source>
                 <target>Instructions pour Ada</target>
             </trans-unit>
-            <trans-unit id="profile.preferences.instructions.help">
-                <source>profile.preferences.instructions.help</source>
+            <trans-unit id="profile.assistant.instructions.help">
+                <source>profile.assistant.instructions.help</source>
                 <target>Ton, format, ce qu’il faut éviter. S’applique aux nouvelles conversations et aux tâches planifiées, et part vers tous les modèles, publics compris.</target>
             </trans-unit>
-            <trans-unit id="profile.preferences.instructions.placeholder">
-                <source>profile.preferences.instructions.placeholder</source>
+            <trans-unit id="profile.assistant.instructions.placeholder">
+                <source>profile.assistant.instructions.placeholder</source>
                 <target>Réponds court. Pas de listes à puces.</target>
             </trans-unit>
             <trans-unit id="profile.preferences.push_on">

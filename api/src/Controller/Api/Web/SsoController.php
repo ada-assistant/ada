@@ -131,7 +131,7 @@ final class SsoController extends AbstractController
      * answer comes back to the same callback as a sign-in.
      */
     #[Route('/me/identities/{provider}/link', name: 'identity_link', requirements: ['provider' => '[a-z0-9][a-z0-9-]*'], methods: ['POST'])]
-    #[OA\Response(response: 200, description: 'Where to send the browser so the person signs in at the provider; it comes back to `/profile#security`, with `?sso_error=<code>` on a failure', content: new OA\JsonContent(ref: new Model(type: SsoLinkResource::class)))]
+    #[OA\Response(response: 200, description: 'Where to send the browser so the person signs in at the provider; it comes back to `/profile/security`, with `?sso_error=<code>` on a failure', content: new OA\JsonContent(ref: new Model(type: SsoLinkResource::class)))]
     #[OA\Response(response: 403, description: '`reauth_required`: attaching a way to sign in needs a recent sign-in', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
     #[OA\Response(response: 404, description: 'No such provider is set up', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
     #[OA\Response(response: 422, description: 'The provider could not be reached (an `sso_*` code)', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
@@ -151,7 +151,7 @@ final class SsoController extends AbstractController
             throw new ApiProblemException(Response::HTTP_UNPROCESSABLE_ENTITY, $e->errorCode());
         }
 
-        (new SsoLoginIntent($provider, SsoLoginIntent::PROFILE.'#security', reauth: true, linkUserId: $user->getId()))->store($request->getSession());
+        (new SsoLoginIntent($provider, SsoLoginIntent::PROFILE_SECURITY, reauth: true, linkUserId: $user->getId()))->store($request->getSession());
 
         return $this->json(new SsoLinkResource($response->getTargetUrl()));
     }

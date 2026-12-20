@@ -6194,7 +6194,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Where to send the browser so the person signs in at the provider; it comes back to `/profile#security`, with `?sso_error=<code>` on a failure */
+            /** @description Where to send the browser so the person signs in at the provider; it comes back to `/profile/security`, with `?sso_error=<code>` on a failure */
             200: {
                 headers: {
                     [name: string]: unknown;

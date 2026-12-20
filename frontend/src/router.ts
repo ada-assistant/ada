@@ -3,6 +3,7 @@ import { ApiError } from '@/api/client'
 import { leaveEdit } from '@/composables/useArtifactPanel'
 import { log } from '@/lib/log'
 import { useAuthStore } from '@/stores/auth'
+import { profileSections } from '@/views/profile/sections'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -43,15 +44,33 @@ export const routes: RouteRecordRaw[] = [
   { path: '/memory', name: 'memory', component: () => import('@/views/memory/MemoryView.vue'), meta: { titleKey: 'memory.heading' } },
   {
     path: '/profile',
-    name: 'profile',
-    component: () => import('@/views/profile/ProfileView.vue'),
+    component: () => import('@/views/profile/ProfileLayout.vue'),
     meta: { titleKey: 'profile.heading' },
-    // the former `?tab=` pages are anchors of one page now: an old link lands on its section
-    beforeEnter: (to) => {
-      if (to.query.tab === undefined) return
-      const section = ['account', 'preferences', 'security', 'devices', 'usage'].find((id) => id === to.query.tab)
-      return { name: 'profile', hash: section ? `#${section}` : '', replace: true }
-    },
+    children: [
+      {
+        path: '',
+        name: 'profile',
+        component: () => import('@/views/profile/ProfileIndex.vue'),
+        meta: { titleKey: 'profile.heading' },
+        // the former single page: `?tab=` and `#section` anchors land on the page of that section, the rest of the query is kept
+        beforeEnter: (to) => {
+          const wanted = [to.query.tab, to.hash.slice(1)]
+          const section = profileSections.find((s) => wanted.includes(s.id))
+          if (!section) return
+          const query = { ...to.query }
+          delete query.tab
+          return { name: `profile-${section.id}`, query, replace: true }
+        },
+      },
+      { path: 'account', name: 'profile-account', component: () => import('@/views/profile/sections/AccountSection.vue'), meta: { depth: 1, titleKey: 'profile.tab.account' } },
+      { path: 'preferences', name: 'profile-preferences', component: () => import('@/views/profile/sections/PreferencesSection.vue'), meta: { depth: 1, titleKey: 'profile.tab.preferences' } },
+      { path: 'notifications', name: 'profile-notifications', component: () => import('@/views/profile/sections/NotificationsSection.vue'), meta: { depth: 1, titleKey: 'profile.tab.notifications' } },
+      { path: 'assistant', name: 'profile-assistant', component: () => import('@/views/profile/sections/AssistantSection.vue'), meta: { depth: 1, titleKey: 'profile.tab.assistant' } },
+      { path: 'security', name: 'profile-security', component: () => import('@/views/profile/sections/SecuritySection.vue'), meta: { depth: 1, titleKey: 'profile.tab.security' } },
+      { path: 'devices', name: 'profile-devices', component: () => import('@/views/profile/sections/DevicesSection.vue'), meta: { depth: 1, titleKey: 'profile.tab.devices' } },
+      { path: 'channels', name: 'profile-channels', component: () => import('@/views/profile/sections/ChannelsSection.vue'), meta: { depth: 1, titleKey: 'profile.tab.channels' } },
+      { path: 'usage', name: 'profile-usage', component: () => import('@/views/profile/sections/UsageSection.vue'), meta: { depth: 1, titleKey: 'profile.tab.usage' } },
+    ],
   },
   { path: '/settings/customize', name: 'customize', component: () => import('@/views/settings/CustomizeView.vue'), meta: { titleKey: 'sidebar.section.customize' } },
   // the former listings: kept so a bookmark, a push or a palette entry still lands on the right tab

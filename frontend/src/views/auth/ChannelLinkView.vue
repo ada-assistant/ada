@@ -47,7 +47,7 @@ async function confirm(): Promise<void> {
     <template v-if="outcome === 'linked'">
       <EmptyState icon="lucide:check-circle-2" :title="t('channel_link.linked.title')" :description="t('channel_link.linked.help', { app })" />
       <div class="mt-6 flex justify-center">
-        <Button :as="RouterLink" :to="{ name: 'profile', hash: '#channels' }" variant="secondary">{{ t('channel_link.linked.manage') }}</Button>
+        <Button :as="RouterLink" :to="{ name: 'profile-channels' }" variant="secondary">{{ t('channel_link.linked.manage') }}</Button>
       </div>
     </template>
 

@@ -16,7 +16,7 @@ async function mountView(path = '/channels/link?token=tok') {
     history: createMemoryHistory(),
     routes: [
       { path: '/channels/link', name: 'channel-link', component: ChannelLinkView },
-      { path: '/profile', name: 'profile', component: { template: '<i />' } },
+      { path: '/profile/channels', name: 'profile-channels', component: { template: '<i />' } },
       { path: '/login', name: 'login', component: { template: '<i />' } },
     ],
   })
