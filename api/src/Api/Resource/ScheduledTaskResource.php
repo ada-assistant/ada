@@ -72,6 +72,9 @@ final readonly class ScheduledTaskResource
         public bool $hasWebhookToken,
         #[SerializedName('latest_run')]
         public ?ScheduledTaskRunResource $latestRun = null,
+        // the run in progress, if any: where a page starts from before the realtime events take over
+        #[SerializedName('running_run_id')]
+        public ?int $runningRunId = null,
     ) {
     }
 }

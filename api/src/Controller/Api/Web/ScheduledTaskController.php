@@ -15,6 +15,7 @@ namespace App\Controller\Api\Web;
 
 use App\Api\Presenter\ScheduledTaskDetailPresenter;
 use App\Api\Presenter\ScheduledTaskPresenter;
+use App\Api\Presenter\ScheduledTaskUpcomingPresenter;
 use App\Api\Problem\ApiProblemException;
 use App\Api\Resource\ProblemResource;
 use App\Api\Resource\ScheduledTaskDetailResource;
@@ -22,6 +23,7 @@ use App\Api\Resource\ScheduledTaskListResource;
 use App\Api\Resource\ScheduledTaskResource;
 use App\Api\Resource\ScheduledTaskRunDetailResource;
 use App\Api\Resource\ScheduledTaskRunPageResource;
+use App\Api\Resource\ScheduledTaskUpcomingResource;
 use App\Api\Resource\SchedulePreviewResource;
 use App\Api\Resource\WebhookUrlResource;
 use App\Api\ViolationFactory;
@@ -95,6 +97,13 @@ final class ScheduledTaskController extends AbstractController
         $this->em->flush();
 
         return $this->json($this->presenter->present($task), Response::HTTP_CREATED);
+    }
+
+    #[Route('/upcoming', name: 'upcoming', methods: ['GET'])]
+    #[OA\Response(response: 200, description: 'What is due in the coming days (at most 48 runs per task, 300 in all, 31 days), and the tasks that start on an event', content: new OA\JsonContent(ref: new Model(type: ScheduledTaskUpcomingResource::class)))]
+    public function upcoming(ScheduledTaskUpcomingPresenter $presenter, #[CurrentUser] User $user, #[MapQueryParameter] int $days = 7): JsonResponse
+    {
+        return $this->json($presenter->upcoming($user, $days));
     }
 
     #[Route('/preview', name: 'preview', methods: ['POST'])]
@@ -252,8 +261,14 @@ final class ScheduledTaskController extends AbstractController
     #[Route('/{id}/run', name: 'run', requirements: ['id' => '\d+'], methods: ['POST'])]
     #[IsGranted('OWNER', 'task')]
     #[OA\Response(response: 202, description: 'A run is queued for the worker')]
+    #[OA\Response(response: 409, description: '`run_in_progress`: a run of this task is going', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
     public function run(ScheduledTask $task, MessageBusInterface $messageBus): Response
     {
+        // a run is already going: a second manual one would only queue behind it
+        if (null !== $this->runRepository->findRunning($task)) {
+            throw new ApiProblemException(Response::HTTP_CONFLICT, 'run_in_progress');
+        }
+
         $messageBus->dispatch(new RunScheduledTask($task->getId() ?? throw new \LogicException('Task has no ID.')));
 
         return new Response(status: Response::HTTP_ACCEPTED);

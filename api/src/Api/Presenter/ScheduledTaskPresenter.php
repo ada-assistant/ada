@@ -18,6 +18,7 @@ use App\Api\Resource\ScheduledTaskRunResource;
 use App\Api\Resource\SchedulePresetResource;
 use App\Entity\ScheduledTask;
 use App\Entity\ScheduledTaskRun;
+use App\Enum\ScheduledTaskRunStatus;
 use App\Schedule\ScheduledTaskFormMapper;
 use App\Schedule\ScheduleLabelFormatter;
 use App\Schedule\SchedulePreset;
@@ -67,6 +68,7 @@ final readonly class ScheduledTaskPresenter
             $model->keywords,
             null !== $task->getWebhookTokenHash(),
             null === $latestRun ? null : $this->run($latestRun),
+            ScheduledTaskRunStatus::RUNNING === $latestRun?->getStatus() ? $latestRun->getId() : null,
         );
     }
 
@@ -81,6 +83,7 @@ final readonly class ScheduledTaskPresenter
             $run->getErrorMessage(),
             self::excerpt($run->getOutput()),
             $run->getConversation()?->getUuid()->toRfc4122(),
+            $run->getConversation()?->getId(),
             $run->getTriggerType()->value ?? 'manual',
         );
     }

@@ -13,7 +13,10 @@ declare(strict_types=1);
 
 namespace App\Schedule;
 
+use App\Enum\ScheduledTaskRunStatus;
+use App\Mercure\UserEventPublisher;
 use App\Repository\ScheduledTaskRunRepository;
+use App\Repository\UserRepository;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -28,6 +31,8 @@ final readonly class StaleRunReaper
     public function __construct(
         private ScheduledTaskRunRepository $repository,
         private LoggerInterface $logger,
+        private UserEventPublisher $userEvents,
+        private UserRepository $users,
     ) {
     }
 
@@ -38,11 +43,21 @@ final readonly class StaleRunReaper
     {
         $threshold = $now->sub(new \DateInterval('PT'.self::STALE_AFTER_SECONDS.'S'));
 
+        // read before they are turned over: a page left open on one of them must stop saying "running"
+        $stale = $this->repository->findStaleRunning($threshold);
+
         $count = $this->repository->failStaleRunning(
             $threshold,
             $now,
             'Run marked as failed after the worker stopped without finishing it (likely a crash, e.g. out of memory).',
         );
+
+        foreach ($stale as $run) {
+            $owner = $this->users->find($run['owner']);
+            if (null !== $owner) {
+                $this->userEvents->taskRun($owner, $run['task'], $run['run'], ScheduledTaskRunStatus::FAILURE->value, $run['conversation']);
+            }
+        }
 
         if ($count > 0) {
             $this->logger->warning('Reaped stale RUNNING scheduled-task runs.', [

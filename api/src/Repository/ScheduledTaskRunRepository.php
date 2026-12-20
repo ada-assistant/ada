@@ -95,6 +95,41 @@ class ScheduledTaskRunRepository extends ServiceEntityRepository
         return ['previous' => $find('<', \SortDirection::Descending), 'next' => $find('>', \SortDirection::Ascending)];
     }
 
+    public function findRunning(ScheduledTask $task): ?ScheduledTaskRun
+    {
+        return $this->createQueryBuilder('r')
+            ->andWhere('r.task = :task')
+            ->andWhere('r.status = :running')
+            ->setParameter('task', $task)
+            ->setParameter('running', ScheduledTaskRunStatus::RUNNING)
+            ->orderBy('r.id', \SortDirection::Descending)
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult();
+    }
+
+    /**
+     * The runs a worker left in RUNNING past a threshold, with who owns them and where they ran: read
+     * before failStaleRunning() turns them over, so each can be announced.
+     *
+     * @return list<array{run: int, task: int, owner: int, conversation: int|null}>
+     */
+    public function findStaleRunning(\DateTimeImmutable $threshold): array
+    {
+        /** @var list<array{run: int, task: int, owner: int, conversation: int|null}> $rows */
+        $rows = $this->createQueryBuilder('r')
+            ->select('r.id AS run', 'IDENTITY(r.task) AS task', 'IDENTITY(t.owner) AS owner', 'IDENTITY(r.conversation) AS conversation')
+            ->join('r.task', 't')
+            ->andWhere('r.status = :running')
+            ->andWhere('r.startedAt < :threshold')
+            ->setParameter('running', ScheduledTaskRunStatus::RUNNING)
+            ->setParameter('threshold', $threshold)
+            ->getQuery()
+            ->getArrayResult();
+
+        return array_map(static fn (array $row): array => ['run' => (int) $row['run'], 'task' => (int) $row['task'], 'owner' => (int) $row['owner'], 'conversation' => null === $row['conversation'] ? null : (int) $row['conversation']], $rows);
+    }
+
     public function findLastSuccessful(ScheduledTask $task): ?ScheduledTaskRun
     {
         return $this->createQueryBuilder('r')

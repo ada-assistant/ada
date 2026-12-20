@@ -90,6 +90,33 @@ final readonly class ScheduleComputer
     }
 
     /**
+     * The occurrences of a cron up to a date, at most $max of them: what a calendar of coming runs
+     * needs, bounded so that a frequent cron cannot make an answer of thousands of rows.
+     *
+     * @return list<\DateTimeImmutable>
+     *
+     * @throws \InvalidArgumentException when the cron expression is invalid
+     */
+    public function runsBetween(string $cron, string $timezone, \DateTimeImmutable $after, \DateTimeImmutable $until, int $max): array
+    {
+        $runs = [];
+        $cursor = $after;
+        while (\count($runs) < $max) {
+            try {
+                $cursor = $this->nextCronRun($cron, $timezone, $cursor);
+            } catch (\RuntimeException) {
+                break;
+            }
+            if ($cursor > $until) {
+                break;
+            }
+            $runs[] = $cursor;
+        }
+
+        return $runs;
+    }
+
+    /**
      * Like nextCronRun(), the result is re-expressed in the server timezone to stay comparable
      * to findDue()'s server-tz "now". An offset/"Z" in the string wins over $timezone.
      *

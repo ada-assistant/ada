@@ -726,4 +726,37 @@ final class RunScheduledTaskHandlerTest extends TestCase
 
         self::assertNull($second->getNote());
     }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testARunIsAnnouncedWhenItStartsAndWhenItEnds(): void
+    {
+        $channel = $this->makeConversation();
+        $task = $this->makeTask(1, $channel);
+        $this->taskRepository->method('find')->willReturn($task);
+        $this->claimRunsAs(55);
+        $this->runner->method('runScheduledTask')->willReturn(new ScheduledTaskRunResult(false, 'boom'));
+
+        $announced = [];
+        $this->userEventPublisher->method('taskRun')->willReturnCallback(static function (User $owner, int $taskId, int $runId, string $status, ?int $conversationId) use (&$announced): void {
+            $announced[] = [$taskId, $runId, $status, $conversationId];
+        });
+
+        ($this->buildHandler())(new RunScheduledTask(1));
+
+        self::assertSame([[1, 55, 'running', $channel->getId()], [1, 55, 'failure', $channel->getId()]], $announced);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testADuplicateDeliveryAnnouncesNothing(): void
+    {
+        $task = $this->makeTask(1, $this->makeConversation());
+        $this->taskRepository->method('find')->willReturn($task);
+        $runs = $this->createStub(ScheduledTaskRunRepository::class);
+        $runs->method('existsForOccurrence')->willReturn(true);
+        $this->runRepository = $runs;
+
+        $this->userEventPublisher->expects($this->never())->method('taskRun');
+
+        ($this->buildHandler())(new RunScheduledTask(1, new \DateTimeImmutable('2026-12-10T09:00:00')));
+    }
 }

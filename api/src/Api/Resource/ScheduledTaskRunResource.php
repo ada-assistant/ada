@@ -32,6 +32,8 @@ final readonly class ScheduledTaskRunResource
         public ?string $excerpt,
         #[SerializedName('conversation_uuid')]
         public ?string $conversationUuid,
+        #[SerializedName('conversation_id')]
+        public ?int $conversationId,
         // what started it: schedule, feed, calendar, webhook, or manual
         public string $trigger = 'manual',
     ) {

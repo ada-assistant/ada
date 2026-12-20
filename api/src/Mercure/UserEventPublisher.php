@@ -89,6 +89,21 @@ readonly class UserEventPublisher
         ]);
     }
 
+    /**
+     * A scheduled run started or ended: ids and a status only, so a page that lists tasks can show it
+     * without a reload. Primitives, because the stale-run reaper has no entity to hand over.
+     */
+    public function taskRun(User $owner, int $taskId, int $runId, string $status, ?int $conversationId): void
+    {
+        $this->publish($owner, [
+            'type' => 'task_run',
+            'task_id' => $taskId,
+            'run_id' => $runId,
+            'status' => $status,
+            'conversation_id' => $conversationId,
+        ]);
+    }
+
     // takes primitives because the entity is already gone when this is called
     public function conversationRemoved(int $conversationId, User $owner): void
     {

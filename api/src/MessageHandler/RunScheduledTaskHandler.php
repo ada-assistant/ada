@@ -130,6 +130,10 @@ final readonly class RunScheduledTaskHandler
             $channel = $this->resolveTaskConversation($task, $owner);
             $run->setConversation($channel);
 
+            // pages listing the task now show it running, and can follow its conversation
+            $this->entityManager->flush();
+            $this->userEventPublisher->taskRun($owner, (int) $task->getId(), (int) $run->getId(), ScheduledTaskRunStatus::RUNNING->value, $channel->getId());
+
             $result = $this->runner->runScheduledTask(
                 $channel,
                 $task->getTitle() ?? '',
@@ -166,6 +170,7 @@ final readonly class RunScheduledTaskHandler
         }
 
         $conversation = $run->getConversation();
+        $this->userEventPublisher->taskRun($owner, (int) $task->getId(), (int) $run->getId(), $run->getStatus()->value, $conversation?->getId());
         $url = '/scheduled-tasks/'.$task->getId().'/runs/'.$run->getId();
 
         // a quiet run is a line of the history and nothing else: no unread dot, no notification

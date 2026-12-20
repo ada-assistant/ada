@@ -759,6 +759,78 @@ final class ScheduledTaskApiTest extends WebTestCase
         self::assertResponseStatusCodeSame(403);
     }
 
+    public function testTheListSaysWhichRunIsInProgress(): void
+    {
+        $client = self::createClient();
+        $user = UserFactory::createOne();
+        $client->loginUser($user);
+        $busy = ScheduledTaskFactory::new()->daily()->create(['owner' => $user]);
+        $running = ScheduledTaskRunFactory::new()->running()->create(['task' => $busy]);
+        $idle = ScheduledTaskFactory::new()->daily()->create(['owner' => $user]);
+        ScheduledTaskRunFactory::new()->success()->create(['task' => $idle]);
+
+        $list = $this->api($client, 'GET', '/api/web/scheduled-tasks');
+        $byId = array_column($list['tasks'], null, 'id');
+
+        self::assertSame($running->getId(), $byId[$busy->getId()]['running_run_id']);
+        self::assertNull($byId[$idle->getId()]['running_run_id']);
+
+        $detail = $this->api($client, 'GET', '/api/web/scheduled-tasks/'.$busy->getId());
+        self::assertSame($running->getId(), $detail['task']['running_run_id']);
+    }
+
+    public function testARunNowIsRefusedWhileOneIsGoing(): void
+    {
+        $client = self::createClient();
+        $user = UserFactory::createOne();
+        $client->loginUser($user);
+        $task = ScheduledTaskFactory::new()->daily()->create(['owner' => $user]);
+        ScheduledTaskRunFactory::new()->running()->create(['task' => $task]);
+
+        $this->api($client, 'POST', '/api/web/scheduled-tasks/'.$task->getId().'/run');
+
+        self::assertResponseStatusCodeSame(409);
+        self::assertQueuedMessageCount(0, 'chat');
+    }
+
+    public function testTheUpcomingViewListsTheNextWeekAndLeavesOutWhatIsNotDue(): void
+    {
+        $client = self::createClient();
+        $user = UserFactory::createOne();
+        $client->loginUser($user);
+        $daily = ScheduledTaskFactory::new()->daily('07:30')->create(['owner' => $user, 'title' => 'Briefing', 'timezone' => 'Europe/Paris']);
+        $paused = ScheduledTaskFactory::new()->daily()->create(['owner' => $user, 'active' => false]);
+        $feed = ScheduledTaskFactory::new()->triggeredBy(TaskTrigger::FEED)->create(['owner' => $user, 'title' => 'Watch']);
+        $ended = ScheduledTaskFactory::new()->daily('08:00')->create(['owner' => $user, 'endsAt' => new \DateTimeImmutable('+1 day')]);
+        ScheduledTaskFactory::new()->daily()->create(['owner' => UserFactory::createOne()]);
+
+        $data = $this->api($client, 'GET', '/api/web/scheduled-tasks/upcoming?days=7');
+
+        self::assertResponseIsSuccessful();
+        $ids = array_column($data['occurrences'], 'task_id');
+        self::assertCount(7, array_filter($ids, static fn ($id) => $id === $daily->getId()));
+        self::assertNotContains($paused->getId(), $ids);
+        self::assertLessThanOrEqual(2, \count(array_filter($ids, static fn ($id) => $id === $ended->getId())));
+        self::assertSame([$feed->getId()], array_column($data['event_tasks'], 'task_id'));
+        self::assertSame('Europe/Paris', $data['occurrences'][0]['timezone']);
+        $times = array_column($data['occurrences'], 'at');
+        $sorted = $times;
+        sort($sorted);
+        self::assertSame($sorted, $times);
+    }
+
+    public function testTheUpcomingViewIsBounded(): void
+    {
+        $client = self::createClient();
+        $user = UserFactory::createOne();
+        $client->loginUser($user);
+        ScheduledTaskFactory::createOne(['owner' => $user, 'cronExpression' => '* * * * *', 'runAt' => null]);
+
+        $data = $this->api($client, 'GET', '/api/web/scheduled-tasks/upcoming?days=500');
+
+        self::assertCount(48, $data['occurrences']);
+    }
+
     private function reloadTask(ScheduledTask $task): ScheduledTask
     {
         $em = self::getContainer()->get(EntityManagerInterface::class);

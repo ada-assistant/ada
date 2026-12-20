@@ -56,7 +56,7 @@ final readonly class ScheduledTaskDetailPresenter
         ['count' => $silentCount, 'since' => $silentSince] = $this->runs->silentStreak($task);
 
         return new ScheduledTaskDetailResource(
-            $this->tasks->present($task),
+            $this->tasks->present($task, $this->runs->findRunning($task)),
             null === ($latest = $this->runs->findLatestFinished($task)) ? null : $this->run($latest),
             new ScheduledTaskStatsResource($runCount, $successCount, $silentCount, $silentSince?->format(\DATE_ATOM)),
             array_map(static fn (\DateTimeImmutable $at): string => $at->format(\DATE_ATOM), $this->upcoming($task)),

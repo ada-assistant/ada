@@ -1960,6 +1960,54 @@
                 <source>scheduled_task.memory_empty</source>
                 <target>Nothing yet: the task writes its notes while it runs.</target>
             </trans-unit>
+            <trans-unit id="scheduled_task.view.tasks">
+                <source>scheduled_task.view.tasks</source>
+                <target>Tasks</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.view.upcoming">
+                <source>scheduled_task.view.upcoming</source>
+                <target>Upcoming</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.sort.next">
+                <source>scheduled_task.sort.next</source>
+                <target>Next run</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.sort.recent">
+                <source>scheduled_task.sort.recent</source>
+                <target>Last run</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.sort.name">
+                <source>scheduled_task.sort.name</source>
+                <target>Name</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.upcoming_empty">
+                <source>scheduled_task.upcoming_empty</source>
+                <target>Nothing is scheduled for the coming days.</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.upcoming_running">
+                <source>scheduled_task.upcoming_running</source>
+                <target>Running now</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.upcoming_events">
+                <source>scheduled_task.upcoming_events</source>
+                <target>On an event</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.upcoming_group">
+                <source>scheduled_task.upcoming_group</source>
+                <target>{count} runs, {from} → {to}</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.upcoming_help">
+                <source>scheduled_task.upcoming_help</source>
+                <target>The next seven days, at most 48 runs per task. Times are in your time zone.</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.running_follow">
+                <source>scheduled_task.running_follow</source>
+                <target>Follow</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.running">
+                <source>scheduled_task.running</source>
+                <target>Running…</target>
+            </trans-unit>
             <trans-unit id="enum.schedule_frequency.once">
                 <source>enum.schedule_frequency.once</source>
                 <target>Once</target>
