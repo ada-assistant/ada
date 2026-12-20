@@ -13,7 +13,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Controller\Api\Web;
 
-use App\Ai\Tier\OneShotLlm;
+use App\Ai\Tier\TierLlm;
 use App\Entity\ScheduledTask;
 use App\Enum\ConversationSurface;
 use App\Enum\PrivacyLevel;
@@ -834,20 +834,20 @@ final class ScheduledTaskApiTest extends WebTestCase
     }
 
     /**
-     * Gives the container a utility model that answers $answer, whatever it is asked.
+     * Gives the container a model that answers $answer, whatever it is asked.
      */
-    private function utilityAnswers(string $answer): void
+    private function modelAnswers(string $answer): void
     {
-        $utility = $this->createStub(OneShotLlm::class);
-        $utility->method('invoke')->willReturn($answer);
-        self::getContainer()->set(OneShotLlm::class, $utility);
+        $llm = $this->createStub(TierLlm::class);
+        $llm->method('invoke')->willReturn($answer);
+        self::getContainer()->set(TierLlm::class, $llm);
     }
 
     public function testASentenceBecomesADraftThatSavesNothing(): void
     {
         $client = self::createClient();
         $client->loginUser(UserFactory::createOne());
-        $this->utilityAnswers('{"title":"Digest","prompt":"Summarise the news","frequency":"weekly","time":"09:00","weekdays":[1,2,3,4,5]}');
+        $this->modelAnswers('{"title":"Digest","prompt":"Summarise the news","frequency":"weekly","time":"09:00","weekdays":[1,2,3,4,5]}');
 
         $data = $this->api($client, 'POST', '/api/web/scheduled-tasks/draft', ['text' => 'every weekday at 9, summarise the news']);
 
@@ -866,7 +866,7 @@ final class ScheduledTaskApiTest extends WebTestCase
         $client->loginUser($user);
         $conversation = ConversationFactory::createOne(['owner' => $user, 'model' => 'medium']);
         $message = ChatMessageFactory::new()->user()->create(['conversation' => $conversation, 'content' => 'Weather in Lyon every morning']);
-        $this->utilityAnswers('{"prompt":"Give the weather in Lyon","frequency":"daily","time":"07:00"}');
+        $this->modelAnswers('{"prompt":"Give the weather in Lyon","frequency":"daily","time":"07:00"}');
 
         $data = $this->api($client, 'POST', '/api/web/scheduled-tasks/draft', ['message_id' => $message->getId()]);
 
@@ -910,7 +910,7 @@ final class ScheduledTaskApiTest extends WebTestCase
         // the limiter lives in the container's cache: a rebooted kernel would forget every request
         $client->disableReboot();
         $client->loginUser(UserFactory::createOne());
-        $this->utilityAnswers('{}');
+        $this->modelAnswers('{}');
 
         for ($i = 0; $i < 10; ++$i) {
             $this->api($client, 'POST', '/api/web/scheduled-tasks/draft', ['text' => 'x']);

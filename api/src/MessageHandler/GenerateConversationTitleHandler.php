@@ -14,7 +14,9 @@ declare(strict_types=1);
 namespace App\MessageHandler;
 
 use App\Ai\ConversationTitle;
-use App\Ai\Tier\OneShotLlm;
+use App\Ai\Tier\ConfiguredTiers;
+use App\Ai\Tier\TierLlm;
+use App\Entity\Conversation;
 use App\Mercure\UserEventPublisher;
 use App\Message\GenerateConversationTitle;
 use App\Repository\ConversationRepository;
@@ -30,7 +32,8 @@ final readonly class GenerateConversationTitleHandler
     public function __construct(
         private ConversationRepository $conversationRepository,
         private EntityManagerInterface $entityManager,
-        private OneShotLlm $oneShotLlm,
+        private TierLlm $tierLlm,
+        private ConfiguredTiers $tiers,
         private UserEventPublisher $userEventPublisher,
         private ?LoggerInterface $logger = null,
     ) {
@@ -70,7 +73,7 @@ final readonly class GenerateConversationTitleHandler
         }
 
         try {
-            $title = $this->generateTitle($userMessage, $assistantMessage ?? '');
+            $title = $this->generateTitle($conversation, $userMessage, $assistantMessage ?? '');
         } catch (\Throwable $e) {
             $this->logger?->warning('Generating a conversation title failed; a title derived from the message is used instead.', ['conversation_id' => $message->conversationId, 'exception' => $e]);
             $title = '';
@@ -109,7 +112,7 @@ final readonly class GenerateConversationTitleHandler
         }
     }
 
-    private function generateTitle(string $userMessage, string $assistantMessage): string
+    private function generateTitle(Conversation $conversation, string $userMessage, string $assistantMessage): string
     {
         $prompt = \sprintf(
             "Generate a very short title (5-7 words maximum) summarizing this exchange.\nPlain text only — no markdown, no asterisks, no underscores, no backticks, no leading #, no quotes, no trailing punctuation.\nWrite the title in the same language as the user's message below.\nUser: %s\nAssistant: %s",
@@ -117,7 +120,8 @@ final readonly class GenerateConversationTitleHandler
             mb_substr($assistantMessage, 0, 400),
         );
 
-        $title = $this->oneShotLlm->invoke($prompt);
+        // the conversation's own model, never metered: a title is a few dozen tokens and never blocks on quota
+        $title = $this->tierLlm->invoke($this->tiers->resolveFor($conversation), $prompt);
 
         return mb_substr(trim($this->sanitizeTitle($title), " \"'."), 0, 255);
     }

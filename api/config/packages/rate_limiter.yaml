@@ -86,8 +86,8 @@ framework:
             interval: '1 minute'
             cache_pool: cache.rate_limiter
 
-        # drafting a task from a sentence calls a model that no quota meters on the utility path:
-        # this bounds the cost (per authenticated user)
+        # drafting a task from a sentence calls a model: this bounds the cost next to the quota
+        # (per authenticated user)
         web_task_draft:
             policy: sliding_window
             limit: 10
