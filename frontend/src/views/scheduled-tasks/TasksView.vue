@@ -21,7 +21,6 @@ import { guarded, useRequest } from '@/composables/useRequest'
 import { useTrans } from '@/composables/useTrans'
 import { monogram } from '@/lib/monogram'
 import { formatDayTime } from '@/lib/dates'
-import { scheduleLabel } from '@/lib/schedule'
 import { useToastStore } from '@/stores/toasts'
 
 const { t, locale } = useTrans()
@@ -111,7 +110,7 @@ async function remove(id: number): Promise<void> {
         <Badge v-else variant="neutral">{{ t('scheduled_task.status.inactive') }}</Badge>
         <RunStatusBadge :status="task.latest_run?.status" />
         <time v-if="task.active && task.next_run_at" :datetime="task.next_run_at" class="truncate">{{ formatDayTime(task.next_run_at, locale) }}</time>
-        <span v-else-if="!task.active || task.trigger !== 'schedule'" class="truncate">{{ scheduleLabel(task, locale) }}</span>
+        <span v-else-if="!task.active || task.trigger !== 'schedule'" class="truncate">{{ task.schedule_label }}</span>
       </template>
     </ResourceCard>
   </ListingPage>

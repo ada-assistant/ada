@@ -17,20 +17,23 @@ import Textarea from '@/components/ui/Textarea.vue'
 import { useForm } from '@/composables/useForm'
 import { useTrans } from '@/composables/useTrans'
 import { keepScroll } from '@/lib/pageScroll'
-import { scheduleSummary } from '@/lib/schedule'
+import { instantToWallClock, wallClockToInstant } from '@/lib/schedule'
+import { formatDayTime } from '@/lib/dates'
+import { useAuthStore } from '@/stores/auth'
 import { defaultMode, useTiersStore } from '@/stores/tiers'
 import { useToastStore } from '@/stores/toasts'
 
-type Frequency = 'once' | 'daily' | 'weekly'
+type Frequency = 'once' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'custom'
 type Trigger = 'schedule' | 'feed' | 'calendar' | 'webhook'
 type Source = { id?: number | null; label: string }
-type Preset = { id: string; icon: string; title: string; description: string; prompt: string; frequency: string; time?: string | null; weekday?: number | null }
+type Preset = { id: string; icon: string; title: string; description: string; prompt: string; frequency: string; time?: string | null; weekdays?: number[] }
 
 const { t, locale } = useTrans()
 const route = useRoute()
 const router = useRouter()
 const toasts = useToastStore()
 const tiers = useTiersStore()
+const auth = useAuthStore()
 const form = useForm()
 
 const id = computed(() => (typeof route.params.id === 'string' ? route.params.id : null))
@@ -43,7 +46,12 @@ const values = reactive({
   frequency: 'daily' as Frequency,
   once_date: '',
   time: '09:00',
-  weekday: 1,
+  weekdays: [1] as number[],
+  interval_hours: 4,
+  minute: 0,
+  day_of_month: '1',
+  timezone: '',
+  ends_on: '',
   trigger: 'schedule' as Trigger,
   // '' is "all of them", as the API's null
   feed_id: '' as number | '',
@@ -54,7 +62,19 @@ const values = reactive({
 const feeds = ref<Source[]>([])
 const calendars = ref<Source[]>([])
 const triggerIcons: Record<Trigger, string> = { schedule: 'lucide:clock', feed: 'lucide:rss', calendar: 'lucide:calendar', webhook: 'lucide:webhook' }
-const advancedCron = ref(false)
+// the schedule sentence of a task whose cron the form cannot express
+const customLabel = ref('')
+const hadCustom = ref(false)
+const timezoneOpen = ref(false)
+const summary = ref('')
+const browserTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone
+const timezones = computed(() => {
+  const all = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : []
+  return all.includes(values.timezone) || !values.timezone ? all : [values.timezone, ...all]
+})
+const intervals = [1, 2, 3, 4, 6, 8, 12]
+const monthDays = Array.from({ length: 28 }, (_, i) => String(i + 1))
+const frequencies = computed<Frequency[]>(() => ['once', 'hourly', 'daily', 'weekly', 'monthly', ...(hadCustom.value ? (['custom'] as const) : [])])
 // loading: the models and the presets; fieldsLoading: the values of a task being edited or copied
 const loading = ref(true)
 const modelsPending = computed(() => loading.value && !tiers.loaded)
@@ -71,10 +91,61 @@ const tier = computed(() => tiers.byName(values.model))
 const modes = computed(() => tier.value?.reasoning ?? [])
 const mode = computed(() => modes.value.find((m) => m.name === values.reasoning))
 
-const pad = (n: number) => String(n).padStart(2, '0')
-const onceAt = computed(() => (values.once_date && values.time ? new Date(`${values.once_date}T${values.time}`) : null))
-const summary = computed(() =>
-  scheduleSummary({ frequency: values.frequency, time: values.time, weekday: values.weekday, once_at: onceAt.value?.toISOString() ?? null }, new Date(), locale.value),
+// the date and time typed are the task's own wall clock, whatever the browser's zone
+const onceAt = computed(() => (values.once_date && values.time ? wallClockToInstant(values.once_date, values.time, values.timezone || browserTimezone) : null))
+const recurring = computed(() => values.frequency !== 'once' && values.frequency !== 'custom')
+const timeShown = computed(() => ['daily', 'weekly', 'monthly', 'once'].includes(values.frequency))
+const workdays = [1, 2, 3, 4, 5]
+const sameDays = (a: number[], b: number[]) => a.length === b.length && b.every((day) => a.includes(day))
+
+function toggleDay(day: number): void {
+  const next = values.weekdays.includes(day) ? values.weekdays.filter((d) => d !== day) : [...values.weekdays, day]
+  // a weekly task needs a day: the last one cannot be switched off
+  if (next.length > 0) values.weekdays = next
+}
+
+// the schedule fields as the API reads them, shared by the preview and the save; null while they cannot describe a run
+function scheduleBody(): Record<string, unknown> | null {
+  const frequency = values.frequency
+  if (frequency === 'custom') return null
+  if (frequency === 'once' && !onceAt.value) return null
+  return {
+    frequency,
+    once_at: frequency === 'once' ? onceAt.value?.toISOString() : null,
+    time: timeShown.value && frequency !== 'once' ? values.time : null,
+    weekdays: frequency === 'weekly' ? values.weekdays : [],
+    interval_hours: frequency === 'hourly' ? Number(values.interval_hours) : null,
+    minute: frequency === 'hourly' ? Number(values.minute) : null,
+    day_of_month: frequency === 'monthly' ? values.day_of_month : null,
+    timezone: values.timezone || null,
+    ends_on: recurring.value && values.ends_on ? values.ends_on : null,
+  }
+}
+
+let previewTimer: ReturnType<typeof setTimeout> | undefined
+let previewSeq = 0
+watch(
+  () => (values.trigger === 'schedule' && !loading.value ? JSON.stringify(scheduleBody()) : 'null'),
+  (key) => {
+    clearTimeout(previewTimer)
+    const body = JSON.parse(key) as Record<string, unknown> | null
+    if (!body) {
+      summary.value = values.frequency === 'custom' ? customLabel.value : ''
+      return
+    }
+    const seq = ++previewSeq
+    previewTimer = setTimeout(async () => {
+      try {
+        const preview = await call(api.POST('/api/web/scheduled-tasks/preview', { body: body as never }))
+        if (seq !== previewSeq) return
+        const next = preview.upcoming_run_at.slice(0, 3).map((iso) => formatDayTime(iso, locale.value)).join(' · ')
+        summary.value = next ? `${preview.label}. ${t('scheduled_task.upcoming', { dates: next })}` : preview.label
+      } catch {
+        // an incomplete or refused schedule has no sentence; the save reports the fields
+        if (seq === previewSeq) summary.value = ''
+      }
+    }, 300)
+  },
 )
 
 const keywordList = computed(() => values.keywords.split(',').map((keyword) => keyword.trim()).filter(Boolean))
@@ -82,7 +153,7 @@ const keywordList = computed(() => values.keywords.split(',').map((keyword) => k
 const keywordErrors = computed(() => Object.entries(form.errors).filter(([field]) => field.startsWith('keywords')).flatMap(([, messages]) => messages))
 
 function fill(source: Record<string, unknown>): void {
-  const task = source as Partial<Record<'title' | 'description' | 'prompt' | 'model' | 'reasoning' | 'frequency' | 'once_at' | 'time' | 'weekday' | 'trigger' | 'feed_id' | 'calendar_id' | 'minutes_before', string | number | null>>
+  const task = source as Partial<Record<'title' | 'description' | 'prompt' | 'model' | 'reasoning' | 'frequency' | 'once_at' | 'time' | 'timezone' | 'ends_on' | 'day_of_month' | 'schedule_label' | 'trigger' | 'feed_id' | 'calendar_id' | 'minutes_before' | 'interval_hours' | 'minute', string | number | null>>
   values.trigger = (task.trigger as Trigger) ?? 'schedule'
   values.feed_id = typeof task.feed_id === 'number' ? task.feed_id : ''
   values.calendar_id = typeof task.calendar_id === 'number' ? task.calendar_id : ''
@@ -95,11 +166,16 @@ function fill(source: Record<string, unknown>): void {
   values.reasoning = String(task.reasoning ?? '')
   values.frequency = (task.frequency as Frequency) ?? 'daily'
   values.time = String(task.time ?? '09:00').slice(0, 5)
-  values.weekday = Number(task.weekday ?? 1)
+  values.weekdays = Array.isArray(source.weekdays) && source.weekdays.length > 0 ? (source.weekdays as number[]) : [1]
+  values.interval_hours = Number(task.interval_hours ?? 4)
+  values.minute = Number(task.minute ?? 0)
+  values.day_of_month = String(task.day_of_month ?? '1')
+  values.timezone = String(task.timezone ?? values.timezone)
+  values.ends_on = String(task.ends_on ?? '')
   if (task.once_at) {
-    const d = new Date(String(task.once_at))
-    values.once_date = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-    values.time = `${pad(d.getHours())}:${pad(d.getMinutes())}`
+    const wall = instantToWallClock(String(task.once_at), values.timezone || browserTimezone)
+    values.once_date = wall.date
+    values.time = wall.time
   } else {
     values.once_date = ''
   }
@@ -122,15 +198,20 @@ onMounted(async () => {
     feeds.value = feedList.feeds
     calendars.value = calendarList.calendars
     values.model = tiers.resolve()?.name ?? ''
+    values.timezone = auth.session?.user.timezone ?? browserTimezone
     if (id.value) {
       const { task } = await call(api.GET('/api/web/scheduled-tasks/{id}', { params: { path: { id: id.value } } }))
       fill(task as unknown as Record<string, unknown>)
-      advancedCron.value = task.has_advanced_cron
+      hadCustom.value = task.frequency === 'custom'
+      customLabel.value = task.schedule_label
+      if (hadCustom.value) summary.value = customLabel.value
       return
     }
     if (typeof route.query.from === 'string') {
       const { task } = await call(api.GET('/api/web/scheduled-tasks/{id}', { params: { path: { id: route.query.from } } }))
       fill(task as unknown as Record<string, unknown>)
+      // a copy has no cron to keep
+      if (values.frequency === 'custom') values.frequency = 'daily'
     }
     presets.value = (await call(api.GET('/api/web/scheduled-tasks'))).presets
     const wanted = typeof route.query.preset === 'string' ? presets.value.find((p) => p.id === route.query.preset) : undefined
@@ -159,8 +240,13 @@ async function submit(): Promise<void> {
     trigger: values.trigger,
     frequency: clock ? values.frequency : null,
     once_at: clock && values.frequency === 'once' && onceAt.value ? onceAt.value.toISOString() : null,
-    time: clock && values.frequency !== 'once' ? values.time : null,
-    weekday: clock && values.frequency === 'weekly' ? values.weekday : null,
+    time: clock && timeShown.value && values.frequency !== 'once' ? values.time : null,
+    weekdays: clock && values.frequency === 'weekly' ? values.weekdays : [],
+    interval_hours: clock && values.frequency === 'hourly' ? Number(values.interval_hours) : null,
+    minute: clock && values.frequency === 'hourly' ? Number(values.minute) : null,
+    day_of_month: clock && values.frequency === 'monthly' ? values.day_of_month : null,
+    timezone: clock ? values.timezone || null : null,
+    ends_on: clock && recurring.value && values.ends_on ? values.ends_on : null,
     feed_id: values.trigger === 'feed' && values.feed_id !== '' ? values.feed_id : null,
     calendar_id: values.trigger === 'calendar' && values.calendar_id !== '' ? values.calendar_id : null,
     minutes_before: values.trigger === 'calendar' ? Number(values.minutes_before) : null,
@@ -196,8 +282,6 @@ async function submit(): Promise<void> {
     :form-error="form.formError"
     @submit="submit"
   >
-    <Banner v-if="advancedCron" tone="warning" icon="lucide:triangle-alert">{{ t('scheduled_task.advanced_cron_notice') }}</Banner>
-
     <div v-if="!id && (loading || presets.length > 0)" class="flex flex-wrap items-center gap-2 rounded-xl bg-fill px-3.5 py-3">
       <span class="flex items-center gap-1.5 pr-1 text-meta font-medium text-ink-secondary"><Icon name="lucide:sparkles" class="h-3.5 w-3.5" />{{ t('scheduled_task.from_preset') }}</span>
       <template v-if="loading">
@@ -281,24 +365,65 @@ async function submit(): Promise<void> {
     <FormSection v-if="values.trigger === 'schedule'" :title="t('scheduled_task.form.section_schedule')" :description="t('scheduled_task.form.section_schedule_help')">
       <Field :label="t('form.scheduled_task.frequency')" skeleton="segmented" required :errors="form.fieldErrors('frequency')">
         <SegmentedControl>
-          <SegmentedOption v-for="option in ['once', 'daily', 'weekly'] as const" :key="option" :active="values.frequency === option" :aria-pressed="values.frequency === option" @click="values.frequency = option">
+          <SegmentedOption v-for="option in frequencies" :key="option" :data-frequency="option" :active="values.frequency === option" :aria-pressed="values.frequency === option" @click="values.frequency = option">
             {{ t(`enum.schedule_frequency.${option}`) }}
           </SegmentedOption>
         </SegmentedControl>
       </Field>
-      <Field v-if="values.frequency === 'weekly'" :label="t('form.scheduled_task.weekday')" :errors="form.fieldErrors('weekday')">
-        <SegmentedControl>
-          <SegmentedOption v-for="day in weekdayOrder" :key="day" class="capitalize" :active="values.weekday === day" :aria-pressed="values.weekday === day" @click="values.weekday = day">{{ weekdayShort(day) }}</SegmentedOption>
-        </SegmentedControl>
+      <Banner v-if="values.frequency === 'custom'" data-custom-notice tone="info" icon="lucide:info">{{ t('form.scheduled_task.custom_notice', { label: customLabel }) }}</Banner>
+
+      <Field v-if="values.frequency === 'weekly'" :label="t('form.scheduled_task.weekdays')" :errors="form.fieldErrors('weekdays')">
+        <div class="flex flex-wrap items-center gap-2">
+          <SegmentedControl inline>
+            <SegmentedOption v-for="day in weekdayOrder" :key="day" :data-weekday="day" class="capitalize" :active="values.weekdays.includes(day)" :aria-pressed="values.weekdays.includes(day)" @click="toggleDay(day)">{{ weekdayShort(day) }}</SegmentedOption>
+          </SegmentedControl>
+          <Button type="button" variant="ghost" size="sm" data-weekdays-workdays :aria-pressed="sameDays(values.weekdays, workdays)" @click="values.weekdays = [...workdays]">{{ t('form.scheduled_task.weekdays_workdays') }}</Button>
+          <Button type="button" variant="ghost" size="sm" data-weekdays-all :aria-pressed="values.weekdays.length === 7" @click="values.weekdays = [...weekdayOrder]">{{ t('form.scheduled_task.weekdays_all') }}</Button>
+        </div>
       </Field>
+
+      <div v-if="values.frequency === 'hourly'" class="field-grid">
+        <Field :label="t('form.scheduled_task.interval_hours')" for="interval_hours" required :errors="form.fieldErrors('interval_hours')">
+          <Select id="interval_hours" v-model="values.interval_hours">
+            <option v-for="hours in intervals" :key="hours" :value="hours">{{ t('form.scheduled_task.interval_hours_option', { hours }) }}</option>
+          </Select>
+        </Field>
+        <Field :label="t('form.scheduled_task.minute')" for="minute" required :errors="form.fieldErrors('minute')">
+          <Input id="minute" v-model="values.minute" type="number" min="0" max="59" required :invalid="form.fieldErrors('minute').length > 0" />
+        </Field>
+      </div>
+
       <div class="field-grid">
         <Field v-if="values.frequency === 'once'" :label="t('form.scheduled_task.once_date')" for="once_date" required :errors="form.fieldErrors('once_at')">
           <Input id="once_date" v-model="values.once_date" type="date" required :invalid="form.fieldErrors('once_at').length > 0" />
         </Field>
-        <Field :label="t('form.scheduled_task.time')" for="time" required :errors="form.fieldErrors('time')">
+        <Field v-if="values.frequency === 'monthly'" :label="t('form.scheduled_task.day_of_month')" for="day_of_month" required :errors="form.fieldErrors('day_of_month')">
+          <Select id="day_of_month" v-model="values.day_of_month">
+            <option v-for="day in monthDays" :key="day" :value="day">{{ day }}</option>
+            <option value="last">{{ t('form.scheduled_task.day_last') }}</option>
+          </Select>
+        </Field>
+        <Field v-if="timeShown" :label="t('form.scheduled_task.time')" for="time" required :errors="form.fieldErrors('time')">
           <Input id="time" v-model="values.time" type="time" required :invalid="form.fieldErrors('time').length > 0" />
         </Field>
       </div>
+
+      <Field v-if="recurring" :label="t('form.scheduled_task.ends_on')" for="ends_on" :errors="form.fieldErrors('ends_on')">
+        <Input id="ends_on" v-model="values.ends_on" type="date" :invalid="form.fieldErrors('ends_on').length > 0" />
+      </Field>
+
+      <p class="text-meta text-ink-secondary">
+        <template v-if="!timezoneOpen">
+          {{ t('form.scheduled_task.timezone_current', { timezone: values.timezone || browserTimezone }) }}
+          · <button type="button" data-timezone-change class="font-medium text-brand-ink hover:underline" @click="timezoneOpen = true">{{ t('form.scheduled_task.timezone_change') }}</button>
+        </template>
+      </p>
+      <Field v-if="timezoneOpen" :label="t('form.scheduled_task.timezone')" for="timezone" :errors="form.fieldErrors('timezone')">
+        <Select id="timezone" v-model="values.timezone" :invalid="form.fieldErrors('timezone').length > 0">
+          <option v-for="zone in timezones" :key="zone" :value="zone">{{ zone }}</option>
+        </Select>
+      </Field>
+
       <p v-if="summary && !fieldsLoading" role="status" class="flex items-start gap-2 rounded-lg bg-fill px-3.5 py-2.5 text-sm text-ink">
         <Icon name="lucide:calendar-check" class="mt-0.5 h-4 w-4 shrink-0 text-brand-ink" />{{ summary }}
       </p>

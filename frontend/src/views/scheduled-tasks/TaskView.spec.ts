@@ -18,8 +18,13 @@ const task = (extra: Record<string, unknown> = {}) => ({
   frequency: 'daily',
   once_at: null,
   time: '07:30',
-  weekday: null,
-  has_advanced_cron: false,
+  weekdays: [],
+  interval_hours: null,
+  minute: null,
+  day_of_month: null,
+  timezone: 'Europe/Paris',
+  ends_on: null,
+  schedule_label: 'Every day at 07:30',
   active: true,
   next_run_at: '2030-01-02T07:30:00+00:00',
   last_run_at: null,
@@ -98,7 +103,7 @@ describe('TaskView', () => {
   })
 
   it('lists the next runs of an active task and says a paused one is paused', async () => {
-    const active = await setup(task())
+    const active = await setup(task(), { upcoming_run_at: ['2030-01-02T07:30:00+00:00'] })
     expect(active.wrapper.text()).toContain('scheduled_task.upcoming')
 
     const paused = await setup(task({ active: false, next_run_at: null }))

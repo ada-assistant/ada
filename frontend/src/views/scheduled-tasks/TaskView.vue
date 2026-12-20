@@ -25,7 +25,7 @@ import { useTrans } from '@/composables/useTrans'
 import { monogram } from '@/lib/monogram'
 import { ReauthCancelled, withReauth } from '@/lib/reauth'
 import { formatDate, formatDayTime } from '@/lib/dates'
-import { nextOccurrences, scheduleLabel, upcomingDates } from '@/lib/schedule'
+import { upcomingDates } from '@/lib/schedule'
 import { timeAgo } from '@/lib/timeAgo'
 import { useTiersStore } from '@/stores/tiers'
 import { useToastStore } from '@/stores/toasts'
@@ -54,14 +54,8 @@ function duration(ms: number | null | undefined): string {
 
 const runIcon = (status: string) => (status === 'success' ? 'lucide:circle-check' : status === 'failure' ? 'lucide:triangle-alert' : 'lucide:loader')
 
-// the server computes the next three runs (it knows the cron); the browser-side rule only covers an older answer
-const upcoming = computed(() => {
-  const x = task.value
-  if (!x || !x.active) return []
-  if (data.value?.upcoming_run_at) return data.value.upcoming_run_at.map((iso) => new Date(iso))
-  if (x.has_advanced_cron) return x.next_run_at ? [new Date(x.next_run_at)] : []
-  return nextOccurrences(x, new Date(), 3)
-})
+// the server computes the next runs: it knows the cron and the task's time zone
+const upcoming = computed(() => (task.value?.active ? (data.value?.upcoming_run_at ?? []).map((iso) => new Date(iso)) : []))
 const sourcesRead = computed(() => data.value?.sources_read ?? [])
 
 const tier = computed(() => tiers.byName(task.value?.model))
@@ -258,7 +252,7 @@ async function remove(): Promise<void> {
     <template #aside>
       <template v-if="task">
         <PanelSection v-if="!clock" :label="t('form.scheduled_task.trigger')" :action-label="t('common.edit')" :action-to="`/scheduled-tasks/${id}/edit`">
-          <p>{{ data?.schedule_label || scheduleLabel(task, locale) }}</p>
+          <p>{{ task.schedule_label }}</p>
           <p v-if="task.keywords.length > 0" class="mt-1 text-caption text-ink-tertiary">{{ t('scheduled_task.trigger.keywords', { keywords: task.keywords.join(', ') }) }}</p>
           <PanelLinks v-if="triggerSource.length > 0" class="mt-2" :links="triggerSource" />
           <p v-else-if="task.trigger === 'feed' || task.trigger === 'calendar'" class="mt-1 text-caption text-ink-tertiary">{{ t(task.trigger === 'feed' ? 'form.scheduled_task.feed_any' : 'form.scheduled_task.calendar_any') }}</p>
@@ -280,7 +274,7 @@ async function remove(): Promise<void> {
           </template>
         </PanelSection>
         <PanelSection v-if="clock" :label="t('scheduled_task.repetitions')" :action-label="t('common.edit')" :action-to="`/scheduled-tasks/${id}/edit`">
-          <p>{{ data?.schedule_label || scheduleLabel(task, locale) }}</p>
+          <p>{{ task.schedule_label }}</p>
           <p v-if="upcoming.length > 0" class="mt-1 text-caption text-ink-tertiary">{{ t('scheduled_task.upcoming', { dates: upcomingDates(upcoming, locale) }) }}</p>
           <p v-else-if="!task.active" class="mt-1 text-caption text-ink-tertiary">{{ t('scheduled_task.paused') }}</p>
         </PanelSection>

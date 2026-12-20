@@ -3426,6 +3426,33 @@
                 }
             }
         },
+        "/api/web/scheduled-tasks/preview": {
+            "post": {
+                "operationId": "post_api_web_scheduled_tasks_preview",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SchedulePreviewRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The schedule as it would be saved: its sentence and its next runs",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SchedulePreviewResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/web/scheduled-tasks/{id}": {
             "get": {
                 "operationId": "get_api_web_scheduled_tasks_show",
@@ -4880,8 +4907,11 @@
                 "type": "string",
                 "enum": [
                     "once",
+                    "hourly",
                     "daily",
-                    "weekly"
+                    "weekly",
+                    "monthly",
+                    "custom"
                 ]
             },
             "TaskTrigger": {
@@ -4945,17 +4975,57 @@
                     },
                     "time": {
                         "type": "string",
-                        "pattern": "\\d{2}:\\d{2}",
+                        "pattern": ".*(^([01]\\d|2[0-3]):[0-5]\\d$).*",
                         "nullable": true,
                         "default": null
                     },
-                    "weekday": {
+                    "weekdays": {
                         "title": "cron dow: 0 = Sunday \u2026 6 = Saturday",
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "default": [],
+                        "maxItems": 7,
+                        "minItems": 1
+                    },
+                    "interval_hours": {
                         "type": "integer",
                         "nullable": true,
                         "default": null,
-                        "maximum": 6,
+                        "enum": [
+                            1,
+                            2,
+                            3,
+                            4,
+                            6,
+                            8,
+                            12
+                        ]
+                    },
+                    "minute": {
+                        "type": "integer",
+                        "nullable": true,
+                        "default": null,
+                        "maximum": 59,
                         "minimum": 0
+                    },
+                    "day_of_month": {
+                        "type": "string",
+                        "pattern": ".*(^(?:[1-9]|1\\d|2[0-8]|last)$).*",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "timezone": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "ends_on": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true,
+                        "default": null
                     },
                     "trigger": {
                         "$ref": "#/components/schemas/TaskTrigger"
@@ -4988,6 +5058,100 @@
                         },
                         "default": [],
                         "maxItems": 10
+                    },
+                    "groupSequence": {
+                        "oneOf": [
+                            {
+                                "type": "array",
+                                "items": {}
+                            },
+                            {
+                                "type": "object",
+                                "additionalProperties": {}
+                            }
+                        ]
+                    }
+                },
+                "type": "object"
+            },
+            "SchedulePreviewRequest": {
+                "required": [
+                    "groupSequence"
+                ],
+                "properties": {
+                    "frequency": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/ScheduleFrequency"
+                            },
+                            {
+                                "type": "object",
+                                "nullable": true,
+                                "enum": [
+                                    null
+                                ]
+                            }
+                        ],
+                        "default": null
+                    },
+                    "once_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "time": {
+                        "type": "string",
+                        "pattern": ".*(^([01]\\d|2[0-3]):[0-5]\\d$).*",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "weekdays": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "default": [],
+                        "maxItems": 7,
+                        "minItems": 1
+                    },
+                    "interval_hours": {
+                        "type": "integer",
+                        "nullable": true,
+                        "default": null,
+                        "enum": [
+                            1,
+                            2,
+                            3,
+                            4,
+                            6,
+                            8,
+                            12
+                        ]
+                    },
+                    "minute": {
+                        "type": "integer",
+                        "nullable": true,
+                        "default": null,
+                        "maximum": 59,
+                        "minimum": 0
+                    },
+                    "day_of_month": {
+                        "type": "string",
+                        "pattern": ".*(^(?:[1-9]|1\\d|2[0-8]|last)$).*",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "timezone": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "ends_on": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true,
+                        "default": null
                     },
                     "groupSequence": {
                         "oneOf": [
@@ -7114,7 +7278,9 @@
                     "prompt",
                     "model",
                     "frequency",
-                    "has_advanced_cron",
+                    "weekdays",
+                    "timezone",
+                    "schedule_label",
                     "active",
                     "created_at",
                     "trigger",
@@ -7153,12 +7319,33 @@
                         "type": "string",
                         "nullable": true
                     },
-                    "weekday": {
+                    "weekdays": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        }
+                    },
+                    "interval_hours": {
                         "type": "integer",
                         "nullable": true
                     },
-                    "has_advanced_cron": {
-                        "type": "boolean"
+                    "minute": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "day_of_month": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "timezone": {
+                        "type": "string"
+                    },
+                    "ends_on": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "schedule_label": {
+                        "type": "string"
                     },
                     "active": {
                         "type": "boolean"
@@ -7227,7 +7414,8 @@
                     "title",
                     "description",
                     "prompt",
-                    "frequency"
+                    "frequency",
+                    "weekdays"
                 ],
                 "properties": {
                     "id": {
@@ -7252,9 +7440,11 @@
                         "type": "string",
                         "nullable": true
                     },
-                    "weekday": {
-                        "type": "integer",
-                        "nullable": true
+                    "weekdays": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        }
                     }
                 },
                 "type": "object"
@@ -7275,6 +7465,24 @@
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/SchedulePresetResource"
+                        }
+                    }
+                },
+                "type": "object"
+            },
+            "SchedulePreviewResource": {
+                "required": [
+                    "label",
+                    "upcoming_run_at"
+                ],
+                "properties": {
+                    "label": {
+                        "type": "string"
+                    },
+                    "upcoming_run_at": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
                         }
                     }
                 },

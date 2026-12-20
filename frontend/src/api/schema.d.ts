@@ -1283,6 +1283,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/web/scheduled-tasks/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_api_web_scheduled_tasks_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/web/scheduled-tasks/{id}": {
         parameters: {
             query?: never;
@@ -1854,7 +1870,7 @@ export interface components {
             password: string;
         };
         /** @enum {string} */
-        ScheduleFrequency: "once" | "daily" | "weekly";
+        ScheduleFrequency: "once" | "hourly" | "daily" | "weekly" | "monthly" | "custom";
         /** @enum {string} */
         TaskTrigger: "schedule" | "feed" | "calendar" | "webhook";
         ScheduledTaskRequest: {
@@ -1876,9 +1892,25 @@ export interface components {
             time: string | null;
             /**
              * cron dow: 0 = Sunday … 6 = Saturday
+             * @default []
+             */
+            weekdays: number[];
+            /**
+             * @default null
+             * @enum {integer|null}
+             */
+            interval_hours: 1 | 2 | 3 | 4 | 6 | 8 | 12 | null;
+            /** @default null */
+            minute: number | null;
+            /** @default null */
+            day_of_month: string | null;
+            /** @default null */
+            timezone: string | null;
+            /**
+             * Format: date-time
              * @default null
              */
-            weekday: number | null;
+            ends_on: string | null;
             trigger?: components["schemas"]["TaskTrigger"];
             /** @default null */
             feed_id: number | null;
@@ -1888,6 +1920,38 @@ export interface components {
             minutes_before: number | null;
             /** @default [] */
             keywords: string[];
+            groupSequence: unknown[] | {
+                [key: string]: unknown;
+            };
+        };
+        SchedulePreviewRequest: {
+            /** @default null */
+            frequency: components["schemas"]["ScheduleFrequency"] | (never | null);
+            /**
+             * Format: date-time
+             * @default null
+             */
+            once_at: string | null;
+            /** @default null */
+            time: string | null;
+            /** @default [] */
+            weekdays: number[];
+            /**
+             * @default null
+             * @enum {integer|null}
+             */
+            interval_hours: 1 | 2 | 3 | 4 | 6 | 8 | 12 | null;
+            /** @default null */
+            minute: number | null;
+            /** @default null */
+            day_of_month: string | null;
+            /** @default null */
+            timezone: string | null;
+            /**
+             * Format: date-time
+             * @default null
+             */
+            ends_on: string | null;
             groupSequence: unknown[] | {
                 [key: string]: unknown;
             };
@@ -2444,8 +2508,13 @@ export interface components {
             frequency: string;
             once_at?: string | null;
             time?: string | null;
-            weekday?: number | null;
-            has_advanced_cron: boolean;
+            weekdays: number[];
+            interval_hours?: number | null;
+            minute?: number | null;
+            day_of_month?: string | null;
+            timezone: string;
+            ends_on?: string | null;
+            schedule_label: string;
             active: boolean;
             next_run_at?: string | null;
             last_run_at?: string | null;
@@ -2468,11 +2537,15 @@ export interface components {
             prompt: string;
             frequency: string;
             time?: string | null;
-            weekday?: number | null;
+            weekdays: number[];
         };
         ScheduledTaskListResource: {
             tasks: components["schemas"]["ScheduledTaskResource"][];
             presets: components["schemas"]["SchedulePresetResource"][];
+        };
+        SchedulePreviewResource: {
+            label: string;
+            upcoming_run_at: string[];
         };
         ScheduledTaskStatsResource: {
             run_count: number;
@@ -5433,6 +5506,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScheduledTaskResource"];
+                };
+            };
+        };
+    };
+    post_api_web_scheduled_tasks_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SchedulePreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description The schedule as it would be saved: its sentence and its next runs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchedulePreviewResource"];
                 };
             };
         };
