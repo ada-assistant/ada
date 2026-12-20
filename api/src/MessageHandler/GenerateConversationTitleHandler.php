@@ -18,6 +18,7 @@ use App\Ai\Tier\UtilityLlm;
 use App\Mercure\UserEventPublisher;
 use App\Message\GenerateConversationTitle;
 use App\Repository\ConversationRepository;
+use App\Schedule\TaskRunQuote;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\AI\Platform\Message\Role;
@@ -53,7 +54,8 @@ final readonly class GenerateConversationTitleHandler
         foreach ($conversation->getMessages() as $chatMessage) {
             $role = $chatMessage->getRole();
             if (null === $userMessage && Role::User->value === $role) {
-                $userMessage = (string) $chatMessage->getContent();
+                // a quoted task result is not what the conversation is about
+                $userMessage = TaskRunQuote::strip((string) $chatMessage->getContent());
             } elseif (null === $assistantMessage && Role::Assistant->value === $role) {
                 $assistantMessage = (string) $chatMessage->getContent();
             }

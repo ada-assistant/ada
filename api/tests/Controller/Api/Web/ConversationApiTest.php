@@ -154,6 +154,106 @@ final class ConversationApiTest extends WebTestCase
         self::assertCount(1, $this->queuedTurns());
     }
 
+    private function runWithResult(\App\Entity\User $owner, string $text = 'The price dropped to 399 €', ?string $tier = null): \App\Entity\ScheduledTaskRun
+    {
+        $task = ScheduledTaskFactory::new()->daily()->create(['owner' => $owner, 'title' => 'Price watch', 'model' => $tier]);
+
+        return \App\Factory\ScheduledTaskRunFactory::new()->create(['task' => $task, 'output' => $text, 'status' => \App\Enum\ScheduledTaskRunStatus::SUCCESS]);
+    }
+
+    public function testAConversationCanBeOpenedAboutATaskResult(): void
+    {
+        $user = UserFactory::createOne();
+        $this->client->loginUser($user);
+        $run = $this->runWithResult($user, tier: 'medium');
+
+        $data = $this->api($this->client, 'POST', '/api/web/conversations', ['message' => 'Why did it drop?', 'task_run_id' => $run->getId()]);
+
+        self::assertResponseStatusCodeSame(201);
+        // the bubble gets the question and the quote apart; the stored row is the one text the model replays
+        self::assertSame('Why did it drop?', $data['messages'][0]['content']);
+        self::assertSame(['task' => 'Price watch', 'text' => 'The price dropped to 399 €'], array_intersect_key($data['messages'][0]['quote'], ['task' => 1, 'text' => 1]));
+        self::assertSame(['task_id' => $run->getTask()->getId(), 'run_id' => $run->getId(), 'title' => 'Price watch'], $data['source_task']);
+        self::assertSame('medium', $data['model']);
+
+        $stored = self::getContainer()->get(EntityManagerInterface::class)->getRepository(ChatMessage::class)->findOneBy(['role' => 'user']);
+        self::assertStringStartsWith("Why did it drop?\n\n<task_result task=\"Price watch\"", (string) $stored->getContent());
+        self::assertSame('Why did it drop?', $data['title']);
+        self::assertCount(1, $this->queuedTurns());
+    }
+
+    public function testAQuestionIsRequiredToAskAboutAResult(): void
+    {
+        $user = UserFactory::createOne();
+        $this->client->loginUser($user);
+        $run = $this->runWithResult($user);
+
+        $this->api($this->client, 'POST', '/api/web/conversations', ['message' => '  ', 'task_run_id' => $run->getId()]);
+
+        self::assertResponseStatusCodeSame(422);
+    }
+
+    public function testAResultOfSomeoneElseIsNotFound(): void
+    {
+        $user = UserFactory::createOne();
+        $this->client->loginUser($user);
+        $run = $this->runWithResult(UserFactory::createOne());
+
+        $this->api($this->client, 'POST', '/api/web/conversations', ['message' => 'Why?', 'task_run_id' => $run->getId()]);
+        self::assertResponseStatusCodeSame(404);
+
+        $this->api($this->client, 'POST', '/api/web/conversations', ['message' => 'Why?', 'task_run_id' => 999999]);
+        self::assertResponseStatusCodeSame(404);
+    }
+
+    public function testARunWithoutAResultCannotBeAskedAbout(): void
+    {
+        $user = UserFactory::createOne();
+        $this->client->loginUser($user);
+        $task = ScheduledTaskFactory::new()->daily()->create(['owner' => $user]);
+        $silent = \App\Factory\ScheduledTaskRunFactory::new()->create(['task' => $task, 'status' => \App\Enum\ScheduledTaskRunStatus::SILENT, 'output' => 'nothing']);
+        $running = \App\Factory\ScheduledTaskRunFactory::new()->running()->create(['task' => $task]);
+        $failed = \App\Factory\ScheduledTaskRunFactory::new()->failed()->create(['task' => $task]);
+
+        foreach ([$silent, $running, $failed] as $run) {
+            $this->api($this->client, 'POST', '/api/web/conversations', ['message' => 'Why?', 'task_run_id' => $run->getId()]);
+            self::assertResponseStatusCodeSame(422);
+        }
+    }
+
+    public function testAResultCannotBeQuotedInATemporaryConversationNorAddedToAnExistingOne(): void
+    {
+        $user = UserFactory::createOne();
+        $this->client->loginUser($user);
+        $run = $this->runWithResult($user);
+
+        $this->api($this->client, 'POST', '/api/web/conversations', ['message' => 'Why?', 'task_run_id' => $run->getId(), 'temporary' => true]);
+        self::assertResponseStatusCodeSame(422);
+
+        $conversation = ConversationFactory::createOne(['owner' => $user]);
+        $this->api($this->client, 'POST', '/api/web/conversations/'.$conversation->getUuid().'/messages', ['message' => 'Why?', 'task_run_id' => $run->getId()]);
+        self::assertResponseStatusCodeSame(422);
+    }
+
+    public function testRewordingTheQuestionKeepsTheQuotedResult(): void
+    {
+        $user = UserFactory::createOne();
+        $this->client->loginUser($user);
+        $run = $this->runWithResult($user);
+        $created = $this->api($this->client, 'POST', '/api/web/conversations', ['message' => 'First wording', 'task_run_id' => $run->getId()]);
+        $uuid = $created['uuid'];
+        // the turn is over: an answer follows the question
+        $conversation = self::getContainer()->get(EntityManagerInterface::class)->getRepository(Conversation::class)->findOneBy(['uuid' => $uuid]);
+        ChatMessageFactory::new()->assistant()->create(['conversation' => $conversation, 'content' => 'Because.']);
+
+        $this->api($this->client, 'PUT', '/api/web/conversations/'.$uuid.'/messages/'.$created['messages'][0]['id'], ['content' => 'Second wording']);
+        self::assertResponseStatusCodeSame(202);
+
+        $shown = $this->api($this->client, 'GET', '/api/web/conversations/'.$uuid);
+        self::assertSame('Second wording', $shown['messages'][0]['content']);
+        self::assertSame('The price dropped to 399 €', $shown['messages'][0]['quote']['text']);
+    }
+
     public function testCreatingAConversationInAProject(): void
     {
         $user = UserFactory::createOne();

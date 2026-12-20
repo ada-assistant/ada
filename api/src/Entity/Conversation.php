@@ -157,6 +157,11 @@ class Conversation
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $archivedAt = null;
 
+    // the scheduled run this conversation was opened to talk about; the run may go, the conversation stays
+    #[ORM\ManyToOne(targetEntity: ScheduledTaskRun::class)]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+    private ?ScheduledTaskRun $sourceTaskRun = null;
+
     #[ORM\ManyToOne(targetEntity: Project::class, inversedBy: 'conversations')]
     #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
     private ?Project $project = null;
@@ -441,6 +446,18 @@ class Conversation
     public function setArchivedAt(?\DateTimeImmutable $archivedAt): static
     {
         $this->archivedAt = $archivedAt;
+
+        return $this;
+    }
+
+    public function getSourceTaskRun(): ?ScheduledTaskRun
+    {
+        return $this->sourceTaskRun;
+    }
+
+    public function setSourceTaskRun(?ScheduledTaskRun $sourceTaskRun): static
+    {
+        $this->sourceTaskRun = $sourceTaskRun;
 
         return $this;
     }

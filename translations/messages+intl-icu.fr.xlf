@@ -1862,6 +1862,26 @@
                 <source>scheduled_task.running</source>
                 <target>En cours…</target>
             </trans-unit>
+            <trans-unit id="scheduled_task.ask_placeholder">
+                <source>scheduled_task.ask_placeholder</source>
+                <target>Poser une question sur ce résultat…</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.ask_send">
+                <source>scheduled_task.ask_send</source>
+                <target>Envoyer</target>
+            </trans-unit>
+            <trans-unit id="chat.user.quote">
+                <source>chat.user.quote</source>
+                <target>Résultat de « {task} » · {date}</target>
+            </trans-unit>
+            <trans-unit id="chat.user.quote_open">
+                <source>chat.user.quote_open</source>
+                <target>Ouvrir l’exécution</target>
+            </trans-unit>
+            <trans-unit id="chat.scheduled.ask">
+                <source>chat.scheduled.ask</source>
+                <target>Répondre au dernier résultat</target>
+            </trans-unit>
             <trans-unit id="enum.schedule_frequency.once">
                 <source>enum.schedule_frequency.once</source>
                 <target>Une fois</target>

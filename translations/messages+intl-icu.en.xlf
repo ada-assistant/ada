@@ -2008,6 +2008,26 @@
                 <source>scheduled_task.running</source>
                 <target>Running…</target>
             </trans-unit>
+            <trans-unit id="scheduled_task.ask_placeholder">
+                <source>scheduled_task.ask_placeholder</source>
+                <target>Ask a question about this result…</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.ask_send">
+                <source>scheduled_task.ask_send</source>
+                <target>Ask</target>
+            </trans-unit>
+            <trans-unit id="chat.user.quote">
+                <source>chat.user.quote</source>
+                <target>Result of “{task}” · {date}</target>
+            </trans-unit>
+            <trans-unit id="chat.user.quote_open">
+                <source>chat.user.quote_open</source>
+                <target>Open the run</target>
+            </trans-unit>
+            <trans-unit id="chat.scheduled.ask">
+                <source>chat.scheduled.ask</source>
+                <target>Reply to the latest result</target>
+            </trans-unit>
             <trans-unit id="enum.schedule_frequency.once">
                 <source>enum.schedule_frequency.once</source>
                 <target>Once</target>

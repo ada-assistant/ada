@@ -43,6 +43,8 @@ final readonly class MessageResource
         // who wrote a user message, in a conversation several people write in
         #[SerializedName('author_name')]
         public ?string $authorName = null,
+        // the scheduled task's result this message asks about: `content` is then the question alone
+        public ?MessageQuoteResource $quote = null,
     ) {
     }
 }

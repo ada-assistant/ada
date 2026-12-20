@@ -37,6 +37,10 @@ final readonly class WebMessageRequest
         public ?int $projectId = null,
         // read when a conversation starts; a message added to an existing one cannot change it
         public bool $temporary = false,
+        // read when a conversation starts: the run of a scheduled task whose result the message asks about
+        #[Assert\Positive]
+        #[SerializedName('task_run_id')]
+        public ?int $taskRunId = null,
     ) {
     }
 }

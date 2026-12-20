@@ -130,6 +130,21 @@ class ScheduledTaskRunRepository extends ServiceEntityRepository
         return array_map(static fn (array $row): array => ['run' => (int) $row['run'], 'task' => (int) $row['task'], 'owner' => (int) $row['owner'], 'conversation' => null === $row['conversation'] ? null : (int) $row['conversation']], $rows);
     }
 
+    /**
+     * The run, only if its task is the user's: an id of someone else's is the same answer as no id.
+     */
+    public function findOneByIdAndOwner(int $id, User $owner): ?ScheduledTaskRun
+    {
+        return $this->createQueryBuilder('r')
+            ->join('r.task', 't')
+            ->andWhere('r.id = :id')
+            ->andWhere('t.owner = :owner')
+            ->setParameter('id', $id)
+            ->setParameter('owner', $owner)
+            ->getQuery()
+            ->getOneOrNullResult();
+    }
+
     public function findLastSuccessful(ScheduledTask $task): ?ScheduledTaskRun
     {
         return $this->createQueryBuilder('r')

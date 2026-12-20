@@ -16,10 +16,12 @@ namespace App\Tests\MessageHandler;
 use App\Ai\Tier\UtilityLlm;
 use App\Entity\ChatMessage;
 use App\Entity\Conversation;
+use App\Entity\ScheduledTaskRun;
 use App\Mercure\UserEventPublisher;
 use App\Message\GenerateConversationTitle;
 use App\MessageHandler\GenerateConversationTitleHandler;
 use App\Repository\ConversationRepository;
+use App\Schedule\TaskRunQuote;
 use App\Tests\Double\RecordingLogger;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\TestCase;
@@ -83,6 +85,27 @@ final class GenerateConversationTitleHandlerTest extends TestCase
         $handler(new GenerateConversationTitle(1));
 
         $this->assertSame('Cooking rice', $conversation->getTitle());
+    }
+
+    public function testAQuotedTaskResultIsNotSentToTheTitleModel(): void
+    {
+        $conversation = self::makeConversation(1);
+        $quoted = (new TaskRunQuote(new ScheduledTaskRun(), 'Price watch', new \DateTimeImmutable(), 'SECRET RESULT TEXT'))->appendTo('Why did it drop?');
+        self::addMessage($conversation, 'user', $quoted);
+        self::addMessage($conversation, 'assistant', 'Because of a sale.');
+
+        $prompt = null;
+        $utilityLlm = $this->createStub(UtilityLlm::class);
+        $utilityLlm->method('invoke')->willReturnCallback(static function (string $p) use (&$prompt): string {
+            $prompt = $p;
+
+            return 'Price drop';
+        });
+
+        ($this->buildHandler($conversation, $utilityLlm))(new GenerateConversationTitle(1));
+
+        $this->assertStringContainsString('Why did it drop?', (string) $prompt);
+        $this->assertStringNotContainsString('SECRET RESULT TEXT', (string) $prompt);
     }
 
     public function testSkipsWhenAlreadyTitled(): void

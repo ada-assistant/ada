@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace App\Memory;
 
 use App\Entity\ChatMessage;
+use App\Schedule\TaskRunQuote;
 use Symfony\AI\Platform\Message\Role;
 
 /**
@@ -32,7 +33,7 @@ final readonly class TranscriptRenderer
         foreach ($messages as $message) {
             $role = Role::User->value === $message->getRole() ? 'User' : 'Assistant';
             $cap = $this->capFor($message, $maxCharsPerUserMessage, $maxCharsPerAssistantMessage);
-            $lines[] = "{$role} : ".mb_substr($message->getAttributedContent(), 0, $cap);
+            $lines[] = "{$role} : ".mb_substr(TaskRunQuote::strip($message->getAttributedContent()), 0, $cap);
         }
 
         return implode("\n", $lines);
@@ -47,7 +48,7 @@ final readonly class TranscriptRenderer
     public function lengthOf(ChatMessage $message, int $maxCharsPerUserMessage, ?int $maxCharsPerAssistantMessage = null): int
     {
         return min(
-            mb_strlen($message->getAttributedContent()),
+            mb_strlen(TaskRunQuote::strip($message->getAttributedContent())),
             $this->capFor($message, $maxCharsPerUserMessage, $maxCharsPerAssistantMessage),
         );
     }
