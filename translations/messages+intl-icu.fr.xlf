@@ -1766,6 +1766,18 @@
                 <source>scheduled_task.run_next</source>
                 <target>Exécution suivante</target>
             </trans-unit>
+            <trans-unit id="scheduled_task.run_previous_short">
+                <source>scheduled_task.run_previous_short</source>
+                <target>Précédente</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.run_next_short">
+                <source>scheduled_task.run_next_short</source>
+                <target>Suivante</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.run_options">
+                <source>scheduled_task.run_options</source>
+                <target>Options de l’exécution</target>
+            </trans-unit>
             <trans-unit id="scheduled_task.run_trigger_data">
                 <source>scheduled_task.run_trigger_data</source>
                 <target>Ce qui l’a déclenchée</target>

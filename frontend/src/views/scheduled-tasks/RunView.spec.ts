@@ -43,7 +43,7 @@ async function setup(answer: Record<string, unknown>, path = '/scheduled-tasks/4
     ],
   })
   await router.push(path)
-  const wrapper = mount(RunView, { global: { plugins: [router], stubs: { PageHeader: true } } })
+  const wrapper = mount(RunView, { global: { plugins: [router], stubs: { PageHeader: { template: '<div><slot name="actions" /></div>' } } } })
   await flushPromises()
   return { wrapper, calls, router }
 }
@@ -91,6 +91,23 @@ describe('RunView', () => {
   it('has no payload block when nothing set the run off', async () => {
     const { wrapper } = await setup(detail())
     expect(wrapper.find('[data-trigger-payload]').exists()).toBe(false)
+  })
+
+  it('puts the task edit, the retry and the thread in a labelled menu instead of a bare pencil', async () => {
+    const { wrapper } = await setup(detail({ run: { ...detail().run, conversation_uuid: 'chan-1' } }))
+
+    expect(wrapper.find('[aria-label="Edit"]').exists()).toBe(false)
+    await wrapper.find('button[aria-label="Run options"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-menu-edit]').attributes('href')).toBe('/scheduled-tasks/4/edit')
+    expect(wrapper.find('[data-menu-retry]').exists()).toBe(true)
+    expect(wrapper.find('[data-menu-thread]').exists()).toBe(true)
+  })
+
+  it('names the neighbouring runs on the pager', async () => {
+    const { wrapper } = await setup(detail())
+    expect(wrapper.find('[data-previous]').text()).toBe('Previous')
+    expect(wrapper.find('[data-next]').text()).toBe('Next')
   })
 
   it('links to the neighbouring runs only where there is one', async () => {

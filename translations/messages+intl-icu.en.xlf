@@ -1912,6 +1912,18 @@
                 <source>scheduled_task.run_next</source>
                 <target>Next run</target>
             </trans-unit>
+            <trans-unit id="scheduled_task.run_previous_short">
+                <source>scheduled_task.run_previous_short</source>
+                <target>Previous</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.run_next_short">
+                <source>scheduled_task.run_next_short</source>
+                <target>Next</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.run_options">
+                <source>scheduled_task.run_options</source>
+                <target>Run options</target>
+            </trans-unit>
             <trans-unit id="scheduled_task.run_trigger_data">
                 <source>scheduled_task.run_trigger_data</source>
                 <target>What set it off</target>
