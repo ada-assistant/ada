@@ -26,6 +26,8 @@ export interface Outgoing {
   projectId?: number | null
   files?: File[]
   temporary?: boolean
+  // the run of a scheduled task whose result the first message asks about
+  taskRunId?: number
 }
 
 export const useConversationStore = defineStore('conversation', () => {
@@ -97,7 +99,7 @@ export const useConversationStore = defineStore('conversation', () => {
   async function send(outgoing: Outgoing): Promise<string | null> {
     // temporary is decided by the message that starts the conversation, never by a later one
     const temporary = !detail.value && outgoing.temporary === true
-    const body = { message: outgoing.message, tier: outgoing.tier, reasoning: outgoing.reasoning, project_id: outgoing.projectId ?? null, temporary }
+    const body = { message: outgoing.message, tier: outgoing.tier, reasoning: outgoing.reasoning, project_id: outgoing.projectId ?? null, temporary, task_run_id: outgoing.taskRunId ?? null }
     const files = outgoing.files ?? []
     // files make it a multipart form; without any the body stays JSON
     const options = files.length > 0 ? { bodySerializer: () => toFormData(body, files) } : {}

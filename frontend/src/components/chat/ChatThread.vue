@@ -256,6 +256,7 @@ defineExpose({ focus: () => composer.value?.focus() })
               <p class="min-w-0 flex-1 text-meta leading-[1.45] text-ink-secondary">
                 {{ t('chat.scheduled.footer', { title: detail.scheduled_task.title, schedule: detail.scheduled_task.schedule_label }) }}
               </p>
+              <Button :as="RouterLink" :to="{ name: 'scheduled-task', params: { id: detail.scheduled_task.id }, query: { ask: '1' } }" variant="ghost" data-scheduled-ask>{{ t('chat.scheduled.ask') }}</Button>
               <Button :as="RouterLink" :to="{ name: 'scheduled-task', params: { id: detail.scheduled_task.id } }" variant="secondary">{{ t('chat.scheduled.view_task') }}</Button>
             </div>
           </div>

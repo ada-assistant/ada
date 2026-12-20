@@ -1,16 +1,19 @@
 <script setup lang="ts">
-import { nextTick, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
+import { RouterLink } from 'vue-router'
 import Button from '@/components/ui/Button.vue'
 import Icon from '@/components/ui/Icon.vue'
 import { useTrans } from '@/composables/useTrans'
 import type { ChatMessage } from '@/lib/conversationReducer'
-import { formatTime } from '@/lib/dates'
+import { formatDayTime, formatTime } from '@/lib/dates'
+import { useConversationStore } from '@/stores/conversation'
 import CopyButton from './CopyButton.vue'
 import MediaGallery from './MediaGallery.vue'
 
 const props = defineProps<{ message: ChatMessage; editable: boolean }>()
 const emit = defineEmits<{ edit: [content: string] }>()
 const { t, locale } = useTrans()
+const source = computed(() => useConversationStore().detail?.source_task ?? null)
 
 const editing = ref(false)
 const draft = ref('')
@@ -61,6 +64,13 @@ function onKeydown(event: KeyboardEvent): void {
       v-if="message.content && !editing"
       class="max-w-[85%] rounded-[14px] rounded-br-[4px] bg-surface-2 px-4 py-2.5 text-body leading-normal text-ink break-words whitespace-pre-wrap"
     >{{ message.content }}</div>
+
+    <!-- the task result this message asks about: folded, as text (third-party content), with a way back to the run -->
+    <details v-if="message.quote" data-quote class="max-w-[85%] rounded-lg bg-fill px-3 py-2 text-meta text-ink-secondary ring-1 ring-line">
+      <summary class="cursor-pointer font-medium text-ink">{{ t('chat.user.quote', { task: message.quote.task, date: formatDayTime(message.quote.date, locale) }) }}</summary>
+      <pre class="mt-2 max-h-64 overflow-auto text-caption whitespace-pre-wrap break-words">{{ message.quote.text }}</pre>
+      <RouterLink v-if="source" :to="{ name: 'scheduled-task-run', params: { id: source.task_id, runId: source.run_id } }" data-quote-link class="mt-2 inline-block font-medium text-brand-ink hover:underline">{{ t('chat.user.quote_open') }}</RouterLink>
+    </details>
 
     <div v-if="editing" class="w-full max-w-[85%]">
       <textarea

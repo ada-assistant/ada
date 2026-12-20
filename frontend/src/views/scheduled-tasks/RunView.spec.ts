@@ -128,6 +128,18 @@ describe('RunView', () => {
     expect(wrapper.find('[data-retry]').attributes('disabled')).toBeDefined()
   })
 
+  it('offers a question about a delivered result, which opens a conversation quoting it', async () => {
+    const { wrapper } = await setup(detail())
+    expect(wrapper.find('[data-run-question]').exists()).toBe(true)
+  })
+
+  it('offers none for a run that is going, silent or failed', async () => {
+    for (const status of ['running', 'silent', 'failure']) {
+      const { wrapper } = await setup(detail({ run: run({ status }), message: null, output: status === 'silent' ? 'quiet' : null }))
+      expect(wrapper.find('[data-run-question]').exists()).toBe(false)
+    }
+  })
+
   it('opens the bubble in the thread', async () => {
     const { wrapper } = await setup(detail())
     expect(wrapper.find('[data-thread]').attributes('href')).toBe('/chat/chan-1#message-88')

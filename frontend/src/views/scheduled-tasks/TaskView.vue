@@ -6,6 +6,7 @@ import type { components } from '@/api/schema'
 import CopyButton from '@/components/chat/CopyButton.vue'
 import DetailMenu from '@/components/layout/DetailMenu.vue'
 import DetailPage from '@/components/layout/DetailPage.vue'
+import RunQuestion from '@/components/scheduled-tasks/RunQuestion.vue'
 import RunResult from '@/components/scheduled-tasks/RunResult.vue'
 import Button from '@/components/ui/Button.vue'
 import Icon from '@/components/ui/Icon.vue'
@@ -296,6 +297,9 @@ async function remove(): Promise<void> {
             <div class="relative max-h-72 overflow-hidden px-4 pt-3 pb-4">
               <RunResult :detail="latest" />
               <div class="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-field to-transparent" aria-hidden="true" />
+            </div>
+            <div v-if="latest.run.status === 'success' && latest.run.id != null" class="border-t border-line px-4 py-2">
+              <RunQuestion :run-id="latest.run.id" :autofocus="route.query.ask !== undefined" />
             </div>
             <div class="border-t border-line px-4 py-2">
               <Button :as="RouterLink" :to="runLink(latest.run.id)" variant="ghost" size="sm" data-read-more><span>{{ t('scheduled_task.read_more') }}</span><Icon name="lucide:arrow-right" class="h-3.5 w-3.5" /></Button>

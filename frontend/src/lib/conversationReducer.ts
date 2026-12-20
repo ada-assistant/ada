@@ -33,6 +33,8 @@ export interface ChatMessage {
   attachments: GeneratedMedia[]
   /** Who wrote a user message, in a conversation several people write in. */
   authorName: string | null
+  /** The scheduled task's result a user message asks about; `content` is then the question alone. */
+  quote: { task: string; date: string; text: string } | null
 }
 
 export interface ConversationState {
@@ -89,6 +91,7 @@ const base = (key: string, role: ChatMessage['role']): ChatMessage => ({
   pending: false,
   attachments: [],
   authorName: null,
+  quote: null,
 })
 
 export function fromResource(m: MessageResource): ChatMessage {
@@ -106,6 +109,7 @@ export function fromResource(m: MessageResource): ChatMessage {
     reasoningMode: m.reasoning_mode ?? null,
     attachments: m.attachments ?? [],
     authorName: m.author_name ?? null,
+    quote: m.quote ?? null,
   }
 }
 

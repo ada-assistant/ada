@@ -1772,6 +1772,8 @@ export interface components {
             project_id: number | null;
             /** @default false */
             temporary: boolean;
+            /** @default null */
+            task_run_id: number | null;
         };
         EditMessageRequest: {
             content: string;
@@ -2262,6 +2264,11 @@ export interface components {
             type: string;
             title: string;
         };
+        MessageQuoteResource: {
+            task: string;
+            date: string;
+            text: string;
+        };
         MessageResource: {
             id?: number | null;
             role?: string | null;
@@ -2282,6 +2289,8 @@ export interface components {
             attachments: components["schemas"]["MediaResource"][];
             /** @default null */
             author_name: string | null;
+            /** @default null */
+            quote: components["schemas"]["MessageQuoteResource"] | (never | null);
         };
         ApprovalResource: {
             id?: number | null;
@@ -2302,6 +2311,11 @@ export interface components {
         RunningTurnResource: {
             stream_id: string;
             steps: components["schemas"]["StepResource"][];
+        };
+        ConversationSourceTaskResource: {
+            task_id: number;
+            run_id: number;
+            title: string;
         };
         ConversationDetailResource: {
             id?: number | null;
@@ -2337,6 +2351,8 @@ export interface components {
             archived: boolean;
             /** @default null */
             channel: string | null;
+            /** @default null */
+            source_task: components["schemas"]["ConversationSourceTaskResource"] | (never | null);
         };
         ConversationPageResource: {
             items: components["schemas"]["ConversationSummaryResource"][];

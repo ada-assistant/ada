@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { type ChatMessage, fromResource } from '@/lib/conversationReducer'
 import UserMessage from './UserMessage.vue'
 
@@ -45,5 +46,28 @@ describe('UserMessage attachments', () => {
 
     expect(w.find('.whitespace-pre-wrap').exists()).toBe(false)
     expect(w.text()).toContain('a.txt')
+  })
+})
+
+describe('UserMessage quoted task result', () => {
+  beforeEach(() => setActivePinia(createPinia()))
+
+  const quoted = () => message({ content: 'Why did it drop?', quote: { task: 'Price watch', date: '2026-12-20T08:00:12+01:00', text: '<b>399 €</b> **now**' } })
+
+  it('shows the question as the bubble and the result as a folded, plain-text block', () => {
+    const w = render(quoted())
+    expect(w.text()).toContain('Why did it drop?')
+    const quote = w.find('[data-quote]')
+    expect(quote.element.tagName).toBe('DETAILS')
+    expect(quote.attributes('open')).toBeUndefined()
+    expect(quote.find('summary').text()).toBe('chat.user.quote')
+    // third-party content: text, never markup or Markdown
+    expect(quote.find('pre').text()).toBe('<b>399 €</b> **now**')
+    expect(quote.find('b').exists()).toBe(false)
+    expect(quote.find('strong').exists()).toBe(false)
+  })
+
+  it('has no quote block on an ordinary message', () => {
+    expect(render(message()).find('[data-quote]').exists()).toBe(false)
   })
 })

@@ -5,6 +5,7 @@ import { api, ApiError, call } from '@/api/client'
 import type { components } from '@/api/schema'
 import AssistantMessage from '@/components/chat/AssistantMessage.vue'
 import DetailPage from '@/components/layout/DetailPage.vue'
+import RunQuestion from '@/components/scheduled-tasks/RunQuestion.vue'
 import RunResult from '@/components/scheduled-tasks/RunResult.vue'
 import Button from '@/components/ui/Button.vue'
 import Icon from '@/components/ui/Icon.vue'
@@ -106,6 +107,8 @@ watch(
 watch(runId, () => void load(), { immediate: true })
 
 const run = computed(() => data.value?.run)
+// only a run that delivered a text can be asked about: not one going, silent or failed
+const askable = computed(() => run.value?.status === 'success' && !!(data.value?.message?.content || data.value?.output))
 const duration = computed(() => (run.value?.duration_ms == null ? null : formatDuration(run.value.duration_ms)))
 const formatDuration = (ms: number) => (ms < 1000 ? t('scheduled_task.duration.ms', { count: ms }) : ms < 60000 ? t('scheduled_task.duration.seconds', { count: Math.round(ms / 100) / 10 }) : t('scheduled_task.duration.minutes', { min: Math.floor(ms / 60000), sec: Math.round((ms % 60000) / 1000) }))
 const tierLabel = computed(() => tiers.byName(data.value?.message?.model)?.label ?? data.value?.message?.model ?? null)
@@ -145,6 +148,7 @@ async function retry(): Promise<void> {
           <Banner v-else tone="info" icon="lucide:loader" data-running>{{ t('scheduled_task.running') }}</Banner>
         </template>
         <RunResult v-else :detail="data" />
+        <RunQuestion v-if="askable" :run-id="data.run.id as number" :autofocus="route.query.ask !== undefined" />
         <details v-if="data.trigger_payload" data-trigger-payload class="rounded-xl bg-field ring-1 ring-line">
           <summary class="cursor-pointer px-4 py-3 text-sm font-semibold text-ink">{{ t('scheduled_task.run_trigger_data') }}</summary>
           <!-- third-party content (article titles, a webhook body): text, never Markdown -->

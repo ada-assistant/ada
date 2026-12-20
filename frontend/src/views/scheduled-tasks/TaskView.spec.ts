@@ -175,6 +175,12 @@ describe('TaskView', () => {
     expect(calls.length).toBeGreaterThan(before)
   })
 
+  it('lets the person ask about the latest result, and not about a failed one', async () => {
+    expect((await setup(task())).wrapper.find('[data-latest-result] [data-run-question]').exists()).toBe(true)
+    const failed = { ...latest, run: { ...runs[1] }, message: null, output: null }
+    expect((await setup(task(), { latest_result: failed })).wrapper.find('[data-run-question]').exists()).toBe(false)
+  })
+
   it('a task with no run going keeps its run button', async () => {
     const { wrapper } = await setup(task())
     expect(wrapper.find('[data-run-now]').attributes('disabled')).toBeUndefined()

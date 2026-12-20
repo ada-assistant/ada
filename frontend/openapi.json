@@ -4529,6 +4529,13 @@
                     "temporary": {
                         "type": "boolean",
                         "default": false
+                    },
+                    "task_run_id": {
+                        "type": "integer",
+                        "nullable": true,
+                        "default": null,
+                        "minimum": 0,
+                        "exclusiveMinimum": true
                     }
                 },
                 "type": "object"
@@ -6220,6 +6227,25 @@
                 },
                 "type": "object"
             },
+            "MessageQuoteResource": {
+                "required": [
+                    "task",
+                    "date",
+                    "text"
+                ],
+                "properties": {
+                    "task": {
+                        "type": "string"
+                    },
+                    "date": {
+                        "type": "string"
+                    },
+                    "text": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
             "MessageResource": {
                 "required": [
                     "error",
@@ -6287,6 +6313,21 @@
                     "author_name": {
                         "type": "string",
                         "nullable": true,
+                        "default": null
+                    },
+                    "quote": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/MessageQuoteResource"
+                            },
+                            {
+                                "type": "object",
+                                "nullable": true,
+                                "enum": [
+                                    null
+                                ]
+                            }
+                        ],
                         "default": null
                     }
                 },
@@ -6361,6 +6402,25 @@
                         "items": {
                             "$ref": "#/components/schemas/StepResource"
                         }
+                    }
+                },
+                "type": "object"
+            },
+            "ConversationSourceTaskResource": {
+                "required": [
+                    "task_id",
+                    "run_id",
+                    "title"
+                ],
+                "properties": {
+                    "task_id": {
+                        "type": "integer"
+                    },
+                    "run_id": {
+                        "type": "integer"
+                    },
+                    "title": {
+                        "type": "string"
                     }
                 },
                 "type": "object"
@@ -6501,6 +6561,21 @@
                     "channel": {
                         "type": "string",
                         "nullable": true,
+                        "default": null
+                    },
+                    "source_task": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/ConversationSourceTaskResource"
+                            },
+                            {
+                                "type": "object",
+                                "nullable": true,
+                                "enum": [
+                                    null
+                                ]
+                            }
+                        ],
                         "default": null
                     }
                 },
