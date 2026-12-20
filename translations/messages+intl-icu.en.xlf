@@ -3579,6 +3579,14 @@ Paste the URL ending in .ics, or a webcal:// link.</target>
                 <source>chat.assistant.steps_failed</source>
                 <target>{count, plural, one {# step} other {# steps}}, {failed, plural, other {# failed}}</target>
             </trans-unit>
+            <trans-unit id="chat.assistant.steps_timed">
+                <source>chat.assistant.steps_timed</source>
+                <target>{count, plural, one {# step} other {# steps}} in {duration}</target>
+            </trans-unit>
+            <trans-unit id="chat.assistant.steps_failed_timed">
+                <source>chat.assistant.steps_failed_timed</source>
+                <target>{count, plural, one {# step} other {# steps}}, {failed, plural, other {# failed}} in {duration}</target>
+            </trans-unit>
             <trans-unit id="chat.assistant.sources_count">
                 <source>chat.assistant.sources_count</source>
                 <target>{count, plural, one {# source} other {# sources}}</target>

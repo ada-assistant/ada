@@ -45,7 +45,7 @@ describe('App', () => {
   it('sketches the thread of a conversation address, and nothing under a blank page otherwise', () => {
     const chat = setup('/chat/abc').mount()
     expect(chat.find('textarea').exists()).toBe(true)
-    expect(chat.findAll('.ada-logo__mark').length).toBeGreaterThan(0)
+    expect(chat.find('[data-skeleton-signature]').exists()).toBe(true)
     expect(setup('/projects').mount().find('textarea').exists()).toBe(false)
   })
 })

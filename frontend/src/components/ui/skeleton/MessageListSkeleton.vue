@@ -4,7 +4,6 @@ import SkeletonGroup from '../SkeletonGroup.vue'
 import SkeletonText from '../SkeletonText.vue'
 
 // the box model of MessageList: exchanges 44px apart, user turn and answer 22px apart
-const markUrl = `url(${import.meta.env.BASE_URL}icons/logo.svg)`
 const exchanges = [
   { question: 'w-2/5', lines: ['w-full', 'w-11/12', 'w-3/5'] },
   { question: 'w-1/3', lines: ['w-full', 'w-4/5'] },
@@ -19,10 +18,6 @@ const exchanges = [
         <Skeleton :class="['h-11 rounded-[14px] rounded-br-[4px]', exchange.question]" />
       </div>
       <div>
-        <div class="mb-2.5 flex items-center gap-x-2 text-meta text-ink-secondary">
-          <span class="ada-logo__mark text-brand-ink" :style="{ '--ada-mark-url': markUrl }" aria-hidden="true" />
-          <span class="font-semibold text-ink">Ada</span>
-        </div>
         <SkeletonText v-for="(width, j) in exchange.lines" :key="j" class="text-body leading-[1.75] md:text-base md:leading-[1.75]" :width="width" />
       </div>
     </section>
