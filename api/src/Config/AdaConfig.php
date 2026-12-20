@@ -68,6 +68,9 @@ final class AdaConfig
         'ADA_ATTACHMENT_MAX_PER_MESSAGE' => '5',
         'ADA_ATTACHMENT_MAX_TOTAL_MB' => '30',
         'ADA_ATTACHMENT_MAX_TEXT_CHARS' => '24000',
+        'ADA_ARTIFACT_MAX_CONTENT_KB' => '512',
+        'ADA_ARTIFACT_MAX_VERSIONS' => '50',
+        'ADA_STORAGE_MAX_MB' => '500',
         'ADA_WEB_SEARCH_API_KEY' => '',
     ];
 
@@ -75,9 +78,10 @@ final class AdaConfig
     // "exclude_tools" included (it replaces the profile's list, [] keeps every tool)
     public const array PROFILES = [
         'standard' => ['static_tools' => false, 'inline_memory' => true, 'compact_prompt' => false, 'exclude_tools' => []],
-        // whole groups, never part of one: the files skill, notifications, news
+        // whole groups, never part of one: the files skill, artifacts, notifications, news
         'small' => ['static_tools' => true, 'inline_memory' => false, 'compact_prompt' => true, 'exclude_tools' => [
             'csv_create', 'xlsx_create', 'docx_create', 'pdf_create', 'file_create',
+            'artifact_create', 'artifact_update', 'artifact_rewrite', 'artifact_read', 'artifact_list',
             'notify_user',
             'news_headlines', 'news_search',
         ]],
@@ -94,7 +98,7 @@ final class AdaConfig
     private const TIER_SURFACES = ['web', 'cli'];
     private const ROOT_KEYS = ['platforms', 'models', 'agents', 'sso', 'channels', 'web_search', 'advanced'];
 
-    private const ADVANCED_KEYS = ['utility', 'max_tool_calls', 'max_output_tokens', 'http_timeout', 'streaming_flush_interval', 'context_budget_tokens', 'context_keep_tool_results', 'memory', 'subagent', 'device', 'attachments', 'triggers'];
+    private const ADVANCED_KEYS = ['utility', 'max_tool_calls', 'max_output_tokens', 'http_timeout', 'streaming_flush_interval', 'context_budget_tokens', 'context_keep_tool_results', 'memory', 'subagent', 'device', 'attachments', 'artifacts', 'triggers'];
 
     private const DEFAULT_MAX_TOOL_CALLS = 10;
 
@@ -1005,6 +1009,26 @@ final class AdaConfig
     /**
      * @return array<string, mixed>
      */
+    private function artifacts(): array
+    {
+        $artifacts = \is_array($this->data['advanced'] ?? null) ? $this->data['advanced']['artifacts'] ?? [] : [];
+        if (!\is_array($artifacts) || ($artifacts && array_is_list($artifacts))) {
+            throw new \RuntimeException('Ada config: "advanced.artifacts" must be a JSON object such as {"max_storage_mb": 500}.');
+        }
+
+        // zero would refuse every write; the ceilings keep the bytes of one artifact (versions x content) inside a 32-bit column
+        foreach (['max_content_kb' => [1, 4096], 'max_versions' => [1, 500], 'max_storage_mb' => [1, 1_000_000]] as $key => [$min, $max]) {
+            if (\array_key_exists($key, $artifacts) && (!\is_int($artifacts[$key]) || $artifacts[$key] < $min || $artifacts[$key] > $max)) {
+                throw new \RuntimeException(\sprintf('Ada config: "advanced.artifacts.%s" must be a whole number between %d and %d.', $key, $min, $max));
+            }
+        }
+
+        return $artifacts;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
     private function subagent(): array
     {
         $advanced = \is_array($this->data['advanced'] ?? null) ? $this->data['advanced'] : [];
@@ -1060,6 +1084,7 @@ final class AdaConfig
         $subagent = $this->subagent();
         $device = \is_array($advanced['device'] ?? null) ? $advanced['device'] : [];
         $attachments = \is_array($advanced['attachments'] ?? null) ? $advanced['attachments'] : [];
+        $artifacts = $this->artifacts();
 
         $values = [
             'ADA_MEMORY_KEEP_RECENT' => $this->str($memory['keep_recent'] ?? null),
@@ -1099,6 +1124,9 @@ final class AdaConfig
             'ADA_ATTACHMENT_MAX_PER_MESSAGE' => $this->str($attachments['max_per_message'] ?? null),
             'ADA_ATTACHMENT_MAX_TOTAL_MB' => $this->str($attachments['max_total_mb'] ?? null),
             'ADA_ATTACHMENT_MAX_TEXT_CHARS' => $this->str($attachments['max_extracted_chars'] ?? null),
+            'ADA_ARTIFACT_MAX_CONTENT_KB' => $this->str($artifacts['max_content_kb'] ?? null),
+            'ADA_ARTIFACT_MAX_VERSIONS' => $this->str($artifacts['max_versions'] ?? null),
+            'ADA_STORAGE_MAX_MB' => $this->str($artifacts['max_storage_mb'] ?? null),
             'ADA_WEB_SEARCH_API_KEY' => $this->webSearchApiKey(),
         ];
 

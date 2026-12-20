@@ -5,6 +5,314 @@
         "version": "1.0"
     },
     "paths": {
+        "/api/web/artifacts/{uuid}": {
+            "get": {
+                "operationId": "get_api_web_artifacts_show",
+                "parameters": [
+                    {
+                        "name": "version",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "nullable": true,
+                            "default": null
+                        }
+                    },
+                    {
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "[0-9a-f]{8}-[0-9a-f]{4}-[13-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The artifact with the source of its current version, or of the one asked",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ArtifactResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "delete_api_web_artifacts_delete",
+                "parameters": [
+                    {
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "[0-9a-f]{8}-[0-9a-f]{4}-[13-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The artifact and every version of it are deleted"
+                    }
+                }
+            },
+            "patch": {
+                "operationId": "patch_api_web_artifacts_update",
+                "parameters": [
+                    {
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "[0-9a-f]{8}-[0-9a-f]{4}-[13-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ArtifactRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The artifact once renamed, reclassified or edited by hand (a new version)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ArtifactResource"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The artifact has a newer version than the base_version the content was edited from"
+                    }
+                }
+            }
+        },
+        "/api/web/artifacts/{uuid}/versions": {
+            "get": {
+                "operationId": "get_api_web_artifacts_versions",
+                "parameters": [
+                    {
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "[0-9a-f]{8}-[0-9a-f]{4}-[13-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The versions kept, newest first, without their source",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ArtifactVersionListResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/web/artifacts/{uuid}/restore": {
+            "post": {
+                "operationId": "post_api_web_artifacts_restore",
+                "parameters": [
+                    {
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "[0-9a-f]{8}-[0-9a-f]{4}-[13-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ArtifactRestoreRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The artifact, whose new current version holds the restored source",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ArtifactResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/web/artifacts/{uuid}/frame": {
+            "get": {
+                "summary": "The page an html or diagram artifact runs in. Only ever a frame of the app: opened on its own it\nwould lose the frame-src of the page around it, which is what keeps it from navigating away.",
+                "operationId": "get_api_web_artifacts_frame",
+                "parameters": [
+                    {
+                        "name": "version",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "nullable": true,
+                            "default": null
+                        }
+                    },
+                    {
+                        "name": "theme",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "light"
+                        }
+                    },
+                    {
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "[0-9a-f]{8}-[0-9a-f]{4}-[13-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The isolated document of an html or diagram artifact, for a sandboxed frame only",
+                        "content": {
+                            "text/html": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/web/artifacts/{uuid}/source": {
+            "get": {
+                "summary": "The source as a file: what an <img> shows for an svg, and what the download link saves for every type.",
+                "operationId": "get_api_web_artifacts_source",
+                "parameters": [
+                    {
+                        "name": "version",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "nullable": true,
+                            "default": null
+                        }
+                    },
+                    {
+                        "name": "download",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "boolean",
+                            "default": false
+                        }
+                    },
+                    {
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "[0-9a-f]{8}-[0-9a-f]{4}-[13-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The source of a version, inert: an image for an svg, a download otherwise",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/web/artifacts/{uuid}/export": {
+            "get": {
+                "summary": "A file made from the source on request: nothing is stored, the artifact stays the one copy.",
+                "operationId": "get_api_web_artifacts_export",
+                "parameters": [
+                    {
+                        "name": "format",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "pdf"
+                        }
+                    },
+                    {
+                        "name": "version",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "nullable": true,
+                            "default": null
+                        }
+                    },
+                    {
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "[0-9a-f]{8}-[0-9a-f]{4}-[13-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "A version exported as a file: pdf or docx for a document, pdf or pptx for slides",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/web/attachments/{uuid}": {
             "get": {
                 "operationId": "get_api_web_attachments_show",
@@ -1743,6 +2051,23 @@
                 }
             }
         },
+        "/api/web/library": {
+            "get": {
+                "operationId": "get_api_web_library_list",
+                "responses": {
+                    "200": {
+                        "description": "Everything the assistant made for the user, artifacts and generated files, with the storage space they take",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/LibraryResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/web/connectors": {
             "get": {
                 "operationId": "get_api_web_connectors_list",
@@ -2102,6 +2427,25 @@
                                 }
                             }
                         }
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "delete_api_web_media_delete",
+                "parameters": [
+                    {
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "[0-9a-f]{8}-[0-9a-f]{4}-[13-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The generated file is deleted, from the library and from the conversation that made it"
                     }
                 }
             }
@@ -3746,6 +4090,52 @@
     },
     "components": {
         "schemas": {
+            "ArtifactRequest": {
+                "properties": {
+                    "title": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "maxLength": 120,
+                        "minLength": 1
+                    },
+                    "content": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "privacy": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "enum": [
+                            "public",
+                            "private"
+                        ]
+                    },
+                    "base_version": {
+                        "type": "integer",
+                        "nullable": true,
+                        "default": null,
+                        "minimum": 0,
+                        "exclusiveMinimum": true
+                    }
+                },
+                "type": "object"
+            },
+            "ArtifactRestoreRequest": {
+                "required": [
+                    "version"
+                ],
+                "properties": {
+                    "version": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "exclusiveMinimum": true
+                    }
+                },
+                "type": "object"
+            },
             "CalendarRequest": {
                 "required": [
                     "label"
@@ -4624,6 +5014,98 @@
                 },
                 "type": "object"
             },
+            "ArtifactResource": {
+                "required": [
+                    "id",
+                    "type",
+                    "title",
+                    "privacy",
+                    "version",
+                    "current_version",
+                    "author",
+                    "content",
+                    "size",
+                    "created_at",
+                    "updated_at"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "type": {
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "privacy": {
+                        "type": "string"
+                    },
+                    "version": {
+                        "type": "integer"
+                    },
+                    "current_version": {
+                        "type": "integer"
+                    },
+                    "author": {
+                        "type": "string"
+                    },
+                    "content": {
+                        "type": "string"
+                    },
+                    "size": {
+                        "type": "integer"
+                    },
+                    "conversation_id": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "created_at": {
+                        "type": "string"
+                    },
+                    "updated_at": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "ArtifactVersionResource": {
+                "required": [
+                    "number",
+                    "author",
+                    "size",
+                    "created_at"
+                ],
+                "properties": {
+                    "number": {
+                        "type": "integer"
+                    },
+                    "author": {
+                        "type": "string"
+                    },
+                    "size": {
+                        "type": "integer"
+                    },
+                    "created_at": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "ArtifactVersionListResource": {
+                "required": [
+                    "versions"
+                ],
+                "properties": {
+                    "versions": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ArtifactVersionResource"
+                        }
+                    }
+                },
+                "type": "object"
+            },
             "UserResource": {
                 "required": [
                     "name",
@@ -5320,6 +5802,21 @@
                             "$ref": "#/components/schemas/StepArgumentResource"
                         },
                         "default": []
+                    },
+                    "artifact": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/ArtifactRefResource"
+                            },
+                            {
+                                "type": "object",
+                                "nullable": true,
+                                "enum": [
+                                    null
+                                ]
+                            }
+                        ],
+                        "default": null
                     }
                 },
                 "type": "object"
@@ -5335,6 +5832,29 @@
                     "value": {
                         "type": "string",
                         "nullable": true
+                    }
+                },
+                "type": "object"
+            },
+            "ArtifactRefResource": {
+                "required": [
+                    "id",
+                    "version",
+                    "type",
+                    "title"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "version": {
+                        "type": "integer"
+                    },
+                    "type": {
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string"
                     }
                 },
                 "type": "object"
@@ -5911,6 +6431,78 @@
                         "items": {
                             "$ref": "#/components/schemas/UsedByResource"
                         }
+                    }
+                },
+                "type": "object"
+            },
+            "LibraryItemResource": {
+                "required": [
+                    "id",
+                    "kind",
+                    "type",
+                    "title",
+                    "size",
+                    "updated_at"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "kind": {
+                        "type": "string"
+                    },
+                    "type": {
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "size": {
+                        "type": "integer"
+                    },
+                    "updated_at": {
+                        "type": "string"
+                    },
+                    "url": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "version": {
+                        "type": "integer",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "conversation_id": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
+                    }
+                },
+                "type": "object"
+            },
+            "LibraryResource": {
+                "required": [
+                    "items",
+                    "storage_used",
+                    "storage_limit"
+                ],
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/LibraryItemResource"
+                        }
+                    },
+                    "storage_used": {
+                        "type": "integer"
+                    },
+                    "storage_limit": {
+                        "type": "integer"
+                    },
+                    "truncated": {
+                        "type": "boolean",
+                        "default": false
                     }
                 },
                 "type": "object"

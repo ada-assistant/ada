@@ -4,6 +4,108 @@
  */
 
 export interface paths {
+    "/api/web/artifacts/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_api_web_artifacts_show"];
+        put?: never;
+        post?: never;
+        delete: operations["delete_api_web_artifacts_delete"];
+        options?: never;
+        head?: never;
+        patch: operations["patch_api_web_artifacts_update"];
+        trace?: never;
+    };
+    "/api/web/artifacts/{uuid}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_api_web_artifacts_versions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/artifacts/{uuid}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_api_web_artifacts_restore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/artifacts/{uuid}/frame": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The page an html or diagram artifact runs in. Only ever a frame of the app: opened on its own it
+         *     would lose the frame-src of the page around it, which is what keeps it from navigating away.
+         */
+        get: operations["get_api_web_artifacts_frame"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/artifacts/{uuid}/source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The source as a file: what an <img> shows for an svg, and what the download link saves for every type. */
+        get: operations["get_api_web_artifacts_source"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/artifacts/{uuid}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A file made from the source on request: nothing is stored, the artifact stays the one copy. */
+        get: operations["get_api_web_artifacts_export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/web/attachments/{uuid}": {
         parameters: {
             query?: never;
@@ -573,6 +675,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/web/library": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_api_web_library_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/web/connectors": {
         parameters: {
             query?: never;
@@ -711,7 +829,7 @@ export interface paths {
         get: operations["get_api_web_media_show"];
         put?: never;
         post?: never;
-        delete?: never;
+        delete: operations["delete_api_web_media_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1485,6 +1603,22 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ArtifactRequest: {
+            /** @default null */
+            title: string | null;
+            /** @default null */
+            content: string | null;
+            /**
+             * @default null
+             * @enum {string|null}
+             */
+            privacy: "public" | "private" | null;
+            /** @default null */
+            base_version: number | null;
+        };
+        ArtifactRestoreRequest: {
+            version: number;
+        };
         CalendarRequest: {
             label: string;
             /** @default null */
@@ -1762,6 +1896,29 @@ export interface components {
             /** @default  */
             code: string;
         };
+        ArtifactResource: {
+            id: string;
+            type: string;
+            title: string;
+            privacy: string;
+            version: number;
+            current_version: number;
+            author: string;
+            content: string;
+            size: number;
+            conversation_id?: string | null;
+            created_at: string;
+            updated_at: string;
+        };
+        ArtifactVersionResource: {
+            number: number;
+            author: string;
+            size: number;
+            created_at: string;
+        };
+        ArtifactVersionListResource: {
+            versions: components["schemas"]["ArtifactVersionResource"][];
+        };
         UserResource: {
             id?: number | null;
             email?: string | null;
@@ -1943,10 +2100,18 @@ export interface components {
             hosts: string[];
             /** @default [] */
             arguments: components["schemas"]["StepArgumentResource"][];
+            /** @default null */
+            artifact: components["schemas"]["ArtifactRefResource"] | (never | null);
         };
         StepArgumentResource: {
             name: string;
             value?: string | null;
+        };
+        ArtifactRefResource: {
+            id: string;
+            version: number;
+            type: string;
+            title: string;
         };
         MessageResource: {
             id?: number | null;
@@ -2092,6 +2257,27 @@ export interface components {
             feed: components["schemas"]["FeedResource"];
             entries: components["schemas"]["FeedEntryResource"][];
             used_by: components["schemas"]["UsedByResource"][];
+        };
+        LibraryItemResource: {
+            id: string;
+            kind: string;
+            type: string;
+            title: string;
+            size: number;
+            updated_at: string;
+            /** @default null */
+            url: string | null;
+            /** @default null */
+            version: number | null;
+            /** @default null */
+            conversation_id: string | null;
+        };
+        LibraryResource: {
+            items: components["schemas"]["LibraryItemResource"][];
+            storage_used: number;
+            storage_limit: number;
+            /** @default false */
+            truncated: boolean;
         };
         McpConnectorResource: {
             id?: number | null;
@@ -2393,6 +2579,206 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    get_api_web_artifacts_show: {
+        parameters: {
+            query?: {
+                version?: number | null;
+            };
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The artifact with the source of its current version, or of the one asked */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtifactResource"];
+                };
+            };
+        };
+    };
+    delete_api_web_artifacts_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The artifact and every version of it are deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    patch_api_web_artifacts_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArtifactRequest"];
+            };
+        };
+        responses: {
+            /** @description The artifact once renamed, reclassified or edited by hand (a new version) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtifactResource"];
+                };
+            };
+            /** @description The artifact has a newer version than the base_version the content was edited from */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_api_web_artifacts_versions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The versions kept, newest first, without their source */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtifactVersionListResource"];
+                };
+            };
+        };
+    };
+    post_api_web_artifacts_restore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArtifactRestoreRequest"];
+            };
+        };
+        responses: {
+            /** @description The artifact, whose new current version holds the restored source */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtifactResource"];
+                };
+            };
+        };
+    };
+    get_api_web_artifacts_frame: {
+        parameters: {
+            query?: {
+                version?: number | null;
+                theme?: string;
+            };
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The isolated document of an html or diagram artifact, for a sandboxed frame only */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+        };
+    };
+    get_api_web_artifacts_source: {
+        parameters: {
+            query?: {
+                version?: number | null;
+                download?: boolean;
+            };
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The source of a version, inert: an image for an svg, a download otherwise */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    get_api_web_artifacts_export: {
+        parameters: {
+            query?: {
+                format?: string;
+                version?: number | null;
+            };
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A version exported as a file: pdf or docx for a document, pdf or pptx for slides */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
     get_api_web_attachments_show: {
         parameters: {
             query?: never;
@@ -3831,6 +4217,26 @@ export interface operations {
             };
         };
     };
+    get_api_web_library_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Everything the assistant made for the user, artifacts and generated files, with the storage space they take */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryResource"];
+                };
+            };
+        };
+    };
     get_api_web_connectors_list: {
         parameters: {
             query?: never;
@@ -4136,6 +4542,26 @@ export interface operations {
                 content: {
                     "*/*": string;
                 };
+            };
+        };
+    };
+    delete_api_web_media_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The generated file is deleted, from the library and from the conversation that made it */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

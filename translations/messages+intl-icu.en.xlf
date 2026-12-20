@@ -257,6 +257,42 @@
                 <source>tool.activity.file_create</source>
                 <target>Writing a file</target>
             </trans-unit>
+            <trans-unit id="artifact.refused.artifact_empty">
+                <source>artifact.refused.artifact_empty</source>
+                <target>An artifact cannot be empty.</target>
+            </trans-unit>
+            <trans-unit id="artifact.refused.artifact_invalid">
+                <source>artifact.refused.artifact_invalid</source>
+                <target>This content is not valid for this type of artifact.</target>
+            </trans-unit>
+            <trans-unit id="artifact.refused.artifact_too_large">
+                <source>artifact.refused.artifact_too_large</source>
+                <target>This artifact is too large to be saved.</target>
+            </trans-unit>
+            <trans-unit id="artifact.refused.storage_full">
+                <source>artifact.refused.storage_full</source>
+                <target>Your storage space is full. Delete files or artifacts from your library first.</target>
+            </trans-unit>
+            <trans-unit id="artifact.refused.artifact_conflict">
+                <source>artifact.refused.artifact_conflict</source>
+                <target>This artifact changed while you were editing it.</target>
+            </trans-unit>
+            <trans-unit id="artifact.refused.artifact_version_not_found">
+                <source>artifact.refused.artifact_version_not_found</source>
+                <target>This version is not kept any more.</target>
+            </trans-unit>
+            <trans-unit id="tool.activity.artifact_create">
+                <source>tool.activity.artifact_create</source>
+                <target>Creating an artifact</target>
+            </trans-unit>
+            <trans-unit id="tool.activity.artifact_update">
+                <source>tool.activity.artifact_update</source>
+                <target>Updating an artifact</target>
+            </trans-unit>
+            <trans-unit id="tool.activity.artifact_read">
+                <source>tool.activity.artifact_read</source>
+                <target>Reading an artifact</target>
+            </trans-unit>
             <trans-unit id="tool.activity.csv_create">
                 <source>tool.activity.csv_create</source>
                 <target>Building a table</target>
@@ -1009,7 +1045,7 @@
                  ═══════════════════════════════════════════════════════════════ -->
             <trans-unit id="js.confirm.delete_conversation">
                 <source>js.confirm.delete_conversation</source>
-                <target>Delete this conversation? This cannot be undone.</target>
+                <target>Delete this conversation? This cannot be undone. The files and artifacts it produced stay in your library.</target>
             </trans-unit>
             <trans-unit id="js.confirm.delete">
                 <source>js.confirm.delete</source>
@@ -3979,6 +4015,498 @@ The link works once, for {minutes} minutes.</target>
             <trans-unit id="chat.composer.drop_files">
                 <source>chat.composer.drop_files</source>
                 <target>Drop files to attach them</target>
+            </trans-unit>
+            <trans-unit id="artifact.open">
+                <source>artifact.open</source>
+                <target>Open {title}</target>
+            </trans-unit>
+            <trans-unit id="artifact.type.document">
+                <source>artifact.type.document</source>
+                <target>Document</target>
+            </trans-unit>
+            <trans-unit id="artifact.type.slides">
+                <source>artifact.type.slides</source>
+                <target>Presentation</target>
+            </trans-unit>
+            <trans-unit id="artifact.type.html">
+                <source>artifact.type.html</source>
+                <target>Page</target>
+            </trans-unit>
+            <trans-unit id="artifact.type.svg">
+                <source>artifact.type.svg</source>
+                <target>Image</target>
+            </trans-unit>
+            <trans-unit id="artifact.type.diagram">
+                <source>artifact.type.diagram</source>
+                <target>Diagram</target>
+            </trans-unit>
+            <trans-unit id="artifact.version">
+                <source>artifact.version</source>
+                <target>Version {number}</target>
+            </trans-unit>
+            <trans-unit id="artifact.versions">
+                <source>artifact.versions</source>
+                <target>Versions</target>
+            </trans-unit>
+            <trans-unit id="artifact.author.assistant">
+                <source>artifact.author.assistant</source>
+                <target>by Ada</target>
+            </trans-unit>
+            <trans-unit id="artifact.author.user">
+                <source>artifact.author.user</source>
+                <target>by you</target>
+            </trans-unit>
+            <trans-unit id="artifact.view.preview">
+                <source>artifact.view.preview</source>
+                <target>Preview</target>
+            </trans-unit>
+            <trans-unit id="artifact.view.source">
+                <source>artifact.view.source</source>
+                <target>Source</target>
+            </trans-unit>
+            <trans-unit id="artifact.view.label">
+                <source>artifact.view.label</source>
+                <target>View</target>
+            </trans-unit>
+            <trans-unit id="artifact.viewport.mobile">
+                <source>artifact.viewport.mobile</source>
+                <target>Phone</target>
+            </trans-unit>
+            <trans-unit id="artifact.viewport.tablet">
+                <source>artifact.viewport.tablet</source>
+                <target>Tablet</target>
+            </trans-unit>
+            <trans-unit id="artifact.viewport.full">
+                <source>artifact.viewport.full</source>
+                <target>Full width</target>
+            </trans-unit>
+            <trans-unit id="artifact.close">
+                <source>artifact.close</source>
+                <target>Close the artifact</target>
+            </trans-unit>
+            <trans-unit id="artifact.options">
+                <source>artifact.options</source>
+                <target>Artifact options</target>
+            </trans-unit>
+            <trans-unit id="artifact.download">
+                <source>artifact.download</source>
+                <target>Download the source</target>
+            </trans-unit>
+            <trans-unit id="artifact.copy">
+                <source>artifact.copy</source>
+                <target>Copy the source</target>
+            </trans-unit>
+            <trans-unit id="artifact.copied">
+                <source>artifact.copied</source>
+                <target>Source copied</target>
+            </trans-unit>
+            <trans-unit id="artifact.restore">
+                <source>artifact.restore</source>
+                <target>Restore this version</target>
+            </trans-unit>
+            <trans-unit id="artifact.restored">
+                <source>artifact.restored</source>
+                <target>Version restored</target>
+            </trans-unit>
+            <trans-unit id="artifact.back_to_current">
+                <source>artifact.back_to_current</source>
+                <target>Back to the current version</target>
+            </trans-unit>
+            <trans-unit id="artifact.old_version">
+                <source>artifact.old_version</source>
+                <target>You are viewing version {number}, not the current one.</target>
+            </trans-unit>
+            <trans-unit id="artifact.delete">
+                <source>artifact.delete</source>
+                <target>Delete the artifact</target>
+            </trans-unit>
+            <trans-unit id="artifact.delete_confirm">
+                <source>artifact.delete_confirm</source>
+                <target>Delete this artifact and every version of it?</target>
+            </trans-unit>
+            <trans-unit id="artifact.deleted">
+                <source>artifact.deleted</source>
+                <target>Artifact deleted</target>
+            </trans-unit>
+            <trans-unit id="artifact.unavailable">
+                <source>artifact.unavailable</source>
+                <target>This artifact is no longer available.</target>
+            </trans-unit>
+            <trans-unit id="artifact.frame_title">
+                <source>artifact.frame_title</source>
+                <target>Preview of {title}</target>
+            </trans-unit>
+            <trans-unit id="artifact.resize">
+                <source>artifact.resize</source>
+                <target>Resize the panel</target>
+            </trans-unit>
+            <trans-unit id="sidebar.library">
+                <source>sidebar.library</source>
+                <target>Library</target>
+            </trans-unit>
+            <trans-unit id="library.heading">
+                <source>library.heading</source>
+                <target>Library</target>
+            </trans-unit>
+            <trans-unit id="library.search">
+                <source>library.search</source>
+                <target>Search the library</target>
+            </trans-unit>
+            <trans-unit id="library.view.label">
+                <source>library.view.label</source>
+                <target>Type</target>
+            </trans-unit>
+            <trans-unit id="library.view.all">
+                <source>library.view.all</source>
+                <target>All</target>
+            </trans-unit>
+            <trans-unit id="library.view.document">
+                <source>library.view.document</source>
+                <target>Documents</target>
+            </trans-unit>
+            <trans-unit id="library.view.slides">
+                <source>library.view.slides</source>
+                <target>Presentations</target>
+            </trans-unit>
+            <trans-unit id="library.view.html">
+                <source>library.view.html</source>
+                <target>Pages</target>
+            </trans-unit>
+            <trans-unit id="library.view.visual">
+                <source>library.view.visual</source>
+                <target>Visuals</target>
+            </trans-unit>
+            <trans-unit id="library.view.file">
+                <source>library.view.file</source>
+                <target>Files</target>
+            </trans-unit>
+            <trans-unit id="library.sort.recent">
+                <source>library.sort.recent</source>
+                <target>Most recent</target>
+            </trans-unit>
+            <trans-unit id="library.sort.name">
+                <source>library.sort.name</source>
+                <target>Name</target>
+            </trans-unit>
+            <trans-unit id="library.sort.size">
+                <source>library.sort.size</source>
+                <target>Size</target>
+            </trans-unit>
+            <trans-unit id="library.truncated">
+                <source>library.truncated</source>
+                <target>Only the most recent entries are listed. Older ones still take space: delete recent entries to reach them.</target>
+            </trans-unit>
+            <trans-unit id="library.empty.title">
+                <source>library.empty.title</source>
+                <target>Nothing here yet</target>
+            </trans-unit>
+            <trans-unit id="library.empty.help">
+                <source>library.empty.help</source>
+                <target>The documents, pages, presentations, visuals and files Ada makes for you are kept here.</target>
+            </trans-unit>
+            <trans-unit id="library.storage">
+                <source>library.storage</source>
+                <target>{used} of {limit} used</target>
+            </trans-unit>
+            <trans-unit id="library.storage.label">
+                <source>library.storage.label</source>
+                <target>Storage space</target>
+            </trans-unit>
+            <trans-unit id="library.options">
+                <source>library.options</source>
+                <target>Options</target>
+            </trans-unit>
+            <trans-unit id="library.download">
+                <source>library.download</source>
+                <target>Download</target>
+            </trans-unit>
+            <trans-unit id="library.delete_file_confirm">
+                <source>library.delete_file_confirm</source>
+                <target>Delete this file? It will also disappear from the conversation that made it.</target>
+            </trans-unit>
+            <trans-unit id="library.file_deleted">
+                <source>library.file_deleted</source>
+                <target>File deleted</target>
+            </trans-unit>
+            <trans-unit id="library.type.image">
+                <source>library.type.image</source>
+                <target>Image</target>
+            </trans-unit>
+            <trans-unit id="library.type.audio">
+                <source>library.type.audio</source>
+                <target>Audio</target>
+            </trans-unit>
+            <trans-unit id="library.type.video">
+                <source>library.type.video</source>
+                <target>Video</target>
+            </trans-unit>
+            <trans-unit id="library.type.file">
+                <source>library.type.file</source>
+                <target>File</target>
+            </trans-unit>
+            <trans-unit id="library.back">
+                <source>library.back</source>
+                <target>Back to the library</target>
+            </trans-unit>
+            <trans-unit id="artifact.export_failed">
+                <source>artifact.export_failed</source>
+                <target>This artifact could not be exported: it is empty or too long.</target>
+            </trans-unit>
+            <trans-unit id="artifact.export.pdf">
+                <source>artifact.export.pdf</source>
+                <target>Export as PDF</target>
+            </trans-unit>
+            <trans-unit id="artifact.export.docx">
+                <source>artifact.export.docx</source>
+                <target>Export as Word</target>
+            </trans-unit>
+            <trans-unit id="artifact.export.pptx">
+                <source>artifact.export.pptx</source>
+                <target>Export as PowerPoint</target>
+            </trans-unit>
+            <trans-unit id="slides.previous">
+                <source>slides.previous</source>
+                <target>Previous slide</target>
+            </trans-unit>
+            <trans-unit id="slides.next">
+                <source>slides.next</source>
+                <target>Next slide</target>
+            </trans-unit>
+            <trans-unit id="slides.position">
+                <source>slides.position</source>
+                <target>{current} / {total}</target>
+            </trans-unit>
+            <trans-unit id="slides.notes">
+                <source>slides.notes</source>
+                <target>Speaker notes</target>
+            </trans-unit>
+            <trans-unit id="slides.empty">
+                <source>slides.empty</source>
+                <target>This presentation has no slide yet.</target>
+            </trans-unit>
+            <trans-unit id="artifact.saved">
+                <source>artifact.saved</source>
+                <target>Saved as version {number}</target>
+            </trans-unit>
+            <trans-unit id="artifact.conflict_confirm">
+                <source>artifact.conflict_confirm</source>
+                <target>The assistant changed this artifact while you were editing it. Save your version on top of its own? Both stay in the history.</target>
+            </trans-unit>
+            <trans-unit id="artifact.conflict_overwrite">
+                <source>artifact.conflict_overwrite</source>
+                <target>Save mine</target>
+            </trans-unit>
+            <trans-unit id="artifact.discard_confirm">
+                <source>artifact.discard_confirm</source>
+                <target>Discard your changes?</target>
+            </trans-unit>
+            <trans-unit id="artifact.discard">
+                <source>artifact.discard</source>
+                <target>Discard</target>
+            </trans-unit>
+            <trans-unit id="artifact.privacy.make_public">
+                <source>artifact.privacy.make_public</source>
+                <target>Let public models read it</target>
+            </trans-unit>
+            <trans-unit id="artifact.privacy.make_private">
+                <source>artifact.privacy.make_private</source>
+                <target>Keep it to private models</target>
+            </trans-unit>
+            <trans-unit id="editor.toolbar">
+                <source>editor.toolbar</source>
+                <target>Formatting</target>
+            </trans-unit>
+            <trans-unit id="editor.bold">
+                <source>editor.bold</source>
+                <target>Bold</target>
+            </trans-unit>
+            <trans-unit id="editor.italic">
+                <source>editor.italic</source>
+                <target>Italic</target>
+            </trans-unit>
+            <trans-unit id="editor.heading1">
+                <source>editor.heading1</source>
+                <target>Title</target>
+            </trans-unit>
+            <trans-unit id="editor.heading2">
+                <source>editor.heading2</source>
+                <target>Heading</target>
+            </trans-unit>
+            <trans-unit id="editor.heading3">
+                <source>editor.heading3</source>
+                <target>Subheading</target>
+            </trans-unit>
+            <trans-unit id="editor.bullet_list">
+                <source>editor.bullet_list</source>
+                <target>Bulleted list</target>
+            </trans-unit>
+            <trans-unit id="editor.ordered_list">
+                <source>editor.ordered_list</source>
+                <target>Numbered list</target>
+            </trans-unit>
+            <trans-unit id="editor.quote">
+                <source>editor.quote</source>
+                <target>Quote</target>
+            </trans-unit>
+            <trans-unit id="editor.code_block">
+                <source>editor.code_block</source>
+                <target>Code block</target>
+            </trans-unit>
+            <trans-unit id="editor.table">
+                <source>editor.table</source>
+                <target>Insert a table</target>
+            </trans-unit>
+            <trans-unit id="editor.rule">
+                <source>editor.rule</source>
+                <target>Separator</target>
+            </trans-unit>
+            <trans-unit id="editor.new_slide">
+                <source>editor.new_slide</source>
+                <target>New slide</target>
+            </trans-unit>
+            <trans-unit id="editor.undo">
+                <source>editor.undo</source>
+                <target>Undo</target>
+            </trans-unit>
+            <trans-unit id="editor.redo">
+                <source>editor.redo</source>
+                <target>Redo</target>
+            </trans-unit>
+            <trans-unit id="editor.source">
+                <source>editor.source</source>
+                <target>Source of the artifact</target>
+            </trans-unit>
+            <trans-unit id="slides.theme.light">
+                <source>slides.theme.light</source>
+                <target>Light theme</target>
+            </trans-unit>
+            <trans-unit id="slides.theme.dark">
+                <source>slides.theme.dark</source>
+                <target>Dark theme</target>
+            </trans-unit>
+            <trans-unit id="slides.theme.brand">
+                <source>slides.theme.brand</source>
+                <target>Colour theme</target>
+            </trans-unit>
+            <trans-unit id="canvas.label">
+                <source>canvas.label</source>
+                <target>Canvas of {title}: drag to move, scroll or pinch to zoom</target>
+            </trans-unit>
+            <trans-unit id="canvas.toolbar">
+                <source>canvas.toolbar</source>
+                <target>Zoom</target>
+            </trans-unit>
+            <trans-unit id="canvas.zoom_in">
+                <source>canvas.zoom_in</source>
+                <target>Zoom in</target>
+            </trans-unit>
+            <trans-unit id="canvas.zoom_out">
+                <source>canvas.zoom_out</source>
+                <target>Zoom out</target>
+            </trans-unit>
+            <trans-unit id="canvas.actual_size">
+                <source>canvas.actual_size</source>
+                <target>Actual size</target>
+            </trans-unit>
+            <trans-unit id="canvas.fit">
+                <source>canvas.fit</source>
+                <target>Fit to screen</target>
+            </trans-unit>
+            <trans-unit id="canvas.percent">
+                <source>canvas.percent</source>
+                <target>{value}%</target>
+            </trans-unit>
+            <trans-unit id="canvas.ground">
+                <source>canvas.ground</source>
+                <target>Dark background</target>
+            </trans-unit>
+            <trans-unit id="artifact.viewport.label">
+                <source>artifact.viewport.label</source>
+                <target>Screen size</target>
+            </trans-unit>
+            <trans-unit id="artifact.reload">
+                <source>artifact.reload</source>
+                <target>Reload the page</target>
+            </trans-unit>
+            <trans-unit id="artifact.expand">
+                <source>artifact.expand</source>
+                <target>Full screen</target>
+            </trans-unit>
+            <trans-unit id="artifact.collapse">
+                <source>artifact.collapse</source>
+                <target>Exit full screen</target>
+            </trans-unit>
+            <trans-unit id="document.outline">
+                <source>document.outline</source>
+                <target>Outline</target>
+            </trans-unit>
+            <trans-unit id="document.words">
+                <source>document.words</source>
+                <target>{count, plural, one {# word} other {# words}}</target>
+            </trans-unit>
+            <trans-unit id="document.reading">
+                <source>document.reading</source>
+                <target>{minutes} min read</target>
+            </trans-unit>
+            <trans-unit id="editor.style">
+                <source>editor.style</source>
+                <target>Text style</target>
+            </trans-unit>
+            <trans-unit id="editor.paragraph">
+                <source>editor.paragraph</source>
+                <target>Normal text</target>
+            </trans-unit>
+            <trans-unit id="editor.strike">
+                <source>editor.strike</source>
+                <target>Strikethrough</target>
+            </trans-unit>
+            <trans-unit id="editor.code">
+                <source>editor.code</source>
+                <target>Inline code</target>
+            </trans-unit>
+            <trans-unit id="editor.row_add">
+                <source>editor.row_add</source>
+                <target>Insert a row below</target>
+            </trans-unit>
+            <trans-unit id="editor.column_add">
+                <source>editor.column_add</source>
+                <target>Insert a column to the right</target>
+            </trans-unit>
+            <trans-unit id="editor.row_delete">
+                <source>editor.row_delete</source>
+                <target>Delete the row</target>
+            </trans-unit>
+            <trans-unit id="editor.column_delete">
+                <source>editor.column_delete</source>
+                <target>Delete the column</target>
+            </trans-unit>
+            <trans-unit id="editor.table_delete">
+                <source>editor.table_delete</source>
+                <target>Delete the table</target>
+            </trans-unit>
+            <trans-unit id="slides.all">
+                <source>slides.all</source>
+                <target>Slides</target>
+            </trans-unit>
+            <trans-unit id="slides.go_to">
+                <source>slides.go_to</source>
+                <target>Slide {number}</target>
+            </trans-unit>
+            <trans-unit id="slides.present">
+                <source>slides.present</source>
+                <target>Present</target>
+            </trans-unit>
+            <trans-unit id="slides.presenting">
+                <source>slides.presenting</source>
+                <target>Slide show</target>
+            </trans-unit>
+            <trans-unit id="slides.exit">
+                <source>slides.exit</source>
+                <target>End the slide show</target>
+            </trans-unit>
+            <trans-unit id="artifact.version_short">
+                <source>artifact.version_short</source>
+                <target>v{number}</target>
             </trans-unit>
         </body>
     </file>

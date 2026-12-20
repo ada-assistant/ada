@@ -190,8 +190,8 @@ final class ToolMetadataArchitectureTest extends KernelTestCase
     }
 
     /**
-     * A direct message is the owner's own assistant, minus what only the web app can show (a
-     * generated file or media has nowhere to go) and minus delegation, which no chat is offered.
+     * A direct message is the owner's own assistant, minus what only the web app can show (an
+     * artifact, a generated file or media has nowhere to go) and minus delegation, which no chat is offered.
      */
     public function testADirectMessageLosesOnlyWhatTheWebAppAloneCanShow(): void
     {
@@ -201,7 +201,7 @@ final class ToolMetadataArchitectureTest extends KernelTestCase
         ));
 
         self::assertEqualsCanonicalizing(
-            ['audio_generate', 'csv_create', 'docx_create', 'file_create', 'image_generate', 'pdf_create', 'video_generate', 'xlsx_create'],
+            ['artifact_create', 'artifact_list', 'artifact_read', 'artifact_rewrite', 'artifact_update', 'audio_generate', 'csv_create', 'docx_create', 'file_create', 'image_generate', 'pdf_create', 'video_generate', 'xlsx_create'],
             array_values(array_diff($names(ConversationSurface::WEB), $names(ConversationSurface::DIRECT))),
         );
         self::assertSame([], array_values(array_diff($names(ConversationSurface::DIRECT), $names(ConversationSurface::WEB))));

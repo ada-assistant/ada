@@ -41,6 +41,7 @@ const active = ref(0)
 const tools = [
   { name: 'conversations', label: 'sidebar.all_conversations', icon: 'lucide:messages-square' },
   { name: 'projects', label: 'sidebar.projects', icon: 'lucide:folder' },
+  { name: 'library', label: 'sidebar.library', icon: 'lucide:library' },
   { name: 'scheduled-tasks', label: 'sidebar.scheduled_tasks', icon: 'lucide:calendar-clock' },
   { name: 'notifications', label: 'sidebar.inbox', icon: 'lucide:bell' },
   { name: 'profile', label: 'sidebar.menu.my_profile', icon: 'lucide:user' },

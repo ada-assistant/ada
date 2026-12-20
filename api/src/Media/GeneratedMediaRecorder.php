@@ -15,6 +15,7 @@ namespace App\Media;
 
 use App\Ai\ConversationContext;
 use App\Ai\Streaming\TurnStepCollector;
+use App\Artifact\StorageQuota;
 use App\Entity\GeneratedMedia;
 use App\Entity\User;
 use App\Enum\MediaKind;
@@ -30,11 +31,12 @@ final readonly class GeneratedMediaRecorder
 {
     public function __construct(
         private ConversationContext $conversationContext,
-        private GeneratedMediaStorage $storage,
+        private GeneratedMediaStorage $files,
         private EntityManagerInterface $entityManager,
         private TurnStepCollector $steps,
         private TokenQuotaManager $quota,
         private LoggerInterface $logger,
+        private StorageQuota $storage,
     ) {
     }
 
@@ -42,7 +44,10 @@ final readonly class GeneratedMediaRecorder
     public function requireConversation(): void
     {
         $this->conversationContext->requireConversation();
-        $this->conversationContext->requireOwner();
+
+        if (!$this->storage->hasRoomFor($this->conversationContext->requireOwner(), 0)) {
+            throw new \RuntimeException(\sprintf('The storage space is full (%d MB), so nothing can be created. Do not retry; tell the user to delete files or artifacts from their library.', $this->storage->megabytes()));
+        }
     }
 
     // for a call that bills the quota: it is otherwise only checked when a turn starts, and a video outlasts that check
@@ -70,13 +75,13 @@ final readonly class GeneratedMediaRecorder
             $model,
             $filename,
         );
-        $this->storage->write($media, $result['bytes']);
+        $this->files->write($media, $result['bytes']);
 
         try {
             $this->entityManager->persist($media);
             $this->entityManager->flush();
         } catch (\Throwable $e) {
-            $this->storage->delete($media);
+            $this->files->delete($media);
 
             throw $e;
         }

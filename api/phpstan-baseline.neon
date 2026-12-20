@@ -127,6 +127,18 @@ parameters:
 			path: src/Entity/McpConnector.php
 
 		-
+			message: '#^Property App\\Entity\\Artifact\:\:\$id \(int\|null\) is never assigned int so it can be removed from the property type\.$#'
+			identifier: property.unusedType
+			count: 1
+			path: src/Entity/Artifact.php
+
+		-
+			message: '#^Property App\\Entity\\ArtifactVersion\:\:\$id \(int\|null\) is never assigned int so it can be removed from the property type\.$#'
+			identifier: property.unusedType
+			count: 1
+			path: src/Entity/ArtifactVersion.php
+
+		-
 			message: '#^Property App\\Entity\\GeneratedMedia\:\:\$id \(int\|null\) is never assigned int so it can be removed from the property type\.$#'
 			identifier: property.unusedType
 			count: 1

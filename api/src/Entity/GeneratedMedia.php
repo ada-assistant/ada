@@ -21,8 +21,8 @@ use Symfony\Bridge\Doctrine\Types\UuidType;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * An image, a sound, a video or a file the assistant made for a conversation. The bytes live on disk (see
- * App\Media\GeneratedMediaStorage), this row only says whose they are.
+ * An image, a sound, a video or a file the assistant made in a conversation, kept in its owner's library. The
+ * bytes live on disk (see App\Media\GeneratedMediaStorage), this row only says whose they are.
  */
 #[ORM\Entity(repositoryClass: GeneratedMediaRepository::class)]
 #[ORM\Index(columns: ['conversation_id'])]
@@ -36,13 +36,18 @@ class GeneratedMedia
     #[ORM\Column(type: UuidType::NAME, unique: true)]
     private Uuid $uuid;
 
-    #[ORM\ManyToOne(targetEntity: User::class)]
+    #[ORM\ManyToOne(targetEntity: User::class, inversedBy: 'media')]
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
     private ?User $owner = null;
 
-    #[ORM\ManyToOne(targetEntity: Conversation::class, inversedBy: 'media')]
-    #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
+    // where it was made: the file stays in its owner's library once the conversation is gone
+    #[ORM\ManyToOne(targetEntity: Conversation::class)]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
     private ?Conversation $conversation = null;
+
+    // made in a temporary conversation: listed nowhere and purged with it
+    #[ORM\Column(options: ['default' => false])]
+    private bool $temporary;
 
     #[ORM\Column(length: 10, enumType: MediaKind::class)]
     private MediaKind $kind;
@@ -70,6 +75,7 @@ class GeneratedMedia
         $this->uuid = Uuid::v7();
         $this->owner = $owner;
         $this->conversation = $conversation;
+        $this->temporary = $conversation->isTemporary();
         $this->kind = $kind;
         $this->mimeType = $mimeType;
         $this->byteSize = $byteSize;
@@ -97,6 +103,11 @@ class GeneratedMedia
     public function getConversation(): ?Conversation
     {
         return $this->conversation;
+    }
+
+    public function isTemporary(): bool
+    {
+        return $this->temporary;
     }
 
     public function getKind(): MediaKind

@@ -8,8 +8,10 @@ import type { ConversationDetail } from '@/stores/conversation'
 import ChatThread from './ChatThread.vue'
 
 const push = vi.fn()
+const replace = vi.fn()
+let routeQuery: Record<string, string> = {}
 let routeName = 'chat'
-vi.mock('vue-router', () => ({ useRoute: () => ({ hash: '', name: routeName }), useRouter: () => ({ push }), RouterLink: { template: '<a><slot /></a>' } }))
+vi.mock('vue-router', () => ({ useRoute: () => ({ hash: '', name: routeName, query: routeQuery }), useRouter: () => ({ push, replace }), RouterLink: { template: '<a><slot /></a>' } }))
 const confirmed = vi.fn()
 vi.mock('@/composables/useConfirm', () => ({ confirm: () => confirmed() }))
 const sidebar: { remove: (uuid: string) => Promise<void> } = { remove: vi.fn() }
@@ -43,6 +45,8 @@ describe('ChatThread', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     routeName = 'chat'
+    routeQuery = {}
+    replace.mockClear()
   })
 
   it('explains a temporary conversation on its own welcome page, and sends the first message as one', async () => {
@@ -133,5 +137,100 @@ describe('ChatThread', () => {
 
     w.unmount()
     vi.unstubAllGlobals()
+  })
+
+  describe('artifact panel', () => {
+    const ID = '019b2f6e-1d2c-7abc-8def-0123456789ab'
+    const stubs = { MessageList: true, Composer: true, Icon: true, Button: true, ArtifactPanel: { name: 'ArtifactPanel', props: ['id', 'revision', 'expandable', 'expanded'], emits: ['expand'], template: '<div />' } }
+    const wide = (matches: boolean) => vi.stubGlobal('matchMedia', () => ({ matches, addEventListener: () => undefined, removeEventListener: () => undefined }))
+    const wrote = (version: number) => ({
+      type: 'assistant_steps' as const,
+      conversation_id: 1,
+      stream_id: 's2',
+      steps: [{ tool: 'artifact_create', label: 'Creating', icon: 'lucide:panel-right', started_at: 'a', artifact: { id: ID, version, type: 'document', title: 'Plan' } }],
+    })
+
+    function threadWriting(version: number | null) {
+      const store = useConversationStore()
+      store.set(detail({}))
+      let state = reduce({ ...emptyState(), conversationId: 1 }, { type: 'assistant_start', conversation_id: 1, stream_id: 's2', content: '' })
+      if (version) state = reduce(state, wrote(version))
+      store.state = state
+      return { store, w: mount(ChatThread, { global: { stubs } }) }
+    }
+
+    it('shows the artifact the URL names, at the newest version the thread knows', async () => {
+      wide(true)
+      routeQuery = { artifact: ID }
+      const { w } = threadWriting(3)
+      await flushPromises()
+
+      expect(w.find('.artifact-dock').exists()).toBe(true)
+      expect(w.findComponent({ name: 'ArtifactPanel' }).props()).toMatchObject({ id: ID, revision: 3 })
+
+      w.unmount()
+      vi.unstubAllGlobals()
+    })
+
+    it('lets the docked panel take the whole window and gives the row back', async () => {
+      wide(true)
+      routeQuery = { artifact: ID }
+      const { w } = threadWriting(1)
+      await flushPromises()
+      const panel = w.findComponent({ name: 'ArtifactPanel' })
+
+      expect(panel.props()).toMatchObject({ expandable: true, expanded: false })
+      expect(w.find('.artifact-dock').attributes('style')).toContain('width: 50%')
+      expect(w.find('.artifact-dock__handle').exists()).toBe(true)
+
+      panel.vm.$emit('expand', true)
+      await flushPromises()
+      expect(w.find('.artifact-dock').classes()).toContain('artifact-dock--expanded')
+      expect(w.find('.artifact-dock').attributes('style')).toBeUndefined()
+      expect(w.find('.artifact-dock__handle').exists()).toBe(false)
+
+      panel.vm.$emit('expand', false)
+      await flushPromises()
+      expect(w.find('.artifact-dock').classes()).not.toContain('artifact-dock--expanded')
+
+      w.unmount()
+      vi.unstubAllGlobals()
+    })
+
+    it('has no panel when the URL names none', () => {
+      wide(true)
+      const { w } = threadWriting(1)
+
+      expect(w.find('.artifact-dock').exists()).toBe(false)
+
+      w.unmount()
+      vi.unstubAllGlobals()
+    })
+
+    it('opens what the running turn writes where there is room beside the thread', async () => {
+      wide(true)
+      const { store, w } = threadWriting(null)
+
+      store.state = reduce(store.state, wrote(1))
+      await flushPromises()
+
+      expect(replace).toHaveBeenCalledWith({ query: { artifact: ID } })
+
+      w.unmount()
+      vi.unstubAllGlobals()
+    })
+
+    it('leaves a phone with the card: nothing covers the conversation by itself', async () => {
+      wide(false)
+      const { store, w } = threadWriting(null)
+
+      store.state = reduce(store.state, wrote(1))
+      await flushPromises()
+
+      expect(replace).not.toHaveBeenCalled()
+
+      w.unmount()
+      vi.unstubAllGlobals()
+    })
   })
 })

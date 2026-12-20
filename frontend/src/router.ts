@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { ApiError } from '@/api/client'
+import { leaveEdit } from '@/composables/useArtifactPanel'
 import { log } from '@/lib/log'
 import { useAuthStore } from '@/stores/auth'
 
@@ -30,6 +31,8 @@ export const routes: RouteRecordRaw[] = [
   { path: '/projects/new', name: 'project-new', component: () => import('@/views/projects/ProjectFormView.vue'), meta: { depth: 1, titleKey: 'project.heading' } },
   { path: '/projects/:id', name: 'project', component: () => import('@/views/projects/ProjectView.vue'), meta: { depth: 1, titleKey: 'project.heading' } },
   { path: '/projects/:id/edit', name: 'project-edit', component: () => import('@/views/projects/ProjectFormView.vue'), meta: { depth: 2, titleKey: 'project.heading' } },
+  { path: '/library', name: 'library', component: () => import('@/views/library/LibraryView.vue'), meta: { titleKey: 'library.heading' } },
+  { path: '/library/:uuid', name: 'library-artifact', component: () => import('@/views/library/LibraryArtifactView.vue'), meta: { depth: 1, titleKey: 'library.heading' } },
   { path: '/scheduled-tasks', name: 'scheduled-tasks', component: () => import('@/views/scheduled-tasks/TasksView.vue'), meta: { titleKey: 'scheduled_task.heading' } },
   { path: '/scheduled-tasks/new', name: 'scheduled-task-new', component: () => import('@/views/scheduled-tasks/TaskFormView.vue'), meta: { depth: 1, titleKey: 'scheduled_task.heading' } },
   { path: '/scheduled-tasks/:id', name: 'scheduled-task', component: () => import('@/views/scheduled-tasks/TaskView.vue'), meta: { depth: 1, titleKey: 'scheduled_task.heading' } },
@@ -70,6 +73,9 @@ export const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes,
 })
+
+// an artifact edited by hand goes with its page; a change of query alone is the panel's own business
+router.beforeEach((to, from) => to.path === from.path || to.name === 'login' || leaveEdit())
 
 router.beforeEach(async (to) => {
   if (to.name === 'offline') return

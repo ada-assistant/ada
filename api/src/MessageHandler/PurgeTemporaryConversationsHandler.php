@@ -48,8 +48,8 @@ final readonly class PurgeTemporaryConversationsHandler
                 break;
             }
 
-            // through the ORM, one entity at a time: a bulk DELETE would leave the attached and
-            // generated files on disk, since only a postRemove reaches their cleaners
+            // through the ORM, one entity at a time: a bulk DELETE would leave the attached and generated
+            // files on disk, since only an entity removal reaches their cleaners (see TemporaryOutput)
             $gone = [];
             foreach ($expired as $conversation) {
                 $owner = $conversation->getOwner();

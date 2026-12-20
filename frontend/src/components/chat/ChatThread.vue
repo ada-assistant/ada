@@ -1,14 +1,17 @@
 <script setup lang="ts">
-import { computed, useTemplateRef } from 'vue'
+import { computed, defineAsyncComponent, provide, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { ApiError } from '@/api/client'
 import Banner from '@/components/ui/Banner.vue'
 import Button from '@/components/ui/Button.vue'
 import Icon from '@/components/ui/Icon.vue'
+import { DOCKED_QUERY, useArtifactPanel } from '@/composables/useArtifactPanel'
 import { confirm } from '@/composables/useConfirm'
+import { useMediaQuery } from '@/composables/useMediaQuery'
 import { useModelChoice } from '@/composables/useModelChoice'
 import { useShortcut } from '@/composables/useShortcuts'
 import { useTrans } from '@/composables/useTrans'
+import { ARTIFACT_PANEL, artifactsOf } from '@/lib/artifacts'
 import { appName, isMessaging } from '@/lib/conversationSurface'
 import { log } from '@/lib/log'
 import { buildExchanges } from '@/lib/outline'
@@ -98,6 +101,52 @@ async function removeNow(): Promise<void> {
   })
 }
 
+// ---- artifact panel ----
+// its own chunk: a conversation that never makes an artifact never loads it
+const ArtifactPanel = defineAsyncComponent(() => import('@/components/artifact/ArtifactPanel.vue'))
+const artifactPanel = useArtifactPanel()
+provide(ARTIFACT_PANEL, artifactPanel)
+const docked = useMediaQuery(DOCKED_QUERY)
+const wide = computed(() => docked.value && artifactPanel.expanded.value)
+
+// the newest version of each artifact the thread knows of, so an open panel follows the conversation
+const knownVersions = computed(() => {
+  const versions = new Map<string, number>()
+  for (const message of state.value.messages) {
+    for (const artifact of artifactsOf(message.steps)) versions.set(artifact.id, Math.max(artifact.version, versions.get(artifact.id) ?? 0))
+  }
+  return versions
+})
+const openRevision = computed(() => (artifactPanel.openId.value ? (knownVersions.value.get(artifactPanel.openId.value) ?? null) : null))
+
+// what the running turn just wrote opens by itself where there is room beside the thread; a phone gets the card
+const written = computed(() => artifactsOf([...state.value.messages].reverse().find((m) => m.streaming)?.steps ?? []).at(-1) ?? null)
+watch(
+  () => (written.value ? `${written.value.id}:${written.value.version}` : null),
+  (now) => {
+    if (now && written.value && docked.value) void artifactPanel.open(written.value.id, true)
+  },
+)
+
+function resize(event: PointerEvent): void {
+  const handle = event.currentTarget as HTMLElement
+  const row = handle.closest<HTMLElement>('.artifact-row')
+  if (!row) return
+  handle.setPointerCapture(event.pointerId)
+  const share = (e: PointerEvent): number => {
+    const box = row.getBoundingClientRect()
+    return (box.right - e.clientX) / box.width
+  }
+  const move = (e: PointerEvent): void => artifactPanel.setWidth(share(e))
+  const stop = (e: PointerEvent): void => {
+    handle.removeEventListener('pointermove', move)
+    artifactPanel.setWidth(share(e), true)
+  }
+  handle.addEventListener('pointermove', move)
+  handle.addEventListener('pointerup', stop, { once: true })
+  handle.addEventListener('pointercancel', stop, { once: true })
+}
+
 // ---- keyboard ----
 const lastAnswer = () => [...state.value.messages].reverse().find((m) => m.role === 'assistant' && !m.error && !m.streaming && m.content !== '')
 const editButton = () => (store.lastUserMessageId ? document.querySelector<HTMLElement>(`#message-${store.lastUserMessageId} [data-edit]`) : null)
@@ -150,7 +199,7 @@ defineExpose({ focus: () => composer.value?.focus() })
     </div>
 
     <template v-else>
-      <div class="relative flex min-h-0 flex-1">
+      <div class="artifact-row relative flex min-h-0 flex-1">
         <div class="flex min-w-0 flex-1 flex-col">
           <MessageList
             class="min-h-0 min-w-0 flex-1"
@@ -211,6 +260,10 @@ defineExpose({ focus: () => composer.value?.focus() })
             </div>
           </div>
         </div>
+        <aside v-if="artifactPanel.openId.value" :class="['artifact-dock', wide && 'artifact-dock--expanded']" :style="docked && !wide ? { width: `${artifactPanel.width.value * 100}%` } : undefined">
+          <div v-if="docked && !wide" class="artifact-dock__handle" role="separator" aria-orientation="vertical" :aria-label="t('artifact.resize')" @pointerdown.prevent="resize" />
+          <ArtifactPanel :id="artifactPanel.openId.value" :revision="openRevision" closable :expandable="docked" :expanded="wide" class="h-full" @close="artifactPanel.close()" @deleted="artifactPanel.close()" @expand="(to) => (artifactPanel.expanded.value = to)" />
+        </aside>
       </div>
     </template>
   </div>

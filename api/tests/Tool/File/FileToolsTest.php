@@ -15,6 +15,7 @@ namespace App\Tests\Tool\File;
 
 use App\Ai\ConversationContext;
 use App\Ai\Streaming\TurnStepCollector;
+use App\Artifact\StorageQuota;
 use App\Entity\GeneratedMedia;
 use App\Entity\User;
 use App\Enum\MediaKind;
@@ -53,7 +54,7 @@ final class FileToolsTest extends KernelTestCase
         $conversation = ConversationFactory::createOne(['owner' => $this->owner]);
         $context = new ConversationContext();
         $context->set($conversation);
-        $this->recorder = new GeneratedMediaRecorder($context, new GeneratedMediaStorage($this->dir, new Filesystem()), self::getContainer()->get(EntityManagerInterface::class), $this->steps, self::getContainer()->get(TokenQuotaManager::class), new NullLogger());
+        $this->recorder = new GeneratedMediaRecorder($context, new GeneratedMediaStorage($this->dir, new Filesystem()), self::getContainer()->get(EntityManagerInterface::class), $this->steps, self::getContainer()->get(TokenQuotaManager::class), new NullLogger(), self::getContainer()->get(StorageQuota::class));
     }
 
     protected function tearDown(): void
@@ -132,6 +133,25 @@ final class FileToolsTest extends KernelTestCase
         ], $stored);
         self::assertSame('shown_to_user', $pdf['status']);
         self::assertSame(2, $xlsx['sheets']);
+    }
+
+    public function testNothingIsCreatedOnceTheStorageSpaceIsFull(): void
+    {
+        $context = new ConversationContext();
+        $context->set(ConversationFactory::createOne(['owner' => $this->owner]));
+        $em = self::getContainer()->get(EntityManagerInterface::class);
+        $recorder = new GeneratedMediaRecorder($context, new GeneratedMediaStorage($this->dir, new Filesystem()), $em, $this->steps, self::getContainer()->get(TokenQuotaManager::class), new NullLogger(), new StorageQuota($em, 0));
+        $em->persist(new GeneratedMedia($this->owner, $context->requireConversation(), MediaKind::Image, 'image/png', 1, 'p', 'm'));
+        $em->flush();
+
+        try {
+            new FileCreateTool(new GeneratedFileBuilder(), $recorder)->__invoke('a.txt', 'x');
+            self::fail('refused');
+        } catch (\RuntimeException $e) {
+            self::assertStringContainsString('storage space is full', $e->getMessage());
+        }
+
+        self::assertCount(1, $em->getRepository(GeneratedMedia::class)->findAll());
     }
 
     public function testARefusedFileLeavesNothingBehind(): void

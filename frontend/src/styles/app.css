@@ -592,6 +592,66 @@ label.required:after {
 
 
 
+/* ---- Artifact panel ----
+   Beside the thread from lg, where it is a column of the row; below, a full-screen layer over the
+   conversation, starting under the iOS status-bar sampler band like the drawer: its frame must never
+   reach the sampled rows (an iframe voids the sample). Opaque, no scrim. */
+.artifact-dock {
+    position: fixed;
+    top: var(--status-bar-sampler-h, 0px);
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 40;
+    background: var(--color-surface);
+}
+.keyboard-open .artifact-dock {
+    bottom: var(--keyboard-inset, 0px);
+}
+@media (min-width: 1024px) {
+    .artifact-dock {
+        position: relative;
+        inset: auto;
+        /* above the page header (20), which ends where the panel starts */
+        z-index: 30;
+        flex-shrink: 0;
+        min-width: 22rem;
+        border-left: 1px solid var(--color-line);
+    }
+}
+/* expanded, the docked panel is the layer it is on a phone: over the thread and the sidebar */
+@media (min-width: 1024px) {
+    .artifact-dock--expanded {
+        position: fixed;
+        inset: 0;
+        z-index: 40;
+        min-width: 0;
+        border-left: 0;
+    }
+}
+.artifact-dock__handle {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -4px;
+    z-index: 1;
+    width: 8px;
+    cursor: col-resize;
+    touch-action: none;
+}
+.artifact-dock__handle:hover,
+.artifact-dock__handle:active {
+    background: var(--color-brand-focus);
+}
+.artifact-panel__bar {
+    box-sizing: content-box;
+    height: var(--app-header-h);
+    padding-top: env(safe-area-inset-top);
+}
+@media (min-width: 1024px) {
+    .artifact-panel__bar { padding-top: 0; }
+}
+
 /* ---- PWA / Mobile native feel ---- */
 
 /* Remove the grey tap-highlight on iOS/Android */

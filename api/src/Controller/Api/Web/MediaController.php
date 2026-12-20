@@ -17,6 +17,7 @@ use App\Entity\GeneratedMedia;
 use App\Enum\MediaKind;
 use App\Media\GeneratedMediaStorage;
 use App\Media\InertFile;
+use Doctrine\ORM\EntityManagerInterface;
 use OpenApi\Attributes as OA;
 use Symfony\Bridge\Doctrine\Attribute\MapEntity;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -52,5 +53,16 @@ final class MediaController extends AbstractController
         }
 
         return InertFile::harden($response);
+    }
+
+    #[Route('/{uuid}', name: 'delete', requirements: ['uuid' => Requirement::UUID], methods: ['DELETE'])]
+    #[OA\Response(response: 204, description: 'The generated file is deleted, from the library and from the conversation that made it')]
+    public function delete(#[MapEntity(mapping: ['uuid' => 'uuid'])] GeneratedMedia $media, EntityManagerInterface $em): void
+    {
+        $this->denyAccessUnlessGranted('OWNER', $media);
+
+        // through the ORM: the postRemove is what deletes the file
+        $em->remove($media);
+        $em->flush();
     }
 }

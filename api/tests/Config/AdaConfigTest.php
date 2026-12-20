@@ -74,7 +74,7 @@ final class AdaConfigTest extends TestCase
 
     public function testEveryDocumentedAdvancedKeyIsAccepted(): void
     {
-        $config = $this->config('{"advanced": {"utility": {"model": "m"}, "max_tool_calls": 4, "max_output_tokens": 1, "http_timeout": 1, "streaming_flush_interval": 0.1, "context_budget_tokens": 1, "context_keep_tool_results": 1, "memory": {}, "subagent": {}, "device": {}, "attachments": {}}}');
+        $config = $this->config('{"advanced": {"utility": {"model": "m"}, "max_tool_calls": 4, "max_output_tokens": 1, "http_timeout": 1, "streaming_flush_interval": 0.1, "context_budget_tokens": 1, "context_keep_tool_results": 1, "memory": {}, "subagent": {}, "device": {}, "attachments": {}, "artifacts": {}}}');
 
         self::assertSame(4, $config->maxToolCalls());
     }
@@ -1531,6 +1531,22 @@ final class AdaConfigTest extends TestCase
 
         self::assertSame('{"temperature":0.2,"top_k":20}', $custom['ADA_MEMORY_OPTIONS']);
         self::assertSame('{"temperature":0.1}', $default['ADA_MEMORY_OPTIONS']);
+    }
+
+    public function testToEnvVarsCarriesTheArtifactLimitsWithTheirDefaults(): void
+    {
+        $custom = $this->config('{"advanced": {"artifacts": {"max_content_kb": 64, "max_versions": 5, "max_storage_mb": 20}}}')->toEnvVars();
+        $default = $this->config('{}')->toEnvVars();
+
+        self::assertSame(['64', '5', '20'], [$custom['ADA_ARTIFACT_MAX_CONTENT_KB'], $custom['ADA_ARTIFACT_MAX_VERSIONS'], $custom['ADA_STORAGE_MAX_MB']]);
+        self::assertSame(['512', '50', '500'], [$default['ADA_ARTIFACT_MAX_CONTENT_KB'], $default['ADA_ARTIFACT_MAX_VERSIONS'], $default['ADA_STORAGE_MAX_MB']]);
+    }
+
+    public function testAnArtifactLimitThatWouldRefuseEveryWriteIsAConfigurationError(): void
+    {
+        $this->expectExceptionMessage('"advanced.artifacts.max_versions" must be a whole number between 1 and 500');
+
+        $this->config('{"advanced": {"artifacts": {"max_versions": 0}}}')->toEnvVars();
     }
 
     public function testToEnvVarsCarriesTheAttachmentLimitsWithTheirDefaults(): void

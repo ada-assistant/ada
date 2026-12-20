@@ -1299,6 +1299,21 @@
                             "$ref": "#/components/schemas/StepArgumentResource"
                         },
                         "default": []
+                    },
+                    "artifact": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/ArtifactRefResource"
+                            },
+                            {
+                                "type": "object",
+                                "nullable": true,
+                                "enum": [
+                                    null
+                                ]
+                            }
+                        ],
+                        "default": null
                     }
                 },
                 "type": "object"
@@ -1314,6 +1329,29 @@
                     "value": {
                         "type": "string",
                         "nullable": true
+                    }
+                },
+                "type": "object"
+            },
+            "ArtifactRefResource": {
+                "required": [
+                    "id",
+                    "version",
+                    "type",
+                    "title"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "version": {
+                        "type": "integer"
+                    },
+                    "type": {
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string"
                     }
                 },
                 "type": "object"

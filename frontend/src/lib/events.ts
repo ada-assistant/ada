@@ -16,6 +16,14 @@ export interface GeneratedMedia {
   size?: number | null
 }
 
+/** The artifact a tool call wrote, at the version it left it. */
+export interface ArtifactRef {
+  id: string
+  version: number
+  type: string
+  title: string
+}
+
 export interface Step {
   tool: string
   label: string
@@ -25,6 +33,7 @@ export interface Step {
   ended_at?: string | null
   ok?: boolean | null
   media?: GeneratedMedia[]
+  artifact?: ArtifactRef | null
   /** The calls a sub-task made inside this one (a delegation). */
   children?: Step[]
   /** The sites whose links the call handed to the model. */
