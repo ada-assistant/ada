@@ -32,7 +32,7 @@ final readonly class TaskStaySilentTool
     }
 
     /**
-     * @param string $reason one short line the user will read in the task history, e.g. "Price unchanged at 449 €"
+     * @param string $reason one short line, read later in the task history, saying what you found, e.g. "Lyon 9 °C, under the 35 °C threshold" (not that the run is over)
      */
     public function __invoke(string $reason): string
     {
@@ -42,6 +42,7 @@ final readonly class TaskStaySilentTool
 
         $this->scope->staySilent($reason);
 
-        return ToolOutput::encode(['silent' => true]);
+        // the answer that follows a tool result is the next thing the model writes: say what is expected of it
+        return ToolOutput::encode(['silent' => true, 'next' => 'Recorded. The run is over: end your turn now without writing any text.']);
     }
 }

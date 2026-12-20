@@ -50,6 +50,15 @@ final class ScheduledToolRoundProcessorTest extends TestCase
         self::assertSame(['task_note_save', 'web_fetch'], $this->offered($scope));
     }
 
+    public function testOnceSilenceIsAskedForNoToolIsLeftSoTheRunEnds(): void
+    {
+        $scope = new ScheduledRunScope();
+        $scope->begin((new ScheduledTask())->setNotifyMode(TaskNotifyMode::WHEN_RELEVANT)->setRemember(true));
+        $scope->staySilent('quiet');
+
+        self::assertSame([], $this->offered($scope));
+    }
+
     public function testAPlainScheduledTaskGetsNeither(): void
     {
         $scope = new ScheduledRunScope();
@@ -69,7 +78,7 @@ final class ScheduledToolRoundProcessorTest extends TestCase
         (new ScheduledToolRoundProcessor($scope))->process($round);
 
         /** @var list<Tool> $tools */
-        $tools = $round->getOptions()['tools'];
+        $tools = $round->getOptions()['tools'] ?? [];
 
         return array_map(static fn (Tool $t): string => $t->getName(), $tools);
     }

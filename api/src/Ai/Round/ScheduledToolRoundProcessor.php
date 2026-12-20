@@ -38,6 +38,14 @@ final readonly class ScheduledToolRoundProcessor implements RoundProcessorInterf
             return;
         }
 
+        // staying silent ends the run: with nothing left to call, a model that cannot stop calling tools has to stop
+        if (null !== $this->scope->silentReason()) {
+            unset($options['tools'], $options['tool_choice']);
+            $round->setOptions($options);
+
+            return;
+        }
+
         $withheld = [
             'task_stay_silent' => !$this->scope->allowsSilence(),
             'task_note_save' => !$this->scope->allowsNote(),

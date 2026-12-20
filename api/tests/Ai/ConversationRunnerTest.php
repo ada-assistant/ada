@@ -630,6 +630,18 @@ final class ConversationRunnerTest extends TestCase
         self::assertSame([], array_filter($persisted, static fn (object $e): bool => $e instanceof ChatMessage));
     }
 
+    public function testAZeroWidthSpaceIsNoAnswerEither(): void
+    {
+        $scope = new ScheduledRunScope();
+        $scope->staySilent('Quiet');
+
+        $agent = new MockAgent(['Do it' => self::makeStreamResultFrom(new ToolCallStart('call_1', 'web_fetch'), new TextDelta("\u{200B}"))]);
+        $channel = self::makeConversation(1, self::makeUser(1));
+        $runner = $this->buildRunner($agent, $channel, runScope: $scope);
+
+        self::assertTrue($runner->runScheduledTask($channel, 'Price watch', 'Do it', self::makeUser(1))->silent);
+    }
+
     public function testAScheduledTurnThatAskedForSilenceButWroteAnAnswerDeliversTheAnswer(): void
     {
         $scope = new ScheduledRunScope();

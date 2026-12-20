@@ -47,7 +47,8 @@ final readonly class TaskDraftGenerator
 {
     public const int MAX_TEXT = 2000;
     private const int WINDOW = 6;
-    private const int MAX_OUTPUT_TOKENS = 700;
+    // a reasoning model spends part of it thinking: the answer itself is short
+    private const int MAX_OUTPUT_TOKENS = 2500;
 
     private const string SYSTEM = <<<'TXT'
         You turn a request into a draft of a scheduled task for a personal assistant. Answer with one JSON
@@ -127,7 +128,7 @@ final readonly class TaskDraftGenerator
             // a conversation held on a private model is drafted on that model: what it says never goes to a public one
             $raw = null !== $conversationTier && $conversationTier->privacy->isPrivate()
                 ? $this->onTier($conversationTier, $prompt, $owner)
-                : $this->utility->invoke($prompt, self::MAX_OUTPUT_TOKENS, self::SYSTEM, ['temperature' => 0.1]);
+                : $this->utility->invoke($prompt, self::MAX_OUTPUT_TOKENS, self::SYSTEM);
         } catch (\Throwable $e) {
             if ($e instanceof QuotaExhaustedException) {
                 throw $e;

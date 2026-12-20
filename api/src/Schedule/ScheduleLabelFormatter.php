@@ -34,6 +34,8 @@ final readonly class ScheduleLabelFormatter
 
     public function format(ScheduledTask $task, ?string $locale = null): string
     {
+        // a user who never picked a language is answered in the one of the request
+        $locale ??= \Locale::getDefault();
         $model = $this->mapper->applyToModel($task);
 
         if (TaskTrigger::SCHEDULE !== $model->trigger) {
@@ -63,7 +65,7 @@ final readonly class ScheduleLabelFormatter
             return $label;
         }
 
-        $date = (new \IntlDateFormatter($locale ?? 'en', \IntlDateFormatter::MEDIUM, \IntlDateFormatter::NONE, $task->getTimezone()))->format($model->endsOn->setTime(12, 0));
+        $date = (new \IntlDateFormatter($locale, \IntlDateFormatter::MEDIUM, \IntlDateFormatter::NONE, $task->getTimezone()))->format($model->endsOn->setTime(12, 0));
 
         return $this->translator->trans('scheduled_task.frequency.until', ['label' => $label, 'date' => (string) $date], locale: $locale);
     }

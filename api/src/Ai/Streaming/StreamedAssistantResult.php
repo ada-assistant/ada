@@ -61,6 +61,12 @@ final readonly class StreamedAssistantResult
         return new self($text, $this->promptTokens, $this->completionTokens, $this->sources, $this->reasoning, $this->preambles, $this->finishReason, $this->cachedTokens, $this->tierName, $this->reasoningMode, $this->steps, $this->durationMs, $this->contextTokens);
     }
 
+    // the last thing the turn did before its final text was this tool: whatever it wrote after is a closing remark
+    public function endedWithTool(string $tool): bool
+    {
+        return [] !== $this->steps && $tool === $this->steps[array_key_last($this->steps)]['tool'];
+    }
+
     public function hasReasoning(): bool
     {
         return '' !== $this->reasoning;
