@@ -5,6 +5,8 @@ import Menu from './Menu.vue'
 import MenuOption from './menu/MenuOption.vue'
 import MenuTrigger from './menu/MenuTrigger.vue'
 
+// two roots: a class or attribute from the caller has no single element to land on, so wrap the component instead
+defineOptions({ inheritAttrs: false })
 // both forms are rendered and CSS picks one: underlined tabs where there is room, one menu button on a phone
 const props = defineProps<{ options: { value: T; label: string }[]; label: string }>()
 const model = defineModel<T>({ required: true })
