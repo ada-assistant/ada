@@ -1670,6 +1670,70 @@
                 <source>form.scheduled_task.custom_notice</source>
                 <target>Planning personnalisé : {label}. Il est conservé tel quel, sauf si vous choisissez une autre fréquence.</target>
             </trans-unit>
+            <trans-unit id="scheduled_task.latest_result">
+                <source>scheduled_task.latest_result</source>
+                <target>Dernier résultat</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.read_more">
+                <source>scheduled_task.read_more</source>
+                <target>Lire le résultat complet</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.show_more">
+                <source>scheduled_task.show_more</source>
+                <target>Afficher plus</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.runs_filter.all">
+                <source>scheduled_task.runs_filter.all</source>
+                <target>Toutes</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.runs_filter.success">
+                <source>scheduled_task.runs_filter.success</source>
+                <target>Réussies</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.runs_filter.failure">
+                <source>scheduled_task.runs_filter.failure</source>
+                <target>Échouées</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.no_output">
+                <source>scheduled_task.no_output</source>
+                <target>Cette exécution n’a produit aucun texte.</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.flash.retry">
+                <source>scheduled_task.flash.retry</source>
+                <target>L’exécution est relancée.</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.run_previous">
+                <source>scheduled_task.run_previous</source>
+                <target>Exécution précédente</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.run_next">
+                <source>scheduled_task.run_next</source>
+                <target>Exécution suivante</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.run_trigger_data">
+                <source>scheduled_task.run_trigger_data</source>
+                <target>Ce qui l’a déclenchée</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.run_details">
+                <source>scheduled_task.run_details</source>
+                <target>Exécution</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.run_trigger">
+                <source>scheduled_task.run_trigger</source>
+                <target>Déclenchée par</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.run_duration">
+                <source>scheduled_task.run_duration</source>
+                <target>Durée</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.run_retry">
+                <source>scheduled_task.run_retry</source>
+                <target>Relancer</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.run_in_thread">
+                <source>scheduled_task.run_in_thread</source>
+                <target>Voir dans le fil</target>
+            </trans-unit>
             <trans-unit id="enum.schedule_frequency.once">
                 <source>enum.schedule_frequency.once</source>
                 <target>Une fois</target>
@@ -2564,10 +2628,6 @@ Collez l’URL se terminant par .ics, ou un lien webcal://.</target>
             <trans-unit id="scheduled_task.runs_count">
                 <source>scheduled_task.runs_count</source>
                 <target>{count, plural, one {# exécution} other {# exécutions}}</target>
-            </trans-unit>
-            <trans-unit id="scheduled_task.view_run">
-                <source>scheduled_task.view_run</source>
-                <target>Voir</target>
             </trans-unit>
             <trans-unit id="scheduled_task.model">
                 <source>scheduled_task.model</source>

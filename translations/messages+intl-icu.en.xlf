@@ -1816,6 +1816,70 @@
                 <source>form.scheduled_task.custom_notice</source>
                 <target>Custom schedule: {label}. It is kept as it is, unless you pick another frequency.</target>
             </trans-unit>
+            <trans-unit id="scheduled_task.latest_result">
+                <source>scheduled_task.latest_result</source>
+                <target>Latest result</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.read_more">
+                <source>scheduled_task.read_more</source>
+                <target>Read the full result</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.show_more">
+                <source>scheduled_task.show_more</source>
+                <target>Show more</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.runs_filter.all">
+                <source>scheduled_task.runs_filter.all</source>
+                <target>All</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.runs_filter.success">
+                <source>scheduled_task.runs_filter.success</source>
+                <target>Succeeded</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.runs_filter.failure">
+                <source>scheduled_task.runs_filter.failure</source>
+                <target>Failed</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.no_output">
+                <source>scheduled_task.no_output</source>
+                <target>This run produced no text.</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.flash.retry">
+                <source>scheduled_task.flash.retry</source>
+                <target>The run is queued again.</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.run_previous">
+                <source>scheduled_task.run_previous</source>
+                <target>Previous run</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.run_next">
+                <source>scheduled_task.run_next</source>
+                <target>Next run</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.run_trigger_data">
+                <source>scheduled_task.run_trigger_data</source>
+                <target>What set it off</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.run_details">
+                <source>scheduled_task.run_details</source>
+                <target>Run</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.run_trigger">
+                <source>scheduled_task.run_trigger</source>
+                <target>Started by</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.run_duration">
+                <source>scheduled_task.run_duration</source>
+                <target>Duration</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.run_retry">
+                <source>scheduled_task.run_retry</source>
+                <target>Run again</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.run_in_thread">
+                <source>scheduled_task.run_in_thread</source>
+                <target>View in the thread</target>
+            </trans-unit>
             <trans-unit id="enum.schedule_frequency.once">
                 <source>enum.schedule_frequency.once</source>
                 <target>Once</target>
@@ -2566,10 +2630,6 @@ Paste the URL ending in .ics, or a webcal:// link.</target>
             <trans-unit id="scheduled_task.runs_count">
                 <source>scheduled_task.runs_count</source>
                 <target>{count, plural, one {# run} other {# runs}}</target>
-            </trans-unit>
-            <trans-unit id="scheduled_task.view_run">
-                <source>scheduled_task.view_run</source>
-                <target>View</target>
             </trans-unit>
             <trans-unit id="scheduled_task.model">
                 <source>scheduled_task.model</source>

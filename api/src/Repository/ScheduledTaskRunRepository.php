@@ -46,6 +46,68 @@ class ScheduledTaskRunRepository extends ServiceEntityRepository
     }
 
     /**
+     * A page of a task's runs, newest first, older than a cursor.
+     *
+     * @param 'all'|'success'|'failure' $status
+     *
+     * @return list<ScheduledTaskRun> up to $limit + 1 rows: the extra one says there is more
+     */
+    public function findPage(ScheduledTask $task, string $status = 'all', ?int $beforeId = null, int $limit = 20): array
+    {
+        $qb = $this->createQueryBuilder('r')
+            ->andWhere('r.task = :task')
+            ->setParameter('task', $task)
+            ->orderBy('r.id', \SortDirection::Descending)
+            ->setMaxResults($limit + 1);
+
+        if (null !== $beforeId) {
+            $qb->andWhere('r.id < :before')->setParameter('before', $beforeId);
+        }
+
+        match ($status) {
+            'success' => $qb->andWhere('r.status = :status')->setParameter('status', ScheduledTaskRunStatus::SUCCESS),
+            'failure' => $qb->andWhere('r.status = :status')->setParameter('status', ScheduledTaskRunStatus::FAILURE),
+            default => null,
+        };
+
+        return $qb->getQuery()->getResult();
+    }
+
+    /**
+     * The runs of the same task just before and just after this one, by id.
+     *
+     * @return array{previous: int|null, next: int|null}
+     */
+    public function neighbours(ScheduledTaskRun $run): array
+    {
+        $find = fn (string $operator, \SortDirection $order): ?int => $this->createQueryBuilder('r')
+            ->select('r.id')
+            ->andWhere('r.task = :task')
+            ->andWhere('r.id '.$operator.' :id')
+            ->setParameter('task', $run->getTask())
+            ->setParameter('id', $run->getId())
+            ->orderBy('r.id', $order)
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult()['id'] ?? null;
+
+        return ['previous' => $find('<', \SortDirection::Descending), 'next' => $find('>', \SortDirection::Ascending)];
+    }
+
+    public function findLatestFinished(ScheduledTask $task): ?ScheduledTaskRun
+    {
+        return $this->createQueryBuilder('r')
+            ->andWhere('r.task = :task')
+            ->andWhere('r.status != :running')
+            ->setParameter('task', $task)
+            ->setParameter('running', ScheduledTaskRunStatus::RUNNING)
+            ->orderBy('r.id', \SortDirection::Descending)
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult();
+    }
+
+    /**
      * Finished runs of a task and how many of them succeeded.
      *
      * @return array{run_count: int, success_count: int}

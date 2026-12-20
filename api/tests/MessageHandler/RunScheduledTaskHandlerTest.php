@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace App\Tests\MessageHandler;
 
 use App\Ai\ConversationRunner;
+use App\Entity\ChatMessage;
 use App\Entity\Conversation;
 use App\Entity\ScheduledTask;
 use App\Entity\ScheduledTaskRun;
@@ -26,6 +27,7 @@ use App\Mercure\UserEventPublisher;
 use App\Message\RunScheduledTask;
 use App\MessageHandler\RunScheduledTaskHandler;
 use App\Notification\NotificationDispatcher;
+use App\Repository\ChatMessageRepository;
 use App\Repository\ConversationRepository;
 use App\Repository\ScheduledTaskRepository;
 use App\Repository\ScheduledTaskRunRepository;
@@ -51,6 +53,7 @@ final class RunScheduledTaskHandlerTest extends TestCase
     private UserEventPublisher&MockObject $userEventPublisher;
     private ConversationRepository&Stub $conversationRepository;
     private ScheduledTaskRunRepository&Stub $runRepository;
+    private ChatMessageRepository&Stub $chatMessages;
 
     protected function setUp(): void
     {
@@ -65,6 +68,7 @@ final class RunScheduledTaskHandlerTest extends TestCase
         $this->conversationRepository = $this->createStub(ConversationRepository::class);
         $this->runRepository = $this->createStub(ScheduledTaskRunRepository::class);
         $this->runRepository->method('existsForOccurrence')->willReturn(false);
+        $this->chatMessages = $this->createStub(ChatMessageRepository::class);
     }
 
     private function buildHandler(): RunScheduledTaskHandler
@@ -80,6 +84,7 @@ final class RunScheduledTaskHandlerTest extends TestCase
             $this->conversationRepository,
             $this->runRepository,
             new SecretCipher(str_repeat('k', 32)),
+            $this->chatMessages,
         );
     }
 
@@ -260,14 +265,15 @@ final class RunScheduledTaskHandlerTest extends TestCase
     }
 
     #[AllowMockObjectsWithoutExpectations]
-    public function testNotificationUrlPointsToTheSpaChat(): void
+    public function testNotificationUrlPointsToTheRunPageInTheSpa(): void
     {
         $channel = $this->makeConversation();
         $task = $this->makeTask(1, $channel);
         $this->taskRepository->method('find')->willReturn($task);
+        $this->claimRunsAs(55);
 
         $this->runner->expects($this->once())->method('runScheduledTask')
-            ->willReturn(new ScheduledTaskRunResult(true, null));
+            ->willReturn(new ScheduledTaskRunResult(true, null, 'output', 123));
 
         // a path inside the SPA: the inbox stores it, the dispatcher makes it absolute for the e-mail
         $this->notificationDispatcher->expects($this->once())->method('notify')
@@ -276,7 +282,7 @@ final class RunScheduledTaskHandlerTest extends TestCase
                 $this->anything(),
                 $this->anything(),
                 $this->anything(),
-                '/chat/'.$channel->getUuid(),
+                '/scheduled-tasks/1/runs/55',
                 true,
                 NotificationKind::TASK_RESULT,
                 $channel,
@@ -286,25 +292,71 @@ final class RunScheduledTaskHandlerTest extends TestCase
     }
 
     #[AllowMockObjectsWithoutExpectations]
-    public function testNotificationUrlAnchorsToTheAssistantMessage(): void
+    public function testARunPointsAtTheBubbleItWrote(): void
     {
         $channel = $this->makeConversation();
         $task = $this->makeTask(1, $channel);
         $this->taskRepository->method('find')->willReturn($task);
+        $run = $this->claimRunsAs(55);
+        $answer = new ChatMessage();
+        $this->em->method('getReference')->willReturnCallback(static fn (string $class, mixed $id): ?ChatMessage => ChatMessage::class === $class && 123 === $id ? $answer : null);
 
-        $this->runner->expects($this->once())->method('runScheduledTask')
-            ->willReturn(new ScheduledTaskRunResult(true, null, 'output', 123));
-
-        $this->notificationDispatcher->expects($this->once())->method('notify')
-            ->with(
-                $this->anything(),
-                $this->anything(),
-                $this->anything(),
-                $this->anything(),
-                '/chat/'.$channel->getUuid().'#message-123',
-            );
+        $this->runner->method('runScheduledTask')->willReturn(new ScheduledTaskRunResult(true, null, 'output', 123));
 
         ($this->buildHandler())(new RunScheduledTask(1));
+
+        self::assertSame($answer, $run()->getMessage());
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testAFailedRunPointsAtTheErrorRowItLeftBehind(): void
+    {
+        $channel = $this->makeConversation();
+        $task = $this->makeTask(1, $channel);
+        $this->taskRepository->method('find')->willReturn($task);
+        $run = $this->claimRunsAs(55);
+        $error = (new ChatMessage())->setError(true);
+        $this->chatMessages->method('findLatestErrorSince')->willReturn($error);
+
+        $this->runner->method('runScheduledTask')->willReturn(new ScheduledTaskRunResult(false, 'boom'));
+
+        ($this->buildHandler())(new RunScheduledTask(1));
+
+        self::assertSame($error, $run()->getMessage());
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testARunThatWroteNothingPointsAtNoMessage(): void
+    {
+        $channel = $this->makeConversation();
+        $task = $this->makeTask(1, $channel);
+        $this->taskRepository->method('find')->willReturn($task);
+        $run = $this->claimRunsAs(55);
+
+        $this->runner->method('runScheduledTask')->willReturn(new ScheduledTaskRunResult(true, null));
+
+        ($this->buildHandler())(new RunScheduledTask(1));
+
+        self::assertNull($run()->getMessage());
+    }
+
+    /**
+     * Gives the persisted run an id, as the database would, and hands the run back.
+     *
+     * @return \Closure(): ScheduledTaskRun
+     */
+    private function claimRunsAs(int $id): \Closure
+    {
+        $holder = new \stdClass();
+        $holder->run = null;
+        $this->em->method('persist')->willReturnCallback(static function (object $entity) use ($holder, $id): void {
+            if ($entity instanceof ScheduledTaskRun) {
+                (new \ReflectionProperty(ScheduledTaskRun::class, 'id'))->setValue($entity, $id);
+                $holder->run = $entity;
+            }
+        });
+
+        return static fn (): ScheduledTaskRun => $holder->run ?? throw new \LogicException('No run was persisted.');
     }
 
     // -------------------------------------------------------------------------

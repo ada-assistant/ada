@@ -66,6 +66,11 @@ class ScheduledTaskRun
     #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
     private ?Conversation $conversation = null;
 
+    // the bubble this run wrote (its answer or its error); null for a run from before the link existed
+    #[ORM\ManyToOne(targetEntity: ChatMessage::class)]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+    private ?ChatMessage $message = null;
+
     public function __construct()
     {
         $this->startedAt = new \DateTimeImmutable();
@@ -196,6 +201,18 @@ class ScheduledTaskRun
     public function setConversation(?Conversation $conversation): static
     {
         $this->conversation = $conversation;
+
+        return $this;
+    }
+
+    public function getMessage(): ?ChatMessage
+    {
+        return $this->message;
+    }
+
+    public function setMessage(?ChatMessage $message): static
+    {
+        $this->message = $message;
 
         return $this;
     }

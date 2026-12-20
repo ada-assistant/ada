@@ -14,11 +14,13 @@ declare(strict_types=1);
 namespace App\Api\Presenter;
 
 use App\Api\Resource\ScheduledTaskDetailResource;
+use App\Api\Resource\ScheduledTaskRunDetailResource;
 use App\Api\Resource\ScheduledTaskStatsResource;
 use App\Api\Resource\SourceReadResource;
 use App\Entity\Calendar;
 use App\Entity\Feed;
 use App\Entity\ScheduledTask;
+use App\Entity\ScheduledTaskRun;
 use App\Entity\User;
 use App\Enum\TaskTrigger;
 use App\Integration\SourceUsageIndex;
@@ -35,6 +37,7 @@ final readonly class ScheduledTaskDetailPresenter
 
     public function __construct(
         private ScheduledTaskPresenter $tasks,
+        private MessagePresenter $messages,
         private IntegrationPresenter $integrations,
         private ScheduledTaskRunRepository $runs,
         private ScheduleComputer $computer,
@@ -52,12 +55,29 @@ final readonly class ScheduledTaskDetailPresenter
 
         return new ScheduledTaskDetailResource(
             $this->tasks->present($task),
-            array_map($this->tasks->run(...), $this->runs->findRecentByTask($task)),
+            null === ($latest = $this->runs->findLatestFinished($task)) ? null : $this->run($latest),
             new ScheduledTaskStatsResource($runCount, $successCount),
             array_map(static fn (\DateTimeImmutable $at): string => $at->format(\DATE_ATOM), $this->upcoming($task)),
             $this->labels->format($task, $viewer->getLocale()),
             $this->sourcesRead($task),
             $this->triggerSource($task),
+        );
+    }
+
+    public function run(ScheduledTaskRun $run): ScheduledTaskRunDetailResource
+    {
+        $task = $run->getTask() ?? throw new \LogicException('A run has a task.');
+        ['previous' => $previous, 'next' => $next] = $this->runs->neighbours($run);
+
+        return new ScheduledTaskRunDetailResource(
+            $this->tasks->run($run),
+            $task->getId() ?? 0,
+            (string) $task->getTitle(),
+            null === $run->getMessage() ? null : $this->messages->present($run->getMessage()),
+            $run->getOutput(),
+            $run->getTriggerPayload(),
+            $previous,
+            $next,
         );
     }
 

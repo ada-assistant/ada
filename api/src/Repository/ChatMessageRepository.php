@@ -153,6 +153,23 @@ class ChatMessageRepository extends ServiceEntityRepository
         return array_reverse($rows);
     }
 
+    /**
+     * The newest error row written in a conversation since a moment: what a failed scheduled run left behind.
+     */
+    public function findLatestErrorSince(Conversation $conversation, \DateTimeImmutable $since): ?ChatMessage
+    {
+        return $this->createQueryBuilder('m')
+            ->andWhere('m.conversation = :conversation')
+            ->andWhere('m.error = true')
+            ->andWhere('m.createdAt >= :since')
+            ->setParameter('conversation', $conversation)
+            ->setParameter('since', $since)
+            ->orderBy('m.id', \SortDirection::Descending)
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult();
+    }
+
     public function findLastUserMessage(Conversation $conversation): ?ChatMessage
     {
         return $this->createQueryBuilder('m')

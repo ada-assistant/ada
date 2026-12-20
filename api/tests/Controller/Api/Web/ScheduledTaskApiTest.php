@@ -24,6 +24,7 @@ use App\Factory\ScheduledTaskRunFactory;
 use App\Factory\UserFactory;
 use App\Message\RunScheduledTask;
 use App\Schedule\Trigger\WebhookToken;
+use App\Security\SecretCipher;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -328,7 +329,7 @@ final class ScheduledTaskApiTest extends WebTestCase
 
         $shown = $this->api($client, 'GET', '/api/web/scheduled-tasks/'.$task->getId());
         self::assertResponseIsSuccessful();
-        self::assertCount(2, $shown['runs']);
+        self::assertArrayHasKey('latest_result', $shown);
 
         $updated = $this->api($client, 'PUT', '/api/web/scheduled-tasks/'.$task->getId(), ['title' => 'Renamed', 'frequency' => 'weekly', 'weekdays' => [3]] + $this->payload());
         self::assertResponseIsSuccessful();
@@ -587,10 +588,106 @@ final class ScheduledTaskApiTest extends WebTestCase
         ScheduledTaskRunFactory::new()->success()->create(['task' => $task, 'triggerType' => TaskTrigger::WEBHOOK, 'triggerPayload' => '{"secret":"body"}', 'startedAt' => new \DateTimeImmutable('-1 hour')]);
         ScheduledTaskRunFactory::new()->success()->create(['task' => $task]);
 
-        $data = $this->api($client, 'GET', '/api/web/scheduled-tasks/'.$task->getId());
+        $data = $this->api($client, 'GET', '/api/web/scheduled-tasks/'.$task->getId().'/runs');
 
         self::assertEqualsCanonicalizing(['manual', 'webhook'], array_column($data['runs'], 'trigger'));
+        // the list never carries what set a run off; only the run's own page does
         self::assertStringNotContainsString('secret', json_encode($data, \JSON_THROW_ON_ERROR));
+    }
+
+    public function testTheRunsArePagedByCursorAndFilteredByStatus(): void
+    {
+        $client = self::createClient();
+        $user = UserFactory::createOne();
+        $client->loginUser($user);
+        $task = ScheduledTaskFactory::new()->daily()->create(['owner' => $user]);
+        ScheduledTaskRunFactory::new()->success()->many(21)->create(['task' => $task]);
+        $failed = ScheduledTaskRunFactory::new()->failed()->create(['task' => $task]);
+
+        $first = $this->api($client, 'GET', '/api/web/scheduled-tasks/'.$task->getId().'/runs');
+        self::assertCount(20, $first['runs']);
+        self::assertTrue($first['has_more']);
+        self::assertSame($failed->getId(), $first['runs'][0]['id']);
+
+        $second = $this->api($client, 'GET', '/api/web/scheduled-tasks/'.$task->getId().'/runs?before='.$first['runs'][19]['id']);
+        self::assertCount(2, $second['runs']);
+        self::assertFalse($second['has_more']);
+
+        $failures = $this->api($client, 'GET', '/api/web/scheduled-tasks/'.$task->getId().'/runs?status=failure');
+        self::assertSame([$failed->getId()], array_column($failures['runs'], 'id'));
+
+        $this->api($client, 'GET', '/api/web/scheduled-tasks/'.$task->getId().'/runs?status=bogus');
+        self::assertResponseStatusCodeSame(422);
+    }
+
+    public function testARunPageCarriesItsBubbleItsPayloadAsTextAndItsNeighbours(): void
+    {
+        $client = self::createClient();
+        $user = UserFactory::createOne();
+        $client->loginUser($user);
+        $task = ScheduledTaskFactory::new()->triggeredBy(TaskTrigger::WEBHOOK)->create(['owner' => $user, 'conversation' => ConversationFactory::createOne(['owner' => $user])]);
+        $older = ScheduledTaskRunFactory::new()->success()->create(['task' => $task]);
+        $bubble = ChatMessageFactory::new()->assistant()->create(['conversation' => $task->getConversation(), 'content' => 'The **answer**']);
+        $run = ScheduledTaskRunFactory::new()->success()->create(['task' => $task, 'message' => $bubble, 'triggerType' => TaskTrigger::WEBHOOK, 'triggerPayload' => '<b>{"build":"ok"}</b>']);
+        $newer = ScheduledTaskRunFactory::new()->success()->create(['task' => $task]);
+
+        $data = $this->api($client, 'GET', '/api/web/scheduled-tasks/'.$task->getId().'/runs/'.$run->getId());
+
+        self::assertResponseIsSuccessful();
+        self::assertSame('The **answer**', $data['message']['content']);
+        self::assertSame('<b>{"build":"ok"}</b>', $data['trigger_payload']);
+        self::assertSame([$older->getId(), $newer->getId()], [$data['previous_id'], $data['next_id']]);
+
+        $old = $this->api($client, 'GET', '/api/web/scheduled-tasks/'.$task->getId().'/runs/'.$older->getId());
+        self::assertNull($old['message']);
+        self::assertNotEmpty($old['output']);
+        self::assertNull($old['previous_id']);
+    }
+
+    public function testARunIsOnlyReachableThroughItsOwnTaskAndOwner(): void
+    {
+        $client = self::createClient();
+        $user = UserFactory::createOne();
+        $client->loginUser($user);
+        $mine = ScheduledTaskFactory::new()->daily()->create(['owner' => $user]);
+        $other = ScheduledTaskFactory::new()->daily()->create(['owner' => $user]);
+        $foreign = ScheduledTaskRunFactory::new()->success()->create(['task' => ScheduledTaskFactory::new()->daily()->create(['owner' => UserFactory::createOne()])]);
+        $ofOther = ScheduledTaskRunFactory::new()->success()->create(['task' => $other]);
+
+        foreach ([$foreign, $ofOther] as $run) {
+            $this->api($client, 'GET', '/api/web/scheduled-tasks/'.$mine->getId().'/runs/'.$run->getId());
+            self::assertResponseStatusCodeSame(404);
+            $this->api($client, 'POST', '/api/web/scheduled-tasks/'.$mine->getId().'/runs/'.$run->getId().'/retry');
+            self::assertResponseStatusCodeSame(404);
+        }
+
+        $this->api($client, 'GET', '/api/web/scheduled-tasks/'.$foreign->getTask()->getId().'/runs');
+        self::assertResponseStatusCodeSame(403);
+    }
+
+    public function testARetryReplaysWhatStartedTheRunAndRefusesARunningOne(): void
+    {
+        $client = self::createClient();
+        $user = UserFactory::createOne();
+        $client->loginUser($user);
+        $task = ScheduledTaskFactory::new()->triggeredBy(TaskTrigger::WEBHOOK)->create(['owner' => $user]);
+        $run = ScheduledTaskRunFactory::new()->failed()->create(['task' => $task, 'triggerType' => TaskTrigger::WEBHOOK, 'triggerPayload' => '{"build":"ok"}']);
+        $running = ScheduledTaskRunFactory::new()->running()->create(['task' => $task]);
+
+        $this->api($client, 'POST', '/api/web/scheduled-tasks/'.$task->getId().'/runs/'.$run->getId().'/retry');
+        self::assertResponseStatusCodeSame(202);
+
+        self::assertQueuedMessageCount(1, 'chat');
+        $message = self::getQueuedMessages('chat')[0]->getMessage();
+        self::assertInstanceOf(RunScheduledTask::class, $message);
+        self::assertSame($task->getId(), $message->taskId);
+        self::assertNull($message->scheduledFor);
+        self::assertSame(TaskTrigger::WEBHOOK, $message->trigger);
+        self::assertSame('{"build":"ok"}', self::getContainer()->get(SecretCipher::class)->decrypt((string) $message->payload));
+        self::assertStringNotContainsString('build', (string) $message->payload);
+
+        $this->api($client, 'POST', '/api/web/scheduled-tasks/'.$task->getId().'/runs/'.$running->getId().'/retry');
+        self::assertResponseStatusCodeSame(409);
     }
 
     private function reloadTask(ScheduledTask $task): ScheduledTask

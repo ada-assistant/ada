@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace App\MessageHandler;
 
 use App\Ai\ConversationRunner;
+use App\Entity\ChatMessage;
 use App\Entity\Conversation;
 use App\Entity\ScheduledTask;
 use App\Entity\ScheduledTaskRun;
@@ -25,6 +26,7 @@ use App\Enum\ScheduledTaskRunStatus;
 use App\Mercure\UserEventPublisher;
 use App\Message\RunScheduledTask;
 use App\Notification\NotificationDispatcher;
+use App\Repository\ChatMessageRepository;
 use App\Repository\ConversationRepository;
 use App\Repository\ScheduledTaskRepository;
 use App\Repository\ScheduledTaskRunRepository;
@@ -54,6 +56,7 @@ final readonly class RunScheduledTaskHandler
         private ConversationRepository $conversationRepository,
         private ScheduledTaskRunRepository $runRepository,
         private SecretCipher $cipher,
+        private ChatMessageRepository $chatMessages,
     ) {
     }
 
@@ -114,8 +117,6 @@ final readonly class RunScheduledTaskHandler
             return;
         }
 
-        $assistantMessageId = null;
-
         try {
             $channel = $this->resolveTaskConversation($task, $owner);
             $run->setConversation($channel);
@@ -128,13 +129,17 @@ final readonly class RunScheduledTaskHandler
             );
 
             $run->setOutput($result->output);
-            $assistantMessageId = $result->assistantMessageId;
 
             $now = new \DateTimeImmutable();
             if ($result->success) {
                 $run->markSuccess($now);
+                if (null !== $result->assistantMessageId) {
+                    $run->setMessage($this->entityManager->getReference(ChatMessage::class, $result->assistantMessageId));
+                }
             } else {
                 $run->markFailure($now, $result->errorMessage);
+                // the failure left an error row (the streamer, the quota check or the runner wrote it): the run points at it
+                $run->setMessage($this->chatMessages->findLatestErrorSince($channel, $run->getStartedAt()));
             }
 
             $this->logger->info('A scheduled task run ended.', ['task_id' => $task->getId(), 'conversation_id' => $channel->getId(), 'success' => $result->success]);
@@ -148,15 +153,8 @@ final readonly class RunScheduledTaskHandler
             $this->entityManager->flush();
         }
 
-        // prefer the conversation over the config page so a click lands where the answer actually is
         $conversation = $run->getConversation();
-        $url = null !== $conversation
-            ? '/chat/'.$conversation->getUuid()
-            : '/scheduled-tasks/'.$task->getId();
-
-        if (null !== $conversation && null !== $assistantMessageId) {
-            $url .= '#message-'.$assistantMessageId;
-        }
+        $url = '/scheduled-tasks/'.$task->getId().'/runs/'.$run->getId();
 
         // success and failure both persist an assistant reply (markActivity()-ed in
         // ConversationRunner::runScheduledTask()/scheduledTaskFailure()), so both count as new

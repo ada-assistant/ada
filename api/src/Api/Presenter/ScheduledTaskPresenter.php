@@ -77,10 +77,26 @@ final readonly class ScheduledTaskPresenter
             $run->getFinishedAt()?->format(\DATE_ATOM),
             $run->getDurationMs(),
             $run->getErrorMessage(),
-            $run->getOutput(),
+            self::excerpt($run->getOutput()),
             $run->getConversation()?->getUuid()->toRfc4122(),
             $run->getTriggerType()->value ?? 'manual',
         );
+    }
+
+    /**
+     * The first 300 characters of an answer as plain text, for a history row.
+     */
+    public static function excerpt(?string $markdown): ?string
+    {
+        if (null === $markdown || '' === trim($markdown)) {
+            return null;
+        }
+
+        $text = preg_replace('/!?\[([^\]]*)\]\([^)]*\)/', '$1', $markdown) ?? $markdown;
+        $text = preg_replace('/[`*_~>#|]+/', '', $text) ?? $text;
+        $text = trim(preg_replace('/\s+/', ' ', $text) ?? $text);
+
+        return mb_strlen($text) > 300 ? rtrim(mb_substr($text, 0, 300)).'…' : $text;
     }
 
     public function preset(SchedulePreset $preset): SchedulePresetResource

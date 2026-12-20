@@ -20,13 +20,17 @@ use App\Api\Resource\ProblemResource;
 use App\Api\Resource\ScheduledTaskDetailResource;
 use App\Api\Resource\ScheduledTaskListResource;
 use App\Api\Resource\ScheduledTaskResource;
+use App\Api\Resource\ScheduledTaskRunDetailResource;
+use App\Api\Resource\ScheduledTaskRunPageResource;
 use App\Api\Resource\SchedulePreviewResource;
 use App\Api\Resource\WebhookUrlResource;
 use App\Api\ViolationFactory;
 use App\Dto\Web\ScheduledTaskRequest;
 use App\Dto\Web\SchedulePreviewRequest;
 use App\Entity\ScheduledTask;
+use App\Entity\ScheduledTaskRun;
 use App\Entity\User;
+use App\Enum\ScheduledTaskRunStatus;
 use App\Enum\ScheduleFrequency;
 use App\Enum\TaskTrigger;
 use App\Http\AppUrl;
@@ -39,12 +43,14 @@ use App\Schedule\SchedulePresetRegistry;
 use App\Schedule\Trigger\InvalidTriggerConfigException;
 use App\Schedule\Trigger\WebhookToken;
 use App\Security\FreshAuthentication;
+use App\Security\SecretCipher;
 use Doctrine\ORM\EntityManagerInterface;
 use Nelmio\ApiDocBundle\Attribute\Model;
 use OpenApi\Attributes as OA;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Routing\Attribute\Route;
@@ -54,6 +60,8 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 #[Route('/api/web/scheduled-tasks', name: 'api_web_scheduled_tasks_', defaults: ['_format' => 'json'])]
 final class ScheduledTaskController extends AbstractController
 {
+    private const int RUNS_PER_PAGE = 20;
+
     public function __construct(
         private readonly ScheduledTaskPresenter $presenter,
         private readonly ScheduledTaskFormMapper $mapper,
@@ -139,6 +147,48 @@ final class ScheduledTaskController extends AbstractController
         $this->em->flush();
     }
 
+    #[Route('/{id}/runs', name: 'runs', requirements: ['id' => '\d+'], methods: ['GET'])]
+    #[IsGranted('OWNER', 'task')]
+    #[OA\Response(response: 200, description: 'A page of the task\'s runs, newest first', content: new OA\JsonContent(ref: new Model(type: ScheduledTaskRunPageResource::class)))]
+    public function runs(ScheduledTask $task, #[MapQueryParameter] ?int $before = null, #[MapQueryParameter] string $status = 'all'): JsonResponse
+    {
+        if (!\in_array($status, ['all', 'success', 'failure'], true)) {
+            throw $this->violations->unprocessable('status', 'form.scheduled_task.frequency.invalid');
+        }
+
+        $rows = $this->runRepository->findPage($task, $status, $before, self::RUNS_PER_PAGE);
+
+        return $this->json(new ScheduledTaskRunPageResource(
+            array_map($this->presenter->run(...), \array_slice($rows, 0, self::RUNS_PER_PAGE)),
+            \count($rows) > self::RUNS_PER_PAGE,
+        ));
+    }
+
+    #[Route('/{id}/runs/{runId}', name: 'run_show', requirements: ['id' => '\d+', 'runId' => '\d+'], methods: ['GET'])]
+    #[IsGranted('OWNER', 'task')]
+    #[OA\Response(response: 200, description: 'One run with the bubble it wrote and what set it off', content: new OA\JsonContent(ref: new Model(type: ScheduledTaskRunDetailResource::class)))]
+    public function showRun(ScheduledTask $task, int $runId, ScheduledTaskDetailPresenter $detail): JsonResponse
+    {
+        return $this->json($detail->run($this->runOf($task, $runId)));
+    }
+
+    #[Route('/{id}/runs/{runId}/retry', name: 'run_retry', requirements: ['id' => '\d+', 'runId' => '\d+'], methods: ['POST'])]
+    #[IsGranted('OWNER', 'task')]
+    #[OA\Response(response: 202, description: 'The run is queued again with what had set it off')]
+    #[OA\Response(response: 409, description: '`run_in_progress`: the run has not ended', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
+    public function retryRun(ScheduledTask $task, int $runId, MessageBusInterface $messageBus, SecretCipher $cipher): Response
+    {
+        $run = $this->runOf($task, $runId);
+        if (ScheduledTaskRunStatus::RUNNING === $run->getStatus()) {
+            throw new ApiProblemException(Response::HTTP_CONFLICT, 'run_in_progress');
+        }
+
+        $payload = $run->getTriggerPayload();
+        $messageBus->dispatch(new RunScheduledTask($task->getId() ?? throw new \LogicException('Task has no ID.'), null, $run->getTriggerType(), null === $payload ? null : $cipher->encrypt($payload)));
+
+        return new Response(status: Response::HTTP_ACCEPTED);
+    }
+
     #[Route('/{id}/toggle', name: 'toggle', requirements: ['id' => '\d+'], methods: ['POST'])]
     #[IsGranted('OWNER', 'task')]
     #[OA\Response(response: 200, description: 'The task, activated or paused', content: new OA\JsonContent(ref: new Model(type: ScheduledTaskResource::class)))]
@@ -198,6 +248,12 @@ final class ScheduledTaskController extends AbstractController
         $messageBus->dispatch(new RunScheduledTask($task->getId() ?? throw new \LogicException('Task has no ID.')));
 
         return new Response(status: Response::HTTP_ACCEPTED);
+    }
+
+    // resolved inside the task the caller owns: a run id of another task is a 404, never an access
+    private function runOf(ScheduledTask $task, int $runId): ScheduledTaskRun
+    {
+        return $this->runRepository->findOneBy(['id' => $runId, 'task' => $task]) ?? throw $this->createNotFoundException();
     }
 
     private function apply(ScheduledTaskRequest $payload, ScheduledTask $task): void
