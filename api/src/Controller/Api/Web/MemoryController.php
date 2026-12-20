@@ -259,6 +259,10 @@ final class MemoryController extends AbstractController
     #[OA\Response(response: 201, description: 'A conversation in which the assistant interviews the user, guided by what its memory lacks', content: new OA\JsonContent(ref: new Model(type: ConversationRefResource::class)))]
     public function interview(MessageSubmitter $messageSubmitter, TranslatorInterface $translator, #[CurrentUser] User $user): JsonResponse
     {
+        if (!$user->isMemoryGenerationEnabled()) {
+            throw new ApiProblemException(Response::HTTP_CONFLICT, 'memory_generation_disabled', $translator->trans('memory.interview.disabled', [], null, $user->getLocale()));
+        }
+
         // the opening line is the owner's, in their language: the playbook itself is in the system prompt
         $conversation = $messageSubmitter->startConversation($translator->trans('memory.interview.opening', [], null, $user->getLocale()), $user, interview: true);
 

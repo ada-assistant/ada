@@ -17,9 +17,11 @@ use App\Ai\ConversationContext;
 use App\Ai\Round\Round;
 use App\Ai\Round\SurfaceToolRoundProcessor;
 use App\Entity\Conversation;
+use App\Entity\User;
 use App\Enum\ConversationSurface;
 use App\Enum\PolicyDecision;
 use App\Enum\ToolDisclosure;
+use App\Enum\UserCapability;
 use App\Tool\Support\ToolMetadata;
 use PHPUnit\Framework\TestCase;
 use Symfony\AI\Platform\Message\Message;
@@ -83,6 +85,24 @@ final class SurfaceToolRoundProcessorTest extends TestCase
         self::assertSame(['calendar_list_events', 'device_mac_fs_read', 'memory_save', 'web_fetch'], $this->toolNames($round));
     }
 
+    public function testWhatTheOwnerSwitchedOffIsWithheld(): void
+    {
+        $round = $this->round();
+
+        $this->process($round, (new Conversation())->setOwner((new User())->setWebAccess(false)->setMemoryGeneration(false)));
+
+        self::assertSame(['calendar_list_events', 'device_mac_fs_read'], $this->toolNames($round));
+    }
+
+    public function testWhatTheOwnerLeftOnIsKept(): void
+    {
+        $round = $this->round();
+
+        $this->process($round, (new Conversation())->setOwner((new User())->setConversationSearch(false)));
+
+        self::assertSame(['calendar_list_events', 'device_mac_fs_read', 'memory_save', 'web_fetch'], $this->toolNames($round));
+    }
+
     private function process(Round $round, Conversation $conversation): void
     {
         $context = new ConversationContext();
@@ -93,20 +113,20 @@ final class SurfaceToolRoundProcessorTest extends TestCase
 
     private function round(): Round
     {
-        $tool = static fn (string $name, array $surfaces, bool $temporary = true): Tool => new Tool(
+        $tool = static fn (string $name, array $surfaces, bool $temporary = true, ?UserCapability $capability = null): Tool => new Tool(
             new ExecutionReference('Acme\\Tool'),
             $name,
             'Does '.$name,
             null,
-            [ToolMetadata::KEY => new ToolMetadata('l', 'lucide:i', PolicyDecision::ALLOW, ToolDisclosure::ALWAYS, $surfaces, temporary: $temporary)],
+            [ToolMetadata::KEY => new ToolMetadata('l', 'lucide:i', PolicyDecision::ALLOW, ToolDisclosure::ALWAYS, $surfaces, temporary: $temporary, capability: $capability)],
         );
 
         return new Round('gpt', new MessageBag(Message::forSystem('Base prompt.')), [
             'tools' => [
                 $tool('calendar_list_events', ToolMetadata::PERSONAL),
                 $tool('device_mac_fs_read', ToolMetadata::UNSHARED),
-                $tool('memory_save', ToolMetadata::PERSONAL, false),
-                $tool('web_fetch', ToolMetadata::EVERYWHERE),
+                $tool('memory_save', ToolMetadata::PERSONAL, false, UserCapability::MEMORY_GENERATION),
+                $tool('web_fetch', ToolMetadata::EVERYWHERE, capability: UserCapability::WEB_ACCESS),
             ],
         ]);
     }

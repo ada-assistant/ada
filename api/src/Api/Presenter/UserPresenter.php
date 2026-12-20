@@ -34,6 +34,9 @@ final class UserPresenter
             $user->getPasswordChangedAt()?->format(\DATE_ATOM),
             $user->getInstructions(),
             $user->hasPassword(),
+            $user->isMemoryGenerationEnabled(),
+            $user->isWebAccessEnabled(),
+            $user->isConversationSearchEnabled(),
         );
     }
 }

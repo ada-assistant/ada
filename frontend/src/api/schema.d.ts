@@ -1919,6 +1919,12 @@ export interface components {
             notification_email: components["schemas"]["NotificationEmailPreference"] | (never | null);
             /** @default null */
             instructions: string | null;
+            /** @default null */
+            memory_generation: boolean | null;
+            /** @default null */
+            web_access: boolean | null;
+            /** @default null */
+            conversation_search: boolean | null;
         };
         ChangePasswordRequest: {
             /** @default  */
@@ -2110,6 +2116,12 @@ export interface components {
             instructions: string | null;
             /** @default true */
             has_password: boolean;
+            /** @default true */
+            memory_generation: boolean;
+            /** @default true */
+            web_access: boolean;
+            /** @default true */
+            conversation_search: boolean;
         };
         LoginResultResource: {
             user?: components["schemas"]["UserResource"] | (never | null);

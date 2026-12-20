@@ -16,6 +16,7 @@ namespace App\Tool\Web;
 use App\Ai\Citation\CitationRegistry;
 use App\Enum\PolicyDecision;
 use App\Enum\ToolDisclosure;
+use App\Enum\UserCapability;
 use App\Tool\Support\SetupAwareToolInterface;
 use App\Tool\Support\ToolMetadata;
 use App\Tool\Support\ToolOutput;
@@ -28,7 +29,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 #[AsTool('web_search', description: 'Search the web. Only when no skill covers the request; skills take precedence.',
-    metadata: [ToolMetadata::KEY => new ToolMetadata('tool.activity.web_search', 'lucide:globe', PolicyDecision::ALLOW, ToolDisclosure::ALWAYS, ToolMetadata::EVERYWHERE, bulkRead: true)])]
+    metadata: [ToolMetadata::KEY => new ToolMetadata('tool.activity.web_search', 'lucide:globe', PolicyDecision::ALLOW, ToolDisclosure::ALWAYS, ToolMetadata::EVERYWHERE, bulkRead: true, capability: UserCapability::WEB_ACCESS)])]
 final class WebSearchTool implements HasSourcesInterface, SetupAwareToolInterface
 {
     use HasSourcesTrait;

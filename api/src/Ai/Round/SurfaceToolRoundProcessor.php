@@ -20,7 +20,7 @@ use App\Tool\Support\ToolMetadata;
 use Symfony\AI\Platform\Tool\Tool;
 
 // priority -61: after the setup gating (-60), before the skill disclosure (-62), which then only
-// orders what this surface may see
+// orders what this surface may see, and what the owner has not switched off
 #[AsRoundProcessor(priority: -61)]
 final readonly class SurfaceToolRoundProcessor implements RoundProcessorInterface
 {
@@ -41,13 +41,17 @@ final readonly class SurfaceToolRoundProcessor implements RoundProcessorInterfac
         $surface = $conversation?->getSurface() ?? ConversationSurface::WEB;
         // fixed at creation like the surface, so the block never moves within a conversation
         $temporary = $conversation?->isTemporary() ?? false;
+        $owner = $conversation?->getOwner();
 
         $options['tools'] = array_values(array_filter(
             $options['tools'],
-            static function (Tool $tool) use ($surface, $temporary): bool {
+            static function (Tool $tool) use ($surface, $temporary, $owner): bool {
                 $metadata = ToolMetadata::fromTool($tool);
 
-                return $metadata->isOn($surface) && (!$temporary || $metadata->allowsTemporary());
+                // the owner's own switch (profile → Assistant): it applies at once, one prefix change when flipped mid-conversation
+                return $metadata->isOn($surface)
+                    && (!$temporary || $metadata->allowsTemporary())
+                    && (null === $metadata->capability || null === $owner || $metadata->capability->isEnabledFor($owner));
             },
         ));
 

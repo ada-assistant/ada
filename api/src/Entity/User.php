@@ -87,6 +87,16 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, Equatab
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $instructions = null;
 
+    // what the assistant may do for this person: each one is a tool (or a nightly pass) withheld when off
+    #[ORM\Column(options: ['default' => true])]
+    private bool $memoryGeneration = true;
+
+    #[ORM\Column(options: ['default' => true])]
+    private bool $webAccess = true;
+
+    #[ORM\Column(options: ['default' => true])]
+    private bool $conversationSearch = true;
+
     #[ORM\Column(options: ['default' => 5000000])]
     private int $inputTokenQuota = 5000000;
 
@@ -307,6 +317,42 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, Equatab
     public function setDefaultTier(?string $defaultTier): static
     {
         $this->defaultTier = $defaultTier;
+
+        return $this;
+    }
+
+    public function isMemoryGenerationEnabled(): bool
+    {
+        return $this->memoryGeneration;
+    }
+
+    public function setMemoryGeneration(bool $memoryGeneration): static
+    {
+        $this->memoryGeneration = $memoryGeneration;
+
+        return $this;
+    }
+
+    public function isWebAccessEnabled(): bool
+    {
+        return $this->webAccess;
+    }
+
+    public function setWebAccess(bool $webAccess): static
+    {
+        $this->webAccess = $webAccess;
+
+        return $this;
+    }
+
+    public function isConversationSearchEnabled(): bool
+    {
+        return $this->conversationSearch;
+    }
+
+    public function setConversationSearch(bool $conversationSearch): static
+    {
+        $this->conversationSearch = $conversationSearch;
 
         return $this;
     }

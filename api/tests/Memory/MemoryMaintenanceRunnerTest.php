@@ -238,6 +238,31 @@ final class MemoryMaintenanceRunnerTest extends TestCase
     }
 
     #[AllowMockObjectsWithoutExpectations]
+    public function testNothingIsMinedForAPersonWhoSwitchedMemoryOffButTheWatermarkMovesOn(): void
+    {
+        [$userRepo, $memRepo, $convRepo, $msgRepo, $llm, $filer, $em] = $this->makeMocks();
+
+        $user = (new User())->setMemoryGeneration(false);
+        $conversation = (new Conversation())->setOwner($user);
+
+        $userRepo->method('findAllIds')->willReturn([1]);
+        $userRepo->method('find')->willReturn($user);
+        $convRepo->method('findConsolidationCandidates')->willReturn([$conversation]);
+        $msgRepo->method('findNonErrorAfterId')->willReturn([
+            self::makeMessage(1, 'user', str_repeat('a', 250), '2026-03-01 09:00:00'),
+            self::makeMessage(2, 'assistant', str_repeat('b', 250), '2026-03-02 09:00:00'),
+        ]);
+
+        $llm->expects($this->never())->method('extractMemories');
+        $convRepo->expects($this->once())->method('persistConsolidationMark')->with($this->anything(), 2);
+
+        $report = $this->makeRunner($userRepo, $convRepo, $msgRepo, $llm, $filer, $em)->run();
+
+        $this->assertSame(0, $report['conversations']);
+        $this->assertSame(0, $report['memories']);
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
     public function testSkipsThinWindowWithoutAdvancingTheWatermark(): void
     {
         [$userRepo, $memRepo, $convRepo, $msgRepo, $llm, $filer, $em] = $this->makeMocks();

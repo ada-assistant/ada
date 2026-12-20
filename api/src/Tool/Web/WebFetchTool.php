@@ -16,6 +16,7 @@ namespace App\Tool\Web;
 use App\Ai\Citation\CitationRegistry;
 use App\Enum\PolicyDecision;
 use App\Enum\ToolDisclosure;
+use App\Enum\UserCapability;
 use App\Http\ArticleExtractor;
 use App\Http\BlockedAddressException;
 use App\Http\BoundedBody;
@@ -30,7 +31,7 @@ use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 #[AsTool('web_fetch', description: 'Fetch an HTTPS URL. Last resort when no higher-level tool covers it. HTML comes back as article text.',
-    metadata: [ToolMetadata::KEY => new ToolMetadata('tool.activity.web_fetch', 'lucide:link', PolicyDecision::ALLOW, ToolDisclosure::ALWAYS, ToolMetadata::EVERYWHERE, bulkRead: true)])]
+    metadata: [ToolMetadata::KEY => new ToolMetadata('tool.activity.web_fetch', 'lucide:link', PolicyDecision::ALLOW, ToolDisclosure::ALWAYS, ToolMetadata::EVERYWHERE, bulkRead: true, capability: UserCapability::WEB_ACCESS)])]
 final class WebFetchTool implements HasSourcesInterface
 {
     use HasSourcesTrait;

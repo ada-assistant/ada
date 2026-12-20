@@ -3435,6 +3435,10 @@ Paste the URL ending in .ics, or a webcal:// link.</target>
                 <source>memory.interview.start</source>
                 <target>Get to know me</target>
             </trans-unit>
+            <trans-unit id="memory.interview.disabled">
+                <source>memory.interview.disabled</source>
+                <target>Memory generation is switched off. Turn it on in your profile to start an interview.</target>
+            </trans-unit>
             <trans-unit id="memory.interview.opening">
                 <source>memory.interview.opening</source>
                 <target>Let's get to know each other: ask me questions so you can help me better.</target>

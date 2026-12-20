@@ -19,6 +19,7 @@ use App\Enum\MemorySource;
 use App\Enum\PolicyDecision;
 use App\Enum\PrivacyLevel;
 use App\Enum\ToolDisclosure;
+use App\Enum\UserCapability;
 use App\Memory\FactMatcher;
 use App\Repository\MemoryFactRepository;
 use App\Repository\MemoryRepository;
@@ -29,7 +30,7 @@ use Psr\Log\LoggerInterface;
 use Symfony\AI\Agent\Toolbox\Attribute\AsTool;
 
 #[AsTool('memory_save', description: 'Remember a durable fact about the user. One call per discrete fact.',
-    metadata: [ToolMetadata::KEY => new ToolMetadata('tool.activity.memory_save', 'lucide:brain', PolicyDecision::ALLOW, ToolDisclosure::ALWAYS, ToolMetadata::PERSONAL, subagent: false, temporary: false)])]
+    metadata: [ToolMetadata::KEY => new ToolMetadata('tool.activity.memory_save', 'lucide:brain', PolicyDecision::ALLOW, ToolDisclosure::ALWAYS, ToolMetadata::PERSONAL, subagent: false, temporary: false, capability: UserCapability::MEMORY_GENERATION)])]
 final readonly class MemoryWriteTool
 {
     private const int MAX_VALUE_BYTES = 10_240;

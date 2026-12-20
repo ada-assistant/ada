@@ -37,6 +37,12 @@ final readonly class UserResource
         public ?string $instructions = null,
         #[SerializedName('has_password')]
         public bool $hasPassword = true,
+        #[SerializedName('memory_generation')]
+        public bool $memoryGeneration = true,
+        #[SerializedName('web_access')]
+        public bool $webAccess = true,
+        #[SerializedName('conversation_search')]
+        public bool $conversationSearch = true,
     ) {
     }
 }

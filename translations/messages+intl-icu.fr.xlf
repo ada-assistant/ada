@@ -3433,6 +3433,10 @@ Collez l’URL se terminant par .ics, ou un lien webcal://.</target>
                 <source>memory.interview.start</source>
                 <target>Faire connaissance</target>
             </trans-unit>
+            <trans-unit id="memory.interview.disabled">
+                <source>memory.interview.disabled</source>
+                <target>La génération de la mémoire est désactivée. Activez-la dans votre profil pour lancer un entretien.</target>
+            </trans-unit>
             <trans-unit id="memory.interview.opening">
                 <source>memory.interview.opening</source>
                 <target>Faisons connaissance : pose-moi des questions pour mieux m'aider.</target>
