@@ -58,7 +58,7 @@ final readonly class ConfigValidateCommand
             $config->platforms();
             $models = $config->models();
             $tiers = $config->agentTiers();
-            $utility = $config->utilityModel();
+            $memory = $config->memoryModel();
             $ssoProviders = $config->ssoProviders();
             $channels = array_keys($config->channels());
             $webSearch = '' !== $config->webSearchApiKey();
@@ -82,7 +82,7 @@ final readonly class ConfigValidateCommand
 
         $summary = [
             ['Models' => (string) \count($models)],
-            ['Utility model' => $utility['model'] ?? '—'],
+            ['Memory model' => $memory['model'] ?? '—'],
         ];
         foreach ([AdaConfig::OUTPUT_IMAGE, AdaConfig::OUTPUT_AUDIO, AdaConfig::OUTPUT_VIDEO] as $output) {
             $summary[] = [ucfirst($output).' generation' => $config->mediaModel($output)['model'] ?? '—'];

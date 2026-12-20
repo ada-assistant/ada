@@ -34,8 +34,8 @@ and the tiers users choose from, in [`config.json`](config-json.md).
 - `privacy` decides which memory a model may read: see [`privacy`](config-json.md#privacy).
 
 To let users choose how much a model thinks, declare its [`reasoning`](config-json.md#reasoning)
-modes. To run titles and memory on a cheaper model, name it in
-[`advanced.utility`](config-json.md#the-utility-model).
+modes. To run the memory on another model, such as a self-hosted one, name it in
+[`advanced.memory.model`](config-json.md#the-memory-model).
 
 ## Image, audio and video
 
@@ -139,4 +139,4 @@ With llama.cpp, the first message after a restart pays for the whole prefix. Sen
 docker compose exec php bin/console ada:ai:warmup --tier=private
 ```
 
-Only what every conversation shares is warmed: a user's own tools and instructions come after it. If you run the server with several slots, pin the chat to one with `"options": {"id_slot": 0}` and send the internal tasks (titles, memory) to another through the utility model's own `options`. Start the server with a batch size of 1024 (`-b 1024`): it saves its cache every batch, so a prompt shorter than two batches cannot be resumed from near its end.
+Only what every conversation shares is warmed: a user's own tools and instructions come after it. If you run the server with several slots, pin the chat to one with `"options": {"id_slot": 0}` and send the memory to another through the [memory model](config-json.md#the-memory-model)'s own `options` (titles are written with the options of the conversation's model). Start the server with a batch size of 1024 (`-b 1024`): it saves its cache every batch, so a prompt shorter than two batches cannot be resumed from near its end.

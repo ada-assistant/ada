@@ -20,9 +20,9 @@ use Symfony\AI\Platform\Message\MessageBag;
 use Symfony\AI\Platform\PlatformInterface;
 
 /**
- * One-shot, non-streaming LLM for short internal tasks (conversation titles, memory folds).
- * Runs on the config.json model named by "advanced.utility.model" (or the default tier's own
- * model when none is); platform + model are wired by AdaUtilityModelPass.
+ * One-shot, non-streaming LLM for short internal tasks, with no tools. app.memory_llm runs the
+ * memory pipeline on it (platform + model wired by AdaMemoryModelPass); TierLlm builds one on a
+ * tier for titles and task drafts.
  */
 readonly class OneShotLlm
 {
@@ -45,7 +45,7 @@ readonly class OneShotLlm
     public function invoke(string $prompt, ?int $maxTokens = null, ?string $system = null, array $options = []): string
     {
         if (null === $this->platform || null === $this->model) {
-            throw new \RuntimeException('No model is configured for internal tasks. Add at least one entry to "agents" in config.json, or set "advanced.utility.model" in config.json, then run "bin/console cache:clear".');
+            throw new \RuntimeException('No model is configured for internal tasks. Add at least one entry to "agents" in config.json, or set "advanced.memory.model", then run "bin/console cache:clear".');
         }
 
         // system first: the vendor normalizer serializes the bag in insertion order
@@ -67,7 +67,7 @@ readonly class OneShotLlm
         try {
             $text = $this->platform->invoke($this->model, $messages, $callOptions)->asText();
         } catch (\Throwable $e) {
-            $this->logger?->warning('The utility model returned no usable text; falling back to an empty response.', [
+            $this->logger?->warning('The model returned no usable text; falling back to an empty response.', [
                 'exception' => $e,
             ]);
 
@@ -91,8 +91,8 @@ readonly class OneShotLlm
 
             $this->logger?->warning(
                 '' !== $reasoning
-                    ? 'The utility model spent its whole budget reasoning and produced no answer; switch reasoning off for this model in config.json.'
-                    : 'The utility model returned an empty completion; if it is a reasoning model, switch reasoning off for it in config.json.',
+                    ? 'The model spent its whole budget reasoning and produced no answer; switch reasoning off for this model in config.json.'
+                    : 'The model returned an empty completion; if it is a reasoning model, switch reasoning off for it in config.json.',
                 [
                     'model' => $this->model,
                     'max_tokens' => $callOptions['max_tokens'] ?? null,

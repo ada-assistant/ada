@@ -20,32 +20,24 @@ use Psr\Container\ContainerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 /**
- * config.test.json puts the utility model on the "tiny" platform, which no agent tier references.
- * AdaUtilityModelPass references it all the same, and a dangling Reference only surfaces at
+ * config.test.json puts the memory model on the "tiny" platform, which no agent tier references.
+ * AdaMemoryModelPass references it all the same, and a dangling Reference only surfaces at
  * compile time — which the unit tests of the pass never reach.
  */
-final class UtilityModelKernelSmokeTest extends KernelTestCase
+final class MemoryModelKernelSmokeTest extends KernelTestCase
 {
-    public function testTheUtilityPlatformIsDeclaredEvenThoughNoTierReferencesIt(): void
+    public function testTheMemoryPlatformIsDeclaredEvenThoughNoTierReferencesIt(): void
     {
         self::bootKernel();
 
         self::assertTrue(self::getContainer()->has('ai.platform.generic.tiny'));
     }
 
-    public function testTheOneShotLlmResolvesToTheUtilityModel(): void
-    {
-        self::bootKernel();
-
-        // instantiating it is the assertion: the platform Reference has to resolve
-        self::assertInstanceOf(OneShotLlm::class, self::getContainer()->get(OneShotLlm::class));
-    }
-
     public function testTheMemoryPipelineResolvesItsOwnLlmOnADeclaredPlatform(): void
     {
         self::bootKernel();
 
-        // the same model as the utility one unless config names another: either way the Reference resolves
+        // instantiating them is the assertion: the platform Reference has to resolve
         self::assertInstanceOf(OneShotLlm::class, self::getContainer()->get('app.memory_llm'));
         self::assertInstanceOf(MemoryLlm::class, self::getContainer()->get(MemoryLlm::class));
     }

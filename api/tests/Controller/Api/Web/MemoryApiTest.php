@@ -61,7 +61,7 @@ final class MemoryApiTest extends WebTestCase
         self::assertSame(['Hikes', 'Skis'], array_column($data['themes'][0]['facts'], 'content'));
         self::assertSame('private', $data['themes'][0]['facts'][0]['privacy']);
         self::assertSame(1, $data['inbox_count']);
-        self::assertContains($data['utility_privacy'], ['public', 'private']);
+        self::assertContains($data['memory_privacy'], ['public', 'private']);
     }
 
     public function testAThemeIsCreatedWithPrivateFacts(): void

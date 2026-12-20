@@ -13,55 +13,45 @@ declare(strict_types=1);
 
 namespace App\DependencyInjection\Compiler;
 
-use App\Ai\Tier\OneShotLlm;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Reference;
 
 /**
- * Wires OneShotLlm's platform + model from the ada.utility_model param, and the memory pipeline's
- * own copy (app.memory_llm) from ada.memory_model; an unconfigured model throws at runtime rather
- * than failing the build.
+ * Wires the memory pipeline's LLM (app.memory_llm) from the ada.memory_model param; an unconfigured
+ * model throws at runtime rather than failing the build.
  *
  * Must run at TYPE_BEFORE_OPTIMIZATION with named args: a Reference to ai.platform.*
  * created later is missed by ResolveReferencesToAliasesPass and left dangling once the
  * debug decorator's private alias is removed (compile fails, debug only).
  */
-final class AdaUtilityModelPass implements CompilerPassInterface
+final class AdaMemoryModelPass implements CompilerPassInterface
 {
-    /** the services that run on a configured model, and the parameter naming it */
-    private const array USERS = [
-        OneShotLlm::class => 'ada.utility_model',
-        'app.memory_llm' => 'ada.memory_model',
-    ];
-
     public function process(ContainerBuilder $container): void
     {
-        foreach (self::USERS as $service => $parameter) {
-            if (!$container->hasDefinition($service)) {
-                continue;
-            }
-
-            // not an array: nothing configured, or a stale parameter — the service throws at runtime
-            $model = $container->hasParameter($parameter) ? $container->getParameter($parameter) : null;
-            if (!\is_array($model)) {
-                continue;
-            }
-
-            $options = array_merge($model['options'], self::internalReasoningOptions($model['reasoning'] ?? null));
-
-            // the generic platform is a named collection: the bundle registers it as
-            // ai.platform.generic.<name>, not ai.platform.<name>
-            $container->getDefinition($service)
-                ->setArgument('$platform', new Reference('ai.platform.generic.'.$model['platform']))
-                ->setArgument('$model', $model['model'])
-                ->setArgument('$options', $options);
+        if (!$container->hasDefinition('app.memory_llm')) {
+            return;
         }
+
+        // not an array: nothing configured, or a stale parameter — the service throws at runtime
+        $model = $container->hasParameter('ada.memory_model') ? $container->getParameter('ada.memory_model') : null;
+        if (!\is_array($model)) {
+            return;
+        }
+
+        $options = array_merge($model['options'], self::internalReasoningOptions($model['reasoning'] ?? null));
+
+        // the generic platform is a named collection: the bundle registers it as
+        // ai.platform.generic.<name>, not ai.platform.<name>
+        $container->getDefinition('app.memory_llm')
+            ->setArgument('$platform', new Reference('ai.platform.generic.'.$model['platform']))
+            ->setArgument('$model', $model['model'])
+            ->setArgument('$options', $options);
     }
 
     /**
      * The payload of the mode marked "internal": true, or of the default (first declared) one.
-     * Titles and memory folds run on a token budget a thinking trace would swallow whole, so the
+     * Memory calls run on a token budget a thinking trace would swallow whole, so the
      * user's own pick never reaches them.
      *
      * @return array<string, mixed>

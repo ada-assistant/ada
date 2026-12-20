@@ -18,9 +18,9 @@ use Symfony\AI\Platform\PlatformInterface;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 
 /**
- * OneShotLlm's one-shot call, on a chosen tier instead of the utility model: for the few internal
- * tasks that read what only that tier may see (a private conversation drafted into a task). No tools,
- * no system prompt of the chat, the tier's internal reasoning mode. The caller meters it.
+ * OneShotLlm's one-shot call, on a chosen tier: for the internal tasks that read what only that tier
+ * may see (a conversation's title, a conversation drafted into a task). No tools,
+ * no system prompt of the chat, the tier's internal reasoning mode. The caller meters it when it is billable.
  *
  * The platforms are the generic ones the container already declares, one per configured provider
  * (see AdaTierPlatformPass).

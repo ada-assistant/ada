@@ -16,8 +16,8 @@ namespace App;
 use App\Config\AdaConfig;
 use App\DependencyInjection\AdaExtension;
 use App\DependencyInjection\Compiler\AdaMediaModelPass;
+use App\DependencyInjection\Compiler\AdaMemoryModelPass;
 use App\DependencyInjection\Compiler\AdaTierPlatformPass;
-use App\DependencyInjection\Compiler\AdaUtilityModelPass;
 use App\DependencyInjection\Compiler\ToolMetadataPass;
 use App\Doctrine\Type\EncryptedStringType;
 use App\Security\SecretCipher;
@@ -45,8 +45,8 @@ class Kernel extends BaseKernel
     {
         $container->registerExtension(new AdaExtension());
 
-        // must run before the TYPE_OPTIMIZE alias/decorator passes (see AdaUtilityModelPass)
-        $container->addCompilerPass(new AdaUtilityModelPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION);
+        // must run before the TYPE_OPTIMIZE alias/decorator passes (see AdaMemoryModelPass)
+        $container->addCompilerPass(new AdaMemoryModelPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION);
         $container->addCompilerPass(new AdaMediaModelPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION);
         $container->addCompilerPass(new AdaTierPlatformPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION);
 

@@ -25,9 +25,9 @@ final readonly class MemoryResource
         // raw souvenirs the nightly pass has not filed yet: a headcount, never listed
         #[SerializedName('inbox_count')]
         public int $inboxCount,
-        // the level internal upkeep (titles, folds, extraction, consolidation) always runs at
-        #[SerializedName('utility_privacy')]
-        public string $utilityPrivacy,
+        // the level the memory upkeep (folds, extraction, consolidation) always runs at
+        #[SerializedName('memory_privacy')]
+        public string $memoryPrivacy,
     ) {
     }
 }

@@ -7274,7 +7274,7 @@
                 "required": [
                     "themes",
                     "inbox_count",
-                    "utility_privacy"
+                    "memory_privacy"
                 ],
                 "properties": {
                     "themes": {
@@ -7286,7 +7286,7 @@
                     "inbox_count": {
                         "type": "integer"
                     },
-                    "utility_privacy": {
+                    "memory_privacy": {
                         "type": "string"
                     }
                 },

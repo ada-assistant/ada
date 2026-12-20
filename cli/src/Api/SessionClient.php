@@ -22,7 +22,7 @@ use Ada\Cli\Http\PendingCall;
  */
 final readonly class SessionClient
 {
-    // up to three utility-model calls on the server, each bounded by its own 90 s
+    // up to three memory-model calls on the server, each bounded by its own 90 s
     private const float COMPACT_TIMEOUT_SECONDS = 300.0;
 
     public function __construct(private ApiClient $client)
@@ -123,7 +123,7 @@ final readonly class SessionClient
 
     /**
      * Folds the older messages into the conversation's summary; the answer, `{folded: N}`, comes with
-     * PendingCall::poll(). The server makes one utility-model call, hence the room to answer.
+     * PendingCall::poll(). The server makes one memory-model call, hence the room to answer.
      */
     public function startCompact(string $uuid): PendingCall
     {

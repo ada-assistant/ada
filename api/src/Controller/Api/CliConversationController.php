@@ -210,7 +210,7 @@ final class CliConversationController extends AbstractController
         ));
     }
 
-    // synchronous on purpose: one utility-model call (bounded by http_timeout), no worker involved.
+    // synchronous on purpose: one memory-model call (bounded by http_timeout), no worker involved.
     // Not activity — see ConversationRunner::runTurn() for why a fold never moves lastActivityAt.
     #[Route('/{uuid}/compact', name: 'compact', requirements: ['uuid' => Requirement::UUID], methods: ['POST'])]
     #[OA\Response(response: 426, description: '`upgrade_required`: the CLI is older than ADA_CLI_MIN_VERSION', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]

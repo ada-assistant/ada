@@ -164,36 +164,17 @@ final class PrivacyPolicyTest extends TestCase
         self::assertSame([PrivacyLevel::PUBLIC, PrivacyLevel::PRIVATE], $private->readableLevels());
     }
 
-    public function testUtilityLevelReadsTheDeclaredParameter(): void
+    public function testTheMemoryLevelReadsTheDeclaredParameter(): void
     {
-        $context = new ConversationContext();
-        $policy = new PrivacyPolicy($context, new SubagentScope(), self::tiers('private'), 'private');
-
-        self::assertSame(PrivacyLevel::PRIVATE, $policy->utilityLevel());
-    }
-
-    public function testUtilityLevelDefaultsToPublic(): void
-    {
-        $context = new ConversationContext();
-        $policy = new PrivacyPolicy($context, new SubagentScope(), self::tiers('private'));
-
-        self::assertSame(PrivacyLevel::PUBLIC, $policy->utilityLevel());
-    }
-
-    public function testTheMemoryLevelIsItsOwnWhenTheMemoryModelHasOne(): void
-    {
-        $policy = new PrivacyPolicy(new ConversationContext(), new SubagentScope(), self::tiers('private'), 'public', 'private');
+        $policy = new PrivacyPolicy(new ConversationContext(), new SubagentScope(), self::tiers('private'), 'private');
 
         self::assertSame(PrivacyLevel::PRIVATE, $policy->memoryLevel());
-        self::assertSame(PrivacyLevel::PUBLIC, $policy->utilityLevel());
     }
 
-    public function testTheMemoryLevelFollowsTheUtilityModelByDefault(): void
+    public function testTheMemoryLevelDefaultsToPublic(): void
     {
-        $private = new PrivacyPolicy(new ConversationContext(), new SubagentScope(), self::tiers('private'), 'private');
-        $public = new PrivacyPolicy(new ConversationContext(), new SubagentScope(), self::tiers('private'));
+        $policy = new PrivacyPolicy(new ConversationContext(), new SubagentScope(), self::tiers('private'));
 
-        self::assertSame(PrivacyLevel::PRIVATE, $private->memoryLevel());
-        self::assertSame(PrivacyLevel::PUBLIC, $public->memoryLevel());
+        self::assertSame(PrivacyLevel::PUBLIC, $policy->memoryLevel());
     }
 }

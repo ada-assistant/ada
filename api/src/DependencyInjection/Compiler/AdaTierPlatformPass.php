@@ -21,7 +21,7 @@ use Symfony\Component\DependencyInjection\Reference;
 
 /**
  * Hands TierLlm a locator of the generic platforms the tiers run on, by platform name. Like
- * AdaUtilityModelPass it must run before the optimisation passes: the references are to the
+ * AdaMemoryModelPass it must run before the optimisation passes: the references are to the
  * ai.platform.generic.<name> services the bundle registers.
  */
 final class AdaTierPlatformPass implements CompilerPassInterface

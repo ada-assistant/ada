@@ -155,7 +155,7 @@ watch(
         </ListingHeader>
         <p class="-mt-2 mb-6 flex items-start gap-1.5 text-caption text-ink-secondary">
           <Icon name="lucide:lock" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning-ink" />
-          <span>{{ t('memory.privacy_note', { count: privateTotal }) }} {{ t('memory.utility_disclosure', { level: t(`enum.privacy.${store.utilityPrivacy}`) }) }}</span>
+          <span>{{ t('memory.privacy_note', { count: privateTotal }) }} {{ t('memory.memory_disclosure', { level: t(`enum.privacy.${store.memoryPrivacy}`) }) }}</span>
         </p>
       </template>
 

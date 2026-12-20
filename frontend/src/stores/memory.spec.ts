@@ -9,7 +9,7 @@ const memory = () => ({
     { id: 2, name: 'Family', summary: null, updated_at: null, catch_all: false, facts: [{ id: 20, content: 'Has a daughter', privacy: 'public' }] },
   ],
   inbox_count: 0,
-  utility_privacy: 'private',
+  memory_privacy: 'private',
 })
 
 let calls: Array<{ method: string; path: string; body: unknown }>

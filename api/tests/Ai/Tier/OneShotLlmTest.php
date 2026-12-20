@@ -26,7 +26,7 @@ use Symfony\AI\Platform\Result\TextResult;
 use Symfony\AI\Platform\ResultConverterInterface;
 
 /**
- * The utility model runs titles and memory folds, whose whole point is a short, clean string —
+ * The one-shot calls write titles and memory folds, whose whole point is a short, clean string —
  * a model that inlines its chain of thought must not have it end up in either.
  */
 final class OneShotLlmTest extends TestCase
@@ -41,13 +41,13 @@ final class OneShotLlmTest extends TestCase
             new DeferredResult($converter, $this->createStub(RawResultInterface::class)),
         );
 
-        return new OneShotLlm($platform, 'utility-model', logger: $logger);
+        return new OneShotLlm($platform, 'one-shot-model', logger: $logger);
     }
 
     public function testThrowsWhenNoModelIsConfigured(): void
     {
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('"advanced.utility.model"');
+        $this->expectExceptionMessage('"advanced.memory.model"');
 
         (new OneShotLlm(null, null))->invoke('title this');
     }
@@ -127,7 +127,7 @@ final class OneShotLlmTest extends TestCase
             },
         );
 
-        $call(new OneShotLlm($platform, 'utility-model', $modelOptions));
+        $call(new OneShotLlm($platform, 'one-shot-model', $modelOptions));
 
         return $captured;
     }
