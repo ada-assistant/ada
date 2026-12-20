@@ -254,13 +254,17 @@ defineExpose({ focus: () => composer.value?.focus() })
             </div>
           </div>
           <div v-else-if="detail?.scheduled_task" class="shrink-0 border-t border-line px-4 py-3 pb-safe sm:px-6">
-            <div class="mx-auto flex max-w-3xl items-center gap-3">
-              <Icon name="lucide:calendar-clock" class="h-4 w-4 shrink-0 text-ink-secondary" />
-              <p class="min-w-0 flex-1 text-meta leading-[1.45] text-ink-secondary">
-                {{ t('chat.scheduled.footer', { title: detail.scheduled_task.title, schedule: detail.scheduled_task.schedule_label }) }}
-              </p>
-              <Button :as="RouterLink" :to="{ name: 'scheduled-task', params: { id: detail.scheduled_task.id }, query: { ask: '1' } }" variant="ghost" data-scheduled-ask>{{ t('chat.scheduled.ask') }}</Button>
-              <Button :as="RouterLink" :to="{ name: 'scheduled-task', params: { id: detail.scheduled_task.id } }" variant="secondary">{{ t('chat.scheduled.view_task') }}</Button>
+            <div class="mx-auto flex max-w-3xl flex-wrap items-center gap-x-3 gap-y-2">
+              <div class="flex min-w-[min(100%,16rem)] flex-1 items-center gap-3">
+                <Icon name="lucide:calendar-clock" class="h-4 w-4 shrink-0 text-ink-secondary" />
+                <p class="min-w-0 flex-1 text-meta leading-[1.45] text-ink-secondary">
+                  {{ t('chat.scheduled.footer', { title: detail.scheduled_task.title, schedule: detail.scheduled_task.schedule_label }) }}
+                </p>
+              </div>
+              <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
+                <Button :as="RouterLink" :to="{ name: 'scheduled-task', params: { id: detail.scheduled_task.id }, query: { ask: '1' } }" variant="ghost" data-scheduled-ask>{{ t('chat.scheduled.ask') }}</Button>
+                <Button :as="RouterLink" :to="{ name: 'scheduled-task', params: { id: detail.scheduled_task.id } }" variant="secondary">{{ t('chat.scheduled.view_task') }}</Button>
+              </div>
             </div>
           </div>
         </div>

@@ -20,4 +20,10 @@ describe('Banner', () => {
     expect(mount(Banner).find('button').exists()).toBe(false)
     expect(mount(Banner, { slots: { action: '<button>Retry</button>' } }).find('button').text()).toBe('Retry')
   })
+
+  it('lets a long message and its action wrap instead of crushing the text', () => {
+    const w = mount(Banner, { slots: { default: 'Message', action: '<button>Go</button>' } })
+    expect(w.classes()).toContain('flex-wrap')
+    expect(w.find('button').element.parentElement?.classList.contains('shrink-0')).toBe(false)
+  })
 })

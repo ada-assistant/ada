@@ -274,7 +274,7 @@ defineExpose({ reload: () => load() })
     <Banner v-if="artifact && outdated" tone="info" icon="lucide:history" class="mx-3 mt-3 shrink-0 text-meta">
       {{ t('artifact.old_version', { number: artifact.version }) }}
       <template #action>
-        <span class="flex items-center gap-1">
+        <span class="flex flex-wrap items-center gap-1">
           <Button variant="ghost" size="sm" @click="load()">{{ t('artifact.back_to_current') }}</Button>
           <Button variant="ghost" size="sm" @click="restore">{{ t('artifact.restore') }}</Button>
         </span>
