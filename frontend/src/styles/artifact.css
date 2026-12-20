@@ -133,6 +133,22 @@
     box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1), 0 24px 48px -24px rgb(16 24 24 / 0.5);
 }
 .page-device--mobile { border-radius: 44px; }
+/* a 390px phone does not fit in a panel that narrow: there the page is the stage, and the device choice is gone */
+@container (max-width: 520px) {
+    .artifact-bar__device { display: none; }
+    .page-stage--device { padding: 0; }
+    .page-device--tablet,
+    .page-device--mobile {
+        width: 100% !important;
+        height: 100% !important;
+        max-width: none;
+        max-height: none;
+        box-sizing: border-box;
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+    }
+}
 
 /* ---- Document ----
    A sheet on a desk, as in a word processor. The sheet is the app's raised surface, so it follows the
@@ -265,9 +281,9 @@
 .doc-ribbon__style:focus-visible { outline: 2px solid var(--color-brand); outline-offset: -1px; }
 @media (pointer: coarse) {
     .doc-status__button,
-    .doc-ribbon__style { height: 40px; }
+    .doc-ribbon__style { height: 44px; }
 }
-.rich-editor .ProseMirror { min-height: 40vh; }
+.rich-editor .ProseMirror { min-height: 40dvh; }
 .rich-editor .ProseMirror :is(td, th) { min-width: 3rem; }
 .rich-editor .ProseMirror .selectedCell { background: var(--color-brand-soft); }
 /* in a deck a rule is where a slide ends: it reads as a cut, not as a hairline */

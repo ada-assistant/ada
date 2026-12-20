@@ -31,7 +31,7 @@ watchEffect(() => {
     <div :class="cn('mx-auto gap-12', wide && 'grid justify-center [grid-template-columns:minmax(0,42rem)_180px]')">
       <div class="flex min-w-0 flex-col gap-4 [&>.form-section]:mt-0!">
         <!-- a page of the profile has its title in the header bar, always shown -->
-        <h1 v-if="isIndex" class="mb-1 font-semibold text-[29px] text-ink tracking-[-0.022em]">{{ title }}</h1>
+        <h1 v-if="isIndex" class="mb-1 font-semibold text-title text-ink tracking-[-0.022em]">{{ title }}</h1>
         <RouterView />
       </div>
 
