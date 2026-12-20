@@ -2132,6 +2132,14 @@
                 <source>scheduled_task.draft_deduced</source>
                 <target>Deduced from your description</target>
             </trans-unit>
+            <trans-unit id="scheduled_task.drafting_message">
+                <source>scheduled_task.drafting_message</source>
+                <target>Preparing the task from your message…</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.drafting_text">
+                <source>scheduled_task.drafting_text</source>
+                <target>Preparing the task from your description…</target>
+            </trans-unit>
             <trans-unit id="scheduled_task.draft_fallback">
                 <source>scheduled_task.draft_fallback</source>
                 <target>I could not work out the schedule: your text is now the instructions. Fill in the rest.</target>

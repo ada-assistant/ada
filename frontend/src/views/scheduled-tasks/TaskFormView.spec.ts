@@ -9,6 +9,8 @@ import TaskFormView from './TaskFormView.vue'
 vi.mock('@/composables/useConfirm', () => ({ confirm: vi.fn(async () => true) }))
 
 let draftAnswer: Record<string, unknown> = { draft: { prompt: 'x' }, understood: [] }
+// a request held back until the test lets it through, to look at the page while it waits
+const gates: { draft: Promise<void> | null; feeds: Promise<void> | null } = { draft: null, feeds: null }
 
 const presets = [
   { id: 'daily_briefing', icon: 'lucide:sun', title: 'Daily briefing', description: 'Your day', prompt: 'Brief me', frequency: 'daily', time: '07:30', weekdays: [] },
@@ -39,8 +41,14 @@ async function setup(path: string, settle = true, available = sources) {
       const pathname = new URL(request.url).pathname
       if (request.method !== 'GET') bodies.push({ method: request.method, path: pathname, body: await request.clone().json() })
       if (pathname === '/api/web/scheduled-tasks/preview') return json({ label: previewLabel(await request.clone().json()), upcoming_run_at: ['2031-03-14T08:00:00+00:00'] }, request.url)
-      if (pathname === '/api/web/scheduled-tasks/draft') return json(draftAnswer, request.url)
+      if (pathname === '/api/web/scheduled-tasks/draft') {
+        await gates.draft
+        return json(draftAnswer, request.url)
+      }
       if (pathname === '/api/web/tiers') return json({ tiers }, request.url)
+      if (pathname === '/api/web/feeds') {
+        await gates.feeds
+      }
       if (pathname === '/api/web/feeds') return json({ feeds: available.feeds }, request.url)
       if (pathname === '/api/web/calendars') return json({ calendars: available.calendars }, request.url)
       if (pathname === '/api/web/scheduled-tasks/9' && request.method === 'GET') return json({ task: { ...existing, id: 9, notify: 'when_relevant', remember: true }, runs: [] }, request.url)
@@ -74,6 +82,8 @@ describe('TaskFormView', () => {
   afterEach(() => {
     vi.useRealTimers()
     vi.unstubAllGlobals()
+    gates.draft = null
+    gates.feeds = null
   })
 
   describe('drafting', () => {
@@ -141,6 +151,51 @@ describe('TaskFormView', () => {
       const { wrapper, bodies } = await setup('/scheduled-tasks/new?from_message=42')
       expect(bodies.find((b) => b.path.endsWith('/draft'))?.body).toEqual({ message_id: 42 })
       expect((wrapper.find('input#title').element as HTMLInputElement).value).toBe('Digest')
+    })
+
+    it('says it is preparing the task while the draft of a message is awaited, without the blank-form suggestions', async () => {
+      draftAnswer = answer
+      let release = () => {}
+      gates.draft = new Promise<void>((resolve) => (release = resolve))
+      const { wrapper } = await setup('/scheduled-tasks/new?from_message=42')
+
+      expect(wrapper.find('[data-drafting]').text()).toContain('from your message')
+      expect(wrapper.find('[data-describe]').exists()).toBe(false)
+      expect(wrapper.findAll('[data-skeleton-preset]')).toHaveLength(0)
+
+      release()
+      await flushPromises()
+      expect(wrapper.find('[data-drafting]').exists()).toBe(false)
+      expect(wrapper.find('[data-describe]').exists()).toBe(true)
+      expect((wrapper.find('input#title').element as HTMLInputElement).value).toBe('Digest')
+    })
+
+    it('asks for the draft of a message without waiting for the sources', async () => {
+      draftAnswer = answer
+      let release = () => {}
+      gates.feeds = new Promise<void>((resolve) => (release = resolve))
+      const { bodies } = await setup('/scheduled-tasks/new?from_message=42')
+
+      expect(bodies.some((b) => b.path.endsWith('/draft'))).toBe(true)
+      release()
+      await flushPromises()
+    })
+
+    it('says it is preparing the task while a sentence is drafted, and keeps the sentence box', async () => {
+      draftAnswer = answer
+      const { wrapper } = await setup('/scheduled-tasks/new')
+      let release = () => {}
+      gates.draft = new Promise<void>((resolve) => (release = resolve))
+      await wrapper.find('textarea#describe').setValue('every weekday at 7:30')
+      await wrapper.find('[data-prepare]').trigger('click')
+      await flushPromises()
+
+      expect(wrapper.find('[data-drafting]').text()).toContain('your description')
+      expect(wrapper.find('[data-describe]').exists()).toBe(true)
+
+      release()
+      await flushPromises()
+      expect(wrapper.find('[data-drafting]').exists()).toBe(false)
     })
 
     it('has no description field when editing', async () => {

@@ -86,6 +86,8 @@ const fieldsLoading = computed(() => (loading.value && (id.value !== null || typ
 // a task drafted from a sentence or a message: what the model deduced is marked, and says so when it deduced nothing
 const describe = ref('')
 const drafting = ref(false)
+// the draft of a message is what the page is waiting for: the sentence box and the presets would only suggest a blank form
+const draftingMessage = ref(false)
 const understood = ref<string[]>([])
 const draftedBlind = ref(false)
 const deduced = (fields: string[]) => fields.some((field) => understood.value.includes(field))
@@ -195,10 +197,14 @@ function fill(source: Record<string, unknown>): void {
 
 const dirty = () => values.title.trim() !== '' || values.prompt.trim() !== ''
 
-async function draft(body: { text: string } | { message_id: number }): Promise<void> {
+type DraftBody = { text: string } | { message_id: number }
+const requestDraft = (body: DraftBody) => call(api.POST('/api/web/scheduled-tasks/draft', { body: body as never }))
+
+// `started` is a request already on its way: the draft does not depend on the models and the sources loading beside it
+async function draft(body: DraftBody, started?: ReturnType<typeof requestDraft>): Promise<void> {
   drafting.value = true
   try {
-    const result = await call(api.POST('/api/web/scheduled-tasks/draft', { body: body as never }))
+    const result = await (started ?? requestDraft(body))
     // the draft carries no tier unless the conversation had one: the chosen tier stays
     const { model, reasoning } = values
     fill({ ...Object.fromEntries(Object.entries(result.draft).filter(([, value]) => value !== null)) })
@@ -216,6 +222,7 @@ async function draft(body: { text: string } | { message_id: number }): Promise<v
     toasts.error(e.message)
   } finally {
     drafting.value = false
+    draftingMessage.value = false
   }
 }
 
@@ -238,6 +245,15 @@ function applyPreset(preset: Preset): void {
 }
 
 onMounted(async () => {
+  const messageId = typeof route.query.from_message === 'string' ? Number(route.query.from_message) : 0
+  let started: ReturnType<typeof requestDraft> | undefined
+  if (!id.value && messageId > 0) {
+    drafting.value = true
+    draftingMessage.value = true
+    started = requestDraft({ message_id: messageId })
+    // the failure is reported where the draft is applied, not as an unhandled rejection in between
+    started.catch(() => undefined)
+  }
   try {
     const [feedList, calendarList] = await Promise.all([call(api.GET('/api/web/feeds')), call(api.GET('/api/web/calendars')), tiers.load()])
     feeds.value = feedList.feeds
@@ -258,7 +274,7 @@ onMounted(async () => {
       // a copy has no cron to keep
       if (values.frequency === 'custom') values.frequency = 'daily'
     }
-    if (typeof route.query.from_message === 'string' && Number(route.query.from_message) > 0) await draft({ message_id: Number(route.query.from_message) })
+    if (started) await draft({ message_id: messageId }, started)
     presets.value = (await call(api.GET('/api/web/scheduled-tasks'))).presets
     const wanted = typeof route.query.preset === 'string' ? presets.value.find((p) => p.id === route.query.preset) : undefined
     if (wanted) applyPreset(wanted)
@@ -336,7 +352,8 @@ async function submit(): Promise<void> {
     :form-error="form.formError"
     @submit="submit"
   >
-    <div v-if="!id" data-describe class="flex flex-col gap-2 rounded-xl bg-fill px-3.5 py-3">
+    <Banner v-if="drafting" data-drafting tone="info" icon="lucide:loader-circle">{{ t(draftingMessage ? 'scheduled_task.drafting_message' : 'scheduled_task.drafting_text') }}</Banner>
+    <div v-if="!id && !draftingMessage" data-describe class="flex flex-col gap-2 rounded-xl bg-fill px-3.5 py-3">
       <label for="describe" class="flex items-center gap-1.5 text-meta font-medium text-ink-secondary"><Icon name="lucide:wand-sparkles" class="h-3.5 w-3.5" />{{ t('scheduled_task.describe_label') }}</label>
       <div class="flex items-start gap-2">
         <Textarea id="describe" v-model="describe" class="min-w-0 flex-1" :rows="2" maxlength="2000" :placeholder="t('scheduled_task.describe_placeholder')" />
@@ -345,7 +362,7 @@ async function submit(): Promise<void> {
     </div>
     <Banner v-if="draftedBlind" data-draft-blind tone="info" icon="lucide:info">{{ t('scheduled_task.draft_fallback') }}</Banner>
 
-    <div v-if="!id && (loading || presets.length > 0)" class="flex flex-wrap items-center gap-2 rounded-xl bg-fill px-3.5 py-3">
+    <div v-if="!id && !draftingMessage && (loading || presets.length > 0)" class="flex flex-wrap items-center gap-2 rounded-xl bg-fill px-3.5 py-3">
       <span class="flex items-center gap-1.5 pr-1 text-meta font-medium text-ink-secondary"><Icon name="lucide:sparkles" class="h-3.5 w-3.5" />{{ t('scheduled_task.from_preset') }}</span>
       <template v-if="loading">
         <Skeleton v-for="i in 3" :key="i" data-skeleton-preset class="h-8 w-28 rounded-lg bg-fill-strong" />

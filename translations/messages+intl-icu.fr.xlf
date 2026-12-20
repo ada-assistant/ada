@@ -1986,6 +1986,14 @@
                 <source>scheduled_task.draft_deduced</source>
                 <target>Déduit de votre description</target>
             </trans-unit>
+            <trans-unit id="scheduled_task.drafting_message">
+                <source>scheduled_task.drafting_message</source>
+                <target>Préparation de la tâche à partir de votre message…</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.drafting_text">
+                <source>scheduled_task.drafting_text</source>
+                <target>Préparation de la tâche à partir de votre description…</target>
+            </trans-unit>
             <trans-unit id="scheduled_task.draft_fallback">
                 <source>scheduled_task.draft_fallback</source>
                 <target>Je n’ai pas su déduire le planning : votre texte sert maintenant d’instructions. Complétez le reste.</target>
