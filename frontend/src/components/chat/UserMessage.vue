@@ -10,7 +10,7 @@ import { useConversationStore } from '@/stores/conversation'
 import CopyButton from './CopyButton.vue'
 import MediaGallery from './MediaGallery.vue'
 
-const props = defineProps<{ message: ChatMessage; editable: boolean }>()
+const props = withDefaults(defineProps<{ message: ChatMessage; editable: boolean; schedulable?: boolean }>(), { schedulable: false })
 const emit = defineEmits<{ edit: [content: string] }>()
 const { t, locale } = useTrans()
 const source = computed(() => useConversationStore().detail?.source_task ?? null)
@@ -102,6 +102,10 @@ function onKeydown(event: KeyboardEvent): void {
         <Icon name="lucide:pencil" class="h-[15px] w-[15px]" />
         <span class="sr-only">{{ t('chat.user.edit_message') }}</span>
       </button>
+      <RouterLink v-if="schedulable && message.id" :to="{ name: 'scheduled-task-new', query: { from_message: message.id } }" data-haptic class="ada-inline-action" data-schedule :title="t('chat.schedule_action')">
+        <Icon name="lucide:calendar-clock" class="h-[15px] w-[15px]" />
+        <span class="sr-only">{{ t('chat.schedule_action') }}</span>
+      </RouterLink>
       <time v-if="message.createdAt" :datetime="message.createdAt" class="text-2xs text-ink-secondary">{{ formatTime(message.createdAt, locale) }}</time>
     </div>
   </div>

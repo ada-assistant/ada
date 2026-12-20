@@ -1283,6 +1283,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/web/scheduled-tasks/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_api_web_scheduled_tasks_draft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/web/scheduled-tasks/upcoming": {
         parameters: {
             query?: never;
@@ -2011,6 +2027,13 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        TaskDraftRequest: {
+            /** @default null */
+            text: string | null;
+            /** @default null */
+            message_id: number | null;
+            exactlyOneSource: boolean;
+        };
         SchedulePreviewRequest: {
             /** @default null */
             frequency: components["schemas"]["ScheduleFrequency"] | (never | null);
@@ -2648,6 +2671,52 @@ export interface components {
         ScheduledTaskListResource: {
             tasks: components["schemas"]["ScheduledTaskResource"][];
             presets: components["schemas"]["SchedulePresetResource"][];
+        };
+        TaskDraftResource: {
+            /** @default null */
+            title: string | null;
+            /** @default null */
+            description: string | null;
+            /** @default null */
+            prompt: string | null;
+            /** @default null */
+            trigger: string | null;
+            /** @default null */
+            frequency: string | null;
+            /** @default null */
+            time: string | null;
+            /** @default null */
+            weekdays: number[] | null;
+            /** @default null */
+            interval_hours: number | null;
+            /** @default null */
+            minute: number | null;
+            /** @default null */
+            day_of_month: string | null;
+            /** @default null */
+            once_at: string | null;
+            /** @default null */
+            ends_on: string | null;
+            /** @default null */
+            feed_id: number | null;
+            /** @default null */
+            calendar_id: number | null;
+            /** @default null */
+            minutes_before: number | null;
+            /** @default null */
+            keywords: string[] | null;
+            /** @default null */
+            notify: string | null;
+            /** @default null */
+            remember: boolean | null;
+            /** @default null */
+            model: string | null;
+            /** @default null */
+            reasoning: string | null;
+        };
+        TaskDraftResponseResource: {
+            draft: components["schemas"]["TaskDraftResource"];
+            understood: string[];
         };
         UpcomingOccurrenceResource: {
             task_id: number;
@@ -5653,6 +5722,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScheduledTaskResource"];
+                };
+            };
+        };
+    };
+    post_api_web_scheduled_tasks_draft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskDraftRequest"];
+            };
+        };
+        responses: {
+            /** @description A draft of the task form from a sentence or a message; nothing is saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskDraftResponseResource"];
+                };
+            };
+            /** @description Too many drafts, or the monthly quota of a private conversation's model is spent */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
                 };
             };
         };

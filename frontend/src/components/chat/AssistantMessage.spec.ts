@@ -232,3 +232,22 @@ describe('AssistantMessage', () => {
     expect(w.text()).toContain('chat.assistant.sources_count')
   })
 })
+
+describe('AssistantMessage schedule action', () => {
+  const withRouterLink = (m: ChatMessage, props: Record<string, unknown>) =>
+    mount(AssistantMessage, {
+      props: { message: m, isLast: true, scheduled: false, ...props },
+      global: { plugins: [createPinia()], stubs: { Markdown: true, Icon: true, CopyButton: true, RouterLink: { props: ['to'], template: '<a :href="JSON.stringify(to)"><slot /></a>' } } },
+    })
+
+  it('is offered on the last answer of a conversation a task can come from', () => {
+    const link = withRouterLink(message({ id: 9 }), { schedulable: true }).find('[data-schedule]')
+    expect(JSON.parse(link.attributes('href') as string)).toEqual({ name: 'scheduled-task-new', query: { from_message: 9 } })
+  })
+
+  it('is not offered on an earlier answer, nor where a task cannot come from, nor on an error', () => {
+    expect(withRouterLink(message({ id: 9 }), { schedulable: true, isLast: false }).find('[data-schedule]').exists()).toBe(false)
+    expect(withRouterLink(message({ id: 9 }), { schedulable: false }).find('[data-schedule]').exists()).toBe(false)
+    expect(withRouterLink(message({ id: 9, error: true }), { schedulable: true }).find('[data-schedule]').exists()).toBe(false)
+  })
+})

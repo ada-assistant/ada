@@ -46,6 +46,8 @@ const withheld = computed(() => detail.value?.withheld_private_fact_count ?? tie
 const state = computed(() => store.state)
 const readOnly = computed(() => detail.value?.read_only ?? false)
 const scheduled = computed(() => detail.value?.scheduled ?? false)
+// only the owner's own web chats: not a scheduled channel, a temporary chat (nothing may outlive it) or a terminal's
+const schedulable = computed(() => !!detail.value && detail.value.surface === 'web' && !detail.value.scheduled && !detail.value.temporary)
 const isEmpty = computed(() => store.isEmpty)
 const exchanges = computed(() => buildExchanges(state.value.messages))
 
@@ -207,6 +209,7 @@ defineExpose({ focus: () => composer.value?.focus() })
             :exchanges="exchanges"
             :read-only="readOnly"
             :scheduled="scheduled"
+            :schedulable="schedulable"
             :last-user-message-id="store.lastUserMessageId"
             :has-more="store.hasMoreMessages"
             @edit="(id, content) => run(() => store.edit(id, content))"

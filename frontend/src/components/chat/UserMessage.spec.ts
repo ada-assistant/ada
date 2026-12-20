@@ -49,6 +49,23 @@ describe('UserMessage attachments', () => {
   })
 })
 
+describe('UserMessage schedule action', () => {
+  const mountWith = (schedulable: boolean) =>
+    mount(UserMessage, {
+      props: { message: message({ id: 7 }), editable: false, schedulable },
+      global: { stubs: { Icon: true, RouterLink: { props: ['to'], template: '<a :href="JSON.stringify(to)"><slot /></a>' } } },
+    })
+
+  it('offers to schedule the request, towards the form that drafts it', () => {
+    const link = mountWith(true).find('[data-schedule]')
+    expect(JSON.parse(link.attributes('href') as string)).toEqual({ name: 'scheduled-task-new', query: { from_message: 7 } })
+  })
+
+  it('offers nothing where a task cannot come from', () => {
+    expect(mountWith(false).find('[data-schedule]').exists()).toBe(false)
+  })
+})
+
 describe('UserMessage quoted task result', () => {
   beforeEach(() => setActivePinia(createPinia()))
 

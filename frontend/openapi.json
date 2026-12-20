@@ -3426,6 +3426,43 @@
                 }
             }
         },
+        "/api/web/scheduled-tasks/draft": {
+            "post": {
+                "operationId": "post_api_web_scheduled_tasks_draft",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TaskDraftRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "A draft of the task form from a sentence or a message; nothing is saved",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TaskDraftResponseResource"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many drafts, or the monthly quota of a private conversation's model is spent",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/web/scheduled-tasks/upcoming": {
             "get": {
                 "operationId": "get_api_web_scheduled_tasks_upcoming",
@@ -5274,6 +5311,30 @@
                                 "additionalProperties": {}
                             }
                         ]
+                    }
+                },
+                "type": "object"
+            },
+            "TaskDraftRequest": {
+                "required": [
+                    "exactlyOneSource"
+                ],
+                "properties": {
+                    "text": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "maxLength": 2000
+                    },
+                    "message_id": {
+                        "type": "integer",
+                        "nullable": true,
+                        "default": null,
+                        "minimum": 0,
+                        "exclusiveMinimum": true
+                    },
+                    "exactlyOneSource": {
+                        "type": "boolean"
                     }
                 },
                 "type": "object"
@@ -7754,6 +7815,135 @@
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/SchedulePresetResource"
+                        }
+                    }
+                },
+                "type": "object"
+            },
+            "TaskDraftResource": {
+                "properties": {
+                    "title": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "description": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "prompt": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "trigger": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "frequency": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "time": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "weekdays": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "nullable": true,
+                        "default": null
+                    },
+                    "interval_hours": {
+                        "type": "integer",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "minute": {
+                        "type": "integer",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "day_of_month": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "once_at": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "ends_on": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "feed_id": {
+                        "type": "integer",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "calendar_id": {
+                        "type": "integer",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "minutes_before": {
+                        "type": "integer",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "keywords": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "nullable": true,
+                        "default": null
+                    },
+                    "notify": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "remember": {
+                        "type": "boolean",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "model": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "reasoning": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
+                    }
+                },
+                "type": "object"
+            },
+            "TaskDraftResponseResource": {
+                "required": [
+                    "draft",
+                    "understood"
+                ],
+                "properties": {
+                    "draft": {
+                        "$ref": "#/components/schemas/TaskDraftResource"
+                    },
+                    "understood": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
                         }
                     }
                 },

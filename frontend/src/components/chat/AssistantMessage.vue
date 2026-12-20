@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, inject, ref } from 'vue'
+import { RouterLink } from 'vue-router'
 import ArtifactCard from '@/components/artifact/ArtifactCard.vue'
 import Icon from '@/components/ui/Icon.vue'
 import Markdown from '@/components/Markdown.vue'
@@ -21,7 +22,7 @@ import MediaGallery from './MediaGallery.vue'
 import SourcesSheet from './SourcesSheet.vue'
 import SourceStack from './SourceStack.vue'
 
-const props = defineProps<{ message: ChatMessage; isLast: boolean; scheduled: boolean }>()
+const props = withDefaults(defineProps<{ message: ChatMessage; isLast: boolean; scheduled: boolean; schedulable?: boolean }>(), { schedulable: false })
 const emit = defineEmits<{ regenerate: [] }>()
 const { t, locale } = useTrans()
 const tiers = useTiersStore()
@@ -116,6 +117,11 @@ const time = (iso: string) => formatTime(iso, locale.value)
         <Icon name="lucide:refresh-cw" class="h-[15px] w-[15px]" />
         <span class="sr-only">{{ t('chat.assistant.regenerate') }}</span>
       </button>
+      <!-- the last answer is where "I want this every morning" comes to mind: the task is drafted from the request that produced it -->
+      <RouterLink v-if="schedulable && isLast && message.id && !message.error" :to="{ name: 'scheduled-task-new', query: { from_message: message.id } }" data-haptic class="ada-inline-action" data-schedule :title="t('chat.schedule_action')">
+        <Icon name="lucide:calendar-clock" class="h-[15px] w-[15px]" />
+        <span class="sr-only">{{ t('chat.schedule_action') }}</span>
+      </RouterLink>
       <SourceStack v-if="usedSources.length > 0" :sources="usedSources" @open="openSources()" />
       <SourcesSheet v-model:open="sheetOpen" :sources="usedSources" :highlight="highlight" />
       <span class="ml-auto flex min-w-0 items-center gap-1.5 text-2xs text-ink-secondary">

@@ -3,7 +3,12 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { setLocale } from '@/composables/useTrans'
+import { confirm } from '@/composables/useConfirm'
 import TaskFormView from './TaskFormView.vue'
+
+vi.mock('@/composables/useConfirm', () => ({ confirm: vi.fn(async () => true) }))
+
+let draftAnswer: Record<string, unknown> = { draft: { prompt: 'x' }, understood: [] }
 
 const presets = [
   { id: 'daily_briefing', icon: 'lucide:sun', title: 'Daily briefing', description: 'Your day', prompt: 'Brief me', frequency: 'daily', time: '07:30', weekdays: [] },
@@ -34,6 +39,7 @@ async function setup(path: string, settle = true, available = sources) {
       const pathname = new URL(request.url).pathname
       if (request.method !== 'GET') bodies.push({ method: request.method, path: pathname, body: await request.clone().json() })
       if (pathname === '/api/web/scheduled-tasks/preview') return json({ label: previewLabel(await request.clone().json()), upcoming_run_at: ['2031-03-14T08:00:00+00:00'] }, request.url)
+      if (pathname === '/api/web/scheduled-tasks/draft') return json(draftAnswer, request.url)
       if (pathname === '/api/web/tiers') return json({ tiers }, request.url)
       if (pathname === '/api/web/feeds') return json({ feeds: available.feeds }, request.url)
       if (pathname === '/api/web/calendars') return json({ calendars: available.calendars }, request.url)
@@ -68,6 +74,79 @@ describe('TaskFormView', () => {
   afterEach(() => {
     vi.useRealTimers()
     vi.unstubAllGlobals()
+  })
+
+  describe('drafting', () => {
+    const answer = { draft: { title: 'Digest', prompt: 'Summarise the news', trigger: 'schedule', frequency: 'weekly', time: '07:30', weekdays: [1, 2, 3, 4, 5], notify: 'always', remember: false }, understood: ['title', 'trigger', 'frequency', 'time', 'weekdays'] }
+
+    it('prepares the form from a sentence, marks what was deduced, and sends nothing to save', async () => {
+      draftAnswer = answer
+      const { wrapper, bodies } = await setup('/scheduled-tasks/new')
+      await wrapper.find('textarea#describe').setValue('every weekday at 7:30 summarise the news')
+      await wrapper.find('[data-prepare]').trigger('click')
+      await flushPromises()
+
+      expect(bodies.find((b) => b.path.endsWith('/draft'))?.body).toEqual({ text: 'every weekday at 7:30 summarise the news' })
+      expect((wrapper.find('input#title').element as HTMLInputElement).value).toBe('Digest')
+      expect((wrapper.find('textarea#prompt').element as HTMLTextAreaElement).value).toBe('Summarise the news')
+      expect((wrapper.find('input#time').element as HTMLInputElement).value).toBe('07:30')
+      expect(wrapper.findAll('[data-weekday][aria-pressed="true"]')).toHaveLength(5)
+      // the schedule and the task sections say they were deduced; the notification one, left at its default, does not
+      expect(wrapper.findAll('[data-deduced]').length).toBeGreaterThanOrEqual(2)
+      expect(wrapper.find('[data-draft-blind]').exists()).toBe(false)
+      expect(bodies.some((b) => b.method === 'POST' && b.path === '/api/web/scheduled-tasks')).toBe(false)
+    })
+
+    it('says so when it could not tell anything, and keeps the text as the instructions', async () => {
+      draftAnswer = { draft: { prompt: 'water the plants' }, understood: [] }
+      const { wrapper } = await setup('/scheduled-tasks/new')
+      await wrapper.find('textarea#describe').setValue('water the plants')
+      await wrapper.find('[data-prepare]').trigger('click')
+      await flushPromises()
+
+      expect(wrapper.find('[data-draft-blind]').exists()).toBe(true)
+      expect((wrapper.find('textarea#prompt').element as HTMLTextAreaElement).value).toBe('water the plants')
+      expect(wrapper.find('[data-deduced]').exists()).toBe(false)
+    })
+
+    it('asks before overwriting a form that was already filled in, and leaves it alone on a refusal', async () => {
+      draftAnswer = answer
+      const { wrapper, bodies } = await setup('/scheduled-tasks/new')
+      await wrapper.find('input#title').setValue('Mine')
+      await wrapper.find('textarea#describe').setValue('something else')
+      vi.mocked(confirm).mockResolvedValueOnce(false)
+
+      await wrapper.find('[data-prepare]').trigger('click')
+      await flushPromises()
+
+      expect(confirm).toHaveBeenCalled()
+      expect(bodies.some((b) => b.path.endsWith('/draft'))).toBe(false)
+      expect((wrapper.find('input#title').element as HTMLInputElement).value).toBe('Mine')
+    })
+
+    it('does not ask when the form is empty, nor prepare an empty description', async () => {
+      draftAnswer = answer
+      vi.mocked(confirm).mockClear()
+      const { wrapper } = await setup('/scheduled-tasks/new')
+      expect(wrapper.find('[data-prepare]').attributes('disabled')).toBeDefined()
+
+      await wrapper.find('textarea#describe').setValue('go')
+      await wrapper.find('[data-prepare]').trigger('click')
+      await flushPromises()
+      expect(confirm).not.toHaveBeenCalled()
+    })
+
+    it('opens already drafted from a message of the chat', async () => {
+      draftAnswer = answer
+      const { wrapper, bodies } = await setup('/scheduled-tasks/new?from_message=42')
+      expect(bodies.find((b) => b.path.endsWith('/draft'))?.body).toEqual({ message_id: 42 })
+      expect((wrapper.find('input#title').element as HTMLInputElement).value).toBe('Digest')
+    })
+
+    it('has no description field when editing', async () => {
+      const { wrapper } = await setup('/scheduled-tasks/4/edit')
+      expect(wrapper.find('textarea#describe').exists()).toBe(false)
+    })
   })
 
   it('creating: the fields it fills itself stay real while the presets and the models load', async () => {

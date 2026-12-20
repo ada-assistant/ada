@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { api, call } from '@/api/client'
+import { api, ApiError, call } from '@/api/client'
 import FormPage from '@/components/layout/FormPage.vue'
 import Banner from '@/components/ui/Banner.vue'
 import Button from '@/components/ui/Button.vue'
@@ -15,6 +15,7 @@ import SwitchField from '@/components/ui/SwitchField.vue'
 import Select from '@/components/ui/Select.vue'
 import Skeleton from '@/components/ui/Skeleton.vue'
 import Textarea from '@/components/ui/Textarea.vue'
+import { confirm } from '@/composables/useConfirm'
 import { useForm } from '@/composables/useForm'
 import { useTrans } from '@/composables/useTrans'
 import { keepScroll } from '@/lib/pageScroll'
@@ -81,7 +82,13 @@ const frequencies = computed<Frequency[]>(() => ['once', 'hourly', 'daily', 'wee
 // loading: the models and the presets; fieldsLoading: the values of a task being edited or copied
 const loading = ref(true)
 const modelsPending = computed(() => loading.value && !tiers.loaded)
-const fieldsLoading = computed(() => loading.value && (id.value !== null || typeof route.query.from === 'string'))
+const fieldsLoading = computed(() => (loading.value && (id.value !== null || typeof route.query.from === 'string' || typeof route.query.from_message === 'string')) || drafting.value)
+// a task drafted from a sentence or a message: what the model deduced is marked, and says so when it deduced nothing
+const describe = ref('')
+const drafting = ref(false)
+const understood = ref<string[]>([])
+const draftedBlind = ref(false)
+const deduced = (fields: string[]) => fields.some((field) => understood.value.includes(field))
 const presets = ref<Preset[]>([])
 const selectedPreset = ref<string | null>(null)
 
@@ -186,6 +193,39 @@ function fill(source: Record<string, unknown>): void {
   }
 }
 
+const dirty = () => values.title.trim() !== '' || values.prompt.trim() !== ''
+
+async function draft(body: { text: string } | { message_id: number }): Promise<void> {
+  drafting.value = true
+  try {
+    const result = await call(api.POST('/api/web/scheduled-tasks/draft', { body: body as never }))
+    // the draft carries no tier unless the conversation had one: the chosen tier stays
+    const { model, reasoning } = values
+    fill({ ...Object.fromEntries(Object.entries(result.draft).filter(([, value]) => value !== null)) })
+    if (!result.draft.model) {
+      values.model = model
+      values.reasoning = reasoning
+    }
+    understood.value = result.understood
+    draftedBlind.value = result.understood.length === 0
+    selectedPreset.value = null
+    await nextTick()
+    document.getElementById(result.understood.includes('title') ? 'prompt' : 'title')?.focus()
+  } catch (e) {
+    if (!(e instanceof ApiError)) throw e
+    toasts.error(e.message)
+  } finally {
+    drafting.value = false
+  }
+}
+
+async function prepare(): Promise<void> {
+  const text = describe.value.trim()
+  if (text === '' || drafting.value) return
+  if (dirty() && !(await confirm(t('scheduled_task.draft_overwrite'), { variant: 'neutral' }))) return
+  await draft({ text })
+}
+
 function applyPreset(preset: Preset): void {
   // a preset carries no model: the chosen tier stays
   const { model, reasoning } = values
@@ -218,6 +258,7 @@ onMounted(async () => {
       // a copy has no cron to keep
       if (values.frequency === 'custom') values.frequency = 'daily'
     }
+    if (typeof route.query.from_message === 'string' && Number(route.query.from_message) > 0) await draft({ message_id: Number(route.query.from_message) })
     presets.value = (await call(api.GET('/api/web/scheduled-tasks'))).presets
     const wanted = typeof route.query.preset === 'string' ? presets.value.find((p) => p.id === route.query.preset) : undefined
     if (wanted) applyPreset(wanted)
@@ -295,6 +336,15 @@ async function submit(): Promise<void> {
     :form-error="form.formError"
     @submit="submit"
   >
+    <div v-if="!id" data-describe class="flex flex-col gap-2 rounded-xl bg-fill px-3.5 py-3">
+      <label for="describe" class="flex items-center gap-1.5 text-meta font-medium text-ink-secondary"><Icon name="lucide:wand-sparkles" class="h-3.5 w-3.5" />{{ t('scheduled_task.describe_label') }}</label>
+      <div class="flex items-start gap-2">
+        <Textarea id="describe" v-model="describe" class="min-w-0 flex-1" :rows="2" maxlength="2000" :placeholder="t('scheduled_task.describe_placeholder')" />
+        <Button type="button" data-prepare :disabled="describe.trim() === '' || drafting" @click="prepare">{{ t('scheduled_task.prepare') }}</Button>
+      </div>
+    </div>
+    <Banner v-if="draftedBlind" data-draft-blind tone="info" icon="lucide:info">{{ t('scheduled_task.draft_fallback') }}</Banner>
+
     <div v-if="!id && (loading || presets.length > 0)" class="flex flex-wrap items-center gap-2 rounded-xl bg-fill px-3.5 py-3">
       <span class="flex items-center gap-1.5 pr-1 text-meta font-medium text-ink-secondary"><Icon name="lucide:sparkles" class="h-3.5 w-3.5" />{{ t('scheduled_task.from_preset') }}</span>
       <template v-if="loading">
@@ -306,6 +356,7 @@ async function submit(): Promise<void> {
     </div>
 
     <FormSection :title="t('scheduled_task.form.section_task')" :description="t('scheduled_task.form.section_task_help')">
+      <p v-if="deduced(['title', 'description'])" data-deduced class="text-caption text-ink-tertiary">{{ t('scheduled_task.draft_deduced') }}</p>
       <Field :label="t('form.scheduled_task.title')" for="title" required :help="t('form.scheduled_task.title_help')" :errors="form.fieldErrors('title')">
         <Input id="title" v-model="values.title" required maxlength="255" :invalid="form.fieldErrors('title').length > 0" />
       </Field>
@@ -331,6 +382,7 @@ async function submit(): Promise<void> {
     </FormSection>
 
     <FormSection :title="t('scheduled_task.form.section_trigger')" :description="t('scheduled_task.form.section_trigger_help')">
+      <p v-if="deduced(['trigger', 'feed_id', 'calendar_id', 'minutes_before', 'keywords'])" data-deduced class="text-caption text-ink-tertiary">{{ t('scheduled_task.draft_deduced') }}</p>
       <Field :label="t('form.scheduled_task.trigger')" skeleton="segmented" required :help="t(`scheduled_task.trigger_help.${values.trigger}`)" :errors="form.fieldErrors('trigger')">
         <SegmentedControl>
           <SegmentedOption v-for="option in ['schedule', 'feed', 'calendar', 'webhook'] as const" :key="option" :data-trigger="option" :active="values.trigger === option" :aria-pressed="values.trigger === option" @click="values.trigger = option">
@@ -376,6 +428,7 @@ async function submit(): Promise<void> {
     </FormSection>
 
     <FormSection :title="t('scheduled_task.form.section_notification')" :description="t('scheduled_task.form.section_notification_help')">
+      <p v-if="deduced(['notify', 'remember'])" data-deduced class="text-caption text-ink-tertiary">{{ t('scheduled_task.draft_deduced') }}</p>
       <Field :label="t('form.scheduled_task.notify')" skeleton="segmented" :help="t('form.scheduled_task.notify_help')" :errors="form.fieldErrors('notify')">
         <SegmentedControl>
           <SegmentedOption v-for="option in ['always', 'when_relevant'] as const" :key="option" :data-notify="option" :active="values.notify === option" :aria-pressed="values.notify === option" @click="chooseNotify(option)">{{ t(`form.scheduled_task.notify_${option}`) }}</SegmentedOption>
@@ -391,6 +444,7 @@ async function submit(): Promise<void> {
     </FormSection>
 
     <FormSection v-if="values.trigger === 'schedule'" :title="t('scheduled_task.form.section_schedule')" :description="t('scheduled_task.form.section_schedule_help')">
+      <p v-if="deduced(['frequency', 'time', 'weekdays', 'interval_hours', 'minute', 'day_of_month', 'once_at', 'ends_on'])" data-deduced class="text-caption text-ink-tertiary">{{ t('scheduled_task.draft_deduced') }}</p>
       <Field :label="t('form.scheduled_task.frequency')" skeleton="segmented" required :errors="form.fieldErrors('frequency')">
         <SegmentedControl>
           <SegmentedOption v-for="option in frequencies" :key="option" :data-frequency="option" :active="values.frequency === option" :aria-pressed="values.frequency === option" @click="values.frequency = option">
