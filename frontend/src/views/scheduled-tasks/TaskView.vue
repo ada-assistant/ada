@@ -32,6 +32,7 @@ import { formatDate, formatDayTime } from '@/lib/dates'
 import { keepScroll } from '@/lib/pageScroll'
 import { upcomingDates } from '@/lib/schedule'
 import { timeAgo } from '@/lib/timeAgo'
+import { useTaskRunsStore } from '@/stores/taskRuns'
 import { useTiersStore } from '@/stores/tiers'
 import { useToastStore } from '@/stores/toasts'
 
@@ -41,6 +42,7 @@ const router = useRouter()
 const toasts = useToastStore()
 const tiers = useTiersStore()
 void tiers.load()
+const taskRuns = useTaskRunsStore()
 
 const id = computed(() => String(route.params.id))
 const params = computed(() => ({ params: { path: { id: id.value } } }))
@@ -80,6 +82,22 @@ async function showMore(): Promise<void> {
   keepScroll()
   await loadHistory(true)
 }
+
+// the run going now, from what the page fetched and then from the events; its end reloads what it changed
+const runningRun = computed(() => taskRuns.running.get(Number(id.value)) ?? null)
+watch(
+  () => task.value?.running_run_id,
+  (runId) => {
+    if (runId != null) taskRuns.seed([{ id: Number(id.value), running_run_id: runId, latest_run: task.value?.latest_run }])
+  },
+  { immediate: true },
+)
+watch(
+  () => taskRuns.finished,
+  () => {
+    if (!runningRun.value) void Promise.all([reload(), loadHistory()])
+  },
+)
 
 const runLink = (runId: number | null | undefined) => ({ name: 'scheduled-task-run', params: { id: id.value, runId: runId ?? 0 } })
 
@@ -226,7 +244,10 @@ async function remove(): Promise<void> {
         </span>
         <span v-else class="flex items-center gap-1.5 text-sm text-ink-secondary"><Icon name="lucide:circle-pause" class="h-3.5 w-3.5 shrink-0" />{{ t('scheduled_task.no_run') }}</span>
       </div>
-      <Button @click="run"><Icon name="lucide:play" />{{ t('scheduled_task.run_now') }}</Button>
+      <div class="flex items-center gap-2">
+        <Button v-if="runningRun" :as="RouterLink" :to="runLink(runningRun.runId)" variant="ghost" size="sm" data-run-follow>{{ t('scheduled_task.running_follow') }}</Button>
+        <Button :disabled="!!runningRun" data-run-now @click="run"><Icon :name="runningRun ? 'lucide:loader' : 'lucide:play'" />{{ runningRun ? t('scheduled_task.running') : t('scheduled_task.run_now') }}</Button>
+      </div>
     </template>
 
     <template #loading-bar>

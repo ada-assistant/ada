@@ -3426,6 +3426,34 @@
                 }
             }
         },
+        "/api/web/scheduled-tasks/upcoming": {
+            "get": {
+                "operationId": "get_api_web_scheduled_tasks_upcoming",
+                "parameters": [
+                    {
+                        "name": "days",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "default": 7
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "What is due in the coming days (at most 48 runs per task, 300 in all, 31 days), and the tasks that start on an event",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ScheduledTaskUpcomingResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/web/scheduled-tasks/preview": {
             "post": {
                 "operationId": "post_api_web_scheduled_tasks_preview",
@@ -3774,6 +3802,16 @@
                 "responses": {
                     "202": {
                         "description": "A run is queued for the worker"
+                    },
+                    "409": {
+                        "description": "`run_in_progress`: a run of this task is going",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -7423,6 +7461,10 @@
                         "type": "string",
                         "nullable": true
                     },
+                    "conversation_id": {
+                        "type": "integer",
+                        "nullable": true
+                    },
                     "trigger": {
                         "type": "string",
                         "default": "manual"
@@ -7570,6 +7612,11 @@
                             }
                         ],
                         "default": null
+                    },
+                    "running_run_id": {
+                        "type": "integer",
+                        "nullable": true,
+                        "default": null
                     }
                 },
                 "type": "object"
@@ -7632,6 +7679,73 @@
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/SchedulePresetResource"
+                        }
+                    }
+                },
+                "type": "object"
+            },
+            "UpcomingOccurrenceResource": {
+                "required": [
+                    "task_id",
+                    "title",
+                    "timezone",
+                    "at"
+                ],
+                "properties": {
+                    "task_id": {
+                        "type": "integer"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "timezone": {
+                        "type": "string"
+                    },
+                    "at": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "UpcomingEventTaskResource": {
+                "required": [
+                    "task_id",
+                    "title",
+                    "trigger",
+                    "schedule_label"
+                ],
+                "properties": {
+                    "task_id": {
+                        "type": "integer"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "trigger": {
+                        "type": "string"
+                    },
+                    "schedule_label": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "ScheduledTaskUpcomingResource": {
+                "required": [
+                    "occurrences",
+                    "event_tasks"
+                ],
+                "properties": {
+                    "occurrences": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/UpcomingOccurrenceResource"
+                        }
+                    },
+                    "event_tasks": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/UpcomingEventTaskResource"
                         }
                     }
                 },

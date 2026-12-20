@@ -113,6 +113,8 @@ export type UserEvent =
   | { type: 'conversation_removed'; id: number }
   | { type: 'conversation_turn'; id: number; running: boolean }
   | { type: 'notification'; unread: number; badge: number }
+  // a scheduled run started or ended; ids and a status only
+  | { type: 'task_run'; task_id: number; run_id: number; status: string; conversation_id: number | null }
 
 export type MercureEvent = ConversationEvent | UserEvent
 
@@ -136,6 +138,7 @@ const KNOWN = new Set([
   'conversation_removed',
   'conversation_turn',
   'notification',
+  'task_run',
 ])
 
 /** Parses one SSE `data` field; anything that is not JSON, and unknown types, yield null. */
@@ -155,4 +158,5 @@ export function parseEvent(data: string): MercureEvent | null {
   return null
 }
 
-export const isConversationEvent = (e: MercureEvent): e is ConversationEvent => 'conversation_id' in e
+// a task_run names the conversation it ran in, but it is the task page's news, not that conversation's
+export const isConversationEvent = (e: MercureEvent): e is ConversationEvent => 'conversation_id' in e && e.type !== 'task_run'

@@ -2,12 +2,13 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import { mercure } from '@/composables/useMercure'
 import { setLocale } from '@/composables/useTrans'
 import RunView from './RunView.vue'
 
 vi.mock('@/composables/useConfirm', () => ({ confirm: vi.fn(async () => true) }))
 
-const run = (extra: Record<string, unknown> = {}) => ({ id: 5, status: 'success', started_at: '2030-01-01T07:30:00+00:00', finished_at: '2030-01-01T07:30:04+00:00', duration_ms: 4200, error_message: null, excerpt: null, conversation_uuid: 'chan-1', trigger: 'webhook', ...extra })
+const run = (extra: Record<string, unknown> = {}) => ({ id: 5, conversation_id: 9, status: 'success', started_at: '2030-01-01T07:30:00+00:00', finished_at: '2030-01-01T07:30:04+00:00', duration_ms: 4200, error_message: null, excerpt: null, conversation_uuid: 'chan-1', trigger: 'webhook', ...extra })
 const message = (extra: Record<string, unknown> = {}) => ({ id: 88, role: 'assistant', content: 'The **answer**', error: false, has_reasoning: false, created_at: '2030-01-01T07:30:04+00:00', sources: [], model: 'fast', reasoning_mode: null, steps: [], duration_ms: 4200, attachments: [], author_name: null, ...extra })
 const detail = (extra: Record<string, unknown> = {}) => ({ run: run(), steps: [], task_id: 4, task_title: 'Morning brief', message: message(), output: 'The answer', trigger_payload: null, previous_id: 4, next_id: 6, ...extra })
 
@@ -27,6 +28,7 @@ async function setup(answer: Record<string, unknown>, path = '/scheduled-tasks/4
       calls.push(`${request.method} ${pathname}`)
       if (pathname === '/api/web/tiers') return Promise.resolve(json({ tiers: [{ name: 'fast', label: 'Fast', description: '', is_default: true, privacy: 'public', reasoning: null }] }, request.url))
       if (request.method === 'POST') return Promise.resolve(json({}, request.url, 202))
+      if (pathname.startsWith('/api/web/conversations/')) return Promise.resolve(json({ id: 9, uuid: 'chan-1', messages: [], pending_approvals: [], running_turn: null, awaiting_reply: true, context_tokens: null }, request.url))
       return Promise.resolve(json(answer, request.url))
     }),
   )
@@ -129,5 +131,50 @@ describe('RunView', () => {
   it('opens the bubble in the thread', async () => {
     const { wrapper } = await setup(detail())
     expect(wrapper.find('[data-thread]').attributes('href')).toBe('/chat/chan-1#message-88')
+  })
+
+  describe('a run still going', () => {
+    const live = () => detail({ run: run({ status: 'running', finished_at: null, duration_ms: null }), message: null, output: null })
+    let push: (event: unknown) => void
+
+    beforeEach(() => {
+      vi.spyOn(mercure, 'subscribe').mockImplementation((listener) => {
+        push = listener as (event: unknown) => void
+        return () => undefined
+      })
+    })
+
+    it('says it is running until the conversation sends something, and cannot be run again', async () => {
+      const { wrapper } = await setup(live())
+      expect(wrapper.find('[data-running]').exists()).toBe(true)
+      expect(wrapper.find('[data-retry]').attributes('disabled')).toBeDefined()
+    })
+
+    it('builds the answer as the chat does, from the conversation events', async () => {
+      const { wrapper } = await setup(live())
+      push({ type: 'assistant_start', conversation_id: 9, stream_id: 's1', content: 'The ', has_reasoning: false })
+      push({ type: 'assistant_update', conversation_id: 9, stream_id: 's1', content: 'The **answer** so far', final: false, has_reasoning: false, sources: [] })
+      await flushPromises()
+
+      expect(wrapper.find('[data-running]').exists()).toBe(false)
+      expect(wrapper.html()).toContain('<strong>answer</strong>')
+    })
+
+    it('ignores the events of another conversation, and of a task_run', async () => {
+      const { wrapper } = await setup(live())
+      push({ type: 'assistant_update', conversation_id: 77, stream_id: 'x', content: 'Not mine', final: false, has_reasoning: false, sources: [] })
+      push({ type: 'task_run', task_id: 4, run_id: 5, status: 'running', conversation_id: 9 })
+      await flushPromises()
+      expect(wrapper.text()).not.toContain('Not mine')
+      expect(wrapper.find('[data-running]').exists()).toBe(true)
+    })
+
+    it('loads the persisted run when the turn completes', async () => {
+      const { calls } = await setup(live())
+      const before = calls.filter((c) => c === 'GET /api/web/scheduled-tasks/4/runs/5').length
+      push({ type: 'turn_complete', conversation_id: 9 })
+      await flushPromises()
+      expect(calls.filter((c) => c === 'GET /api/web/scheduled-tasks/4/runs/5').length).toBe(before + 1)
+    })
   })
 })

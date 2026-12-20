@@ -4,6 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { setLocale } from '@/composables/useTrans'
 import { answerReauth, reauthState } from '@/lib/reauth'
+import { useTaskRunsStore } from '@/stores/taskRuns'
 import TaskView from './TaskView.vue'
 
 vi.mock('@/composables/useConfirm', () => ({ confirm: vi.fn(async () => true) }))
@@ -159,6 +160,25 @@ describe('TaskView', () => {
     const { wrapper } = await setup(task({ remember: false }), { note: null })
     expect(wrapper.find('[data-note]').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('scheduled_task.memory_heading')
+  })
+
+  it('says a run is going, disables the button, offers to follow it, and reloads when it ends', async () => {
+    const { wrapper, calls } = await setup(task({ running_run_id: 7 }), { latest_result: null })
+    const run = wrapper.find('[data-run-now]')
+    expect(run.attributes('disabled')).toBeDefined()
+    expect(run.text()).toContain('scheduled_task.running')
+    expect(wrapper.find('[data-run-follow]').attributes('href')).toBe('/scheduled-tasks/4/runs/7')
+
+    const before = calls.length
+    useTaskRunsStore().apply({ type: 'task_run', task_id: 4, run_id: 7, status: 'success', conversation_id: 1 })
+    await flushPromises()
+    expect(calls.length).toBeGreaterThan(before)
+  })
+
+  it('a task with no run going keeps its run button', async () => {
+    const { wrapper } = await setup(task())
+    expect(wrapper.find('[data-run-now]').attributes('disabled')).toBeUndefined()
+    expect(wrapper.find('[data-run-follow]').exists()).toBe(false)
   })
 
   it('opens the instructions of a task that has never run, with a way to run it', async () => {

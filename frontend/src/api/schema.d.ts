@@ -1283,6 +1283,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/web/scheduled-tasks/upcoming": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_api_web_scheduled_tasks_upcoming"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/web/scheduled-tasks/preview": {
         parameters: {
             query?: never;
@@ -2564,6 +2580,7 @@ export interface components {
             error_message?: string | null;
             excerpt?: string | null;
             conversation_uuid?: string | null;
+            conversation_id?: number | null;
             /** @default manual */
             trigger: string;
         };
@@ -2599,6 +2616,8 @@ export interface components {
             has_webhook_token: boolean;
             /** @default null */
             latest_run: components["schemas"]["ScheduledTaskRunResource"] | (never | null);
+            /** @default null */
+            running_run_id: number | null;
         };
         SchedulePresetResource: {
             id: string;
@@ -2613,6 +2632,22 @@ export interface components {
         ScheduledTaskListResource: {
             tasks: components["schemas"]["ScheduledTaskResource"][];
             presets: components["schemas"]["SchedulePresetResource"][];
+        };
+        UpcomingOccurrenceResource: {
+            task_id: number;
+            title: string;
+            timezone: string;
+            at: string;
+        };
+        UpcomingEventTaskResource: {
+            task_id: number;
+            title: string;
+            trigger: string;
+            schedule_label: string;
+        };
+        ScheduledTaskUpcomingResource: {
+            occurrences: components["schemas"]["UpcomingOccurrenceResource"][];
+            event_tasks: components["schemas"]["UpcomingEventTaskResource"][];
         };
         SchedulePreviewResource: {
             label: string;
@@ -5606,6 +5641,28 @@ export interface operations {
             };
         };
     };
+    get_api_web_scheduled_tasks_upcoming: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What is due in the coming days (at most 48 runs per task, 300 in all, 31 days), and the tasks that start on an event */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduledTaskUpcomingResource"];
+                };
+            };
+        };
+    };
     post_api_web_scheduled_tasks_preview: {
         parameters: {
             query?: never;
@@ -5875,6 +5932,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description `run_in_progress`: a run of this task is going */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
             };
         };
     };
