@@ -9,6 +9,8 @@ The server, the web interface and the `ada` command-line client are released tog
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-20
+
 ### Added
 
 - **Artifacts**: Ada makes documents, slide decks, interactive HTML pages, SVG images and Mermaid diagrams that open
@@ -18,9 +20,29 @@ The server, the web interface and the `ada` command-line client are released tog
 - **Library**: a new section lists everything Ada made for you, artifacts and generated files alike, with the storage
   space it takes. See [`advanced.artifacts`](docs/configuration/config-json.md#advanced) for the limits.
 - A document exports to PDF and Word, a slide deck to PDF and PowerPoint.
+- **Scheduled tasks overhaul**:
+  - Recurrences from hourly to monthly (several days of the week, the last day of the month), a time zone and an
+    end date per task, and a preview of the next runs while you edit.
+  - A paged, filterable history, and a page per run (retry, the data that triggered it).
+  - A task can notify only when there is something relevant: a run with nothing to report stays silent, is listed
+    with its explanation and sends no notification. A task can also keep a notebook from one run to the next.
+  - The state of a running task shows live, the cards show the trigger and the next run, and an "Upcoming" view
+    lists what is about to run.
+  - Replying to a result opens a conversation that quotes it.
+  - Describe a task in a sentence, or choose "Schedule this" on a message, to prefill the form. The draft is written
+    on the tier of the conversation and counts against the quota.
+- The profile is a list of pages, and a new **Assistant** page holds your instructions and three switches, all on
+  by default: generate memory, web requests, and search past conversations.
+- Ada can search and read your past conversations (web and direct messages only, never a temporary, shared or
+  terminal one) when a private model answers.
 
 ### Changed
 
+- **`advanced.utility` is removed** and a `config.json` that still has it fails at `cache:clear`. Titles are written
+  by the model of the conversation, and the memory runs on `advanced.memory.model`, else on the default tier's model.
+  See [Upgrade to 0.5](UPGRADE.md#upgrade-to-05).
+- The reverse proxy must keep the public host in `Host`, or the HTML artifacts lose their charts and diagrams. See
+  [Upgrade to 0.5](UPGRADE.md#upgrade-to-05).
 - Deleting a conversation no longer deletes the images, sounds, videos and files Ada generated in it: they stay in
   the library, where each one is deleted on its own. A temporary conversation still takes everything it made with it.
 - Generated files now count towards a storage space per user (500 MB by default). Once it is full Ada creates
@@ -30,6 +52,9 @@ The server, the web interface and the `ada` command-line client are released tog
 
 - The app installed on an iPhone or iPad opens on a splash screen (the Ada mark on its teal background) instead of a
   blank page. Reinstall the app on the home screen for iOS to pick it up.
+- Dialogs and sheets stay in place while they animate instead of jumping.
+- A scheduled run that used its tools and ended without a text is no longer answered with "no tool result is
+  available": the rescue pass now reads the whole turn.
 
 ## [0.4.0] - 2026-12-19
 
@@ -184,7 +209,8 @@ First public release.
 - A production image and `compose.prod.yaml`, database migrations, and the guides to install, update
   and back up an installation.
 
-[Unreleased]: https://github.com/ada-assistant/ada/compare/0.4.0...HEAD
+[Unreleased]: https://github.com/ada-assistant/ada/compare/0.5.0...HEAD
+[0.5.0]: https://github.com/ada-assistant/ada/compare/0.4.0...0.5.0
 [0.4.0]: https://github.com/ada-assistant/ada/compare/0.3.0...0.4.0
 [0.3.0]: https://github.com/ada-assistant/ada/compare/0.2.0...0.3.0
 [0.2.0]: https://github.com/ada-assistant/ada/compare/0.1.0...0.2.0
