@@ -49,8 +49,8 @@ const task = computed(() => data.value?.task)
 const latest = computed(() => data.value?.latest_result ?? null)
 
 type RunRow = components['schemas']['ScheduledTaskRunResource']
-const filter = useQueryChoice('runs', ['all', 'success', 'failure'] as const)
-const filterTabs = computed(() => (['all', 'success', 'failure'] as const).map((value) => ({ value, label: t(`scheduled_task.runs_filter.${value}`) })))
+const filter = useQueryChoice('runs', ['all', 'success', 'failure', 'silent'] as const)
+const filterTabs = computed(() => (['all', 'success', 'failure', 'silent'] as const).map((value) => ({ value, label: t(`scheduled_task.runs_filter.${value}`) })))
 const history = ref<RunRow[]>([])
 const hasMore = ref(false)
 const historyLoading = ref(true)
@@ -92,7 +92,7 @@ function duration(ms: number | null | undefined): string {
   return t('scheduled_task.duration.minutes', { min: Math.floor(ms / 60000), sec: Math.round((ms % 60000) / 1000) })
 }
 
-const runIcon = (status: string) => (status === 'success' ? 'lucide:circle-check' : status === 'failure' ? 'lucide:triangle-alert' : 'lucide:loader')
+const runIcon = (status: string) => (status === 'success' ? 'lucide:circle-check' : status === 'failure' ? 'lucide:triangle-alert' : status === 'silent' ? 'lucide:moon' : 'lucide:loader')
 
 // the server computes the next runs: it knows the cron and the task's time zone
 const upcoming = computed(() => (task.value?.active ? (data.value?.upcoming_run_at ?? []).map((iso) => new Date(iso)) : []))
@@ -168,6 +168,14 @@ async function run(): Promise<void> {
   if (await guarded(() => call(api.POST('/api/web/scheduled-tasks/{id}/run', params.value)))) {
     toasts.success(t('scheduled_task.flash.run'))
     await Promise.all([reload(), loadHistory()])
+  }
+}
+
+async function clearNote(): Promise<void> {
+  if (!(await confirm(t('scheduled_task.memory_clear_confirm')))) return
+  if (await guarded(() => call(api.DELETE('/api/web/scheduled-tasks/{id}/note', params.value)))) {
+    toasts.success(t('scheduled_task.flash.note_cleared'))
+    await reload()
   }
 }
 
@@ -278,6 +286,10 @@ async function remove(): Promise<void> {
           </div>
         </div>
 
+        <p v-if="(data?.stats.silent_streak ?? 0) > 0 && data?.stats.silent_since" data-silent-streak class="flex items-center gap-2 rounded-lg bg-fill px-3.5 py-2.5 text-sm text-ink-secondary">
+          <Icon name="lucide:moon" class="h-4 w-4 shrink-0" />{{ t('scheduled_task.silent_streak', { count: data.stats.silent_streak, date: formatDate(data.stats.silent_since, locale) }) }}
+        </p>
+
         <div data-history>
           <div class="mb-2 flex flex-wrap items-baseline justify-between gap-2 px-1">
             <SectionHeading as="h2">{{ t('scheduled_task.history') }}</SectionHeading>
@@ -343,6 +355,15 @@ async function remove(): Promise<void> {
           <p>{{ task.schedule_label }}</p>
           <p v-if="upcoming.length > 0" class="mt-1 text-caption text-ink-tertiary">{{ t('scheduled_task.upcoming', { dates: upcomingDates(upcoming, locale) }) }}</p>
           <p v-else-if="!task.active" class="mt-1 text-caption text-ink-tertiary">{{ t('scheduled_task.paused') }}</p>
+        </PanelSection>
+        <PanelSection v-if="task.remember" :label="t('scheduled_task.memory_heading')" :empty="!data?.note">
+          <template v-if="data?.note">
+            <!-- written by the model from what it read: text, never Markdown -->
+            <pre data-note class="max-h-56 overflow-auto text-caption whitespace-pre-wrap break-words text-ink-secondary">{{ data.note.content }}</pre>
+            <p v-if="data.note.updated_at" class="mt-1 text-caption text-ink-tertiary">{{ t('scheduled_task.memory_updated', { date: formatDayTime(data.note.updated_at, locale) }) }}</p>
+            <Button variant="ghost" size="sm" class="mt-2" data-note-clear @click="clearNote"><Icon name="lucide:eraser" class="h-3.5 w-3.5" />{{ t('scheduled_task.memory_clear') }}</Button>
+          </template>
+          <template v-else>{{ t('scheduled_task.memory_empty') }}</template>
         </PanelSection>
         <PanelSection :label="t('scheduled_task.model')" :action-label="t('common.edit')" :action-to="`/scheduled-tasks/${id}/edit`">
           <p>{{ modelLabel }}</p>

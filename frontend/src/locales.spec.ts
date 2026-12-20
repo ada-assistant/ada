@@ -16,7 +16,7 @@ const DYNAMIC = [
   /^device_verify\.(approved|denied)\./,
   /^scheduled_task\.(privacy|trigger_label|trigger_help|runs_filter)\./,
   /^notification\.scheduled_task\.suspended\./,
-  /^form\.scheduled_task\.weekday\./,
+  /^form\.scheduled_task\.(weekday\.|notify_)/,
   /^enum\.(privacy|schedule_frequency|task_trigger|theme|notification_email)\./,
   /^source\.reason\./,
   /^memory\.archive\.reason\./,

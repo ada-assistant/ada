@@ -1363,6 +1363,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/web/scheduled-tasks/{id}/note": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["delete_api_web_scheduled_tasks_note_clear"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/web/scheduled-tasks/{id}/toggle": {
         parameters: {
             query?: never;
@@ -1921,6 +1937,8 @@ export interface components {
         ScheduleFrequency: "once" | "hourly" | "daily" | "weekly" | "monthly" | "custom";
         /** @enum {string} */
         TaskTrigger: "schedule" | "feed" | "calendar" | "webhook";
+        /** @enum {string} */
+        TaskNotifyMode: "always" | "when_relevant";
         ScheduledTaskRequest: {
             title: string;
             description: string;
@@ -1960,6 +1978,9 @@ export interface components {
              */
             ends_on: string | null;
             trigger?: components["schemas"]["TaskTrigger"];
+            notify?: components["schemas"]["TaskNotifyMode"];
+            /** @default false */
+            remember: boolean;
             /** @default null */
             feed_id: number | null;
             /** @default null */
@@ -2563,6 +2584,8 @@ export interface components {
             timezone: string;
             ends_on?: string | null;
             schedule_label: string;
+            notify: string;
+            remember: boolean;
             active: boolean;
             next_run_at?: string | null;
             last_run_at?: string | null;
@@ -2601,6 +2624,7 @@ export interface components {
             task_title: string;
             message?: components["schemas"]["MessageResource"] | (never | null);
             output?: string | null;
+            steps: components["schemas"]["StepResource"][];
             trigger_payload?: string | null;
             previous_id?: number | null;
             next_id?: number | null;
@@ -2608,12 +2632,20 @@ export interface components {
         ScheduledTaskStatsResource: {
             run_count: number;
             success_count: number;
+            /** @default 0 */
+            silent_streak: number;
+            /** @default null */
+            silent_since: string | null;
         };
         SourceReadResource: {
             type: string;
             id: number;
             label: string;
             status: string;
+        };
+        ScheduledTaskNoteResource: {
+            content: string;
+            updated_at?: string | null;
         };
         ScheduledTaskDetailResource: {
             task: components["schemas"]["ScheduledTaskResource"];
@@ -2624,6 +2656,8 @@ export interface components {
             sources_read: components["schemas"]["SourceReadResource"][];
             /** @default null */
             trigger_source: components["schemas"]["SourceReadResource"] | (never | null);
+            /** @default null */
+            note: components["schemas"]["ScheduledTaskNoteResource"] | (never | null);
         };
         ScheduledTaskRunPageResource: {
             runs: components["schemas"]["ScheduledTaskRunResource"][];
@@ -5739,6 +5773,26 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ProblemResource"];
                 };
+            };
+        };
+    };
+    delete_api_web_scheduled_tasks_note_clear: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The task's notebook is emptied */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

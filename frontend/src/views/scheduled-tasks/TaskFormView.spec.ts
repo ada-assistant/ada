@@ -37,6 +37,7 @@ async function setup(path: string, settle = true, available = sources) {
       if (pathname === '/api/web/tiers') return json({ tiers }, request.url)
       if (pathname === '/api/web/feeds') return json({ feeds: available.feeds }, request.url)
       if (pathname === '/api/web/calendars') return json({ calendars: available.calendars }, request.url)
+      if (pathname === '/api/web/scheduled-tasks/9' && request.method === 'GET') return json({ task: { ...existing, id: 9, notify: 'when_relevant', remember: true }, runs: [] }, request.url)
       if (pathname === '/api/web/scheduled-tasks/6' && request.method === 'GET') return json({ task: watching, runs: [] }, request.url)
       if (pathname === '/api/web/scheduled-tasks' && request.method === 'GET') return json({ tasks: [], presets }, request.url)
       if (pathname === '/api/web/scheduled-tasks/4' && request.method === 'GET') return json({ task: existing, runs: [] }, request.url)
@@ -255,6 +256,38 @@ describe('TaskFormView', () => {
     await wrapper.find('form').trigger('submit')
     await flushPromises()
     expect(bodies.find((b) => b.method === 'PUT')).toMatchObject({ method: 'PUT', path: '/api/web/scheduled-tasks/4', body: { frequency: 'weekly', time: '09:00', weekdays: [5], once_at: null, model: 'expert', reasoning: 'deep' } })
+  })
+
+  it('notifying only when there is something new turns memory on, which can then be switched off again', async () => {
+    const { wrapper, bodies } = await setup('/scheduled-tasks/new')
+    const remember = () => (wrapper.find('input#remember').element as HTMLInputElement).checked
+    expect(remember()).toBe(false)
+    expect(wrapper.find('[data-notify="always"]').attributes('aria-pressed')).toBe('true')
+
+    await wrapper.find('[data-notify="when_relevant"]').trigger('click')
+    expect(remember()).toBe(true)
+    await wrapper.find('input#remember').setValue(false)
+    expect(remember()).toBe(false)
+
+    await wrapper.find('input#title').setValue('Price watch')
+    await wrapper.find('textarea#prompt').setValue('Tell me if the price drops below 400 €')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(bodies.find((b) => b.method === 'POST' && !b.path.endsWith('/preview'))?.body).toMatchObject({ notify: 'when_relevant', remember: false })
+  })
+
+  it('going back to every run leaves the memory switch where the person put it', async () => {
+    const { wrapper } = await setup('/scheduled-tasks/new')
+    await wrapper.find('[data-notify="when_relevant"]').trigger('click')
+    await wrapper.find('[data-notify="always"]').trigger('click')
+    expect((wrapper.find('input#remember').element as HTMLInputElement).checked).toBe(true)
+  })
+
+  it('editing brings the notification mode and the memory back as saved', async () => {
+    const { wrapper } = await setup('/scheduled-tasks/9/edit')
+    expect(wrapper.find('[data-notify="when_relevant"]').attributes('aria-pressed')).toBe('true')
+    expect((wrapper.find('input#remember').element as HTMLInputElement).checked).toBe(true)
   })
 
   it('a feed trigger hides the clock and sends the feed and its keywords instead', async () => {

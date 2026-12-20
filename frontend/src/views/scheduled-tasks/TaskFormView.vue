@@ -11,6 +11,7 @@ import Icon from '@/components/ui/Icon.vue'
 import Input from '@/components/ui/Input.vue'
 import SegmentedControl from '@/components/ui/SegmentedControl.vue'
 import SegmentedOption from '@/components/ui/SegmentedOption.vue'
+import SwitchField from '@/components/ui/SwitchField.vue'
 import Select from '@/components/ui/Select.vue'
 import Skeleton from '@/components/ui/Skeleton.vue'
 import Textarea from '@/components/ui/Textarea.vue'
@@ -53,6 +54,8 @@ const values = reactive({
   timezone: '',
   ends_on: '',
   trigger: 'schedule' as Trigger,
+  notify: 'always' as 'always' | 'when_relevant',
+  remember: false,
   // '' is "all of them", as the API's null
   feed_id: '' as number | '',
   calendar_id: '' as number | '',
@@ -159,6 +162,8 @@ function fill(source: Record<string, unknown>): void {
   values.calendar_id = typeof task.calendar_id === 'number' ? task.calendar_id : ''
   values.minutes_before = Number(task.minutes_before ?? 15)
   values.keywords = Array.isArray(source.keywords) ? source.keywords.join(', ') : ''
+  values.notify = source.notify === 'when_relevant' ? 'when_relevant' : 'always'
+  values.remember = source.remember === true
   values.title = String(task.title ?? '')
   values.description = String(task.description ?? '')
   values.prompt = String(task.prompt ?? '')
@@ -221,6 +226,12 @@ onMounted(async () => {
   }
 })
 
+// a task that is only told when there is something new has to compare: memory comes with it, and can be switched off again
+function chooseNotify(mode: 'always' | 'when_relevant'): void {
+  values.notify = mode
+  if (mode === 'when_relevant') values.remember = true
+}
+
 watch(
   () => values.model,
   () => {
@@ -238,6 +249,8 @@ async function submit(): Promise<void> {
     model: values.model || null,
     reasoning: modes.value.length > 0 ? values.reasoning || null : null,
     trigger: values.trigger,
+    notify: values.notify,
+    remember: values.remember,
     frequency: clock ? values.frequency : null,
     once_at: clock && values.frequency === 'once' && onceAt.value ? onceAt.value.toISOString() : null,
     time: clock && timeShown.value && values.frequency !== 'once' ? values.time : null,
@@ -360,6 +373,21 @@ async function submit(): Promise<void> {
       <Field v-if="values.trigger === 'feed' || values.trigger === 'calendar'" :label="t('form.scheduled_task.keywords')" for="keywords" :help="t('form.scheduled_task.keywords_help')" :errors="keywordErrors">
         <Input id="keywords" v-model="values.keywords" :invalid="keywordErrors.length > 0" />
       </Field>
+    </FormSection>
+
+    <FormSection :title="t('scheduled_task.form.section_notification')" :description="t('scheduled_task.form.section_notification_help')">
+      <Field :label="t('form.scheduled_task.notify')" skeleton="segmented" :help="t('form.scheduled_task.notify_help')" :errors="form.fieldErrors('notify')">
+        <SegmentedControl>
+          <SegmentedOption v-for="option in ['always', 'when_relevant'] as const" :key="option" :data-notify="option" :active="values.notify === option" :aria-pressed="values.notify === option" @click="chooseNotify(option)">{{ t(`form.scheduled_task.notify_${option}`) }}</SegmentedOption>
+        </SegmentedControl>
+      </Field>
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <label for="remember" class="text-sm font-medium text-ink">{{ t('form.scheduled_task.remember') }}</label>
+          <p class="text-caption text-ink-secondary">{{ t('form.scheduled_task.remember_help') }}</p>
+        </div>
+        <SwitchField id="remember" v-model="values.remember" />
+      </div>
     </FormSection>
 
     <FormSection v-if="values.trigger === 'schedule'" :title="t('scheduled_task.form.section_schedule')" :description="t('scheduled_task.form.section_schedule_help')">

@@ -25,6 +25,8 @@ const task = (extra: Record<string, unknown> = {}) => ({
   timezone: 'Europe/Paris',
   ends_on: null,
   schedule_label: 'Every day at 07:30',
+  notify: 'always',
+  remember: false,
   active: true,
   next_run_at: '2030-01-02T07:30:00+00:00',
   last_run_at: null,
@@ -134,6 +136,29 @@ describe('TaskView', () => {
     await flushPromises()
     expect(router.currentRoute.value.query.runs).toBe('failure')
     expect(wrapper.findAll('[data-run-row]')).toHaveLength(1)
+  })
+
+  it('says how many runs had nothing to report since the last result', async () => {
+    const { wrapper } = await setup(task(), { stats: { run_count: 5, success_count: 5, silent_streak: 3, silent_since: '2029-12-30T07:30:00+00:00' } })
+    expect(wrapper.find('[data-silent-streak]').text()).toContain('scheduled_task.silent_streak')
+    expect((await setup(task(), { stats: { run_count: 5, success_count: 5, silent_streak: 0, silent_since: null } })).wrapper.find('[data-silent-streak]').exists()).toBe(false)
+  })
+
+  it('shows what the task remembers as text, and clears it after a confirmation', async () => {
+    const { wrapper, calls } = await setup(task({ remember: true }), { note: { content: '<b>last price</b>: 449', updated_at: '2030-01-01T07:30:00+00:00' } })
+    const note = wrapper.find('[data-note]')
+    expect(note.text()).toBe('<b>last price</b>: 449')
+    expect(note.find('b').exists()).toBe(false)
+
+    await wrapper.find('[data-note-clear]').trigger('click')
+    await flushPromises()
+    expect(calls).toContain('DELETE /api/web/scheduled-tasks/4/note')
+  })
+
+  it('has no memory panel for a task that does not remember', async () => {
+    const { wrapper } = await setup(task({ remember: false }), { note: null })
+    expect(wrapper.find('[data-note]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('scheduled_task.memory_heading')
   })
 
   it('opens the instructions of a task that has never run, with a way to run it', async () => {

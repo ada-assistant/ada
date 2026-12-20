@@ -9,7 +9,7 @@ vi.mock('@/composables/useConfirm', () => ({ confirm: vi.fn(async () => true) })
 
 const run = (extra: Record<string, unknown> = {}) => ({ id: 5, status: 'success', started_at: '2030-01-01T07:30:00+00:00', finished_at: '2030-01-01T07:30:04+00:00', duration_ms: 4200, error_message: null, excerpt: null, conversation_uuid: 'chan-1', trigger: 'webhook', ...extra })
 const message = (extra: Record<string, unknown> = {}) => ({ id: 88, role: 'assistant', content: 'The **answer**', error: false, has_reasoning: false, created_at: '2030-01-01T07:30:04+00:00', sources: [], model: 'fast', reasoning_mode: null, steps: [], duration_ms: 4200, attachments: [], author_name: null, ...extra })
-const detail = (extra: Record<string, unknown> = {}) => ({ run: run(), task_id: 4, task_title: 'Morning brief', message: message(), output: 'The answer', trigger_payload: null, previous_id: 4, next_id: 6, ...extra })
+const detail = (extra: Record<string, unknown> = {}) => ({ run: run(), steps: [], task_id: 4, task_title: 'Morning brief', message: message(), output: 'The answer', trigger_payload: null, previous_id: 4, next_id: 6, ...extra })
 
 const json = (body: unknown, url: string, status = 200) => {
   const response = new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -67,6 +67,15 @@ describe('RunView', () => {
 
     const row = await setup(detail({ run: run({ status: 'failure' }), message: message({ error: true, content: 'The agent failed' }) }))
     expect(row.wrapper.find('[data-run-result]').text()).toContain('The agent failed')
+  })
+
+  it('a silent run shows its reason and what the turn did, with no bubble', async () => {
+    const steps = [{ tool: 'web_fetch', label: 'Fetched a page', icon: 'lucide:globe', detail: 'shop.example', started_at: '2030-01-01T07:30:00+00:00', ended_at: '2030-01-01T07:30:02+00:00', ok: true, media: [], children: [], hosts: [], arguments: [] }]
+    const { wrapper } = await setup(detail({ run: run({ status: 'silent' }), message: null, output: 'Price unchanged at 449 €', steps }))
+    const silent = wrapper.find('[data-silent]')
+    expect(silent.text()).toContain('Price unchanged at 449 €')
+    expect(silent.text()).toContain('Fetched a page')
+    expect(wrapper.find('[data-retry]').attributes('disabled')).toBeUndefined()
   })
 
   it('shows what set the run off as text, never as markup or Markdown', async () => {

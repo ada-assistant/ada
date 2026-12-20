@@ -3660,6 +3660,27 @@
                 }
             }
         },
+        "/api/web/scheduled-tasks/{id}/note": {
+            "delete": {
+                "operationId": "delete_api_web_scheduled_tasks_note_clear",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "\\d+"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The task's notebook is emptied"
+                    }
+                }
+            }
+        },
         "/api/web/scheduled-tasks/{id}/toggle": {
             "post": {
                 "operationId": "post_api_web_scheduled_tasks_toggle",
@@ -5047,6 +5068,13 @@
                     "webhook"
                 ]
             },
+            "TaskNotifyMode": {
+                "type": "string",
+                "enum": [
+                    "always",
+                    "when_relevant"
+                ]
+            },
             "ScheduledTaskRequest": {
                 "required": [
                     "title",
@@ -5153,6 +5181,13 @@
                     },
                     "trigger": {
                         "$ref": "#/components/schemas/TaskTrigger"
+                    },
+                    "notify": {
+                        "$ref": "#/components/schemas/TaskNotifyMode"
+                    },
+                    "remember": {
+                        "type": "boolean",
+                        "default": false
                     },
                     "feed_id": {
                         "type": "integer",
@@ -7405,6 +7440,8 @@
                     "weekdays",
                     "timezone",
                     "schedule_label",
+                    "notify",
+                    "remember",
                     "active",
                     "created_at",
                     "trigger",
@@ -7470,6 +7507,12 @@
                     },
                     "schedule_label": {
                         "type": "string"
+                    },
+                    "notify": {
+                        "type": "string"
+                    },
+                    "remember": {
+                        "type": "boolean"
                     },
                     "active": {
                         "type": "boolean"
@@ -7616,7 +7659,8 @@
                 "required": [
                     "run",
                     "task_id",
-                    "task_title"
+                    "task_title",
+                    "steps"
                 ],
                 "properties": {
                     "run": {
@@ -7646,6 +7690,12 @@
                         "type": "string",
                         "nullable": true
                     },
+                    "steps": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/StepResource"
+                        }
+                    },
                     "trigger_payload": {
                         "type": "string",
                         "nullable": true
@@ -7672,6 +7722,15 @@
                     },
                     "success_count": {
                         "type": "integer"
+                    },
+                    "silent_streak": {
+                        "type": "integer",
+                        "default": 0
+                    },
+                    "silent_since": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
                     }
                 },
                 "type": "object"
@@ -7695,6 +7754,21 @@
                     },
                     "status": {
                         "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "ScheduledTaskNoteResource": {
+                "required": [
+                    "content"
+                ],
+                "properties": {
+                    "content": {
+                        "type": "string"
+                    },
+                    "updated_at": {
+                        "type": "string",
+                        "nullable": true
                     }
                 },
                 "type": "object"
@@ -7747,6 +7821,21 @@
                         "oneOf": [
                             {
                                 "$ref": "#/components/schemas/SourceReadResource"
+                            },
+                            {
+                                "type": "object",
+                                "nullable": true,
+                                "enum": [
+                                    null
+                                ]
+                            }
+                        ],
+                        "default": null
+                    },
+                    "note": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/ScheduledTaskNoteResource"
                             },
                             {
                                 "type": "object",
