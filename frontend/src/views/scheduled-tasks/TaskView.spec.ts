@@ -139,6 +139,14 @@ describe('TaskView', () => {
     expect(wrapper.findAll('[data-run-row]')).toHaveLength(1)
   })
 
+  it('spaces the history filter from the list, whichever form of the tabs shows', async () => {
+    const { wrapper } = await setup(task())
+    const filter = wrapper.find('[data-history-filter]')
+
+    expect(filter.classes()).toContain('mb-3')
+    expect(filter.find('[role="tablist"]').exists()).toBe(true)
+  })
+
   it('says how many runs had nothing to report since the last result', async () => {
     const { wrapper } = await setup(task(), { stats: { run_count: 5, success_count: 5, silent_streak: 3, silent_since: '2029-12-30T07:30:00+00:00' } })
     expect(wrapper.find('[data-silent-streak]').text()).toContain('scheduled_task.silent_streak')

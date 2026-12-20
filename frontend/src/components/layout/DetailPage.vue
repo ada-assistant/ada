@@ -16,7 +16,8 @@ import Skeleton from '@/components/ui/Skeleton.vue'
 defineProps<{
   parentLabel: string
   parentTo: RouteLocationRaw
-  editTo: RouteLocationRaw
+  // a page with no edit of its own leaves it out
+  editTo?: RouteLocationRaw
   // null while loading
   title: string | null
   description?: string | null
@@ -33,7 +34,7 @@ const { t } = useTrans()
   <PageHeader :back-to="parentTo">
     <template #title><Breadcrumb :parent-label="parentLabel" :parent-to="parentTo" :current="title ?? ''" :loading="title === null && loading" /></template>
     <template #actions>
-      <Button :as="RouterLink" :to="editTo" variant="ghost" size="sm" collapse :aria-label="t('common.edit')">
+      <Button v-if="editTo" :as="RouterLink" :to="editTo" variant="ghost" size="sm" collapse :aria-label="t('common.edit')">
         <Icon name="lucide:square-pen" class="h-4 w-4" />
         <span class="hidden sm:inline">{{ t('common.edit') }}</span>
       </Button>
@@ -43,6 +44,7 @@ const { t } = useTrans()
   <PageBody v-if="title !== null" width="wide">
     <DetailHeader :title="title" :description="description" :monogram="monogram" :icon="icon">
       <template v-if="$slots.bar" #bar><slot name="bar" /></template>
+      <template v-if="$slots.badge" #badge><slot name="badge" /></template>
     </DetailHeader>
     <div v-if="$slots.before" class="mb-7"><slot name="before" /></div>
     <div class="grid grid-cols-1 items-start gap-6 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">

@@ -4,11 +4,13 @@ import { RouterLink, useRoute } from 'vue-router'
 import { api, ApiError, call } from '@/api/client'
 import type { components } from '@/api/schema'
 import AssistantMessage from '@/components/chat/AssistantMessage.vue'
+import DetailMenu from '@/components/layout/DetailMenu.vue'
 import DetailPage from '@/components/layout/DetailPage.vue'
 import RunQuestion from '@/components/scheduled-tasks/RunQuestion.vue'
 import RunResult from '@/components/scheduled-tasks/RunResult.vue'
 import Button from '@/components/ui/Button.vue'
 import Icon from '@/components/ui/Icon.vue'
+import MenuItem from '@/components/ui/menu/MenuItem.vue'
 import PanelSection from '@/components/ui/PanelSection.vue'
 import RunStatusBadge from '@/components/ui/RunStatusBadge.vue'
 import Banner from '@/components/ui/Banner.vue'
@@ -126,20 +128,20 @@ async function retry(): Promise<void> {
   <DetailPage
     :parent-label="data?.task_title ?? t('scheduled_task.heading')"
     :parent-to="`/scheduled-tasks/${taskId}`"
-    :edit-to="`/scheduled-tasks/${taskId}/edit`"
     :title="run ? formatDayTime(run.started_at, locale) : null"
     :loading="loading"
     :error="error"
-    icon="lucide:history"
     @retry="load"
   >
-    <template #bar>
-      <div class="flex items-center gap-1">
-        <Button v-if="data?.previous_id" :as="RouterLink" :to="runTo(data.previous_id)" variant="ghost" size="sm" collapse data-previous :aria-label="t('scheduled_task.run_previous')" @click="keepScroll()"><Icon name="lucide:chevron-left" class="h-4 w-4" /></Button>
-        <Button v-if="data?.next_id" :as="RouterLink" :to="runTo(data.next_id)" variant="ghost" size="sm" collapse data-next :aria-label="t('scheduled_task.run_next')" @click="keepScroll()"><Icon name="lucide:chevron-right" class="h-4 w-4" /></Button>
-      </div>
-      <RunStatusBadge v-if="run" :status="run.status" />
+    <template #menu>
+      <DetailMenu :title="t('scheduled_task.run_options')">
+        <MenuItem :as="RouterLink" :to="`/scheduled-tasks/${taskId}/edit`" data-menu-edit><Icon name="lucide:square-pen" class="h-4 w-4 shrink-0" />{{ t('scheduled_task.edit') }}</MenuItem>
+        <MenuItem class="disabled:opacity-50" :disabled="run?.status === 'running'" data-menu-retry @click="retry"><Icon name="lucide:rotate-cw" class="h-4 w-4 shrink-0" />{{ t('scheduled_task.run_retry') }}</MenuItem>
+        <MenuItem v-if="threadLink" :as="RouterLink" :to="threadLink" data-menu-thread><Icon name="lucide:messages-square" class="h-4 w-4 shrink-0" />{{ t('scheduled_task.run_in_thread') }}</MenuItem>
+      </DetailMenu>
     </template>
+
+    <template #badge><RunStatusBadge v-if="run" :status="run.status" /></template>
 
     <template #main>
       <template v-if="data">
@@ -149,6 +151,11 @@ async function retry(): Promise<void> {
         </template>
         <RunResult v-else :detail="data" />
         <RunQuestion v-if="askable" :run-id="data.run.id as number" :autofocus="route.query.ask !== undefined" />
+        <nav v-if="data.previous_id || data.next_id" data-run-pager class="flex items-center justify-between gap-2" :aria-label="t('scheduled_task.runs_pager')">
+          <Button v-if="data.previous_id" :as="RouterLink" :to="runTo(data.previous_id)" variant="ghost" size="sm" data-previous :aria-label="t('scheduled_task.run_previous')" @click="keepScroll()"><Icon name="lucide:chevron-left" class="h-4 w-4" />{{ t('scheduled_task.run_previous_short') }}</Button>
+          <span v-else />
+          <Button v-if="data.next_id" :as="RouterLink" :to="runTo(data.next_id)" variant="ghost" size="sm" data-next :aria-label="t('scheduled_task.run_next')" @click="keepScroll()">{{ t('scheduled_task.run_next_short') }}<Icon name="lucide:chevron-right" class="h-4 w-4" /></Button>
+        </nav>
         <details v-if="data.trigger_payload" data-trigger-payload class="rounded-xl bg-field ring-1 ring-line">
           <summary class="cursor-pointer px-4 py-3 text-sm font-semibold text-ink">{{ t('scheduled_task.run_trigger_data') }}</summary>
           <!-- third-party content (article titles, a webhook body): text, never Markdown -->

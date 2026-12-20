@@ -102,6 +102,16 @@ describe('SlidePresenter', () => {
     expect(show(w).classes()).not.toContain('is-idle')
   })
 
+  it('brings its controls back on a touch, which fires no pointermove', async () => {
+    const w = render()
+
+    vi.advanceTimersByTime(2600)
+    await w.vm.$nextTick()
+    expect(show(w).classes()).toContain('is-idle')
+    await show(w).trigger('pointerdown', { clientX: 10 })
+    expect(show(w).classes()).not.toContain('is-idle')
+  })
+
   it('ends when the browser leaves full screen', async () => {
     const w = render()
     let element: Element | null = show(w).element

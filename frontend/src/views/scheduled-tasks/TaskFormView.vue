@@ -375,7 +375,7 @@ async function submit(): Promise<void> {
         </Select>
       </Field>
       <Field v-if="modes.length > 0" :label="t('form.scheduled_task.reasoning')" :help="mode?.description || null" :errors="form.fieldErrors('reasoning')">
-        <SegmentedControl>
+        <SegmentedControl class="segmented-track--wrap">
           <SegmentedOption v-for="option in modes" :key="option.name" :active="values.reasoning === option.name" :aria-pressed="values.reasoning === option.name" @click="values.reasoning = option.name">{{ option.label }}</SegmentedOption>
         </SegmentedControl>
       </Field>
@@ -384,7 +384,7 @@ async function submit(): Promise<void> {
     <FormSection :title="t('scheduled_task.form.section_trigger')" :description="t('scheduled_task.form.section_trigger_help')">
       <p v-if="deduced(['trigger', 'feed_id', 'calendar_id', 'minutes_before', 'keywords'])" data-deduced class="text-caption text-ink-tertiary">{{ t('scheduled_task.draft_deduced') }}</p>
       <Field :label="t('form.scheduled_task.trigger')" skeleton="segmented" required :help="t(`scheduled_task.trigger_help.${values.trigger}`)" :errors="form.fieldErrors('trigger')">
-        <SegmentedControl>
+        <SegmentedControl class="segmented-track--wrap">
           <SegmentedOption v-for="option in ['schedule', 'feed', 'calendar', 'webhook'] as const" :key="option" :data-trigger="option" :active="values.trigger === option" :aria-pressed="values.trigger === option" @click="values.trigger = option">
             <Icon :name="triggerIcons[option]" class="h-3.5 w-3.5" />{{ t(`enum.task_trigger.${option}`) }}
           </SegmentedOption>
@@ -430,7 +430,7 @@ async function submit(): Promise<void> {
     <FormSection :title="t('scheduled_task.form.section_notification')" :description="t('scheduled_task.form.section_notification_help')">
       <p v-if="deduced(['notify', 'remember'])" data-deduced class="text-caption text-ink-tertiary">{{ t('scheduled_task.draft_deduced') }}</p>
       <Field :label="t('form.scheduled_task.notify')" skeleton="segmented" :help="t('form.scheduled_task.notify_help')" :errors="form.fieldErrors('notify')">
-        <SegmentedControl>
+        <SegmentedControl class="segmented-track--wrap">
           <SegmentedOption v-for="option in ['always', 'when_relevant'] as const" :key="option" :data-notify="option" :active="values.notify === option" :aria-pressed="values.notify === option" @click="chooseNotify(option)">{{ t(`form.scheduled_task.notify_${option}`) }}</SegmentedOption>
         </SegmentedControl>
       </Field>
@@ -446,7 +446,7 @@ async function submit(): Promise<void> {
     <FormSection v-if="values.trigger === 'schedule'" :title="t('scheduled_task.form.section_schedule')" :description="t('scheduled_task.form.section_schedule_help')">
       <p v-if="deduced(['frequency', 'time', 'weekdays', 'interval_hours', 'minute', 'day_of_month', 'once_at', 'ends_on'])" data-deduced class="text-caption text-ink-tertiary">{{ t('scheduled_task.draft_deduced') }}</p>
       <Field :label="t('form.scheduled_task.frequency')" skeleton="segmented" required :errors="form.fieldErrors('frequency')">
-        <SegmentedControl>
+        <SegmentedControl class="segmented-track--wrap">
           <SegmentedOption v-for="option in frequencies" :key="option" :data-frequency="option" :active="values.frequency === option" :aria-pressed="values.frequency === option" @click="values.frequency = option">
             {{ t(`enum.schedule_frequency.${option}`) }}
           </SegmentedOption>

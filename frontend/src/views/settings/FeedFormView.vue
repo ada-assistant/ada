@@ -124,7 +124,7 @@ async function submit(): Promise<void> {
         <Input id="url" v-model="values.url" type="url" required autocomplete="off" :invalid="urlErrors.length > 0" @blur="discover" />
       </Field>
       <p v-if="status && status.kind !== 'none'" role="status" aria-live="polite" class="flex items-center gap-1.5 text-meta text-ink-secondary">
-        <Icon :name="status.kind === 'searching' ? 'lucide:loader-circle' : 'lucide:search-check'" :class="['h-4 w-4 shrink-0', status.kind === 'searching' && 'animate-spin']" />{{ status.text }}
+        <Icon :name="status.kind === 'searching' ? 'lucide:loader-circle' : 'lucide:search-check'" class="h-4 w-4 shrink-0" />{{ status.text }}
       </p>
       <div v-if="choices.length > 0" class="flex flex-col gap-2">
         <button

@@ -23,4 +23,10 @@ describe('DetailHeader', () => {
     const bar = mount(DetailHeader, { props: { title: 'Ada' }, slots: { bar: '<button>Run</button>' } })
     expect(bar.find('div.rounded-xl button').text()).toBe('Run')
   })
+  it('centres the title on its tile unless a description sits under it, and lets a badge follow the title', () => {
+    const bare = mount(DetailHeader, { props: { title: 'Run', icon: 'lucide:history' }, slots: { badge: '<i data-badge />' } })
+    expect(bare.find('div.items-center').exists()).toBe(true)
+    expect(bare.find('h1 + [data-badge]').exists()).toBe(true)
+    expect(mount(DetailHeader, { props: { title: 'Ada', description: 'x', monogram: 'A' } }).find('div.items-start').exists()).toBe(true)
+  })
 })

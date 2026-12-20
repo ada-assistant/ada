@@ -320,7 +320,7 @@ async function remove(): Promise<void> {
             <SectionHeading as="h2">{{ t('scheduled_task.history') }}</SectionHeading>
             <span class="text-xs text-ink-secondary">{{ t('scheduled_task.runs_count', { count: data?.stats.run_count ?? 0 }) }}</span>
           </div>
-          <Tabs v-model="filter" class="mb-2 px-1" :label="t('common.filter')" :options="filterTabs" />
+          <div class="mb-3 px-1" data-history-filter><Tabs v-model="filter" :label="t('common.filter')" :options="filterTabs" /></div>
           <RowListSkeleton v-if="historyLoading && history.length === 0" :count="3" :actions="1" />
           <div v-else-if="history.length === 0" class="rounded-xl px-4 py-6 text-center text-sm text-ink-tertiary ring-1 ring-line">{{ t('scheduled_task.no_results') }}</div>
           <ItemList v-else>

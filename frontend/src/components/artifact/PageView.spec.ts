@@ -27,6 +27,13 @@ describe('PageView', () => {
     expect(w.find('.page-device--tablet').attributes('style')).toContain('width: 768px')
   })
 
+  it('marks the device choices so a narrow panel can drop them and keep the reload', () => {
+    const w = render()
+
+    expect(w.findAll('.artifact-bar__device')).toHaveLength(4)
+    expect(button(w, 'artifact.reload').classes()).not.toContain('artifact-bar__device')
+  })
+
   it('starts the page over only when asked', async () => {
     const w = render()
     const first = w.find('iframe').element

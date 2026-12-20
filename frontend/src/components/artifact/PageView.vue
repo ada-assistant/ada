@@ -44,16 +44,15 @@ const run = ref(0)
         :key="option.value"
         variant="ghost"
         size="icon"
-       
         :aria-pressed="device.value === option.value"
         :aria-label="t(`artifact.viewport.${option.value}`)"
         :title="t(`artifact.viewport.${option.value}`)"
-        :class="device.value === option.value && 'bg-selected text-ink'"
+        :class="['artifact-bar__device', device.value === option.value && 'bg-selected text-ink']"
         @click="device = option"
       >
         <Icon :name="option.icon" class="h-[18px] w-[18px]" />
       </Button>
-      <span class="canvas-tools__rule" aria-hidden="true" />
+      <span class="canvas-tools__rule artifact-bar__device" aria-hidden="true" />
       <Button variant="ghost" size="icon" :aria-label="t('artifact.reload')" :title="t('artifact.reload')" @click="run++">
         <Icon name="lucide:rotate-cw" class="h-[18px] w-[18px]" />
       </Button>

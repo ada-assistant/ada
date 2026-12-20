@@ -1700,6 +1700,10 @@
                 <source>scheduled_task.new</source>
                 <target>New task</target>
             </trans-unit>
+            <trans-unit id="scheduled_task.new_short">
+                <source>scheduled_task.new_short</source>
+                <target>New</target>
+            </trans-unit>
             <trans-unit id="scheduled_task.preset.daily_briefing.title">
                 <source>scheduled_task.preset.daily_briefing.title</source>
                 <target>Daily briefing</target>
@@ -1912,6 +1916,18 @@
                 <source>scheduled_task.run_next</source>
                 <target>Next run</target>
             </trans-unit>
+            <trans-unit id="scheduled_task.run_previous_short">
+                <source>scheduled_task.run_previous_short</source>
+                <target>Previous</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.run_next_short">
+                <source>scheduled_task.run_next_short</source>
+                <target>Next</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.run_options">
+                <source>scheduled_task.run_options</source>
+                <target>Run options</target>
+            </trans-unit>
             <trans-unit id="scheduled_task.run_trigger_data">
                 <source>scheduled_task.run_trigger_data</source>
                 <target>What set it off</target>
@@ -2083,6 +2099,14 @@
             <trans-unit id="chat.scheduled.ask">
                 <source>chat.scheduled.ask</source>
                 <target>Reply to the latest result</target>
+            </trans-unit>
+            <trans-unit id="chat.scheduled.ask_short">
+                <source>chat.scheduled.ask_short</source>
+                <target>Reply</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.runs_pager">
+                <source>scheduled_task.runs_pager</source>
+                <target>Runs</target>
             </trans-unit>
             <trans-unit id="scheduled_task.describe_label">
                 <source>scheduled_task.describe_label</source>
@@ -4459,6 +4483,14 @@ The link works once, for {minutes} minutes.</target>
             <trans-unit id="artifact.back_to_current">
                 <source>artifact.back_to_current</source>
                 <target>Back to the current version</target>
+            </trans-unit>
+            <trans-unit id="artifact.current_short">
+                <source>artifact.current_short</source>
+                <target>Current</target>
+            </trans-unit>
+            <trans-unit id="artifact.restore_short">
+                <source>artifact.restore_short</source>
+                <target>Restore</target>
             </trans-unit>
             <trans-unit id="artifact.old_version">
                 <source>artifact.old_version</source>

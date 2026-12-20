@@ -190,6 +190,14 @@ describe('TaskFormView', () => {
     expect((wrapper.find('input#time').element as HTMLInputElement).value).toBe('20:00')
   })
 
+  it('lets every option picker wrap, so none is wider than a phone', async () => {
+    const { wrapper } = await setup('/scheduled-tasks/new')
+    const pickers = wrapper.findAll('.segmented-track:not(.segmented-track--inline)')
+
+    expect(pickers.length).toBeGreaterThanOrEqual(3)
+    for (const picker of pickers) expect(picker.classes()).toContain('segmented-track--wrap')
+  })
+
   it('duplicates a task from ?from=', async () => {
     const { wrapper } = await setup('/scheduled-tasks/new?from=4')
     expect((wrapper.find('input#title').element as HTMLInputElement).value).toBe('Weekly review')
