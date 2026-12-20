@@ -33,10 +33,10 @@ const textareaStyle = computed(() => ({ minHeight: '84px', height: `calc(16px + 
         <label v-if="label" :for="props.for" class="field-row-label">{{ label }}</label>
         <div class="field-row-control">
           <template v-if="pending">
-            <Skeleton v-if="kind === 'textarea'" data-skeleton-control class="w-full" :style="textareaStyle" />
-            <Skeleton v-else-if="kind === 'segmented'" data-skeleton-control class="h-8 w-full pointer-coarse:h-11" />
-            <Skeleton v-else-if="kind === 'switch'" data-skeleton-control class="h-5 w-9 rounded-full" />
-            <Skeleton v-else data-skeleton-control class="h-9 w-full pointer-coarse:h-11" />
+            <Skeleton v-if="kind === 'textarea'" data-skeleton-control class="bg-fill-strong w-full" :style="textareaStyle" />
+            <Skeleton v-else-if="kind === 'segmented'" data-skeleton-control class="bg-fill-strong h-8 w-full pointer-coarse:h-11" />
+            <Skeleton v-else-if="kind === 'switch'" data-skeleton-control class="bg-fill-strong h-5 w-9 rounded-full" />
+            <Skeleton v-else data-skeleton-control class="bg-fill-strong h-9 w-full pointer-coarse:h-11" />
           </template>
           <slot v-else />
         </div>
@@ -46,10 +46,10 @@ const textareaStyle = computed(() => ({ minHeight: '84px', height: `calc(16px + 
       <label v-if="label" :for="props.for" :class="['field-row-label', required && 'required']">{{ label }}</label>
       <div class="field-row-control">
           <template v-if="pending">
-            <Skeleton v-if="kind === 'textarea'" data-skeleton-control class="w-full" :style="textareaStyle" />
-            <Skeleton v-else-if="kind === 'segmented'" data-skeleton-control class="h-8 w-full pointer-coarse:h-11" />
-            <Skeleton v-else-if="kind === 'switch'" data-skeleton-control class="h-5 w-9 rounded-full" />
-            <Skeleton v-else data-skeleton-control class="h-9 w-full pointer-coarse:h-11" />
+            <Skeleton v-if="kind === 'textarea'" data-skeleton-control class="bg-fill-strong w-full" :style="textareaStyle" />
+            <Skeleton v-else-if="kind === 'segmented'" data-skeleton-control class="bg-fill-strong h-8 w-full pointer-coarse:h-11" />
+            <Skeleton v-else-if="kind === 'switch'" data-skeleton-control class="bg-fill-strong h-5 w-9 rounded-full" />
+            <Skeleton v-else data-skeleton-control class="bg-fill-strong h-9 w-full pointer-coarse:h-11" />
           </template>
           <slot v-else />
         </div>
