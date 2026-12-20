@@ -50,8 +50,12 @@ function wake(): void {
   idleTimer = setTimeout(() => (idle.value = true), 2500)
 }
 
-// a tap moves on, a swipe goes the way the finger does
+// a tap moves on, a swipe goes the way the finger does; a touch fires no pointermove, so the press itself brings the controls back
 let pressedAt: number | null = null
+function onPointerDown(event: PointerEvent): void {
+  pressedAt = event.clientX
+  wake()
+}
 function onPointerUp(event: PointerEvent): void {
   if (pressedAt === null || (event.target as HTMLElement).closest('button')) return
   const travelled = event.clientX - pressedAt
@@ -88,7 +92,7 @@ onBeforeUnmount(() => {
       :class="['slide-show', idle && 'is-idle']"
       @keydown="onKey"
       @pointermove="wake"
-      @pointerdown="pressedAt = $event.clientX"
+      @pointerdown="onPointerDown"
       @pointerup="onPointerUp"
     >
       <div v-if="slide" class="slide-show__slide">
