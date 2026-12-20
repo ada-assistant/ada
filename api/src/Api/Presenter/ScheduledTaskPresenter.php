@@ -19,6 +19,7 @@ use App\Api\Resource\SchedulePresetResource;
 use App\Entity\ScheduledTask;
 use App\Entity\ScheduledTaskRun;
 use App\Schedule\ScheduledTaskFormMapper;
+use App\Schedule\ScheduleLabelFormatter;
 use App\Schedule\SchedulePreset;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
@@ -26,6 +27,7 @@ final readonly class ScheduledTaskPresenter
 {
     public function __construct(
         private ScheduledTaskFormMapper $mapper,
+        private ScheduleLabelFormatter $labels,
         private TranslatorInterface $translator,
     ) {
     }
@@ -44,8 +46,13 @@ final readonly class ScheduledTaskPresenter
             (string) $model->frequency?->value,
             $model->onceAt?->format(\DATE_ATOM),
             $model->time,
-            $model->weekday,
-            $model->hasAdvancedCron,
+            $model->weekdays,
+            $model->intervalHours,
+            $model->minute,
+            $model->dayOfMonth,
+            $task->getTimezone(),
+            $model->endsOn?->format('Y-m-d'),
+            $this->labels->format($task, $task->getOwner()?->getLocale()),
             $task->isActive(),
             $task->getNextRunAt()?->format(\DATE_ATOM),
             $task->getLastRunAt()?->format(\DATE_ATOM),
@@ -86,7 +93,7 @@ final readonly class ScheduledTaskPresenter
             $this->translator->trans($preset->promptKey),
             $preset->frequency->value,
             $preset->time,
-            $preset->weekday,
+            $preset->weekdays,
         );
     }
 }

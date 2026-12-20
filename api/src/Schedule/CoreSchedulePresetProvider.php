@@ -27,7 +27,7 @@ final class CoreSchedulePresetProvider implements SchedulePresetProviderInterfac
             promptKey: 'scheduled_task.preset.daily_briefing.prompt',
             frequency: ScheduleFrequency::DAILY,
             time: '08:00',
-            weekday: null,
+            weekdays: [],
         );
 
         yield new SchedulePreset(
@@ -38,7 +38,7 @@ final class CoreSchedulePresetProvider implements SchedulePresetProviderInterfac
             promptKey: 'scheduled_task.preset.evening_preview.prompt',
             frequency: ScheduleFrequency::DAILY,
             time: '21:00',
-            weekday: null,
+            weekdays: [],
         );
     }
 }

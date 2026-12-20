@@ -30,7 +30,8 @@ final readonly class SchedulePreset
         public string $promptKey,
         public ScheduleFrequency $frequency,
         public ?string $time,
-        public ?int $weekday,
+        /** @var list<int> */
+        public array $weekdays,
         // matched against SetupAwareToolRegistry::isSkillSetUp() to hide the preset from the
         // catalog until its dependency (e.g. a configured calendar) is set up; null = always shown
         public ?string $requiresSetupKey = null,

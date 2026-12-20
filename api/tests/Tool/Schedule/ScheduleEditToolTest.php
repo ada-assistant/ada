@@ -337,4 +337,27 @@ final class ScheduleEditToolTest extends TestCase
         yield 'a clock on a feed trigger' => [['trigger' => 'feed', 'cron' => '0 8 * * *'], 'takes no "cron"'];
         yield 'an unknown trigger' => [['trigger' => 'email'], 'schedule, feed or calendar'];
     }
+
+    public function testEndsAtIsSetAndCleared(): void
+    {
+        $task = $this->makeTask();
+        $tool = $this->buildTool($task);
+        $end = (new \DateTimeImmutable('+10 days'))->format('Y-m-d');
+
+        ($tool)(1, ends_at: $end);
+        $this->assertSame($end, $task->getEndsAt()?->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d'));
+
+        ($tool)(1, ends_at: '');
+        $this->assertNull($task->getEndsAt());
+    }
+
+    public function testACronFasterThanOncePerHourIsRefused(): void
+    {
+        $task = $this->makeTask();
+
+        $data = json_decode(($this->buildTool($task))(1, cron: '* * * * *'), true);
+
+        $this->assertFalse($data['updated']);
+        $this->assertSame('0 8 * * *', $task->getCronExpression());
+    }
 }

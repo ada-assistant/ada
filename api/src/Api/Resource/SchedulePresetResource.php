@@ -26,7 +26,8 @@ final readonly class SchedulePresetResource
         public string $prompt,
         public string $frequency,
         public ?string $time,
-        public ?int $weekday,
+        /** @var list<int> */
+        public array $weekdays,
     ) {
     }
 }

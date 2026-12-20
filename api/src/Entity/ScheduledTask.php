@@ -74,6 +74,10 @@ class ScheduledTask
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $lastRunAt = null;
 
+    // end of the last day a recurring clock task may run, in its own timezone; null = never ends
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $endsAt = null;
+
     #[ORM\Column(enumType: TaskTrigger::class, options: ['default' => 'schedule'])]
     private TaskTrigger $triggerType = TaskTrigger::SCHEDULE;
 
@@ -181,6 +185,18 @@ class ScheduledTask
     public function setTimezone(string $timezone): static
     {
         $this->timezone = $timezone;
+
+        return $this;
+    }
+
+    public function getEndsAt(): ?\DateTimeImmutable
+    {
+        return $this->endsAt;
+    }
+
+    public function setEndsAt(?\DateTimeImmutable $endsAt): static
+    {
+        $this->endsAt = $endsAt;
 
         return $this;
     }

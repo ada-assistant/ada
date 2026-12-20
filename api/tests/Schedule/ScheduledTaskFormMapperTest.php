@@ -27,6 +27,7 @@ use App\Schedule\ScheduledTaskFormMapper;
 use App\Schedule\ScheduledTaskFormModel;
 use App\Schedule\Trigger\InvalidTriggerConfigException;
 use App\Schedule\Trigger\TriggerConfigurator;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -319,7 +320,6 @@ final class ScheduledTaskFormMapperTest extends TestCase
         self::assertSame(12, $back->feedId);
         self::assertSame(['symfony'], $back->keywords);
         self::assertSame(ScheduleFrequency::DAILY, $back->frequency);
-        self::assertFalse($back->hasAdvancedCron);
     }
 
     public function testACalendarTriggerDefaultsItsLeadTimeAndRefusesAForeignCalendar(): void
@@ -360,5 +360,95 @@ final class ScheduledTaskFormMapperTest extends TestCase
         self::assertNull($task->getWebhookTokenHash());
         self::assertNull($task->getTriggerCursor());
         self::assertNotNull($task->getNextRunAt());
+    }
+
+    /**
+     * @return iterable<string, array{string, ScheduleFrequency, string}>
+     */
+    public static function crons(): iterable
+    {
+        yield 'daily' => ['30 7 * * *', ScheduleFrequency::DAILY, '30 7 * * *'];
+        yield 'a single weekday' => ['0 9 * * 3', ScheduleFrequency::WEEKLY, '0 9 * * 3'];
+        yield 'a range of weekdays' => ['0 9 * * 1-5', ScheduleFrequency::WEEKLY, '0 9 * * 1,2,3,4,5'];
+        yield 'a list of weekdays' => ['0 9 * * 1,3,5', ScheduleFrequency::WEEKLY, '0 9 * * 1,3,5'];
+        yield 'sunday as seven' => ['0 9 * * 7', ScheduleFrequency::WEEKLY, '0 9 * * 0'];
+        yield 'every four hours' => ['10 */4 * * *', ScheduleFrequency::HOURLY, '10 */4 * * *'];
+        yield 'every hour' => ['0 * * * *', ScheduleFrequency::HOURLY, '0 */1 * * *'];
+        yield 'a day of the month' => ['0 8 15 * *', ScheduleFrequency::MONTHLY, '0 8 15 * *'];
+        yield 'the last day of the month' => ['0 8 L * *', ScheduleFrequency::MONTHLY, '0 8 L * *'];
+        yield 'an interval that is not a divisor of 24' => ['0 */5 * * *', ScheduleFrequency::CUSTOM, '0 */5 * * *'];
+        yield 'a time range' => ['*/15 9-17 * * 1-5', ScheduleFrequency::CUSTOM, '*/15 9-17 * * 1-5'];
+        yield 'a month' => ['0 8 1 6 *', ScheduleFrequency::CUSTOM, '0 8 1 6 *'];
+        yield 'the 31st' => ['0 8 31 * *', ScheduleFrequency::CUSTOM, '0 8 31 * *'];
+        yield 'a weekday and a day of the month' => ['0 8 1 * 1', ScheduleFrequency::CUSTOM, '0 8 1 * 1'];
+    }
+
+    #[DataProvider('crons')]
+    public function testACronIsReadAsTheSimplestFrequencyAndWrittenBackWithoutLoss(string $cron, ScheduleFrequency $frequency, string $written): void
+    {
+        $mapper = $this->mapper($this->multiTier());
+        $task = (new ScheduledTask())->setOwner(new User())->setCronExpression($cron)->setTimezone('Europe/Paris');
+        $task->setTitle('t')->setPrompt('p');
+
+        $model = $mapper->applyToModel($task);
+        self::assertSame($frequency, $model->frequency);
+
+        $mapper->applySchedule($model, $task);
+
+        self::assertSame($written, $task->getCronExpression());
+        self::assertSame('Europe/Paris', $task->getTimezone());
+    }
+
+    public function testACustomCronIsNotRewrittenWhateverTheFormSent(): void
+    {
+        $mapper = $this->mapper($this->multiTier());
+        $task = (new ScheduledTask())->setOwner(new User())->setCronExpression('*/15 9-17 * * 1-5')->setTimezone('Asia/Tokyo');
+        $model = $mapper->applyToModel($task);
+        $model->time = '03:00';
+
+        $mapper->applySchedule($model, $task);
+
+        self::assertSame('*/15 9-17 * * 1-5', $task->getCronExpression());
+        self::assertSame('Asia/Tokyo', $task->getTimezone());
+        self::assertNotNull($task->getNextRunAt());
+    }
+
+    public function testACustomFrequencyNeedsACronToKeep(): void
+    {
+        $model = $this->dailyModel();
+        $model->frequency = ScheduleFrequency::CUSTOM;
+
+        $this->expectException(\InvalidArgumentException::class);
+
+        $this->mapper($this->multiTier())->applySchedule($model, (new ScheduledTask())->setOwner(new User()));
+    }
+
+    public function testAnExplicitTimezoneWinsAndAnExistingOneIsNotOverwritten(): void
+    {
+        $mapper = $this->mapper($this->multiTier());
+        $model = $this->dailyModel();
+        $model->timezone = 'America/New_York';
+        $task = (new ScheduledTask())->setOwner((new User())->setTimezone('Asia/Tokyo'));
+
+        $mapper->applySchedule($model, $task);
+        self::assertSame('America/New_York', $task->getTimezone());
+
+        $model->timezone = null;
+        $mapper->applySchedule($model, $task);
+        self::assertSame('Asia/Tokyo', $task->getTimezone(), 'a new task without a timezone takes the owner\'s');
+    }
+
+    public function testTheEndDateIsTheLastSecondOfThatDayInTheTaskTimezone(): void
+    {
+        $mapper = $this->mapper($this->multiTier());
+        $model = $this->dailyModel();
+        $model->timezone = 'Asia/Tokyo';
+        $model->endsOn = new \DateTimeImmutable('2099-03-10');
+        $task = (new ScheduledTask())->setOwner(new User());
+
+        $mapper->applySchedule($model, $task);
+
+        self::assertSame('2099-03-10 23:59:59 +09:00', $task->getEndsAt()?->setTimezone(new \DateTimeZone('Asia/Tokyo'))->format('Y-m-d H:i:s P'));
+        self::assertSame('2099-03-10', $mapper->applyToModel($task)->endsOn?->format('Y-m-d'));
     }
 }

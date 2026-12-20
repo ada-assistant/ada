@@ -1566,10 +1566,6 @@
                 <source>scheduled_task.deactivate</source>
                 <target>Désactiver</target>
             </trans-unit>
-            <trans-unit id="scheduled_task.advanced_cron_notice">
-                <source>scheduled_task.advanced_cron_notice</source>
-                <target>Cette tâche utilise une planification avancée qui ne peut pas être représentée entièrement dans ce formulaire. L’enregistrement remplacera la planification existante par la fréquence sélectionnée.</target>
-            </trans-unit>
             <trans-unit id="scheduled_task.frequency.once_at">
                 <source>scheduled_task.frequency.once_at</source>
                 <target>{datetime}</target>
@@ -1581,6 +1577,98 @@
             <trans-unit id="scheduled_task.frequency.weekly_at">
                 <source>scheduled_task.frequency.weekly_at</source>
                 <target>Chaque {weekday} à {time}</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.frequency.hourly">
+                <source>scheduled_task.frequency.hourly</source>
+                <target>{hours, plural, one {Toutes les heures} other {Toutes les # heures}}{minute, plural, =0 {} other { à la minute #}}</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.frequency.weekdays_at">
+                <source>scheduled_task.frequency.weekdays_at</source>
+                <target>{days} à {time}</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.frequency.weekday_range">
+                <source>scheduled_task.frequency.weekday_range</source>
+                <target>du {from} au {to}</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.frequency.monthly_on">
+                <source>scheduled_task.frequency.monthly_on</source>
+                <target>Le {day, plural, one {#er} other {#}} de chaque mois à {time}</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.frequency.monthly_last">
+                <source>scheduled_task.frequency.monthly_last</source>
+                <target>Le dernier jour de chaque mois à {time}</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.frequency.custom">
+                <source>scheduled_task.frequency.custom</source>
+                <target>Planning personnalisé ({cron})</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.frequency.until">
+                <source>scheduled_task.frequency.until</source>
+                <target>{label}, jusqu’au {date}</target>
+            </trans-unit>
+            <trans-unit id="enum.schedule_frequency.hourly">
+                <source>enum.schedule_frequency.hourly</source>
+                <target>Heures</target>
+            </trans-unit>
+            <trans-unit id="enum.schedule_frequency.monthly">
+                <source>enum.schedule_frequency.monthly</source>
+                <target>Mois</target>
+            </trans-unit>
+            <trans-unit id="enum.schedule_frequency.custom">
+                <source>enum.schedule_frequency.custom</source>
+                <target>Personnalisé</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.weekdays">
+                <source>form.scheduled_task.weekdays</source>
+                <target>Jours</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.weekdays_workdays">
+                <source>form.scheduled_task.weekdays_workdays</source>
+                <target>Jours ouvrés</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.weekdays_all">
+                <source>form.scheduled_task.weekdays_all</source>
+                <target>Tous les jours</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.interval_hours">
+                <source>form.scheduled_task.interval_hours</source>
+                <target>Toutes les</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.interval_hours_option">
+                <source>form.scheduled_task.interval_hours_option</source>
+                <target>{hours, plural, one {heure} other {# heures}}</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.minute">
+                <source>form.scheduled_task.minute</source>
+                <target>À la minute</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.day_of_month">
+                <source>form.scheduled_task.day_of_month</source>
+                <target>Jour du mois</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.day_last">
+                <source>form.scheduled_task.day_last</source>
+                <target>Dernier jour</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.timezone">
+                <source>form.scheduled_task.timezone</source>
+                <target>Fuseau horaire</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.timezone_current">
+                <source>form.scheduled_task.timezone_current</source>
+                <target>Fuseau : {timezone}</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.timezone_change">
+                <source>form.scheduled_task.timezone_change</source>
+                <target>modifier</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.ends_on">
+                <source>form.scheduled_task.ends_on</source>
+                <target>Dernier jour (facultatif)</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.custom_notice">
+                <source>form.scheduled_task.custom_notice</source>
+                <target>Planning personnalisé : {label}. Il est conservé tel quel, sauf si vous choisissez une autre fréquence.</target>
             </trans-unit>
             <trans-unit id="enum.schedule_frequency.once">
                 <source>enum.schedule_frequency.once</source>
@@ -1625,10 +1713,6 @@
             <trans-unit id="form.scheduled_task.time">
                 <source>form.scheduled_task.time</source>
                 <target>Heure</target>
-            </trans-unit>
-            <trans-unit id="form.scheduled_task.weekday">
-                <source>form.scheduled_task.weekday</source>
-                <target>Jour</target>
             </trans-unit>
             <trans-unit id="form.scheduled_task.weekday.monday">
                 <source>form.scheduled_task.weekday.monday</source>
@@ -2285,30 +2369,6 @@ Collez l’URL se terminant par .ics, ou un lien webcal://.</target>
                 <source>device_verify.denied.help</source>
                 <target>Cet appareil n’a pas été connecté à votre compte.</target>
             </trans-unit>
-            <trans-unit id="scheduled_task.summary.daily">
-                <source>scheduled_task.summary.daily</source>
-                <target>Chaque jour à {time}. Prochaine exécution : {next}.</target>
-            </trans-unit>
-            <trans-unit id="scheduled_task.summary.weekly">
-                <source>scheduled_task.summary.weekly</source>
-                <target>Chaque {day} à {time}. Prochaine exécution : {next}.</target>
-            </trans-unit>
-            <trans-unit id="scheduled_task.summary.once">
-                <source>scheduled_task.summary.once</source>
-                <target>Une seule fois, le {date} à {time}. La tâche se désactive ensuite.</target>
-            </trans-unit>
-            <trans-unit id="scheduled_task.when.today">
-                <source>scheduled_task.when.today</source>
-                <target>aujourd’hui, {date} à {time}</target>
-            </trans-unit>
-            <trans-unit id="scheduled_task.when.tomorrow">
-                <source>scheduled_task.when.tomorrow</source>
-                <target>demain, {date} à {time}</target>
-            </trans-unit>
-            <trans-unit id="scheduled_task.when.other">
-                <source>scheduled_task.when.other</source>
-                <target>{date} à {time}</target>
-            </trans-unit>
             <trans-unit id="project.composer_placeholder">
                 <source>project.composer_placeholder</source>
                 <target>Démarrer une conversation dans ce projet…</target>
@@ -2348,10 +2408,6 @@ Collez l’URL se terminant par .ics, ou un lien webcal://.</target>
             <trans-unit id="form.project.name_placeholder">
                 <source>form.project.name_placeholder</source>
                 <target>Ex. Rénovation de la maison</target>
-            </trans-unit>
-            <trans-unit id="scheduled_task.frequency.advanced">
-                <source>scheduled_task.frequency.advanced</source>
-                <target>Planification avancée</target>
             </trans-unit>
             <trans-unit id="scheduled_task.filter.all">
                 <source>scheduled_task.filter.all</source>

@@ -57,6 +57,13 @@ Provide exactly one of `cron` or `run_at`:
   - every Monday at 8:00 → `0 8 * * 1` (day-of-week: 0 or 7 = Sunday, 1 = Monday … 6 = Saturday)
   - weekdays at 9:00 → `0 9 * * 1-5`
   - top of every hour → `0 * * * *`
+  - the 1st of the month at 8:00 → `0 8 1 * *`; the last day of the month → `0 8 L * *`
+
+A cron may not fire more than once an hour: a faster one is refused with an error, pick a slower
+schedule. For a recurring task that should stop ("every morning until Friday"), pass `ends_at`
+(`YYYY-MM-DD`, the last day it runs). Simple crons (every N hours, days of the week, day of the
+month) can also be edited from the task's page; any other cron is shown there as a custom
+schedule and kept as it is.
 - **One-off** → `run_at`: an ISO-8601 datetime, e.g. `2026-06-05T09:00:00`.
 
 Set `timezone` to the relevant IANA name (e.g. `Europe/Paris`, `America/New_York`); it defaults to
@@ -94,7 +101,7 @@ success it returns the new `id`, `next_run_at` and whether it is `recurring`. Va
 To change or remove a task, call `schedule_list` first to find its `id`. Then:
 
 - `schedule_edit` — pass `id` plus only the fields you want to change (`title`, `prompt`, `cron`,
-  `run_at`, `timezone`, `active`, `trigger`, `source`, `minutes_before`, `keywords`); omitted fields
+  `run_at`, `timezone`, `active`, `trigger`, `source`, `minutes_before`, `keywords`, `ends_at`); omitted fields
   keep their current value. Set `active: false` to
   pause a task, `active: true` to resume it. Changing `cron` clears `run_at` and vice versa.
 - `schedule_delete` — pass `id` to permanently remove it.

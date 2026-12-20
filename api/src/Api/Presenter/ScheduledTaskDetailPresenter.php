@@ -80,7 +80,7 @@ final readonly class ScheduledTaskDetailPresenter
     /**
      * @return list<\DateTimeImmutable>
      */
-    private function upcoming(ScheduledTask $task): array
+    public function upcoming(ScheduledTask $task): array
     {
         if (!$task->isActive()) {
             return [];

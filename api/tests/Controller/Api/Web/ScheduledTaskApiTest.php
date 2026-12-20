@@ -165,9 +165,10 @@ final class ScheduledTaskApiTest extends WebTestCase
         $client = self::createClient();
         $client->loginUser(UserFactory::createOne());
 
-        $weekly = $this->api($client, 'POST', '/api/web/scheduled-tasks', ['frequency' => 'weekly', 'weekday' => 0] + $this->payload());
+        $weekly = $this->api($client, 'POST', '/api/web/scheduled-tasks', ['frequency' => 'weekly', 'weekdays' => [0, 6]] + $this->payload());
         self::assertResponseStatusCodeSame(201);
-        self::assertSame(0, $weekly['weekday']);
+        self::assertSame([0, 6], $weekly['weekdays']);
+        self::assertSame('Saturday and Sunday at 09:15', $weekly['schedule_label']);
 
         $at = (new \DateTimeImmutable('+2 days'))->format(\DATE_ATOM);
         $once = $this->api($client, 'POST', '/api/web/scheduled-tasks', ['frequency' => 'once', 'once_at' => $at] + $this->payload());
@@ -199,7 +200,11 @@ final class ScheduledTaskApiTest extends WebTestCase
     {
         yield 'blank title' => [['title' => ' '], ['title']];
         yield 'daily without a time' => [['time' => null], ['time']];
-        yield 'weekly without a weekday' => [['frequency' => 'weekly'], ['weekday']];
+        yield 'weekly without a weekday' => [['frequency' => 'weekly'], ['weekdays']];
+        yield 'hourly with an interval that does not divide the day' => [['frequency' => 'hourly', 'interval_hours' => 5, 'minute' => 0], ['interval_hours']];
+        yield 'monthly on the 31st' => [['frequency' => 'monthly', 'day_of_month' => '31'], ['day_of_month']];
+        yield 'an unknown timezone' => [['timezone' => 'Mars/Olympus'], ['timezone']];
+        yield 'an end date in the past' => [['ends_on' => '2001-01-01'], ['ends_on']];
         yield 'a clock without a frequency' => [['frequency' => null], ['frequency']];
         yield 'a calendar without a lead time' => [['trigger' => 'calendar', 'frequency' => null], ['minutes_before']];
         yield 'a lead time over a day' => [['trigger' => 'calendar', 'minutes_before' => 1441], ['minutes_before']];
@@ -207,6 +212,98 @@ final class ScheduledTaskApiTest extends WebTestCase
         yield 'a keyword too long' => [['trigger' => 'feed', 'keywords' => [str_repeat('a', 51)]], ['keywords[0]']];
         yield 'one-off without a date' => [['frequency' => 'once'], ['once_at']];
         yield 'one-off in the past' => [['frequency' => 'once', 'once_at' => '2001-01-01T00:00:00+00:00'], ['once_at']];
+    }
+
+    public function testTheNewFrequenciesTimezoneAndEndDateAreSaved(): void
+    {
+        $client = self::createClient();
+        $client->loginUser(UserFactory::createOne());
+        $end = (new \DateTimeImmutable('+30 days'))->format('Y-m-d');
+
+        $hourly = $this->api($client, 'POST', '/api/web/scheduled-tasks', ['frequency' => 'hourly', 'interval_hours' => 4, 'minute' => 15, 'timezone' => 'America/New_York', 'ends_on' => $end] + $this->payload());
+        self::assertResponseStatusCodeSame(201);
+        self::assertSame('America/New_York', $hourly['timezone']);
+        self::assertSame($end, $hourly['ends_on']);
+        self::assertSame([4, 15], [$hourly['interval_hours'], $hourly['minute']]);
+
+        $monthly = $this->api($client, 'POST', '/api/web/scheduled-tasks', ['frequency' => 'monthly', 'day_of_month' => 'last', 'time' => '08:00'] + $this->payload());
+        self::assertResponseStatusCodeSame(201);
+        self::assertSame('last', $monthly['day_of_month']);
+
+        $task = self::getContainer()->get(EntityManagerInterface::class)->find(ScheduledTask::class, $hourly['id']);
+        self::assertSame('15 */4 * * *', $task->getCronExpression());
+        self::assertNotNull($task->getEndsAt());
+    }
+
+    public function testACustomCronSurvivesASaveAndKeepsItsTimezone(): void
+    {
+        $client = self::createClient();
+        $user = UserFactory::createOne();
+        $client->loginUser($user);
+        $task = ScheduledTaskFactory::createOne(['owner' => $user, 'cronExpression' => '*/15 9-17 * * 1-5', 'runAt' => null, 'timezone' => 'Asia/Tokyo']);
+
+        $shown = $this->api($client, 'GET', '/api/web/scheduled-tasks');
+        self::assertSame('custom', $shown['tasks'][0]['frequency']);
+
+        $updated = $this->api($client, 'PUT', '/api/web/scheduled-tasks/'.$task->getId(), ['title' => 'Renamed', 'frequency' => 'custom'] + $this->payload());
+        self::assertResponseIsSuccessful();
+        self::assertSame('custom', $updated['frequency']);
+        self::assertSame('Asia/Tokyo', $updated['timezone']);
+
+        $em = self::getContainer()->get(EntityManagerInterface::class);
+        $em->clear();
+        self::assertSame('*/15 9-17 * * 1-5', $em->find(ScheduledTask::class, $task->getId())->getCronExpression());
+    }
+
+    public function testACustomFrequencyIsRefusedOnATaskWithoutACron(): void
+    {
+        $client = self::createClient();
+        $user = UserFactory::createOne();
+        $client->loginUser($user);
+        $task = ScheduledTaskFactory::new()->daily()->create(['owner' => $user, 'cronExpression' => null, 'runAt' => new \DateTimeImmutable('+1 day')]);
+
+        $this->api($client, 'PUT', '/api/web/scheduled-tasks/'.$task->getId(), ['frequency' => 'custom'] + $this->payload());
+
+        self::assertResponseStatusCodeSame(422);
+    }
+
+    public function testThePreviewSaysWhatWouldBeSavedWithoutSavingIt(): void
+    {
+        $client = self::createClient();
+        $client->loginUser(UserFactory::createOne());
+
+        $data = $this->api($client, 'POST', '/api/web/scheduled-tasks/preview', ['frequency' => 'weekly', 'weekdays' => [1, 2, 3, 4, 5], 'time' => '09:00', 'timezone' => 'Europe/Paris']);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame('Monday to Friday at 09:00', $data['label']);
+        self::assertCount(3, $data['upcoming_run_at']);
+        self::assertSame('09:00', (new \DateTimeImmutable($data['upcoming_run_at'][0]))->setTimezone(new \DateTimeZone('Europe/Paris'))->format('H:i'));
+        self::assertSame(0, self::getContainer()->get(EntityManagerInterface::class)->getRepository(ScheduledTask::class)->count([]));
+    }
+
+    public function testThePreviewRefusesAnIncompleteScheduleAndACustomOne(): void
+    {
+        $client = self::createClient();
+        $client->loginUser(UserFactory::createOne());
+
+        $data = $this->api($client, 'POST', '/api/web/scheduled-tasks/preview', ['frequency' => 'weekly', 'time' => '09:00']);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame(['weekdays'], array_column($data['violations'], 'propertyPath'));
+
+        $this->api($client, 'POST', '/api/web/scheduled-tasks/preview', ['frequency' => 'custom']);
+        self::assertResponseStatusCodeSame(422);
+    }
+
+    public function testAnEndedTaskCannotBeResumed(): void
+    {
+        $client = self::createClient();
+        $user = UserFactory::createOne();
+        $client->loginUser($user);
+        $task = ScheduledTaskFactory::new()->daily()->create(['owner' => $user, 'active' => false, 'nextRunAt' => null, 'endsAt' => new \DateTimeImmutable('-1 day')]);
+
+        $this->api($client, 'POST', '/api/web/scheduled-tasks/'.$task->getId().'/toggle');
+
+        self::assertResponseStatusCodeSame(409);
     }
 
     public function testAnUnknownTierAndModeAreClamped(): void
@@ -233,10 +330,10 @@ final class ScheduledTaskApiTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertCount(2, $shown['runs']);
 
-        $updated = $this->api($client, 'PUT', '/api/web/scheduled-tasks/'.$task->getId(), ['title' => 'Renamed', 'frequency' => 'weekly', 'weekday' => 3] + $this->payload());
+        $updated = $this->api($client, 'PUT', '/api/web/scheduled-tasks/'.$task->getId(), ['title' => 'Renamed', 'frequency' => 'weekly', 'weekdays' => [3]] + $this->payload());
         self::assertResponseIsSuccessful();
         self::assertSame('Renamed', $updated['title']);
-        self::assertSame(3, $updated['weekday']);
+        self::assertSame([3], $updated['weekdays']);
 
         $this->api($client, 'DELETE', '/api/web/scheduled-tasks/'.$task->getId());
         self::assertResponseStatusCodeSame(204);
@@ -330,7 +427,6 @@ final class ScheduledTaskApiTest extends WebTestCase
         self::assertSame(['Symfony', 'PHP'], $data['keywords']);
         self::assertNull($data['next_run_at']);
         self::assertTrue($data['active']);
-        self::assertFalse($data['has_advanced_cron']);
 
         $task = self::getContainer()->get(EntityManagerInterface::class)->find(ScheduledTask::class, $data['id']);
         self::assertSame(TaskTrigger::FEED, $task->getTriggerType());

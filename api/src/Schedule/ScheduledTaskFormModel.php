@@ -50,9 +50,19 @@ final class ScheduledTaskFormModel
     // "HH:MM"
     public ?string $time = null;
 
-    /** cron dow: 0 = Sunday … 6 = Saturday */
-    public ?int $weekday = null;
+    /** @var list<int> cron dow: 0 = Sunday … 6 = Saturday */
+    public array $weekdays = [];
 
-    /** set when the source cron expression can't be represented by the simple UI */
-    public bool $hasAdvancedCron = false;
+    public ?int $intervalHours = null;
+
+    public ?int $minute = null;
+
+    // "1".."28" or "last"
+    public ?string $dayOfMonth = null;
+
+    // null keeps the task's own, else the owner's
+    public ?string $timezone = null;
+
+    // a local date: the task runs through the end of that day
+    public ?\DateTimeImmutable $endsOn = null;
 }

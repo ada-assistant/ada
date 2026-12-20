@@ -51,6 +51,7 @@ final readonly class ScheduleEditTool
      * @param string|null $source         label of the feed or calendar to watch, "*" for all of them
      * @param int|null    $minutes_before calendar only: minutes before the event starts
      * @param string|null $keywords       comma-separated, "" to remove them
+     * @param string|null $ends_at        recurring cron only: last day it runs (YYYY-MM-DD), "" to remove it
      */
     public function __invoke(
         int $id,
@@ -64,6 +65,7 @@ final readonly class ScheduleEditTool
         ?string $source = null,
         ?int $minutes_before = null,
         ?string $keywords = null,
+        ?string $ends_at = null,
     ): string {
         $owner = $this->conversationContext->requireOwner();
 
@@ -105,6 +107,7 @@ final readonly class ScheduleEditTool
             $now = new \DateTimeImmutable();
 
             if (null !== $cron) {
+                $this->scheduleComputer->assertNotTooFrequent($cron, $effectiveTz, $now);
                 $nextRunAt = $this->scheduleComputer->nextCronRun($cron, $effectiveTz, $now);
                 $task->setCronExpression($cron)->setRunAt(null)->setNextRunAt($nextRunAt);
             } elseif (null !== $run_at) {
@@ -113,6 +116,16 @@ final readonly class ScheduleEditTool
             } elseif (null !== $timezone && null !== $task->getCronExpression()) {
                 $nextRunAt = $this->scheduleComputer->nextCronRun($task->getCronExpression(), $effectiveTz, $now);
                 $task->setNextRunAt($nextRunAt);
+            }
+
+            if (null !== $ends_at) {
+                if (null === $task->getCronExpression()) {
+                    throw new \InvalidArgumentException('"ends_at" only applies to a recurring "cron" task.');
+                }
+                $task->setEndsAt('' === $ends_at ? null : $this->scheduleComputer->endOfDay($ends_at, $effectiveTz, $now));
+            }
+            if (null !== $task->getRunAt()) {
+                $task->setEndsAt(null);
             }
 
             if (true === $active && null === $task->getNextRunAt() && null !== $task->getCronExpression()) {

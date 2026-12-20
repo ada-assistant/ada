@@ -17,6 +17,10 @@ namespace App\Enum;
 enum ScheduleFrequency: string
 {
     case ONCE = 'once';
+    case HOURLY = 'hourly';
     case DAILY = 'daily';
     case WEEKLY = 'weekly';
+    case MONTHLY = 'monthly';
+    // a cron the form cannot express: kept as it is, never rewritten
+    case CUSTOM = 'custom';
 }

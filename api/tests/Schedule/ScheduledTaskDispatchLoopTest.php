@@ -111,4 +111,40 @@ final class ScheduledTaskDispatchLoopTest extends KernelTestCase
 
         self::assertSame('2026-07-05 08:30:00', $task->getNextRunAt()?->format('Y-m-d H:i:s'));
     }
+
+    public function testARecurringTaskStopsAfterItsLastDay(): void
+    {
+        $task = ScheduledTaskFactory::createOne([
+            'cronExpression' => '0 9 * * *',
+            'runAt' => null,
+            'timezone' => 'Europe/Paris',
+            'nextRunAt' => new \DateTimeImmutable('2026-07-05 09:00:00'),
+            'endsAt' => new \DateTimeImmutable('2026-07-05 23:59:59'),
+            'active' => true,
+        ]);
+
+        $report = $this->dispatcher->dispatchDue(new \DateTimeImmutable('2026-07-05 09:00:30'));
+
+        // the last occurrence still runs, then the task is paused with nothing left to run
+        self::assertCount(1, $report->dispatched);
+        self::assertFalse($task->isActive());
+        self::assertNull($task->getNextRunAt());
+    }
+
+    public function testATaskStillRunsWhenItsNextOccurrenceIsOnTheLastDay(): void
+    {
+        $task = ScheduledTaskFactory::createOne([
+            'cronExpression' => '0 9 * * *',
+            'runAt' => null,
+            'timezone' => 'Europe/Paris',
+            'nextRunAt' => new \DateTimeImmutable('2026-07-04 09:00:00'),
+            'endsAt' => new \DateTimeImmutable('2026-07-05 23:59:59'),
+            'active' => true,
+        ]);
+
+        $this->dispatcher->dispatchDue(new \DateTimeImmutable('2026-07-04 09:00:30'));
+
+        self::assertTrue($task->isActive());
+        self::assertSame('2026-07-05 09:00:00', $task->getNextRunAt()?->format('Y-m-d H:i:s'));
+    }
 }

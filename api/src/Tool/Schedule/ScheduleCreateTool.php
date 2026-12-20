@@ -51,6 +51,7 @@ final readonly class ScheduleCreateTool
      * @param string|null $source         label of the feed or calendar to watch. Omit for all of them.
      * @param int|null    $minutes_before calendar only: minutes before the event starts (default 15)
      * @param string|null $keywords       feed or calendar: comma-separated, run only when one matches
+     * @param string|null $ends_at        recurring cron only: last day it runs (YYYY-MM-DD, in the task's timezone)
      */
     public function __invoke(
         string $title,
@@ -62,6 +63,7 @@ final readonly class ScheduleCreateTool
         ?string $source = null,
         ?int $minutes_before = null,
         ?string $keywords = null,
+        ?string $ends_at = null,
     ): string {
         $owner = $this->conversationContext->requireOwner();
 
@@ -78,9 +80,16 @@ final readonly class ScheduleCreateTool
             $now = new \DateTimeImmutable();
 
             // compute schedule values before the idempotence guard, so a retried tool call doesn't duplicate the task
+            $endsAt = null;
+            if (null !== $ends_at && null === $cron) {
+                throw new \InvalidArgumentException('"ends_at" only applies to a recurring "cron" task.');
+            }
+
             if (null !== $cron) {
+                $this->scheduleComputer->assertNotTooFrequent($cron, $timezone, $now);
                 $nextRunAt = $this->scheduleComputer->nextCronRun($cron, $timezone, $now);
                 $runAt = null;
+                $endsAt = null === $ends_at ? null : $this->scheduleComputer->endOfDay($ends_at, $timezone, $now);
             } else {
                 $runAt = $this->scheduleComputer->parseOneOffRunAt($run_at, $timezone, $now);
                 $nextRunAt = $runAt;
@@ -111,7 +120,7 @@ final readonly class ScheduleCreateTool
             ->setTimezone($timezone);
 
         if (null !== $cron) {
-            $task->setCronExpression($cron)->setNextRunAt($nextRunAt);
+            $task->setCronExpression($cron)->setNextRunAt($nextRunAt)->setEndsAt($endsAt);
         } else {
             $task->setRunAt($runAt)->setNextRunAt($nextRunAt);
         }

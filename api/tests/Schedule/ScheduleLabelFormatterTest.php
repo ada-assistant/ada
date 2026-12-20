@@ -16,6 +16,7 @@ namespace App\Tests\Schedule;
 use App\Entity\ScheduledTask;
 use App\Factory\ScheduledTaskFactory;
 use App\Schedule\ScheduleLabelFormatter;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -39,7 +40,7 @@ final class ScheduleLabelFormatterTest extends KernelTestCase
     {
         $task = ScheduledTaskFactory::new()->weekly(1, '09:00')->create();
 
-        self::assertSame('Chaque Lundi à 09:00', $this->format($task, 'fr'));
+        self::assertSame('Chaque lundi à 09:00', $this->format($task, 'fr'));
         self::assertStringContainsString('Monday', $this->format($task, 'en'));
     }
 
@@ -47,7 +48,7 @@ final class ScheduleLabelFormatterTest extends KernelTestCase
     {
         $task = ScheduledTaskFactory::new()->weekly(0, '10:00')->create();
 
-        self::assertSame('Chaque Dimanche à 10:00', $this->format($task, 'fr'));
+        self::assertSame('Chaque dimanche à 10:00', $this->format($task, 'fr'));
     }
 
     public function testOnceIsFormattedInTheTaskTimezone(): void
@@ -63,10 +64,42 @@ final class ScheduleLabelFormatterTest extends KernelTestCase
         self::assertStringContainsString('2:00', $label);
     }
 
-    public function testAnAdvancedCronIsReturnedAsIs(): void
+    public function testACronTheFormCannotSayIsLabelledCustom(): void
     {
         $task = ScheduledTaskFactory::createOne(['cronExpression' => '*/15 9-17 * * 1-5', 'runAt' => null]);
 
-        self::assertSame('*/15 9-17 * * 1-5', $this->format($task, 'fr'));
+        self::assertSame('Planning personnalisé (*/15 9-17 * * 1-5)', $this->format($task, 'fr'));
+        self::assertSame('Custom schedule (*/15 9-17 * * 1-5)', $this->format($task, 'en'));
+    }
+
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function cronLabels(): iterable
+    {
+        yield 'weekdays' => ['0 9 * * 1-5', 'Du lundi au vendredi à 09:00', 'Monday to Friday at 09:00'];
+        yield 'two separate days' => ['30 8 * * 1,3', 'Lundi et mercredi à 08:30', 'Monday and Wednesday at 08:30'];
+        yield 'a run and a day' => ['0 9 * * 1,2,3,5', 'Du lundi au mercredi et vendredi à 09:00', 'Monday to Wednesday and Friday at 09:00'];
+        yield 'every day listed' => ['0 9 * * 0-6', 'Chaque jour à 09:00', 'Every day at 09:00'];
+        yield 'every four hours' => ['0 */4 * * *', 'Toutes les 4 heures', 'Every 4 hours'];
+        yield 'every hour at a minute' => ['15 * * * *', 'Toutes les heures à la minute 15', 'Every hour at minute 15'];
+        yield 'first of the month' => ['0 8 1 * *', 'Le 1er de chaque mois à 08:00', 'On day 1 of each month at 08:00'];
+        yield 'last of the month' => ['0 8 L * *', 'Le dernier jour de chaque mois à 08:00', 'On the last day of each month at 08:00'];
+    }
+
+    #[DataProvider('cronLabels')]
+    public function testEveryFrequencyHasASentence(string $cron, string $fr, string $en): void
+    {
+        $task = ScheduledTaskFactory::createOne(['cronExpression' => $cron, 'runAt' => null]);
+
+        self::assertSame($fr, $this->format($task, 'fr'));
+        self::assertSame($en, $this->format($task, 'en'));
+    }
+
+    public function testAnEndDateIsAppended(): void
+    {
+        $task = ScheduledTaskFactory::createOne(['cronExpression' => '0 9 * * *', 'runAt' => null, 'timezone' => 'Europe/Paris', 'endsAt' => new \DateTimeImmutable('2027-06-30 23:59:59', new \DateTimeZone('Europe/Paris'))]);
+
+        self::assertSame('Chaque jour à 09:00, jusqu’au 30 juin 2027', $this->format($task, 'fr'));
     }
 }

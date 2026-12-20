@@ -359,4 +359,37 @@ final class ScheduleCreateToolTest extends TestCase
         self::assertFalse($result['created']);
         self::assertTrue($result['duplicate']);
     }
+
+    public function testACronFasterThanOncePerHourIsRefusedWithAReadableError(): void
+    {
+        $data = json_decode(($this->tool)('Spam', 'Do it', cron: '*/5 * * * *'), true);
+
+        $this->assertFalse($data['created']);
+        $this->assertStringContainsString('more than once an hour', $data['error']);
+    }
+
+    public function testEndsAtStopsARecurringTaskAtTheEndOfThatDay(): void
+    {
+        $persisted = null;
+        $this->em = $this->createMock(EntityManagerInterface::class);
+        $this->em->method('persist')->willReturnCallback(static function (object $task) use (&$persisted): void {
+            $persisted = $task;
+        });
+        $tool = new ScheduleCreateTool($this->context, new ScheduleComputer(), $this->em, $this->taskRepository, new TriggerConfigurator($this->createStub(FeedRepository::class), $this->createStub(CalendarRepository::class)));
+        $end = (new \DateTimeImmutable('+10 days'))->format('Y-m-d');
+
+        $data = json_decode($tool('Daily', 'Do it', cron: '0 9 * * *', timezone: 'Europe/Paris', ends_at: $end), true);
+
+        $this->assertTrue($data['created']);
+        $this->assertSame($end.' 23:59:59', $persisted->getEndsAt()?->setTimezone(new \DateTimeZone('Europe/Paris'))->format('Y-m-d H:i:s'));
+    }
+
+    public function testEndsAtIsRefusedOnAOneOffTaskAndInThePast(): void
+    {
+        $oneOff = json_decode(($this->tool)('Once', 'Do it', run_at: '+2 days', ends_at: '2099-01-01'), true);
+        $past = json_decode(($this->tool)('Daily', 'Do it', cron: '0 9 * * *', ends_at: '2001-01-01'), true);
+
+        $this->assertFalse($oneOff['created']);
+        $this->assertFalse($past['created']);
+    }
 }

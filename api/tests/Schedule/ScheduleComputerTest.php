@@ -231,4 +231,29 @@ final class ScheduleComputerTest extends TestCase
             date_default_timezone_set($previousTimezone);
         }
     }
+
+    public function testAnHourlyCronIsAcceptedAndAFasterOneRefused(): void
+    {
+        $computer = new ScheduleComputer();
+        $now = new \DateTimeImmutable('2026-07-05 07:00:00');
+
+        $computer->assertNotTooFrequent('0 * * * *', 'Europe/Paris', $now);
+        $computer->assertNotTooFrequent('0 9 * * 1-5', 'Europe/Paris', $now);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('more than once an hour');
+        $computer->assertNotTooFrequent('*/30 * * * *', 'Europe/Paris', $now);
+    }
+
+    public function testAnEndDateIsTheEndOfThatLocalDayAndMustBeInTheFuture(): void
+    {
+        $computer = new ScheduleComputer();
+        $now = new \DateTimeImmutable('2026-07-05 07:00:00');
+
+        $end = $computer->endOfDay('2026-07-06', 'Asia/Tokyo', $now);
+        self::assertSame('2026-07-06 23:59:59', $end->setTimezone(new \DateTimeZone('Asia/Tokyo'))->format('Y-m-d H:i:s'));
+
+        $this->expectException(\InvalidArgumentException::class);
+        $computer->endOfDay('2026-07-04', 'Asia/Tokyo', $now);
+    }
 }

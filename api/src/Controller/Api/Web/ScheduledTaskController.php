@@ -20,17 +20,21 @@ use App\Api\Resource\ProblemResource;
 use App\Api\Resource\ScheduledTaskDetailResource;
 use App\Api\Resource\ScheduledTaskListResource;
 use App\Api\Resource\ScheduledTaskResource;
+use App\Api\Resource\SchedulePreviewResource;
 use App\Api\Resource\WebhookUrlResource;
 use App\Api\ViolationFactory;
 use App\Dto\Web\ScheduledTaskRequest;
+use App\Dto\Web\SchedulePreviewRequest;
 use App\Entity\ScheduledTask;
 use App\Entity\User;
+use App\Enum\ScheduleFrequency;
 use App\Enum\TaskTrigger;
 use App\Http\AppUrl;
 use App\Message\RunScheduledTask;
 use App\Repository\ScheduledTaskRepository;
 use App\Repository\ScheduledTaskRunRepository;
 use App\Schedule\ScheduledTaskFormMapper;
+use App\Schedule\ScheduleLabelFormatter;
 use App\Schedule\SchedulePresetRegistry;
 use App\Schedule\Trigger\InvalidTriggerConfigException;
 use App\Schedule\Trigger\WebhookToken;
@@ -85,6 +89,28 @@ final class ScheduledTaskController extends AbstractController
         return $this->json($this->presenter->present($task), Response::HTTP_CREATED);
     }
 
+    #[Route('/preview', name: 'preview', methods: ['POST'])]
+    #[OA\Response(response: 200, description: 'The schedule as it would be saved: its sentence and its next runs', content: new OA\JsonContent(ref: new Model(type: SchedulePreviewResource::class)))]
+    public function preview(#[MapRequestPayload] SchedulePreviewRequest $payload, ScheduledTaskDetailPresenter $detail, ScheduleLabelFormatter $labels, #[CurrentUser] User $user): JsonResponse
+    {
+        if (ScheduleFrequency::CUSTOM === $payload->frequency) {
+            throw $this->violations->unprocessable('frequency', 'form.scheduled_task.frequency.invalid');
+        }
+
+        // a throwaway task, filled by the mapper the save goes through
+        $task = (new ScheduledTask())->setOwner($user);
+        try {
+            $this->mapper->applySchedule($payload->toModel(), $task);
+        } catch (\InvalidArgumentException) {
+            throw $this->violations->unprocessable('frequency', 'form.scheduled_task.frequency.invalid');
+        }
+
+        return $this->json(new SchedulePreviewResource(
+            $labels->format($task, $user->getLocale()),
+            array_map(static fn (\DateTimeImmutable $at): string => $at->format(\DATE_ATOM), $detail->upcoming($task)),
+        ));
+    }
+
     #[Route('/{id}', name: 'show', requirements: ['id' => '\d+'], methods: ['GET'])]
     #[IsGranted('OWNER', 'task')]
     #[OA\Response(response: 200, description: 'The task and its recent runs', content: new OA\JsonContent(ref: new Model(type: ScheduledTaskDetailResource::class)))]
@@ -119,11 +145,16 @@ final class ScheduledTaskController extends AbstractController
     public function toggle(ScheduledTask $task): JsonResponse
     {
         $activate = !$task->isActive();
+
+        if ($activate && null !== $task->getEndsAt() && $task->getEndsAt() <= new \DateTimeImmutable()) {
+            throw new ApiProblemException(Response::HTTP_CONFLICT, 'task_ended');
+        }
+
         $task->setActive($activate);
 
-        // re-activating a recurring task that lost its nextRunAt: recompute it
+        // re-activating a recurring task that lost its nextRunAt: recompute it (a custom cron is kept as it is)
         if ($activate && $task->isRecurring() && null === $task->getNextRunAt()) {
-            $this->mapper->applyToTask($this->mapper->applyToModel($task), $task);
+            $this->mapper->applySchedule($this->mapper->applyToModel($task), $task);
         }
 
         // back from a pause, a polled trigger starts from what is there now, not from what piled up
@@ -175,6 +206,8 @@ final class ScheduledTaskController extends AbstractController
             $this->mapper->applyToTask($payload->toModel(), $task);
         } catch (InvalidTriggerConfigException $e) {
             throw $this->violations->unprocessable($e->field, $e->messageKey);
+        } catch (\InvalidArgumentException) {
+            throw $this->violations->unprocessable('frequency', 'form.scheduled_task.frequency.invalid');
         }
     }
 }
