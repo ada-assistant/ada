@@ -315,7 +315,7 @@ const titleOf = (c: ConversationSummary): string => c.title || t('sidebar.conver
         <div ref="sentinel" :key="rows.length" aria-hidden="true" />
         <div class="mt-3 flex justify-center">
           <Button variant="ghost" size="sm" :disabled="loadingMore" @click="loadMore()">
-            <Icon :name="loadingMore ? 'lucide:loader-circle' : 'lucide:chevron-down'" :class="['h-4 w-4', loadingMore && 'animate-spin']" />
+            <Icon :name="loadingMore ? 'lucide:loader-circle' : 'lucide:chevron-down'" class="h-4 w-4" />
             {{ t('sidebar.load_more') }}
           </Button>
         </div>

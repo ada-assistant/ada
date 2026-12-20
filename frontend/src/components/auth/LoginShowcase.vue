@@ -94,7 +94,7 @@ onBeforeUnmount(() => {
         <ul class="space-y-2.5 text-ink-secondary">
           <template v-for="(step, i) in scene.steps" :key="i">
             <li v-if="state.steps[i] !== 'hidden'" class="flex items-center gap-2">
-              <Icon v-if="state.steps[i] === 'running'" name="lucide:loader-circle" class="h-4 w-4 animate-spin" />
+              <Icon v-if="state.steps[i] === 'running'" name="lucide:loader-circle" class="h-4 w-4" />
               <Icon v-else name="lucide:check" class="h-4 w-4 text-brand-ink" />
               {{ step.text }}
             </li>
@@ -117,7 +117,7 @@ onBeforeUnmount(() => {
         <ul class="space-y-3">
           <template v-for="(step, i) in scene.steps" :key="i">
             <li v-if="state.steps[i] !== 'hidden'" class="flex items-center gap-2 text-body text-ink-secondary">
-              <Icon v-if="state.steps[i] === 'running'" name="lucide:loader-circle" class="h-4 w-4 animate-spin" />
+              <Icon v-if="state.steps[i] === 'running'" name="lucide:loader-circle" class="h-4 w-4" />
               <Icon v-else name="lucide:check" class="h-4 w-4 text-brand-ink" />
               <Icon :name="step.icon" class="h-4 w-4 text-ink-tertiary" />
               {{ step.key ? t(step.key) : step.text }}
