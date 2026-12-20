@@ -214,6 +214,7 @@ final readonly class AssistantStreamer
                 // clone: vendor input processors mutate the MessageBag in place since ai-agent 0.10,
                 // and this loop can call the agent twice (transport-error retry) with the same $messages
                 // kept: the Runner appends every round to it, so afterwards it is the whole transcript
+                // (only while input processors edit the bag in place instead of replacing it)
                 $transcript = clone $messages;
                 $execution = $agent->call($transcript, $callOptions);
 

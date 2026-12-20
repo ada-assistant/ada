@@ -76,6 +76,8 @@ abstract readonly class AbstractSystemSectionInputProcessor implements InputProc
         $injected[] = $this->sectionId();
         $merged->getMetadata()->add(self::SECTIONS_KEY, array_values(array_unique($injected)));
 
-        $input->setMessageBag($bag->withSystemMessage($merged));
+        // in place: AssistantStreamer reads the bag it passed to the agent back as the turn's transcript
+        $bag->removeSystemMessage();
+        $bag->prepend($merged);
     }
 }

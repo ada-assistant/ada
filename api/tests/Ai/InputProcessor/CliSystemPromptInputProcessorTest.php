@@ -34,6 +34,17 @@ final class CliSystemPromptInputProcessorTest extends TestCase
         self::assertSame('You are a terminal agent.', (string) $input->getMessageBag()->getSystemMessage()?->getContent());
     }
 
+    public function testTheBagItReceivedIsTheOneItFills(): void
+    {
+        $bag = new MessageBag(Message::ofUser('hi'));
+        $input = new Input('gpt', $bag);
+
+        $this->processor($this->cli('You are a terminal agent.'))->processInput($input);
+
+        self::assertSame($bag, $input->getMessageBag());
+        self::assertSame('You are a terminal agent.', (string) $bag->getSystemMessage()?->getContent());
+    }
+
     public function testTheVendorPromptLeavesItInPlace(): void
     {
         $input = new Input('gpt', new MessageBag(Message::ofUser('hi')));
