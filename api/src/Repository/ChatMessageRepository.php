@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
+use App\Doctrine\LikePattern;
 use App\Entity\ChatMessage;
 use App\Entity\Conversation;
 use App\Entity\ScheduledTask;
@@ -108,6 +109,24 @@ class ChatMessageRepository extends ServiceEntityRepository
         }
 
         return (int) $qb->getQuery()->getSingleScalarResult();
+    }
+
+    /**
+     * The first message of a conversation that holds the words, for the extract a search shows.
+     */
+    public function findFirstMatching(Conversation $conversation, string $query): ?ChatMessage
+    {
+        return $this->createQueryBuilder('m')
+            ->andWhere('m.conversation = :conversation')
+            ->andWhere('m.error = false')
+            // DQL only accepts a literal after ESCAPE, never a bound parameter
+            ->andWhere("LOWER(m.content) LIKE :q ESCAPE '!'")
+            ->orderBy('m.id', \SortDirection::Ascending)
+            ->setMaxResults(1)
+            ->setParameter('conversation', $conversation)
+            ->setParameter('q', LikePattern::contains($query))
+            ->getQuery()
+            ->getOneOrNullResult();
     }
 
     /**

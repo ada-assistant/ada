@@ -124,7 +124,7 @@ final class ToolMetadataArchitectureTest extends KernelTestCase
         ));
 
         self::assertEqualsCanonicalizing(
-            ['news_headlines', 'news_search', 'rss_list_entries', 'web_fetch', 'web_search'],
+            ['conversation_read', 'news_headlines', 'news_search', 'rss_list_entries', 'web_fetch', 'web_search'],
             $flagged,
         );
     }
@@ -141,7 +141,7 @@ final class ToolMetadataArchitectureTest extends KernelTestCase
         ));
 
         self::assertEqualsCanonicalizing(
-            ['memory_read', 'memory_save', 'notify_user', 'schedule_create', 'schedule_delete', 'schedule_edit', 'schedule_list', 'task_note_save', 'task_stay_silent'],
+            ['conversation_read', 'conversation_search', 'memory_read', 'memory_save', 'notify_user', 'schedule_create', 'schedule_delete', 'schedule_edit', 'schedule_list', 'task_note_save', 'task_stay_silent'],
             $withheld,
         );
     }

@@ -289,6 +289,14 @@
                 <source>tool.activity.artifact_update</source>
                 <target>Updating an artifact</target>
             </trans-unit>
+            <trans-unit id="tool.activity.conversation_search">
+                <source>tool.activity.conversation_search</source>
+                <target>Searching past conversations</target>
+            </trans-unit>
+            <trans-unit id="tool.activity.conversation_read">
+                <source>tool.activity.conversation_read</source>
+                <target>Reading a past conversation</target>
+            </trans-unit>
             <trans-unit id="tool.activity.artifact_read">
                 <source>tool.activity.artifact_read</source>
                 <target>Reading an artifact</target>

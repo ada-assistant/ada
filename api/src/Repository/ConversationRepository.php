@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
+use App\Doctrine\LikePattern;
 use App\Entity\ChatMessage;
 use App\Entity\Conversation;
 use App\Entity\DeviceSession;
@@ -69,6 +70,50 @@ class ConversationRepository extends ServiceEntityRepository
             ->getResult();
     }
 
+    /**
+     * What the assistant may recall: the owner's own chats, archived or not, from the conversations whose
+     * content already feeds their memory (web and direct). Never the one running.
+     *
+     * @return list<Conversation>
+     */
+    public function searchForAssistant(User $user, string $query, ?Conversation $except, int $limit): array
+    {
+        $qb = $this->ownedBy($user, $query, null, ConversationType::CHAT, null)
+            ->andWhere('c.surface IN (:surfaces)')
+            ->setParameter('surfaces', [ConversationSurface::WEB->value, ConversationSurface::DIRECT->value])
+            ->orderBy('c.lastActivityAt', \SortDirection::Descending)
+            ->setMaxResults($limit);
+
+        if (null !== $except) {
+            $qb->andWhere('c != :except')->setParameter('except', $except);
+        }
+
+        return $qb->getQuery()->getResult();
+    }
+
+    /**
+     * The same scope as searchForAssistant(): a foreign, temporary or unknown id simply has no row.
+     *
+     * @throws \InvalidArgumentException on something that is not a uuid
+     */
+    public function findOneForAssistant(User $user, string $uuid, ?Conversation $except): ?Conversation
+    {
+        $conversation = $this->createQueryBuilder('c')
+            ->andWhere('c.owner = :owner')
+            ->andWhere('c.uuid = :uuid')
+            ->andWhere('c.temporary = false')
+            ->andWhere('c.type = :type')
+            ->andWhere('c.surface IN (:surfaces)')
+            ->setParameter('owner', $user)
+            ->setParameter('uuid', Uuid::fromString($uuid), UuidType::NAME)
+            ->setParameter('type', ConversationType::CHAT)
+            ->setParameter('surfaces', [ConversationSurface::WEB->value, ConversationSurface::DIRECT->value])
+            ->getQuery()
+            ->getOneOrNullResult();
+
+        return null !== $except && $conversation === $except ? null : $conversation;
+    }
+
     // every type, favourites included: the total the listing shows next to its title
     public function countByOwner(User $user, string $query, bool $archived): int
     {
@@ -120,7 +165,7 @@ class ConversationRepository extends ServiceEntityRepository
                 // The wildcards a user may legitimately type are escaped with '!' itself:
                 // addcslashes() would prefix a backslash, which LIKE ... ESCAPE '!' reads as a
                 // literal character and the pattern would never match.
-                ->setParameter('q', '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_strtolower($query)).'%');
+                ->setParameter('q', LikePattern::contains($query));
         }
 
         return $qb;

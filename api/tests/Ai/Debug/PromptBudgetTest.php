@@ -31,7 +31,7 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
  *
  * The ceilings sit just above what the slimming pass actually achieved (27 434 -> 9 422 -> 8 827
  * chars — the last drop from a leaner assistant.md and skill catalog, offset by adding the
- * memory_read tool), so every gain is locked in rather than left to erode. They are deliberately
+ * memory_read tool and the conversations skill's catalog line), so every gain is locked in rather than left to erode. They are deliberately
  * not as low as they could be: a self-explanatory tool stays ungated so a quick request costs one
  * completion instead of two, and on a self-hosted backend a saved completion beats a few hundred
  * characters.
@@ -53,7 +53,7 @@ final class PromptBudgetTest extends KernelTestCase
         self::assertLessThan(5_900, $report->toolsChars(), 'tools[] payload');
         self::assertLessThan(2_050, $report->sectionChars('# Available Skills'), 'skill catalog');
         self::assertLessThan(2_300, $report->sectionChars('# System — ada agent'), 'assistant.md');
-        self::assertLessThan(9_000, $report->totalChars(), 'fixed per-turn overhead');
+        self::assertLessThan(9_100, $report->totalChars(), 'fixed per-turn overhead');
     }
 
     public function testTheReportLeavesTheConversationContextAsItFoundIt(): void
