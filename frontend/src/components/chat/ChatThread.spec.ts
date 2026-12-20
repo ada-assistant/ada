@@ -87,13 +87,13 @@ describe('ChatThread', () => {
     expect(w.findComponent({ name: 'Composer' }).exists()).toBe(false)
   })
 
-  it('keeps the scheduled-task footer text and both its actions in a wrapping layout', () => {
+  it('keeps both scheduled-task actions on one row, with the explanation for wide screens only', () => {
     const w = mountThread({ read_only: true, surface: 'web', scheduled_task: { id: 7, title: 'Veille', schedule_label: 'Weekly' } } as Partial<ConversationDetail>)
-    const footer = w.find('[data-scheduled-ask]').element.parentElement?.parentElement
+    const actions = w.find('[data-scheduled-ask]').element.parentElement
 
-    expect(w.text()).toContain('chat.scheduled.footer')
-    expect(footer?.querySelectorAll('button-stub')).toHaveLength(2)
-    expect(footer?.classList.contains('flex-wrap')).toBe(true)
+    expect(actions?.querySelectorAll('button-stub')).toHaveLength(2)
+    expect(actions?.classList.contains('flex-wrap')).toBe(false)
+    expect(w.find('p.hidden.sm\\:block').text()).toContain('chat.scheduled.footer')
   })
 
   it('says a temporary conversation is one and deletes it on request', async () => {

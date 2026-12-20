@@ -44,6 +44,7 @@ const { t } = useTrans()
   <PageBody v-if="title !== null" width="wide">
     <DetailHeader :title="title" :description="description" :monogram="monogram" :icon="icon">
       <template v-if="$slots.bar" #bar><slot name="bar" /></template>
+      <template v-if="$slots.badge" #badge><slot name="badge" /></template>
     </DetailHeader>
     <div v-if="$slots.before" class="mb-7"><slot name="before" /></div>
     <div class="grid grid-cols-1 items-start gap-6 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">

@@ -131,7 +131,6 @@ async function retry(): Promise<void> {
     :title="run ? formatDayTime(run.started_at, locale) : null"
     :loading="loading"
     :error="error"
-    icon="lucide:history"
     @retry="load"
   >
     <template #menu>
@@ -142,13 +141,7 @@ async function retry(): Promise<void> {
       </DetailMenu>
     </template>
 
-    <template #bar>
-      <RunStatusBadge v-if="run" :status="run.status" />
-      <div class="ml-auto flex items-center gap-1">
-        <Button v-if="data?.previous_id" :as="RouterLink" :to="runTo(data.previous_id)" variant="ghost" size="sm" data-previous :aria-label="t('scheduled_task.run_previous')" @click="keepScroll()"><Icon name="lucide:chevron-left" class="h-4 w-4" />{{ t('scheduled_task.run_previous_short') }}</Button>
-        <Button v-if="data?.next_id" :as="RouterLink" :to="runTo(data.next_id)" variant="ghost" size="sm" data-next :aria-label="t('scheduled_task.run_next')" @click="keepScroll()">{{ t('scheduled_task.run_next_short') }}<Icon name="lucide:chevron-right" class="h-4 w-4" /></Button>
-      </div>
-    </template>
+    <template #badge><RunStatusBadge v-if="run" :status="run.status" /></template>
 
     <template #main>
       <template v-if="data">
@@ -158,6 +151,11 @@ async function retry(): Promise<void> {
         </template>
         <RunResult v-else :detail="data" />
         <RunQuestion v-if="askable" :run-id="data.run.id as number" :autofocus="route.query.ask !== undefined" />
+        <nav v-if="data.previous_id || data.next_id" data-run-pager class="flex items-center justify-between gap-2" :aria-label="t('scheduled_task.runs_pager')">
+          <Button v-if="data.previous_id" :as="RouterLink" :to="runTo(data.previous_id)" variant="ghost" size="sm" data-previous :aria-label="t('scheduled_task.run_previous')" @click="keepScroll()"><Icon name="lucide:chevron-left" class="h-4 w-4" />{{ t('scheduled_task.run_previous_short') }}</Button>
+          <span v-else />
+          <Button v-if="data.next_id" :as="RouterLink" :to="runTo(data.next_id)" variant="ghost" size="sm" data-next :aria-label="t('scheduled_task.run_next')" @click="keepScroll()">{{ t('scheduled_task.run_next_short') }}<Icon name="lucide:chevron-right" class="h-4 w-4" /></Button>
+        </nav>
         <details v-if="data.trigger_payload" data-trigger-payload class="rounded-xl bg-field ring-1 ring-line">
           <summary class="cursor-pointer px-4 py-3 text-sm font-semibold text-ink">{{ t('scheduled_task.run_trigger_data') }}</summary>
           <!-- third-party content (article titles, a webhook body): text, never Markdown -->

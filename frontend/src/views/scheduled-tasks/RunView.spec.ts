@@ -104,7 +104,7 @@ describe('RunView', () => {
     expect(wrapper.find('[data-menu-thread]').exists()).toBe(true)
   })
 
-  it('names the neighbouring runs on the pager', async () => {
+  it('names the neighbouring runs on a pager below the result', async () => {
     const { wrapper } = await setup(detail())
     expect(wrapper.find('[data-previous]').text()).toBe('Previous')
     expect(wrapper.find('[data-next]').text()).toBe('Next')

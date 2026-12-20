@@ -2096,6 +2096,14 @@
                 <source>chat.scheduled.ask</source>
                 <target>Reply to the latest result</target>
             </trans-unit>
+            <trans-unit id="chat.scheduled.ask_short">
+                <source>chat.scheduled.ask_short</source>
+                <target>Reply</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.runs_pager">
+                <source>scheduled_task.runs_pager</source>
+                <target>Runs</target>
+            </trans-unit>
             <trans-unit id="scheduled_task.describe_label">
                 <source>scheduled_task.describe_label</source>
                 <target>Describe the task</target>
