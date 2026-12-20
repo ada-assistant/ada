@@ -9,6 +9,11 @@ The server, the web interface and the `ada` command-line client are released tog
 
 ## [Unreleased]
 
+### Fixed
+
+- The app installed on an iPhone or iPad opens on a splash screen (the Ada mark on its teal background) instead of a
+  blank page. Reinstall the app on the home screen for iOS to pick it up.
+
 ## [0.4.0] - 2026-12-19
 
 ### Added
