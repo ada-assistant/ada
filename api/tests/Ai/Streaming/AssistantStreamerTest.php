@@ -24,6 +24,7 @@ use App\Ai\Streaming\ChatCancellation;
 use App\Ai\Streaming\EmptyAnswerRescuer;
 use App\Ai\Streaming\TurnStepCollector;
 use App\Ai\Tier\ConfiguredTiers;
+use App\Ai\Tier\Tier;
 use App\Entity\Conversation;
 use App\Enum\PrivacyLevel;
 use App\Mercure\ConversationEventPublisher;
@@ -914,6 +915,45 @@ final class AssistantStreamerTest extends TestCase
         self::assertNotNull($result);
         self::assertSame('The synthesis.', $result->text);
         self::assertSame('The synthesis.', $finalText);
+    }
+
+    public function testTheRescueReplaysTheBagTheAgentFilled(): void
+    {
+        $agent = new class implements AgentInterface {
+            public function call(string|MessageBag|UserMessage $input, array $options = []): Execution
+            {
+                \assert($input instanceof MessageBag);
+
+                return new Execution(static function () use ($input): \Generator {
+                    $input->prepend(Message::forSystem('The system prompt.'));
+                    $input->add(Message::ofAssistant('Calling a tool.'));
+                    yield new Progress('delta', 'Received a streamed delta.', new ToolCallStart('call_1', 'web_fetch'));
+                    yield new UpdateResult(new TextResult(''));
+                }, true);
+            }
+
+            public function getName(): string
+            {
+                return 'fake';
+            }
+        };
+
+        $replayed = null;
+        $rescuer = $this->createMock(EmptyAnswerRescuer::class);
+        $rescuer->expects(self::once())->method('rescue')->willReturnCallback(
+            static function (Tier $tier, MessageBag $transcript) use (&$replayed): string {
+                $replayed = $transcript;
+
+                return 'The synthesis.';
+            },
+        );
+
+        [$streamer] = $this->buildStreamer($agent, rescuer: $rescuer);
+        $streamer->stream(self::makeConversation(1), 1, new MessageBag(Message::ofUser('Hi')), '1-0');
+
+        self::assertNotNull($replayed);
+        self::assertSame('The system prompt.', $replayed->getSystemMessage()?->getContent());
+        self::assertCount(3, $replayed->getMessages());
     }
 
     public function testATurnWithoutToolsIsNotRescued(): void
