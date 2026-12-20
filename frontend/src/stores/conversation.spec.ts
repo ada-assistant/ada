@@ -33,8 +33,17 @@ describe('conversation store: sending files', () => {
     await store.send({ message: 'hi', tier: 'fast', reasoning: null })
 
     const options = post.mock.calls[0][1]
-    expect(options.body).toEqual({ message: 'hi', tier: 'fast', reasoning: null, project_id: null, temporary: false })
+    expect(options.body).toEqual({ message: 'hi', tier: 'fast', reasoning: null, project_id: null, temporary: false, task_run_id: null })
     expect(options.bodySerializer).toBeUndefined()
+  })
+
+  it('names the scheduled run whose result the first message asks about', async () => {
+    const store = useConversationStore()
+    open(store)
+
+    await store.send({ message: 'why?', tier: null, reasoning: null, taskRunId: 12 })
+
+    expect(post.mock.calls[0][1].body).toMatchObject({ message: 'why?', task_run_id: 12 })
   })
 
   it('sends a message with files as a multipart form and leaves out the empty fields', async () => {

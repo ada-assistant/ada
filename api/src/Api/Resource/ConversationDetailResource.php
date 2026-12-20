@@ -64,6 +64,9 @@ final readonly class ConversationDetailResource
         public bool $archived = false,
         // the messaging app a `direct` or `shared` conversation is held in
         public ?string $channel = null,
+        // the scheduled run a conversation was opened to talk about
+        #[SerializedName('source_task')]
+        public ?ConversationSourceTaskResource $sourceTask = null,
     ) {
     }
 }

@@ -46,6 +46,7 @@ use App\Quota\TokenQuotaManager;
 use App\Repository\ChatMessageRepository;
 use App\Repository\ConversationRepository;
 use App\Repository\MessageAttachmentRepository;
+use App\Schedule\ScheduledRunScope;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
@@ -142,6 +143,7 @@ final class ConversationRunnerTest extends TestCase
         ?SubagentScope $subagentScope = null,
         ?RunningTurnStore $runningTurns = null,
         ?EventDispatcherInterface $events = null,
+        ?ScheduledRunScope $runScope = null,
     ): ConversationRunner {
         $translator = $this->createStub(TranslatorInterface::class);
         $translator->method('trans')->willReturnCallback(static fn (string $id): string => 'intro:'.$id);
@@ -253,6 +255,7 @@ final class ConversationRunnerTest extends TestCase
             $translator,
             $runningTurns ?? new RunningTurnStore(new ArrayAdapter()),
             $events ?? new EventDispatcher(),
+            $runScope ?? new ScheduledRunScope(),
         );
     }
 
@@ -605,6 +608,67 @@ final class ConversationRunnerTest extends TestCase
         $error = self::persistedErrorMessage($persisted);
         self::assertNotNull($error);
         self::assertSame('Task "Daily briefing" ended without producing a final answer.', $error->getContent());
+    }
+
+    public function testAScheduledTurnThatAskedForSilenceAndWroteNothingIsASilentRunWithNoBubble(): void
+    {
+        $scope = new ScheduledRunScope();
+        $scope->staySilent('Price unchanged at 449 €');
+
+        $agent = new MockAgent(['Do it' => self::makeStreamResultFrom(new ToolCallStart('call_1', 'web_fetch'))]);
+        $persisted = [];
+        $channel = self::makeConversation(1, self::makeUser(1));
+        $runner = $this->buildRunner($agent, $channel, persisted: $persisted, runScope: $scope);
+
+        $result = $runner->runScheduledTask($channel, 'Price watch', 'Do it', self::makeUser(1));
+
+        self::assertTrue($result->success);
+        self::assertTrue($result->silent);
+        self::assertSame('Price unchanged at 449 €', $result->output);
+        self::assertNull($result->assistantMessageId);
+        self::assertNull(self::persistedErrorMessage($persisted));
+        self::assertSame([], array_filter($persisted, static fn (object $e): bool => $e instanceof ChatMessage));
+    }
+
+    public function testAZeroWidthSpaceIsNoAnswerEither(): void
+    {
+        $scope = new ScheduledRunScope();
+        $scope->staySilent('Quiet');
+
+        $agent = new MockAgent(['Do it' => self::makeStreamResultFrom(new ToolCallStart('call_1', 'web_fetch'), new TextDelta("\u{200B}"))]);
+        $channel = self::makeConversation(1, self::makeUser(1));
+        $runner = $this->buildRunner($agent, $channel, runScope: $scope);
+
+        self::assertTrue($runner->runScheduledTask($channel, 'Price watch', 'Do it', self::makeUser(1))->silent);
+    }
+
+    public function testAScheduledTurnThatAskedForSilenceButWroteAnAnswerDeliversTheAnswer(): void
+    {
+        $scope = new ScheduledRunScope();
+        $scope->staySilent('nothing');
+
+        $agent = new MockAgent(['Do it' => self::makeStreamResultFrom(new TextDelta('The price dropped to 399 €'))]);
+        $persisted = [];
+        $channel = self::makeConversation(1, self::makeUser(1));
+        $runner = $this->buildRunner($agent, $channel, persisted: $persisted, runScope: $scope);
+
+        $result = $runner->runScheduledTask($channel, 'Price watch', 'Do it', self::makeUser(1));
+
+        self::assertTrue($result->success);
+        self::assertFalse($result->silent);
+        self::assertSame('The price dropped to 399 €', $result->output);
+    }
+
+    public function testAScheduledTurnThatWroteNothingAndAskedForNothingStillFails(): void
+    {
+        $agent = new MockAgent(['Do it' => self::makeStreamResultFrom(new ToolCallStart('call_1', 'web_fetch'))]);
+        $channel = self::makeConversation(1, self::makeUser(1));
+        $runner = $this->buildRunner($agent, $channel, runScope: new ScheduledRunScope());
+
+        $result = $runner->runScheduledTask($channel, 'Price watch', 'Do it', self::makeUser(1));
+
+        self::assertFalse($result->success);
+        self::assertFalse($result->silent);
     }
 
     public function testScheduledTaskDeliversTheDelegatedReportsWhenTheModelWritesNoAnswer(): void

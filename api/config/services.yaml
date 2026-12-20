@@ -118,6 +118,11 @@ services:
             $platform: ~
             $model: ~
 
+    # the platforms the tiers run on, by name: AdaTierPlatformPass fills the locator in from ada.chat_tiers
+    App\Ai\Tier\TierLlm:
+        arguments:
+            $platforms: !service_locator []
+
     # the memory pipeline's LLM: the same class on "advanced.memory.model" (the utility model when none
     # is named), wired by the same pass
     app.memory_llm:
@@ -210,6 +215,7 @@ services:
     App\Ai\Round\SubagentToolFilterRoundProcessor: ~
     App\Ai\Round\DelegationRoundProcessor: ~
     App\Ai\Round\FinalRoundRoundProcessor: ~
+    App\Ai\Round\ScheduledToolRoundProcessor: ~
     App\Ai\Round\DuplicateThinkingRoundProcessor: ~
     App\Ai\Round\ContextBudgetRoundProcessor: ~
     App\Ai\Round\PromptFingerprintRoundProcessor: ~

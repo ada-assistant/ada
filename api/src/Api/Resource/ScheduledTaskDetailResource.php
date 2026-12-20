@@ -18,13 +18,14 @@ use Symfony\Component\Serializer\Attribute\SerializedName;
 final readonly class ScheduledTaskDetailResource
 {
     /**
-     * @param list<ScheduledTaskRunResource> $runs
-     * @param list<string>                   $upcomingRunAt the next three occurrences (ISO 8601); empty when the task is inactive
-     * @param list<SourceReadResource>       $sourcesRead
+     * @param list<string>             $upcomingRunAt the next three occurrences (ISO 8601); empty when the task is inactive
+     * @param list<SourceReadResource> $sourcesRead
      */
     public function __construct(
         public ScheduledTaskResource $task,
-        public array $runs,
+        // the latest finished run with its bubble; null until one ended
+        #[SerializedName('latest_result')]
+        public ?ScheduledTaskRunDetailResource $latestResult,
         public ScheduledTaskStatsResource $stats,
         #[SerializedName('upcoming_run_at')]
         public array $upcomingRunAt,
@@ -35,6 +36,8 @@ final readonly class ScheduledTaskDetailResource
         // the one feed or calendar a trigger watches; null for "all of them", another trigger, or a deleted source
         #[SerializedName('trigger_source')]
         public ?SourceReadResource $triggerSource = null,
+        // what the task wrote for its next run; null when it has no notebook or it is empty
+        public ?ScheduledTaskNoteResource $note = null,
     ) {
     }
 }

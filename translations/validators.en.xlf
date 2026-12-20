@@ -67,6 +67,14 @@
                 <source>validator.trigger.keywords</source>
                 <target>At most 10 keywords, of 50 characters each.</target>
             </trans-unit>
+            <trans-unit id="form.scheduled_task.ends_on.future">
+                <source>form.scheduled_task.ends_on.future</source>
+                <target>The last day must not be in the past.</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.frequency.invalid">
+                <source>form.scheduled_task.frequency.invalid</source>
+                <target>This schedule cannot be saved with these values.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

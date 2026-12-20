@@ -36,7 +36,7 @@ final class CoreSchedulePresetProviderTest extends TestCase
 
         self::assertSame(ScheduleFrequency::DAILY, $preset->frequency);
         self::assertSame('08:00', $preset->time);
-        self::assertNull($preset->weekday);
+        self::assertSame([], $preset->weekdays);
         self::assertNull($preset->requiresSetupKey);
         self::assertSame('scheduled_task.preset.daily_briefing.title', $preset->titleKey);
         self::assertSame('scheduled_task.preset.daily_briefing.description', $preset->descriptionKey);
@@ -49,7 +49,7 @@ final class CoreSchedulePresetProviderTest extends TestCase
 
         self::assertSame(ScheduleFrequency::DAILY, $preset->frequency);
         self::assertSame('21:00', $preset->time);
-        self::assertNull($preset->weekday);
+        self::assertSame([], $preset->weekdays);
     }
 
     private function findPreset(string $id): \App\Schedule\SchedulePreset

@@ -13,7 +13,10 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
+use App\Doctrine\Type\EncryptedStringType;
 use App\Entity\Trait\TimestampableTrait;
+use App\Enum\PrivacyLevel;
+use App\Enum\TaskNotifyMode;
 use App\Enum\TaskTrigger;
 use App\Repository\ScheduledTaskRepository;
 use Doctrine\DBAL\Types\Types;
@@ -74,6 +77,10 @@ class ScheduledTask
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $lastRunAt = null;
 
+    // end of the last day a recurring clock task may run, in its own timezone; null = never ends
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $endsAt = null;
+
     #[ORM\Column(enumType: TaskTrigger::class, options: ['default' => 'schedule'])]
     private TaskTrigger $triggerType = TaskTrigger::SCHEDULE;
 
@@ -91,6 +98,24 @@ class ScheduledTask
 
     #[ORM\Column(length: 64, unique: true, nullable: true)]
     private ?string $webhookTokenHash = null;
+
+    #[ORM\Column(enumType: TaskNotifyMode::class, options: ['default' => 'always'])]
+    private TaskNotifyMode $notifyMode = TaskNotifyMode::ALWAYS;
+
+    // whether a run is given the last delivered result and the notebook; off, nothing is injected
+    #[ORM\Column(options: ['default' => false])]
+    private bool $remember = false;
+
+    // what the task wrote for its next run: model-written from content it read, so it is only ever data
+    #[ORM\Column(type: EncryptedStringType::NAME, nullable: true)]
+    private ?string $note = null;
+
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $noteUpdatedAt = null;
+
+    // the privacy of the tier that wrote the note: it is not handed to a less private one
+    #[ORM\Column(nullable: true, enumType: PrivacyLevel::class)]
+    private ?PrivacyLevel $notePrivacy = null;
 
     #[ORM\OneToOne(targetEntity: Conversation::class, cascade: ['remove'])]
     #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
@@ -181,6 +206,75 @@ class ScheduledTask
     public function setTimezone(string $timezone): static
     {
         $this->timezone = $timezone;
+
+        return $this;
+    }
+
+    public function getNotifyMode(): TaskNotifyMode
+    {
+        return $this->notifyMode;
+    }
+
+    public function setNotifyMode(TaskNotifyMode $notifyMode): static
+    {
+        $this->notifyMode = $notifyMode;
+
+        return $this;
+    }
+
+    public function isRemember(): bool
+    {
+        return $this->remember;
+    }
+
+    public function setRemember(bool $remember): static
+    {
+        $this->remember = $remember;
+
+        return $this;
+    }
+
+    public function getNote(): ?string
+    {
+        return $this->note;
+    }
+
+    public function getNoteUpdatedAt(): ?\DateTimeImmutable
+    {
+        return $this->noteUpdatedAt;
+    }
+
+    public function getNotePrivacy(): ?PrivacyLevel
+    {
+        return $this->notePrivacy;
+    }
+
+    public function saveNote(string $note, PrivacyLevel $privacy, \DateTimeImmutable $at): static
+    {
+        $this->note = $note;
+        $this->noteUpdatedAt = $at;
+        $this->notePrivacy = $privacy;
+
+        return $this;
+    }
+
+    public function clearNote(): static
+    {
+        $this->note = null;
+        $this->noteUpdatedAt = null;
+        $this->notePrivacy = null;
+
+        return $this;
+    }
+
+    public function getEndsAt(): ?\DateTimeImmutable
+    {
+        return $this->endsAt;
+    }
+
+    public function setEndsAt(?\DateTimeImmutable $endsAt): static
+    {
+        $this->endsAt = $endsAt;
 
         return $this;
     }

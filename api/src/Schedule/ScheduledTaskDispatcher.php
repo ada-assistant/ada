@@ -66,7 +66,12 @@ final readonly class ScheduledTaskDispatcher
         if ($task->isRecurring()) {
             \assert(null !== $task->getCronExpression());
             $next = $this->scheduleComputer->nextCronRun($task->getCronExpression(), $task->getTimezone(), $now);
-            $task->setNextRunAt($next);
+            // this occurrence still runs; there is no next one past the end date
+            if (null !== $task->getEndsAt() && $next > $task->getEndsAt()) {
+                $task->setActive(false)->setNextRunAt(null);
+            } else {
+                $task->setNextRunAt($next);
+            }
         } else {
             $task->setActive(false)->setNextRunAt(null);
         }

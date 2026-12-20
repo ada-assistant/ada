@@ -17,6 +17,14 @@ describe('RunStatusBadge', () => {
     expect(labels.size).toBe(4)
   })
 
+  it('a silent run says there was nothing to report, in a neutral badge', () => {
+    const badge = mount(RunStatusBadge, { props: { status: 'silent' } })
+    expect(badge.text()).toContain('scheduled_task.status.silent')
+    expect(label('silent')).not.toBe(label('success'))
+    expect(label('silent')).not.toBe(label('running'))
+    expect(badge.find('.animate-pulse').exists()).toBe(false)
+  })
+
   it('pulses while running and treats any unknown status as running', () => {
     expect(mount(RunStatusBadge, { props: { status: 'running' } }).find('.animate-pulse').exists()).toBe(true)
     expect(label('queued')).toBe(label('running'))

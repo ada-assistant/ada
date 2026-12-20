@@ -3,11 +3,11 @@ import { RouterLink } from 'vue-router'
 import Icon from './Icon.vue'
 
 // `href` is for what is not a page of the app (a file to open or download): it opens beside it
-defineProps<{ title: string; to?: string | null; href?: string | null; download?: string | null; monogram?: string | null; icon?: string | null; description?: string | null }>()
+defineProps<{ title: string; to?: string | null; href?: string | null; download?: string | null; monogram?: string | null; icon?: string | null; description?: string | null; danger?: boolean }>()
 </script>
 
 <template>
-  <div data-resource-card class="relative flex items-start gap-3 rounded-xl bg-field py-3 pr-2.5 pl-3.5 shadow-xs ring-1 ring-line transition hover:shadow-1 hover:ring-line-strong">
+  <div data-resource-card class="relative flex items-start gap-3 rounded-xl bg-field py-3 pr-2.5 pl-3.5 shadow-xs ring-1 transition hover:shadow-1" :class="danger ? 'ring-danger-line hover:ring-danger-ink' : 'ring-line hover:ring-line-strong'">
     <span v-if="icon" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-fill ring-1 ring-line">
       <Icon :name="icon" class="h-[18px] w-[18px] text-ink-secondary" />
     </span>

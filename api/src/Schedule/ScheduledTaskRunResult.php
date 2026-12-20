@@ -20,6 +20,18 @@ final readonly class ScheduledTaskRunResult
         public ?string $errorMessage,
         public ?string $output = null,
         public ?int $assistantMessageId = null,
+        // the task looked and had nothing to report: `output` is then its reason, and no bubble was written
+        public bool $silent = false,
+        /** @var list<array<string, mixed>> what the turn did, kept for a silent run */
+        public array $steps = [],
     ) {
+    }
+
+    /**
+     * @param list<array<string, mixed>> $steps
+     */
+    public static function silent(string $reason, array $steps): self
+    {
+        return new self(true, null, $reason, null, true, $steps);
     }
 }

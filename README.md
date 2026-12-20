@@ -29,8 +29,9 @@ Scaleway, OVHcloud, a local Ollama, …), give it the tools you need, and extend
 - **Sign-in** — password, passkeys, TOTP, and any OpenID Connect provider (Authelia, Keycloak, …) declared in `config.json`.
 - **Human-in-the-loop** — sensitive actions (scheduling…) require explicit
   approval.
-- **Scheduling & notifications** — scheduled tasks started by the clock, a feed, a calendar or a webhook,
-  with web-push notifications.
+- **Scheduling & notifications** — scheduled tasks started by the clock (hourly to monthly, any time zone), a
+  feed, a calendar or a webhook, drafted from a sentence, able to stay silent until there is news and to
+  remember from one run to the next, with web-push notifications.
 - **Several accounts** — created from the console, with per-user calendars and feeds and monthly token quotas.
 - **Secrets encrypted at rest** — calendar URLs, connector secrets and device tokens are encrypted in the database.
 

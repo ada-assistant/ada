@@ -67,6 +67,14 @@
                 <source>validator.trigger.keywords</source>
                 <target>10 mots-clés au plus, de 50 caractères chacun.</target>
             </trans-unit>
+            <trans-unit id="form.scheduled_task.ends_on.future">
+                <source>form.scheduled_task.ends_on.future</source>
+                <target>Le dernier jour ne peut pas être passé.</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.frequency.invalid">
+                <source>form.scheduled_task.frequency.invalid</source>
+                <target>Ce planning ne peut pas être enregistré avec ces valeurs.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

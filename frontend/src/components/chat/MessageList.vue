@@ -18,6 +18,8 @@ const props = defineProps<{
   exchanges: Exchange[]
   readOnly: boolean
   scheduled: boolean
+  // an ordinary web conversation: a message of it can be drafted into a scheduled task
+  schedulable?: boolean
   lastUserMessageId: number | null
   hasMore: boolean
 }>()
@@ -222,8 +224,8 @@ defineExpose({ toBottom, scrollToExchange })
           <section v-for="(exchange, index) in exchanges" :id="exchange.id" :key="exchange.key" class="flex scroll-mt-4 flex-col gap-4" :style="pinned && index === exchanges.length - 1 ? { minHeight: `${pinHeight}px` } : undefined">
             <template v-for="message in exchange.messages" :key="message.key">
               <ErrorMessage v-if="message.error" :message="message" :scheduled="scheduled" @regenerate="emit('regenerate')" @pick-model="emit('pick-model')" />
-              <UserMessage v-else-if="message.role === 'user'" :message="message" :editable="editable(message.id)" @edit="(content) => emit('edit', message.id as number, content)" />
-              <AssistantMessage v-else :message="message" :is-last="message.key === lastAssistantKey && !state.busy" :scheduled="scheduled" @regenerate="emit('regenerate')" />
+              <UserMessage v-else-if="message.role === 'user'" :message="message" :editable="editable(message.id)" :schedulable="schedulable" @edit="(content) => emit('edit', message.id as number, content)" />
+              <AssistantMessage v-else :message="message" :is-last="message.key === lastAssistantKey && !state.busy" :scheduled="scheduled" :schedulable="schedulable" @regenerate="emit('regenerate')" />
               <ToolApproval v-for="approval in verdictsAfter(message.key)" :key="approval.id" :approval="approval" />
             </template>
             <template v-if="index === exchanges.length - 1">

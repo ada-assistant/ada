@@ -1283,6 +1283,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/web/scheduled-tasks/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_api_web_scheduled_tasks_draft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/scheduled-tasks/upcoming": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_api_web_scheduled_tasks_upcoming"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/scheduled-tasks/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_api_web_scheduled_tasks_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/web/scheduled-tasks/{id}": {
         parameters: {
             query?: never;
@@ -1294,6 +1342,70 @@ export interface paths {
         put: operations["put_api_web_scheduled_tasks_update"];
         post?: never;
         delete: operations["delete_api_web_scheduled_tasks_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/scheduled-tasks/{id}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_api_web_scheduled_tasks_runs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/scheduled-tasks/{id}/runs/{runId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_api_web_scheduled_tasks_run_show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/scheduled-tasks/{id}/runs/{runId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_api_web_scheduled_tasks_run_retry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/scheduled-tasks/{id}/note": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["delete_api_web_scheduled_tasks_note_clear"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1676,6 +1788,8 @@ export interface components {
             project_id: number | null;
             /** @default false */
             temporary: boolean;
+            /** @default null */
+            task_run_id: number | null;
         };
         EditMessageRequest: {
             content: string;
@@ -1854,9 +1968,11 @@ export interface components {
             password: string;
         };
         /** @enum {string} */
-        ScheduleFrequency: "once" | "daily" | "weekly";
+        ScheduleFrequency: "once" | "hourly" | "daily" | "weekly" | "monthly" | "custom";
         /** @enum {string} */
         TaskTrigger: "schedule" | "feed" | "calendar" | "webhook";
+        /** @enum {string} */
+        TaskNotifyMode: "always" | "when_relevant";
         ScheduledTaskRequest: {
             title: string;
             description: string;
@@ -1876,10 +1992,29 @@ export interface components {
             time: string | null;
             /**
              * cron dow: 0 = Sunday … 6 = Saturday
+             * @default []
+             */
+            weekdays: number[];
+            /**
+             * @default null
+             * @enum {integer|null}
+             */
+            interval_hours: 1 | 2 | 3 | 4 | 6 | 8 | 12 | null;
+            /** @default null */
+            minute: number | null;
+            /** @default null */
+            day_of_month: string | null;
+            /** @default null */
+            timezone: string | null;
+            /**
+             * Format: date-time
              * @default null
              */
-            weekday: number | null;
+            ends_on: string | null;
             trigger?: components["schemas"]["TaskTrigger"];
+            notify?: components["schemas"]["TaskNotifyMode"];
+            /** @default false */
+            remember: boolean;
             /** @default null */
             feed_id: number | null;
             /** @default null */
@@ -1888,6 +2023,45 @@ export interface components {
             minutes_before: number | null;
             /** @default [] */
             keywords: string[];
+            groupSequence: unknown[] | {
+                [key: string]: unknown;
+            };
+        };
+        TaskDraftRequest: {
+            /** @default null */
+            text: string | null;
+            /** @default null */
+            message_id: number | null;
+            exactlyOneSource: boolean;
+        };
+        SchedulePreviewRequest: {
+            /** @default null */
+            frequency: components["schemas"]["ScheduleFrequency"] | (never | null);
+            /**
+             * Format: date-time
+             * @default null
+             */
+            once_at: string | null;
+            /** @default null */
+            time: string | null;
+            /** @default [] */
+            weekdays: number[];
+            /**
+             * @default null
+             * @enum {integer|null}
+             */
+            interval_hours: 1 | 2 | 3 | 4 | 6 | 8 | 12 | null;
+            /** @default null */
+            minute: number | null;
+            /** @default null */
+            day_of_month: string | null;
+            /** @default null */
+            timezone: string | null;
+            /**
+             * Format: date-time
+             * @default null
+             */
+            ends_on: string | null;
             groupSequence: unknown[] | {
                 [key: string]: unknown;
             };
@@ -2113,6 +2287,11 @@ export interface components {
             type: string;
             title: string;
         };
+        MessageQuoteResource: {
+            task: string;
+            date: string;
+            text: string;
+        };
         MessageResource: {
             id?: number | null;
             role?: string | null;
@@ -2133,6 +2312,8 @@ export interface components {
             attachments: components["schemas"]["MediaResource"][];
             /** @default null */
             author_name: string | null;
+            /** @default null */
+            quote: components["schemas"]["MessageQuoteResource"] | (never | null);
         };
         ApprovalResource: {
             id?: number | null;
@@ -2153,6 +2334,11 @@ export interface components {
         RunningTurnResource: {
             stream_id: string;
             steps: components["schemas"]["StepResource"][];
+        };
+        ConversationSourceTaskResource: {
+            task_id: number;
+            run_id: number;
+            title: string;
         };
         ConversationDetailResource: {
             id?: number | null;
@@ -2188,6 +2374,8 @@ export interface components {
             archived: boolean;
             /** @default null */
             channel: string | null;
+            /** @default null */
+            source_task: components["schemas"]["ConversationSourceTaskResource"] | (never | null);
         };
         ConversationPageResource: {
             items: components["schemas"]["ConversationSummaryResource"][];
@@ -2429,8 +2617,9 @@ export interface components {
             finished_at?: string | null;
             duration_ms?: number | null;
             error_message?: string | null;
-            output?: string | null;
+            excerpt?: string | null;
             conversation_uuid?: string | null;
+            conversation_id?: number | null;
             /** @default manual */
             trigger: string;
         };
@@ -2444,8 +2633,15 @@ export interface components {
             frequency: string;
             once_at?: string | null;
             time?: string | null;
-            weekday?: number | null;
-            has_advanced_cron: boolean;
+            weekdays: number[];
+            interval_hours?: number | null;
+            minute?: number | null;
+            day_of_month?: string | null;
+            timezone: string;
+            ends_on?: string | null;
+            schedule_label: string;
+            notify: string;
+            remember: boolean;
             active: boolean;
             next_run_at?: string | null;
             last_run_at?: string | null;
@@ -2459,6 +2655,8 @@ export interface components {
             has_webhook_token: boolean;
             /** @default null */
             latest_run: components["schemas"]["ScheduledTaskRunResource"] | (never | null);
+            /** @default null */
+            running_run_id: number | null;
         };
         SchedulePresetResource: {
             id: string;
@@ -2468,15 +2666,96 @@ export interface components {
             prompt: string;
             frequency: string;
             time?: string | null;
-            weekday?: number | null;
+            weekdays: number[];
         };
         ScheduledTaskListResource: {
             tasks: components["schemas"]["ScheduledTaskResource"][];
             presets: components["schemas"]["SchedulePresetResource"][];
         };
+        TaskDraftResource: {
+            /** @default null */
+            title: string | null;
+            /** @default null */
+            description: string | null;
+            /** @default null */
+            prompt: string | null;
+            /** @default null */
+            trigger: string | null;
+            /** @default null */
+            frequency: string | null;
+            /** @default null */
+            time: string | null;
+            /** @default null */
+            weekdays: number[] | null;
+            /** @default null */
+            interval_hours: number | null;
+            /** @default null */
+            minute: number | null;
+            /** @default null */
+            day_of_month: string | null;
+            /** @default null */
+            once_at: string | null;
+            /** @default null */
+            ends_on: string | null;
+            /** @default null */
+            feed_id: number | null;
+            /** @default null */
+            calendar_id: number | null;
+            /** @default null */
+            minutes_before: number | null;
+            /** @default null */
+            keywords: string[] | null;
+            /** @default null */
+            notify: string | null;
+            /** @default null */
+            remember: boolean | null;
+            /** @default null */
+            model: string | null;
+            /** @default null */
+            reasoning: string | null;
+        };
+        TaskDraftResponseResource: {
+            draft: components["schemas"]["TaskDraftResource"];
+            understood: string[];
+        };
+        UpcomingOccurrenceResource: {
+            task_id: number;
+            title: string;
+            timezone: string;
+            at: string;
+        };
+        UpcomingEventTaskResource: {
+            task_id: number;
+            title: string;
+            trigger: string;
+            schedule_label: string;
+        };
+        ScheduledTaskUpcomingResource: {
+            occurrences: components["schemas"]["UpcomingOccurrenceResource"][];
+            event_tasks: components["schemas"]["UpcomingEventTaskResource"][];
+        };
+        SchedulePreviewResource: {
+            label: string;
+            upcoming_run_at: string[];
+        };
+        ScheduledTaskRunDetailResource: {
+            run: components["schemas"]["ScheduledTaskRunResource"];
+            task_id: number;
+            task_title: string;
+            message?: components["schemas"]["MessageResource"] | (never | null);
+            output?: string | null;
+            steps: components["schemas"]["StepResource"][];
+            trigger_payload?: string | null;
+            previous_id?: number | null;
+            next_id?: number | null;
+        };
         ScheduledTaskStatsResource: {
             run_count: number;
             success_count: number;
+            /** @default 0 */
+            silent_streak: number;
+            /** @default null */
+            silent_since: string | null;
         };
         SourceReadResource: {
             type: string;
@@ -2484,15 +2763,25 @@ export interface components {
             label: string;
             status: string;
         };
+        ScheduledTaskNoteResource: {
+            content: string;
+            updated_at?: string | null;
+        };
         ScheduledTaskDetailResource: {
             task: components["schemas"]["ScheduledTaskResource"];
-            runs: components["schemas"]["ScheduledTaskRunResource"][];
+            latest_result?: components["schemas"]["ScheduledTaskRunDetailResource"] | (never | null);
             stats: components["schemas"]["ScheduledTaskStatsResource"];
             upcoming_run_at: string[];
             schedule_label: string;
             sources_read: components["schemas"]["SourceReadResource"][];
             /** @default null */
             trigger_source: components["schemas"]["SourceReadResource"] | (never | null);
+            /** @default null */
+            note: components["schemas"]["ScheduledTaskNoteResource"] | (never | null);
+        };
+        ScheduledTaskRunPageResource: {
+            runs: components["schemas"]["ScheduledTaskRunResource"][];
+            has_more: boolean;
         };
         WebhookUrlResource: {
             url: string;
@@ -5437,6 +5726,85 @@ export interface operations {
             };
         };
     };
+    post_api_web_scheduled_tasks_draft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskDraftRequest"];
+            };
+        };
+        responses: {
+            /** @description A draft of the task form from a sentence or a message; nothing is saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskDraftResponseResource"];
+                };
+            };
+            /** @description Too many drafts, or the monthly quota of a private conversation's model is spent */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+        };
+    };
+    get_api_web_scheduled_tasks_upcoming: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What is due in the coming days (at most 48 runs per task, 300 in all, 31 days), and the tasks that start on an event */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduledTaskUpcomingResource"];
+                };
+            };
+        };
+    };
+    post_api_web_scheduled_tasks_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SchedulePreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description The schedule as it would be saved: its sentence and its next runs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchedulePreviewResource"];
+                };
+            };
+        };
+    };
     get_api_web_scheduled_tasks_show: {
         parameters: {
             query?: never;
@@ -5497,6 +5865,104 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description The task is deleted, with its conversation */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_api_web_scheduled_tasks_runs: {
+        parameters: {
+            query?: {
+                before?: number | null;
+                status?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of the task's runs, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduledTaskRunPageResource"];
+                };
+            };
+        };
+    };
+    get_api_web_scheduled_tasks_run_show: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One run with the bubble it wrote and what set it off */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduledTaskRunDetailResource"];
+                };
+            };
+        };
+    };
+    post_api_web_scheduled_tasks_run_retry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run is queued again with what had set it off */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `run_in_progress`: the run has not ended */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+        };
+    };
+    delete_api_web_scheduled_tasks_note_clear: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The task's notebook is emptied */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -5584,6 +6050,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description `run_in_progress`: a run of this task is going */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
             };
         };
     };

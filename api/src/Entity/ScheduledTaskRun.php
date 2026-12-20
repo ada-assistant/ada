@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace App\Entity;
 
 use App\Doctrine\Type\EncryptedStringType;
+use App\Enum\PrivacyLevel;
 use App\Enum\ScheduledTaskRunStatus;
 use App\Enum\TaskTrigger;
 use App\Repository\ScheduledTaskRunRepository;
@@ -65,6 +66,23 @@ class ScheduledTaskRun
     #[ORM\ManyToOne(targetEntity: Conversation::class)]
     #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
     private ?Conversation $conversation = null;
+
+    // the bubble this run wrote (its answer or its error); null for a run from before the link existed
+    #[ORM\ManyToOne(targetEntity: ChatMessage::class)]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+    private ?ChatMessage $message = null;
+
+    // the privacy of the tier that ran it; null (before it was recorded) reads as private, the cautious side
+    #[ORM\Column(nullable: true, enumType: PrivacyLevel::class)]
+    private ?PrivacyLevel $privacy = null;
+
+    /**
+     * What the turn did, kept for a run that wrote no bubble so that its silence can be explained.
+     *
+     * @var list<array<string, mixed>>|null
+     */
+    #[ORM\Column(type: Types::JSON, nullable: true)]
+    private ?array $steps = null;
 
     public function __construct()
     {
@@ -196,6 +214,57 @@ class ScheduledTaskRun
     public function setConversation(?Conversation $conversation): static
     {
         $this->conversation = $conversation;
+
+        return $this;
+    }
+
+    public function getMessage(): ?ChatMessage
+    {
+        return $this->message;
+    }
+
+    public function setMessage(?ChatMessage $message): static
+    {
+        $this->message = $message;
+
+        return $this;
+    }
+
+    public function getPrivacy(): ?PrivacyLevel
+    {
+        return $this->privacy;
+    }
+
+    public function setPrivacy(?PrivacyLevel $privacy): static
+    {
+        $this->privacy = $privacy;
+
+        return $this;
+    }
+
+    /**
+     * @return list<array<string, mixed>>|null
+     */
+    public function getSteps(): ?array
+    {
+        return $this->steps;
+    }
+
+    /**
+     * @param list<array<string, mixed>>|null $steps
+     */
+    public function setSteps(?array $steps): static
+    {
+        $this->steps = $steps;
+
+        return $this;
+    }
+
+    public function markSilent(\DateTimeImmutable $at, string $reason): static
+    {
+        $this->status = ScheduledTaskRunStatus::SILENT;
+        $this->finishedAt = $at;
+        $this->output = $reason;
 
         return $this;
     }

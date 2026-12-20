@@ -3,18 +3,23 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { setLocale } from '@/composables/useTrans'
+import { confirm } from '@/composables/useConfirm'
 import TaskFormView from './TaskFormView.vue'
 
+vi.mock('@/composables/useConfirm', () => ({ confirm: vi.fn(async () => true) }))
+
+let draftAnswer: Record<string, unknown> = { draft: { prompt: 'x' }, understood: [] }
+
 const presets = [
-  { id: 'daily_briefing', icon: 'lucide:sun', title: 'Daily briefing', description: 'Your day', prompt: 'Brief me', frequency: 'daily', time: '07:30', weekday: null },
-  { id: 'evening_preview', icon: 'lucide:moon', title: 'Evening preview', description: 'Tomorrow', prompt: 'Preview', frequency: 'daily', time: '20:00', weekday: null },
+  { id: 'daily_briefing', icon: 'lucide:sun', title: 'Daily briefing', description: 'Your day', prompt: 'Brief me', frequency: 'daily', time: '07:30', weekdays: [] },
+  { id: 'evening_preview', icon: 'lucide:moon', title: 'Evening preview', description: 'Tomorrow', prompt: 'Preview', frequency: 'daily', time: '20:00', weekdays: [] },
 ]
 const tiers = [
   { name: 'fast', label: 'Fast', description: 'Quick', is_default: true, privacy: 'public', reasoning: null },
   { name: 'expert', label: 'Expert', description: 'Deep', is_default: false, privacy: 'private', reasoning: [{ name: 'off', label: 'Off', description: 'No thinking', is_default: true }, { name: 'deep', label: 'Deep', description: 'Thinks a lot', is_default: false }] },
 ]
-const existing = { id: 4, title: 'Weekly review', description: 'Fridays', prompt: 'Review', model: 'expert', reasoning: 'deep', frequency: 'weekly', once_at: null, time: '09:00', weekday: 5, has_advanced_cron: false, active: true, trigger: 'schedule', feed_id: null, calendar_id: null, minutes_before: null, keywords: [] }
-const watching = { ...existing, id: 6, frequency: 'daily', weekday: null, trigger: 'feed', feed_id: 12, keywords: ['symfony', 'php'] }
+const existing = { id: 4, title: 'Weekly review', description: 'Fridays', prompt: 'Review', model: 'expert', reasoning: 'deep', frequency: 'weekly', once_at: null, time: '09:00', weekdays: [5], interval_hours: null, minute: null, day_of_month: null, timezone: 'Europe/Paris', ends_on: null, schedule_label: 'Every Friday at 09:00', active: true, trigger: 'schedule', feed_id: null, calendar_id: null, minutes_before: null, keywords: [] }
+const watching = { ...existing, id: 6, frequency: 'daily', weekdays: [], trigger: 'feed', feed_id: 12, keywords: ['symfony', 'php'] }
 const sources = { feeds: [{ id: 12, label: 'Symfony Blog' }], calendars: [{ id: 3, label: 'Work' }] }
 
 const json = (body: unknown, url: string, status = 200) => {
@@ -22,6 +27,8 @@ const json = (body: unknown, url: string, status = 200) => {
   Object.defineProperty(response, 'url', { value: url })
   return response
 }
+
+const previewLabel = (body: { frequency: string; time?: string | null; weekdays?: number[] }) => `${body.frequency} ${body.time ?? ''} ${(body.weekdays ?? []).join(',')}`.trim()
 
 async function setup(path: string, settle = true, available = sources) {
   const bodies: { method: string; path: string; body: unknown }[] = []
@@ -31,9 +38,12 @@ async function setup(path: string, settle = true, available = sources) {
       const request = input instanceof Request ? input : new Request(String(input))
       const pathname = new URL(request.url).pathname
       if (request.method !== 'GET') bodies.push({ method: request.method, path: pathname, body: await request.clone().json() })
+      if (pathname === '/api/web/scheduled-tasks/preview') return json({ label: previewLabel(await request.clone().json()), upcoming_run_at: ['2031-03-14T08:00:00+00:00'] }, request.url)
+      if (pathname === '/api/web/scheduled-tasks/draft') return json(draftAnswer, request.url)
       if (pathname === '/api/web/tiers') return json({ tiers }, request.url)
       if (pathname === '/api/web/feeds') return json({ feeds: available.feeds }, request.url)
       if (pathname === '/api/web/calendars') return json({ calendars: available.calendars }, request.url)
+      if (pathname === '/api/web/scheduled-tasks/9' && request.method === 'GET') return json({ task: { ...existing, id: 9, notify: 'when_relevant', remember: true }, runs: [] }, request.url)
       if (pathname === '/api/web/scheduled-tasks/6' && request.method === 'GET') return json({ task: watching, runs: [] }, request.url)
       if (pathname === '/api/web/scheduled-tasks' && request.method === 'GET') return json({ tasks: [], presets }, request.url)
       if (pathname === '/api/web/scheduled-tasks/4' && request.method === 'GET') return json({ task: existing, runs: [] }, request.url)
@@ -57,10 +67,87 @@ async function setup(path: string, settle = true, available = sources) {
 
 describe('TaskFormView', () => {
   beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     setActivePinia(createPinia())
     await setLocale('en')
   })
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  describe('drafting', () => {
+    const answer = { draft: { title: 'Digest', prompt: 'Summarise the news', trigger: 'schedule', frequency: 'weekly', time: '07:30', weekdays: [1, 2, 3, 4, 5], notify: 'always', remember: false }, understood: ['title', 'trigger', 'frequency', 'time', 'weekdays'] }
+
+    it('prepares the form from a sentence, marks what was deduced, and sends nothing to save', async () => {
+      draftAnswer = answer
+      const { wrapper, bodies } = await setup('/scheduled-tasks/new')
+      await wrapper.find('textarea#describe').setValue('every weekday at 7:30 summarise the news')
+      await wrapper.find('[data-prepare]').trigger('click')
+      await flushPromises()
+
+      expect(bodies.find((b) => b.path.endsWith('/draft'))?.body).toEqual({ text: 'every weekday at 7:30 summarise the news' })
+      expect((wrapper.find('input#title').element as HTMLInputElement).value).toBe('Digest')
+      expect((wrapper.find('textarea#prompt').element as HTMLTextAreaElement).value).toBe('Summarise the news')
+      expect((wrapper.find('input#time').element as HTMLInputElement).value).toBe('07:30')
+      expect(wrapper.findAll('[data-weekday][aria-pressed="true"]')).toHaveLength(5)
+      // the schedule and the task sections say they were deduced; the notification one, left at its default, does not
+      expect(wrapper.findAll('[data-deduced]').length).toBeGreaterThanOrEqual(2)
+      expect(wrapper.find('[data-draft-blind]').exists()).toBe(false)
+      expect(bodies.some((b) => b.method === 'POST' && b.path === '/api/web/scheduled-tasks')).toBe(false)
+    })
+
+    it('says so when it could not tell anything, and keeps the text as the instructions', async () => {
+      draftAnswer = { draft: { prompt: 'water the plants' }, understood: [] }
+      const { wrapper } = await setup('/scheduled-tasks/new')
+      await wrapper.find('textarea#describe').setValue('water the plants')
+      await wrapper.find('[data-prepare]').trigger('click')
+      await flushPromises()
+
+      expect(wrapper.find('[data-draft-blind]').exists()).toBe(true)
+      expect((wrapper.find('textarea#prompt').element as HTMLTextAreaElement).value).toBe('water the plants')
+      expect(wrapper.find('[data-deduced]').exists()).toBe(false)
+    })
+
+    it('asks before overwriting a form that was already filled in, and leaves it alone on a refusal', async () => {
+      draftAnswer = answer
+      const { wrapper, bodies } = await setup('/scheduled-tasks/new')
+      await wrapper.find('input#title').setValue('Mine')
+      await wrapper.find('textarea#describe').setValue('something else')
+      vi.mocked(confirm).mockResolvedValueOnce(false)
+
+      await wrapper.find('[data-prepare]').trigger('click')
+      await flushPromises()
+
+      expect(confirm).toHaveBeenCalled()
+      expect(bodies.some((b) => b.path.endsWith('/draft'))).toBe(false)
+      expect((wrapper.find('input#title').element as HTMLInputElement).value).toBe('Mine')
+    })
+
+    it('does not ask when the form is empty, nor prepare an empty description', async () => {
+      draftAnswer = answer
+      vi.mocked(confirm).mockClear()
+      const { wrapper } = await setup('/scheduled-tasks/new')
+      expect(wrapper.find('[data-prepare]').attributes('disabled')).toBeDefined()
+
+      await wrapper.find('textarea#describe').setValue('go')
+      await wrapper.find('[data-prepare]').trigger('click')
+      await flushPromises()
+      expect(confirm).not.toHaveBeenCalled()
+    })
+
+    it('opens already drafted from a message of the chat', async () => {
+      draftAnswer = answer
+      const { wrapper, bodies } = await setup('/scheduled-tasks/new?from_message=42')
+      expect(bodies.find((b) => b.path.endsWith('/draft'))?.body).toEqual({ message_id: 42 })
+      expect((wrapper.find('input#title').element as HTMLInputElement).value).toBe('Digest')
+    })
+
+    it('has no description field when editing', async () => {
+      const { wrapper } = await setup('/scheduled-tasks/4/edit')
+      expect(wrapper.find('textarea#describe').exists()).toBe(false)
+    })
+  })
 
   it('creating: the fields it fills itself stay real while the presets and the models load', async () => {
     const { wrapper } = await setup('/scheduled-tasks/new', false)
@@ -106,21 +193,131 @@ describe('TaskFormView', () => {
   it('duplicates a task from ?from=', async () => {
     const { wrapper } = await setup('/scheduled-tasks/new?from=4')
     expect((wrapper.find('input#title').element as HTMLInputElement).value).toBe('Weekly review')
-    expect(wrapper.find('[role="status"]').text()).toContain('Every Friday at 09:00 AM')
+    await vi.advanceTimersByTimeAsync(300)
+    expect(wrapper.find('[role="status"]').text()).toContain('weekly 09:00 5')
   })
 
-  it('describes the schedule as the fields change', async () => {
-    const { wrapper } = await setup('/scheduled-tasks/new')
-    expect(wrapper.find('[role="status"]').text()).toContain('Every day at 09:00 AM')
+  it('asks the server to describe the schedule once the fields settle, not on every keystroke', async () => {
+    const { wrapper, bodies } = await setup('/scheduled-tasks/new')
+    await vi.advanceTimersByTimeAsync(300)
+    expect(wrapper.find('[role="status"]').text()).toContain('daily 09:00')
 
     await wrapper.find('input#time').setValue('18:15')
-    expect(wrapper.find('[role="status"]').text()).toContain('Every day at 06:15 PM')
+    await wrapper.find('input#time').setValue('18:20')
+    expect(wrapper.find('[role="status"]').text()).not.toContain('18:20')
+    await vi.advanceTimersByTimeAsync(300)
+    expect(wrapper.find('[role="status"]').text()).toContain('daily 18:20')
+    expect(bodies.filter((b) => b.path.endsWith('/preview'))).toHaveLength(2)
 
-    const once = wrapper.findAll('button').find((b) => b.text() === 'enum.schedule_frequency.once' || b.text() === 'Once')!
-    await once.trigger('click')
+    await wrapper.find('[data-frequency="once"]').trigger('click')
+    await vi.advanceTimersByTimeAsync(300)
     expect(wrapper.find('[role="status"]').exists()).toBe(false)
     await wrapper.find('input#once_date').setValue('2031-03-14')
-    expect(wrapper.find('[role="status"]').text()).toContain('Once, on Friday, March 14, 2031 at 06:15 PM')
+    await vi.advanceTimersByTimeAsync(300)
+    expect(wrapper.find('[role="status"]').text()).toContain('once')
+  })
+
+  it('weekly: several days can be picked, the last one stays, and two shortcuts fill the week', async () => {
+    const { wrapper } = await setup('/scheduled-tasks/new')
+    await wrapper.find('[data-frequency="weekly"]').trigger('click')
+    const pressed = () => wrapper.findAll('[data-weekday][aria-pressed="true"]').map((b) => b.attributes('data-weekday'))
+    expect(pressed()).toEqual(['1'])
+
+    await wrapper.find('[data-weekday="3"]').trigger('click')
+    expect(pressed()).toEqual(['1', '3'])
+    await wrapper.find('[data-weekday="1"]').trigger('click')
+    await wrapper.find('[data-weekday="3"]').trigger('click')
+    expect(pressed()).toEqual(['3'])
+
+    await wrapper.find('[data-weekdays-workdays]').trigger('click')
+    expect(pressed()).toEqual(['1', '2', '3', '4', '5'])
+    await wrapper.find('[data-weekdays-all]').trigger('click')
+    expect(pressed()).toHaveLength(7)
+  })
+
+  it('hourly asks for an interval and a minute, and sends them without a time', async () => {
+    const { wrapper, bodies } = await setup('/scheduled-tasks/new')
+    await wrapper.find('input#title').setValue('Poll')
+    await wrapper.find('textarea#prompt').setValue('Check')
+
+    await wrapper.find('[data-frequency="hourly"]').trigger('click')
+    expect(wrapper.find('input#time').exists()).toBe(false)
+    await wrapper.find('select#interval_hours').setValue('6')
+    await wrapper.find('input#minute').setValue('15')
+    await wrapper.find('input#ends_on').setValue('2031-06-30')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(bodies.find((b) => b.method === 'POST' && !b.path.endsWith('/preview'))?.body).toMatchObject({ frequency: 'hourly', interval_hours: 6, minute: 15, time: null, weekdays: [], ends_on: '2031-06-30' })
+  })
+
+  it('monthly asks for a day, the last one included, and a time', async () => {
+    const { wrapper, bodies } = await setup('/scheduled-tasks/new')
+    await wrapper.find('input#title').setValue('Report')
+    await wrapper.find('textarea#prompt').setValue('Summarise')
+
+    await wrapper.find('[data-frequency="monthly"]').trigger('click')
+    await wrapper.find('select#day_of_month').setValue('last')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(bodies.find((b) => b.method === 'POST' && !b.path.endsWith('/preview'))?.body).toMatchObject({ frequency: 'monthly', day_of_month: 'last', time: '09:00', interval_hours: null })
+  })
+
+  it('the time zone is shown, can be changed, and is sent', async () => {
+    const { wrapper, bodies } = await setup('/scheduled-tasks/4/edit')
+    expect(wrapper.text()).toContain('Time zone: Europe/Paris')
+    expect(wrapper.find('select#timezone').exists()).toBe(false)
+
+    await wrapper.find('[data-timezone-change]').trigger('click')
+    await wrapper.find('select#timezone').setValue('Asia/Tokyo')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(bodies.find((b) => b.method === 'PUT')?.body).toMatchObject({ timezone: 'Asia/Tokyo' })
+  })
+
+  it('a custom schedule is shown as it is and saved untouched unless another frequency is picked', async () => {
+    const custom = { ...existing, id: 8, frequency: 'custom', weekdays: [], time: null, schedule_label: 'Custom schedule (*/15 9-17 * * 1-5)' }
+    const base = setup
+    void base
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const request = input instanceof Request ? input : new Request(String(input))
+        const pathname = new URL(request.url).pathname
+        if (pathname === '/api/web/tiers') return json({ tiers }, request.url)
+        if (pathname === '/api/web/feeds') return json({ feeds: [] }, request.url)
+        if (pathname === '/api/web/calendars') return json({ calendars: [] }, request.url)
+        if (pathname === '/api/web/scheduled-tasks/8' && request.method === 'GET') return json({ task: custom, runs: [] }, request.url)
+        if (pathname === '/api/web/scheduled-tasks/8') {
+          sent.push(await request.clone().json())
+          return json(custom, request.url)
+        }
+        return json({}, request.url)
+      }),
+    )
+    const sent: Record<string, unknown>[] = []
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/scheduled-tasks', name: 'scheduled-tasks', component: { template: '<i />' } },
+        { path: '/scheduled-tasks/:id', name: 'scheduled-task', component: { template: '<i />' } },
+        { path: '/scheduled-tasks/:id/edit', component: TaskFormView },
+      ],
+    })
+    await router.push('/scheduled-tasks/8/edit')
+    const wrapper = mount(TaskFormView, { global: { plugins: [router], stubs: { PageHeader: true } } })
+    await flushPromises()
+
+    expect(wrapper.find('[data-custom-notice]').text()).toContain('Custom schedule (*/15 9-17 * * 1-5)')
+    expect(wrapper.find('input#time').exists()).toBe(false)
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(sent[0]).toMatchObject({ frequency: 'custom', time: null, weekdays: [] })
+
+    await wrapper.find('[data-frequency="daily"]').trigger('click')
+    expect(wrapper.find('[data-custom-notice]').exists()).toBe(false)
+    expect(wrapper.find('input#time').exists()).toBe(true)
   })
 
   it('shows the privacy of the chosen tier and only the modes it declares', async () => {
@@ -137,7 +334,39 @@ describe('TaskFormView', () => {
     const { wrapper, bodies } = await setup('/scheduled-tasks/4/edit')
     await wrapper.find('form').trigger('submit')
     await flushPromises()
-    expect(bodies[0]).toMatchObject({ method: 'PUT', path: '/api/web/scheduled-tasks/4', body: { frequency: 'weekly', time: '09:00', weekday: 5, once_at: null, model: 'expert', reasoning: 'deep' } })
+    expect(bodies.find((b) => b.method === 'PUT')).toMatchObject({ method: 'PUT', path: '/api/web/scheduled-tasks/4', body: { frequency: 'weekly', time: '09:00', weekdays: [5], once_at: null, model: 'expert', reasoning: 'deep' } })
+  })
+
+  it('notifying only when there is something new turns memory on, which can then be switched off again', async () => {
+    const { wrapper, bodies } = await setup('/scheduled-tasks/new')
+    const remember = () => (wrapper.find('input#remember').element as HTMLInputElement).checked
+    expect(remember()).toBe(false)
+    expect(wrapper.find('[data-notify="always"]').attributes('aria-pressed')).toBe('true')
+
+    await wrapper.find('[data-notify="when_relevant"]').trigger('click')
+    expect(remember()).toBe(true)
+    await wrapper.find('input#remember').setValue(false)
+    expect(remember()).toBe(false)
+
+    await wrapper.find('input#title').setValue('Price watch')
+    await wrapper.find('textarea#prompt').setValue('Tell me if the price drops below 400 €')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(bodies.find((b) => b.method === 'POST' && !b.path.endsWith('/preview'))?.body).toMatchObject({ notify: 'when_relevant', remember: false })
+  })
+
+  it('going back to every run leaves the memory switch where the person put it', async () => {
+    const { wrapper } = await setup('/scheduled-tasks/new')
+    await wrapper.find('[data-notify="when_relevant"]').trigger('click')
+    await wrapper.find('[data-notify="always"]').trigger('click')
+    expect((wrapper.find('input#remember').element as HTMLInputElement).checked).toBe(true)
+  })
+
+  it('editing brings the notification mode and the memory back as saved', async () => {
+    const { wrapper } = await setup('/scheduled-tasks/9/edit')
+    expect(wrapper.find('[data-notify="when_relevant"]').attributes('aria-pressed')).toBe('true')
+    expect((wrapper.find('input#remember').element as HTMLInputElement).checked).toBe(true)
   })
 
   it('a feed trigger hides the clock and sends the feed and its keywords instead', async () => {
@@ -155,10 +384,10 @@ describe('TaskFormView', () => {
     await wrapper.find('form').trigger('submit')
     await flushPromises()
 
-    expect(bodies[0]).toMatchObject({
+    expect(bodies.filter((b) => !b.path.endsWith("/preview"))[0]).toMatchObject({
       method: 'POST',
       path: '/api/web/scheduled-tasks',
-      body: { trigger: 'feed', feed_id: 12, keywords: ['release', 'security'], frequency: null, time: null, once_at: null, weekday: null, calendar_id: null, minutes_before: null },
+      body: { trigger: 'feed', feed_id: 12, keywords: ['release', 'security'], frequency: null, time: null, once_at: null, weekdays: [], calendar_id: null, minutes_before: null },
     })
   })
 
@@ -171,7 +400,7 @@ describe('TaskFormView', () => {
     await wrapper.find('form').trigger('submit')
     await flushPromises()
 
-    expect(bodies[0].body).toMatchObject({ trigger: 'calendar', calendar_id: null, minutes_before: 30, keywords: [], feed_id: null, frequency: null })
+    expect(bodies.filter((b) => !b.path.endsWith("/preview"))[0].body).toMatchObject({ trigger: 'calendar', calendar_id: null, minutes_before: 30, keywords: [], feed_id: null, frequency: null })
   })
 
   it('a webhook trigger asks for nothing more, and says where the URL comes from', async () => {
@@ -185,7 +414,7 @@ describe('TaskFormView', () => {
     await wrapper.find('form').trigger('submit')
     await flushPromises()
 
-    expect(bodies[0].body).toMatchObject({ trigger: 'webhook', keywords: [], feed_id: null, calendar_id: null, minutes_before: null })
+    expect(bodies.filter((b) => !b.path.endsWith("/preview"))[0].body).toMatchObject({ trigger: 'webhook', keywords: [], feed_id: null, calendar_id: null, minutes_before: null })
   })
 
   it('editing a triggered task brings its trigger back as it was saved', async () => {

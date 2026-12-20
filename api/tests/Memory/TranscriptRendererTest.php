@@ -14,7 +14,9 @@ declare(strict_types=1);
 namespace App\Tests\Memory;
 
 use App\Entity\ChatMessage;
+use App\Entity\ScheduledTaskRun;
 use App\Memory\TranscriptRenderer;
+use App\Schedule\TaskRunQuote;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -117,5 +119,16 @@ final class TranscriptRendererTest extends TestCase
 
             $this->assertSame($renderer->lengthOf($message, 20, 5), mb_strlen($body));
         }
+    }
+
+    public function testAQuotedTaskResultNeverReachesTheTranscript(): void
+    {
+        $renderer = new TranscriptRenderer();
+        $content = (new TaskRunQuote(new ScheduledTaskRun(), 'Price watch', new \DateTimeImmutable('2026-12-20T08:00:12+01:00'), 'The price is now 399 €'))->appendTo('Why did it drop?');
+        $message = self::makeMessage('user', $content);
+
+        $this->assertSame('User : Why did it drop?', $renderer->render([$message], 500));
+        $this->assertSame(mb_strlen('Why did it drop?'), $renderer->lengthOf($message, 500));
+        $this->assertSame('User : [Léa] Why did it drop?', $renderer->render([$message->setAuthorName('Léa')], 500));
     }
 }

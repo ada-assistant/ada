@@ -35,4 +35,10 @@ describe('parseEvent', () => {
     expect(parseEvent('"text"')).toBeNull()
     expect(parseEvent('{"type":"made_up","conversation_id":1}')).toBeNull()
   })
+
+  it('knows a task_run, which is the task page\'s news and not its conversation\'s', () => {
+    const event = parseEvent(JSON.stringify({ type: 'task_run', task_id: 1, run_id: 2, status: 'running', conversation_id: 3 }))
+    expect(event).toMatchObject({ type: 'task_run', run_id: 2 })
+    expect(event && isConversationEvent(event)).toBe(false)
+  })
 })

@@ -141,7 +141,7 @@ final class ToolMetadataArchitectureTest extends KernelTestCase
         ));
 
         self::assertEqualsCanonicalizing(
-            ['memory_read', 'memory_save', 'notify_user', 'schedule_create', 'schedule_delete', 'schedule_edit', 'schedule_list'],
+            ['memory_read', 'memory_save', 'notify_user', 'schedule_create', 'schedule_delete', 'schedule_edit', 'schedule_list', 'task_note_save', 'task_stay_silent'],
             $withheld,
         );
     }
@@ -201,7 +201,7 @@ final class ToolMetadataArchitectureTest extends KernelTestCase
         ));
 
         self::assertEqualsCanonicalizing(
-            ['artifact_create', 'artifact_list', 'artifact_read', 'artifact_rewrite', 'artifact_update', 'audio_generate', 'csv_create', 'docx_create', 'file_create', 'image_generate', 'pdf_create', 'video_generate', 'xlsx_create'],
+            ['artifact_create', 'artifact_list', 'artifact_read', 'artifact_rewrite', 'artifact_update', 'audio_generate', 'csv_create', 'docx_create', 'file_create', 'image_generate', 'pdf_create', 'task_note_save', 'task_stay_silent', 'video_generate', 'xlsx_create'],
             array_values(array_diff($names(ConversationSurface::WEB), $names(ConversationSurface::DIRECT))),
         );
         self::assertSame([], array_values(array_diff($names(ConversationSurface::DIRECT), $names(ConversationSurface::WEB))));

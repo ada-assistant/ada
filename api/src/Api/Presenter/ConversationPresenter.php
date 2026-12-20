@@ -17,6 +17,7 @@ use App\Ai\Streaming\RunningTurnStore;
 use App\Ai\Tier\ConfiguredTiers;
 use App\Api\Resource\ApprovalResource;
 use App\Api\Resource\ConversationDetailResource;
+use App\Api\Resource\ConversationSourceTaskResource;
 use App\Api\Resource\ConversationSummaryResource;
 use App\Api\Resource\MessagePageResource;
 use App\Api\Resource\RunningTurnResource;
@@ -121,7 +122,16 @@ final readonly class ConversationPresenter
             $conversation->isTemporary(),
             $summary->archived,
             $summary->channel,
+            $this->sourceTask($conversation),
         );
+    }
+
+    private function sourceTask(Conversation $conversation): ?ConversationSourceTaskResource
+    {
+        $run = $conversation->getSourceTaskRun();
+        $task = $run?->getTask();
+
+        return null === $run || null === $task ? null : new ConversationSourceTaskResource((int) $task->getId(), (int) $run->getId(), (string) $task->getTitle());
     }
 
     private function runningTurn(Conversation $conversation): ?RunningTurnResource

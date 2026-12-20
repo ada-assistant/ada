@@ -28,9 +28,12 @@ final readonly class ScheduledTaskRunResource
         public ?int $durationMs,
         #[SerializedName('error_message')]
         public ?string $errorMessage,
-        public ?string $output,
+        // the first lines of the answer as plain text; the full one is the run's message
+        public ?string $excerpt,
         #[SerializedName('conversation_uuid')]
         public ?string $conversationUuid,
+        #[SerializedName('conversation_id')]
+        public ?int $conversationId,
         // what started it: schedule, feed, calendar, webhook, or manual
         public string $trigger = 'manual',
     ) {

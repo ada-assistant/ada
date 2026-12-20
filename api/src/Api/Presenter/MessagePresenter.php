@@ -15,6 +15,7 @@ namespace App\Api\Presenter;
 
 use App\Api\Resource\ArtifactRefResource;
 use App\Api\Resource\MediaResource;
+use App\Api\Resource\MessageQuoteResource;
 use App\Api\Resource\MessageResource;
 use App\Api\Resource\SourceResource;
 use App\Api\Resource\StepArgumentResource;
@@ -22,6 +23,7 @@ use App\Api\Resource\StepResource;
 use App\Entity\ChatMessage;
 use App\Entity\MessageAttachment;
 use App\Repository\MessageAttachmentRepository;
+use App\Schedule\TaskRunQuote;
 use App\Tool\Support\ToolMetadataRegistry;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
@@ -53,10 +55,12 @@ final readonly class MessagePresenter
      */
     public function present(ChatMessage $message, ?array $attachments = null): MessageResource
     {
+        ['question' => $question, 'quote' => $quote] = TaskRunQuote::split((string) $message->getContent());
+
         return new MessageResource(
             $message->getId(),
             $message->getRole(),
-            $message->getContent(),
+            null === $quote ? $message->getContent() : $question,
             $message->isError(),
             null !== $message->getReasoning() && '' !== $message->getReasoning(),
             $message->getCreatedAt()?->format(\DATE_ATOM),
@@ -78,6 +82,7 @@ final readonly class MessagePresenter
             $message->getDurationMs(),
             array_map(MediaResource::ofAttachment(...), $attachments ?? $message->getAttachments()->toArray()),
             $message->getAuthorName(),
+            null === $quote ? null : new MessageQuoteResource($quote['task'], $quote['date'], $quote['text']),
         );
     }
 

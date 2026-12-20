@@ -1566,10 +1566,6 @@
                 <source>scheduled_task.deactivate</source>
                 <target>Désactiver</target>
             </trans-unit>
-            <trans-unit id="scheduled_task.advanced_cron_notice">
-                <source>scheduled_task.advanced_cron_notice</source>
-                <target>Cette tâche utilise une planification avancée qui ne peut pas être représentée entièrement dans ce formulaire. L’enregistrement remplacera la planification existante par la fréquence sélectionnée.</target>
-            </trans-unit>
             <trans-unit id="scheduled_task.frequency.once_at">
                 <source>scheduled_task.frequency.once_at</source>
                 <target>{datetime}</target>
@@ -1581,6 +1577,338 @@
             <trans-unit id="scheduled_task.frequency.weekly_at">
                 <source>scheduled_task.frequency.weekly_at</source>
                 <target>Chaque {weekday} à {time}</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.frequency.hourly">
+                <source>scheduled_task.frequency.hourly</source>
+                <target>{hours, plural, one {Toutes les heures} other {Toutes les # heures}}{minute, plural, =0 {} other { à la minute #}}</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.frequency.weekdays_at">
+                <source>scheduled_task.frequency.weekdays_at</source>
+                <target>{days} à {time}</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.frequency.weekday_range">
+                <source>scheduled_task.frequency.weekday_range</source>
+                <target>du {from} au {to}</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.frequency.monthly_on">
+                <source>scheduled_task.frequency.monthly_on</source>
+                <target>Le {day, plural, one {#er} other {#}} de chaque mois à {time}</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.frequency.monthly_last">
+                <source>scheduled_task.frequency.monthly_last</source>
+                <target>Le dernier jour de chaque mois à {time}</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.frequency.custom">
+                <source>scheduled_task.frequency.custom</source>
+                <target>Planning personnalisé ({cron})</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.frequency.until">
+                <source>scheduled_task.frequency.until</source>
+                <target>{label}, jusqu’au {date}</target>
+            </trans-unit>
+            <trans-unit id="enum.schedule_frequency.hourly">
+                <source>enum.schedule_frequency.hourly</source>
+                <target>Heures</target>
+            </trans-unit>
+            <trans-unit id="enum.schedule_frequency.monthly">
+                <source>enum.schedule_frequency.monthly</source>
+                <target>Mois</target>
+            </trans-unit>
+            <trans-unit id="enum.schedule_frequency.custom">
+                <source>enum.schedule_frequency.custom</source>
+                <target>Personnalisé</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.weekdays">
+                <source>form.scheduled_task.weekdays</source>
+                <target>Jours</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.weekdays_workdays">
+                <source>form.scheduled_task.weekdays_workdays</source>
+                <target>Jours ouvrés</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.weekdays_all">
+                <source>form.scheduled_task.weekdays_all</source>
+                <target>Tous les jours</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.interval_hours">
+                <source>form.scheduled_task.interval_hours</source>
+                <target>Toutes les</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.interval_hours_option">
+                <source>form.scheduled_task.interval_hours_option</source>
+                <target>{hours, plural, one {heure} other {# heures}}</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.minute">
+                <source>form.scheduled_task.minute</source>
+                <target>À la minute</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.day_of_month">
+                <source>form.scheduled_task.day_of_month</source>
+                <target>Jour du mois</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.day_last">
+                <source>form.scheduled_task.day_last</source>
+                <target>Dernier jour</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.timezone">
+                <source>form.scheduled_task.timezone</source>
+                <target>Fuseau horaire</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.timezone_current">
+                <source>form.scheduled_task.timezone_current</source>
+                <target>Fuseau : {timezone}</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.timezone_change">
+                <source>form.scheduled_task.timezone_change</source>
+                <target>modifier</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.ends_on">
+                <source>form.scheduled_task.ends_on</source>
+                <target>Dernier jour (facultatif)</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.custom_notice">
+                <source>form.scheduled_task.custom_notice</source>
+                <target>Planning personnalisé : {label}. Il est conservé tel quel, sauf si vous choisissez une autre fréquence.</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.latest_result">
+                <source>scheduled_task.latest_result</source>
+                <target>Dernier résultat</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.read_more">
+                <source>scheduled_task.read_more</source>
+                <target>Lire le résultat complet</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.show_more">
+                <source>scheduled_task.show_more</source>
+                <target>Afficher plus</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.runs_filter.all">
+                <source>scheduled_task.runs_filter.all</source>
+                <target>Toutes</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.runs_filter.success">
+                <source>scheduled_task.runs_filter.success</source>
+                <target>Réussies</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.runs_filter.failure">
+                <source>scheduled_task.runs_filter.failure</source>
+                <target>Échouées</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.no_output">
+                <source>scheduled_task.no_output</source>
+                <target>Cette exécution n’a produit aucun texte.</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.flash.retry">
+                <source>scheduled_task.flash.retry</source>
+                <target>L’exécution est relancée.</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.run_previous">
+                <source>scheduled_task.run_previous</source>
+                <target>Exécution précédente</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.run_next">
+                <source>scheduled_task.run_next</source>
+                <target>Exécution suivante</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.run_trigger_data">
+                <source>scheduled_task.run_trigger_data</source>
+                <target>Ce qui l’a déclenchée</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.run_details">
+                <source>scheduled_task.run_details</source>
+                <target>Exécution</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.run_trigger">
+                <source>scheduled_task.run_trigger</source>
+                <target>Déclenchée par</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.run_duration">
+                <source>scheduled_task.run_duration</source>
+                <target>Durée</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.run_retry">
+                <source>scheduled_task.run_retry</source>
+                <target>Relancer</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.run_in_thread">
+                <source>scheduled_task.run_in_thread</source>
+                <target>Voir dans le fil</target>
+            </trans-unit>
+            <trans-unit id="tool.activity.task_stay_silent">
+                <source>tool.activity.task_stay_silent</source>
+                <target>Reste silencieuse</target>
+            </trans-unit>
+            <trans-unit id="tool.activity.task_note_save">
+                <source>tool.activity.task_note_save</source>
+                <target>Enregistre une note pour la prochaine exécution</target>
+            </trans-unit>
+            <trans-unit id="enum.task_run_status.silent">
+                <source>enum.task_run_status.silent</source>
+                <target>Rien à signaler</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.status.silent">
+                <source>scheduled_task.status.silent</source>
+                <target>Rien à signaler</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.runs_filter.silent">
+                <source>scheduled_task.runs_filter.silent</source>
+                <target>Rien à signaler</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.form.section_notification">
+                <source>scheduled_task.form.section_notification</source>
+                <target>Notification</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.form.section_notification_help">
+                <source>scheduled_task.form.section_notification_help</source>
+                <target>Quand une exécution terminée vous parvient.</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.notify">
+                <source>form.scheduled_task.notify</source>
+                <target>Me prévenir</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.notify_always">
+                <source>form.scheduled_task.notify_always</source>
+                <target>À chaque exécution</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.notify_when_relevant">
+                <source>form.scheduled_task.notify_when_relevant</source>
+                <target>Seulement s’il y a du nouveau</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.notify_help">
+                <source>form.scheduled_task.notify_help</source>
+                <target>Écrivez la condition dans les instructions, par exemple « si le prix passe sous 400 € ». Une exécution qui ne trouve rien apparaît dans l’historique, avec sa raison.</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.remember">
+                <source>form.scheduled_task.remember</source>
+                <target>Se souvenir d’une exécution à l’autre</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.remember_help">
+                <source>form.scheduled_task.remember_help</source>
+                <target>Chaque exécution reçoit le dernier résultat livré et un bloc-notes qu’elle tient pour elle-même, pour pouvoir comparer. Désactivé, chaque exécution repart des seules instructions.</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.memory_heading">
+                <source>scheduled_task.memory_heading</source>
+                <target>Mémoire de la tâche</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.memory_updated">
+                <source>scheduled_task.memory_updated</source>
+                <target>Mise à jour {date}</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.memory_clear">
+                <source>scheduled_task.memory_clear</source>
+                <target>Effacer</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.memory_clear_confirm">
+                <source>scheduled_task.memory_clear_confirm</source>
+                <target>Effacer ce que cette tâche retient ? Sa prochaine exécution repartira sans.</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.flash.note_cleared">
+                <source>scheduled_task.flash.note_cleared</source>
+                <target>La mémoire de la tâche est effacée.</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.silent_streak">
+                <source>scheduled_task.silent_streak</source>
+                <target>{count, plural, one {# exécution} other {# exécutions}} sans rien à signaler depuis le {date}.</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.memory_empty">
+                <source>scheduled_task.memory_empty</source>
+                <target>Rien pour l’instant : la tâche écrit ses notes pendant ses exécutions.</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.view.tasks">
+                <source>scheduled_task.view.tasks</source>
+                <target>Tâches</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.view.upcoming">
+                <source>scheduled_task.view.upcoming</source>
+                <target>À venir</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.sort.next">
+                <source>scheduled_task.sort.next</source>
+                <target>Prochaine exécution</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.sort.recent">
+                <source>scheduled_task.sort.recent</source>
+                <target>Dernière exécution</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.sort.name">
+                <source>scheduled_task.sort.name</source>
+                <target>Nom</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.upcoming_empty">
+                <source>scheduled_task.upcoming_empty</source>
+                <target>Rien n’est planifié pour les prochains jours.</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.upcoming_running">
+                <source>scheduled_task.upcoming_running</source>
+                <target>En cours</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.upcoming_events">
+                <source>scheduled_task.upcoming_events</source>
+                <target>Sur événement</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.upcoming_group">
+                <source>scheduled_task.upcoming_group</source>
+                <target>{count} passages, {from} → {to}</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.upcoming_help">
+                <source>scheduled_task.upcoming_help</source>
+                <target>Les sept prochains jours, 48 passages au plus par tâche. Les heures sont dans votre fuseau.</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.running_follow">
+                <source>scheduled_task.running_follow</source>
+                <target>Suivre</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.running">
+                <source>scheduled_task.running</source>
+                <target>En cours…</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.ask_placeholder">
+                <source>scheduled_task.ask_placeholder</source>
+                <target>Poser une question sur ce résultat…</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.ask_send">
+                <source>scheduled_task.ask_send</source>
+                <target>Envoyer</target>
+            </trans-unit>
+            <trans-unit id="chat.user.quote">
+                <source>chat.user.quote</source>
+                <target>Résultat de « {task} » · {date}</target>
+            </trans-unit>
+            <trans-unit id="chat.user.quote_open">
+                <source>chat.user.quote_open</source>
+                <target>Ouvrir l’exécution</target>
+            </trans-unit>
+            <trans-unit id="chat.scheduled.ask">
+                <source>chat.scheduled.ask</source>
+                <target>Répondre au dernier résultat</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.describe_label">
+                <source>scheduled_task.describe_label</source>
+                <target>Décrivez la tâche</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.describe_placeholder">
+                <source>scheduled_task.describe_placeholder</source>
+                <target>Tous les lundis à 9 h, résume les nouveautés du blog Symfony…</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.prepare">
+                <source>scheduled_task.prepare</source>
+                <target>Préparer</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.draft_deduced">
+                <source>scheduled_task.draft_deduced</source>
+                <target>Déduit de votre description</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.draft_fallback">
+                <source>scheduled_task.draft_fallback</source>
+                <target>Je n’ai pas su déduire le planning : votre texte sert maintenant d’instructions. Complétez le reste.</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.draft_overwrite">
+                <source>scheduled_task.draft_overwrite</source>
+                <target>Remplacer ce qui est déjà rempli par cette description ?</target>
+            </trans-unit>
+            <trans-unit id="chat.schedule_action">
+                <source>chat.schedule_action</source>
+                <target>Planifier</target>
             </trans-unit>
             <trans-unit id="enum.schedule_frequency.once">
                 <source>enum.schedule_frequency.once</source>
@@ -1625,10 +1953,6 @@
             <trans-unit id="form.scheduled_task.time">
                 <source>form.scheduled_task.time</source>
                 <target>Heure</target>
-            </trans-unit>
-            <trans-unit id="form.scheduled_task.weekday">
-                <source>form.scheduled_task.weekday</source>
-                <target>Jour</target>
             </trans-unit>
             <trans-unit id="form.scheduled_task.weekday.monday">
                 <source>form.scheduled_task.weekday.monday</source>
@@ -2285,30 +2609,6 @@ Collez l’URL se terminant par .ics, ou un lien webcal://.</target>
                 <source>device_verify.denied.help</source>
                 <target>Cet appareil n’a pas été connecté à votre compte.</target>
             </trans-unit>
-            <trans-unit id="scheduled_task.summary.daily">
-                <source>scheduled_task.summary.daily</source>
-                <target>Chaque jour à {time}. Prochaine exécution : {next}.</target>
-            </trans-unit>
-            <trans-unit id="scheduled_task.summary.weekly">
-                <source>scheduled_task.summary.weekly</source>
-                <target>Chaque {day} à {time}. Prochaine exécution : {next}.</target>
-            </trans-unit>
-            <trans-unit id="scheduled_task.summary.once">
-                <source>scheduled_task.summary.once</source>
-                <target>Une seule fois, le {date} à {time}. La tâche se désactive ensuite.</target>
-            </trans-unit>
-            <trans-unit id="scheduled_task.when.today">
-                <source>scheduled_task.when.today</source>
-                <target>aujourd’hui, {date} à {time}</target>
-            </trans-unit>
-            <trans-unit id="scheduled_task.when.tomorrow">
-                <source>scheduled_task.when.tomorrow</source>
-                <target>demain, {date} à {time}</target>
-            </trans-unit>
-            <trans-unit id="scheduled_task.when.other">
-                <source>scheduled_task.when.other</source>
-                <target>{date} à {time}</target>
-            </trans-unit>
             <trans-unit id="project.composer_placeholder">
                 <source>project.composer_placeholder</source>
                 <target>Démarrer une conversation dans ce projet…</target>
@@ -2348,10 +2648,6 @@ Collez l’URL se terminant par .ics, ou un lien webcal://.</target>
             <trans-unit id="form.project.name_placeholder">
                 <source>form.project.name_placeholder</source>
                 <target>Ex. Rénovation de la maison</target>
-            </trans-unit>
-            <trans-unit id="scheduled_task.frequency.advanced">
-                <source>scheduled_task.frequency.advanced</source>
-                <target>Planification avancée</target>
             </trans-unit>
             <trans-unit id="scheduled_task.filter.all">
                 <source>scheduled_task.filter.all</source>
@@ -2508,10 +2804,6 @@ Collez l’URL se terminant par .ics, ou un lien webcal://.</target>
             <trans-unit id="scheduled_task.runs_count">
                 <source>scheduled_task.runs_count</source>
                 <target>{count, plural, one {# exécution} other {# exécutions}}</target>
-            </trans-unit>
-            <trans-unit id="scheduled_task.view_run">
-                <source>scheduled_task.view_run</source>
-                <target>Voir</target>
             </trans-unit>
             <trans-unit id="scheduled_task.model">
                 <source>scheduled_task.model</source>

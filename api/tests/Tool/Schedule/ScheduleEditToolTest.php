@@ -17,6 +17,7 @@ use App\Ai\ConversationContext;
 use App\Entity\Conversation;
 use App\Entity\ScheduledTask;
 use App\Entity\User;
+use App\Enum\TaskNotifyMode;
 use App\Enum\TaskTrigger;
 use App\Repository\CalendarRepository;
 use App\Repository\FeedRepository;
@@ -336,5 +337,39 @@ final class ScheduleEditToolTest extends TestCase
         yield 'a webhook belongs to the user' => [['trigger' => 'webhook'], 'set by the user'];
         yield 'a clock on a feed trigger' => [['trigger' => 'feed', 'cron' => '0 8 * * *'], 'takes no "cron"'];
         yield 'an unknown trigger' => [['trigger' => 'email'], 'schedule, feed or calendar'];
+    }
+
+    public function testEndsAtIsSetAndCleared(): void
+    {
+        $task = $this->makeTask();
+        $tool = $this->buildTool($task);
+        $end = (new \DateTimeImmutable('+10 days'))->format('Y-m-d');
+
+        ($tool)(1, ends_at: $end);
+        $this->assertSame($end, $task->getEndsAt()?->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d'));
+
+        ($tool)(1, ends_at: '');
+        $this->assertNull($task->getEndsAt());
+    }
+
+    public function testACronFasterThanOncePerHourIsRefused(): void
+    {
+        $task = $this->makeTask();
+
+        $data = json_decode(($this->buildTool($task))(1, cron: '* * * * *'), true);
+
+        $this->assertFalse($data['updated']);
+        $this->assertSame('0 8 * * *', $task->getCronExpression());
+    }
+
+    public function testNotifyAndRememberAreEditable(): void
+    {
+        $task = $this->makeTask();
+
+        $data = json_decode(($this->buildTool($task))(1, notify: 'when_relevant', remember: true), true);
+
+        $this->assertTrue($data['updated']);
+        $this->assertSame(TaskNotifyMode::WHEN_RELEVANT, $task->getNotifyMode());
+        $this->assertTrue($task->isRemember());
     }
 }

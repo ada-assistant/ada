@@ -5,7 +5,8 @@ import Menu from './Menu.vue'
 import MenuOption from './menu/MenuOption.vue'
 import MenuTrigger from './menu/MenuTrigger.vue'
 
-defineProps<{ options: { value: T; label: string }[]; label: string }>()
+// the icon says what the menu picks: the order by default, a filter when it is given another
+withDefaults(defineProps<{ options: { value: T; label: string }[]; label: string; icon?: string }>(), { icon: 'lucide:arrow-up-down' })
 const model = defineModel<T>({ required: true })
 </script>
 
@@ -13,7 +14,7 @@ const model = defineModel<T>({ required: true })
   <Menu panel-width="w-48" :label="label">
     <template #trigger>
       <MenuTrigger :as="Button" variant="ghost" size="icon" :aria-label="label" :title="label">
-        <Icon name="lucide:arrow-up-down" class="h-[18px] w-[18px]" />
+        <Icon :name="icon" class="h-[18px] w-[18px]" />
       </MenuTrigger>
     </template>
     <MenuOption v-for="option in options" :key="option.value" :label="option.label" :selected="option.value === model" @click="model = option.value" />

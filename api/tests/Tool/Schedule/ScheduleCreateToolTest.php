@@ -18,6 +18,7 @@ use App\Entity\Conversation;
 use App\Entity\Feed;
 use App\Entity\ScheduledTask;
 use App\Entity\User;
+use App\Enum\TaskNotifyMode;
 use App\Enum\TaskTrigger;
 use App\Repository\CalendarRepository;
 use App\Repository\FeedRepository;
@@ -358,5 +359,62 @@ final class ScheduleCreateToolTest extends TestCase
 
         self::assertFalse($result['created']);
         self::assertTrue($result['duplicate']);
+    }
+
+    public function testACronFasterThanOncePerHourIsRefusedWithAReadableError(): void
+    {
+        $data = json_decode(($this->tool)('Spam', 'Do it', cron: '*/5 * * * *'), true);
+
+        $this->assertFalse($data['created']);
+        $this->assertStringContainsString('more than once an hour', $data['error']);
+    }
+
+    public function testEndsAtStopsARecurringTaskAtTheEndOfThatDay(): void
+    {
+        $persisted = null;
+        $this->em = $this->createMock(EntityManagerInterface::class);
+        $this->em->method('persist')->willReturnCallback(static function (object $task) use (&$persisted): void {
+            $persisted = $task;
+        });
+        $tool = new ScheduleCreateTool($this->context, new ScheduleComputer(), $this->em, $this->taskRepository, new TriggerConfigurator($this->createStub(FeedRepository::class), $this->createStub(CalendarRepository::class)));
+        $end = (new \DateTimeImmutable('+10 days'))->format('Y-m-d');
+
+        $data = json_decode($tool('Daily', 'Do it', cron: '0 9 * * *', timezone: 'Europe/Paris', ends_at: $end), true);
+
+        $this->assertTrue($data['created']);
+        $this->assertSame($end.' 23:59:59', $persisted->getEndsAt()?->setTimezone(new \DateTimeZone('Europe/Paris'))->format('Y-m-d H:i:s'));
+    }
+
+    public function testEndsAtIsRefusedOnAOneOffTaskAndInThePast(): void
+    {
+        $oneOff = json_decode(($this->tool)('Once', 'Do it', run_at: '+2 days', ends_at: '2099-01-01'), true);
+        $past = json_decode(($this->tool)('Daily', 'Do it', cron: '0 9 * * *', ends_at: '2001-01-01'), true);
+
+        $this->assertFalse($oneOff['created']);
+        $this->assertFalse($past['created']);
+    }
+
+    public function testNotifyAndRememberAreSetOnTheTask(): void
+    {
+        $persisted = null;
+        $em = $this->createMock(EntityManagerInterface::class);
+        $em->method('persist')->willReturnCallback(static function (object $task) use (&$persisted): void {
+            $persisted = $task;
+        });
+        $tool = new ScheduleCreateTool($this->context, new ScheduleComputer(), $em, $this->taskRepository, new TriggerConfigurator($this->createStub(FeedRepository::class), $this->createStub(CalendarRepository::class)));
+
+        $data = json_decode($tool('Price watch', 'Check the price', cron: '0 9 * * *', notify: 'when_relevant', remember: true), true);
+
+        $this->assertTrue($data['created']);
+        $this->assertSame(TaskNotifyMode::WHEN_RELEVANT, $persisted->getNotifyMode());
+        $this->assertTrue($persisted->isRemember());
+    }
+
+    public function testAnUnknownNotifyModeIsRefusedWithAReadableError(): void
+    {
+        $data = json_decode(($this->tool)('Price watch', 'Check', cron: '0 9 * * *', notify: 'sometimes'), true);
+
+        $this->assertFalse($data['created']);
+        $this->assertStringContainsString('when_relevant', $data['error']);
     }
 }

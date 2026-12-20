@@ -46,6 +46,163 @@ class ScheduledTaskRunRepository extends ServiceEntityRepository
     }
 
     /**
+     * A page of a task's runs, newest first, older than a cursor.
+     *
+     * @param 'all'|'success'|'failure'|'silent' $status
+     *
+     * @return list<ScheduledTaskRun> up to $limit + 1 rows: the extra one says there is more
+     */
+    public function findPage(ScheduledTask $task, string $status = 'all', ?int $beforeId = null, int $limit = 20): array
+    {
+        $qb = $this->createQueryBuilder('r')
+            ->andWhere('r.task = :task')
+            ->setParameter('task', $task)
+            ->orderBy('r.id', \SortDirection::Descending)
+            ->setMaxResults($limit + 1);
+
+        if (null !== $beforeId) {
+            $qb->andWhere('r.id < :before')->setParameter('before', $beforeId);
+        }
+
+        match ($status) {
+            'success' => $qb->andWhere('r.status = :status')->setParameter('status', ScheduledTaskRunStatus::SUCCESS),
+            'failure' => $qb->andWhere('r.status = :status')->setParameter('status', ScheduledTaskRunStatus::FAILURE),
+            'silent' => $qb->andWhere('r.status = :status')->setParameter('status', ScheduledTaskRunStatus::SILENT),
+            default => null,
+        };
+
+        return $qb->getQuery()->getResult();
+    }
+
+    /**
+     * The runs of the same task just before and just after this one, by id.
+     *
+     * @return array{previous: int|null, next: int|null}
+     */
+    public function neighbours(ScheduledTaskRun $run): array
+    {
+        $find = fn (string $operator, \SortDirection $order): ?int => $this->createQueryBuilder('r')
+            ->select('r.id')
+            ->andWhere('r.task = :task')
+            ->andWhere('r.id '.$operator.' :id')
+            ->setParameter('task', $run->getTask())
+            ->setParameter('id', $run->getId())
+            ->orderBy('r.id', $order)
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult()['id'] ?? null;
+
+        return ['previous' => $find('<', \SortDirection::Descending), 'next' => $find('>', \SortDirection::Ascending)];
+    }
+
+    public function findRunning(ScheduledTask $task): ?ScheduledTaskRun
+    {
+        return $this->createQueryBuilder('r')
+            ->andWhere('r.task = :task')
+            ->andWhere('r.status = :running')
+            ->setParameter('task', $task)
+            ->setParameter('running', ScheduledTaskRunStatus::RUNNING)
+            ->orderBy('r.id', \SortDirection::Descending)
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult();
+    }
+
+    /**
+     * The runs a worker left in RUNNING past a threshold, with who owns them and where they ran: read
+     * before failStaleRunning() turns them over, so each can be announced.
+     *
+     * @return list<array{run: int, task: int, owner: int, conversation: int|null}>
+     */
+    public function findStaleRunning(\DateTimeImmutable $threshold): array
+    {
+        /** @var list<array{run: int, task: int, owner: int, conversation: int|null}> $rows */
+        $rows = $this->createQueryBuilder('r')
+            ->select('r.id AS run', 'IDENTITY(r.task) AS task', 'IDENTITY(t.owner) AS owner', 'IDENTITY(r.conversation) AS conversation')
+            ->join('r.task', 't')
+            ->andWhere('r.status = :running')
+            ->andWhere('r.startedAt < :threshold')
+            ->setParameter('running', ScheduledTaskRunStatus::RUNNING)
+            ->setParameter('threshold', $threshold)
+            ->getQuery()
+            ->getArrayResult();
+
+        return array_map(static fn (array $row): array => ['run' => (int) $row['run'], 'task' => (int) $row['task'], 'owner' => (int) $row['owner'], 'conversation' => null === $row['conversation'] ? null : (int) $row['conversation']], $rows);
+    }
+
+    /**
+     * The run, only if its task is the user's: an id of someone else's is the same answer as no id.
+     */
+    public function findOneByIdAndOwner(int $id, User $owner): ?ScheduledTaskRun
+    {
+        return $this->createQueryBuilder('r')
+            ->join('r.task', 't')
+            ->andWhere('r.id = :id')
+            ->andWhere('t.owner = :owner')
+            ->setParameter('id', $id)
+            ->setParameter('owner', $owner)
+            ->getQuery()
+            ->getOneOrNullResult();
+    }
+
+    public function findLastSuccessful(ScheduledTask $task): ?ScheduledTaskRun
+    {
+        return $this->createQueryBuilder('r')
+            ->andWhere('r.task = :task')
+            ->andWhere('r.status = :success')
+            ->setParameter('task', $task)
+            ->setParameter('success', ScheduledTaskRunStatus::SUCCESS)
+            ->orderBy('r.id', \SortDirection::Descending)
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult();
+    }
+
+    /**
+     * The runs that found nothing to say since the last delivered result, and when the first one ran.
+     *
+     * @return array{count: int, since: \DateTimeImmutable|null}
+     */
+    public function silentStreak(ScheduledTask $task): array
+    {
+        $delivered = (int) $this->createQueryBuilder('r')
+            ->select('MAX(r.id)')
+            ->andWhere('r.task = :task')
+            ->andWhere('r.status = :success')
+            ->setParameter('task', $task)
+            ->setParameter('success', ScheduledTaskRunStatus::SUCCESS)
+            ->getQuery()
+            ->getSingleScalarResult();
+
+        /** @var array{n: int|string, since: string|null} $row */
+        $row = $this->createQueryBuilder('r')
+            ->select('COUNT(r.id) AS n', 'MIN(r.startedAt) AS since')
+            ->andWhere('r.task = :task')
+            ->andWhere('r.status = :silent')
+            ->andWhere('r.id > :delivered')
+            ->setParameter('task', $task)
+            ->setParameter('silent', ScheduledTaskRunStatus::SILENT)
+            ->setParameter('delivered', $delivered)
+            ->getQuery()
+            ->getSingleResult();
+
+        return ['count' => (int) $row['n'], 'since' => null === $row['since'] ? null : new \DateTimeImmutable($row['since'])];
+    }
+
+    public function findLatestFinished(ScheduledTask $task): ?ScheduledTaskRun
+    {
+        return $this->createQueryBuilder('r')
+            ->andWhere('r.task = :task')
+            ->andWhere('r.status != :running')
+            ->setParameter('task', $task)
+            ->setParameter('running', ScheduledTaskRunStatus::RUNNING)
+            ->orderBy('r.id', \SortDirection::Descending)
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult();
+    }
+
+    /**
      * Finished runs of a task and how many of them succeeded.
      *
      * @return array{run_count: int, success_count: int}
@@ -54,11 +211,11 @@ class ScheduledTaskRunRepository extends ServiceEntityRepository
     {
         /** @var array{total: int|string|null, ok: int|string|null} $row */
         $row = $this->createQueryBuilder('r')
-            ->select('COUNT(r.id) AS total', 'SUM(CASE WHEN r.status = :success THEN 1 ELSE 0 END) AS ok')
+            ->select('COUNT(r.id) AS total', 'SUM(CASE WHEN r.status IN (:ok) THEN 1 ELSE 0 END) AS ok')
             ->andWhere('r.task = :task')
             ->andWhere('r.status != :running')
             ->setParameter('task', $task)
-            ->setParameter('success', ScheduledTaskRunStatus::SUCCESS)
+            ->setParameter('ok', [ScheduledTaskRunStatus::SUCCESS, ScheduledTaskRunStatus::SILENT])
             ->setParameter('running', ScheduledTaskRunStatus::RUNNING)
             ->getQuery()
             ->getSingleResult();

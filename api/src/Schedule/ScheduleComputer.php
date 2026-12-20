@@ -90,6 +90,33 @@ final readonly class ScheduleComputer
     }
 
     /**
+     * The occurrences of a cron up to a date, at most $max of them: what a calendar of coming runs
+     * needs, bounded so that a frequent cron cannot make an answer of thousands of rows.
+     *
+     * @return list<\DateTimeImmutable>
+     *
+     * @throws \InvalidArgumentException when the cron expression is invalid
+     */
+    public function runsBetween(string $cron, string $timezone, \DateTimeImmutable $after, \DateTimeImmutable $until, int $max): array
+    {
+        $runs = [];
+        $cursor = $after;
+        while (\count($runs) < $max) {
+            try {
+                $cursor = $this->nextCronRun($cron, $timezone, $cursor);
+            } catch (\RuntimeException) {
+                break;
+            }
+            if ($cursor > $until) {
+                break;
+            }
+            $runs[] = $cursor;
+        }
+
+        return $runs;
+    }
+
+    /**
      * Like nextCronRun(), the result is re-expressed in the server timezone to stay comparable
      * to findDue()'s server-tz "now". An offset/"Z" in the string wins over $timezone.
      *
@@ -108,5 +135,43 @@ final readonly class ScheduleComputer
         }
 
         return $parsed->setTimezone(new \DateTimeZone(date_default_timezone_get()));
+    }
+
+    /**
+     * A cron that fires more than once an hour is refused: the agent sets crons freely, and a
+     * mistyped "* * * * *" would otherwise burn the quota until someone notices.
+     *
+     * @throws \InvalidArgumentException
+     */
+    public function assertNotTooFrequent(string $cron, string $timezone, \DateTimeImmutable $after): void
+    {
+        $previous = null;
+        foreach ($this->nextCronRuns($cron, $timezone, $after, 24) as $run) {
+            if (null !== $previous && $run->getTimestamp() - $previous->getTimestamp() < 3600) {
+                throw new \InvalidArgumentException(\sprintf('The cron "%s" runs more than once an hour; the minimum interval is one hour.', $cron));
+            }
+            $previous = $run;
+        }
+    }
+
+    /**
+     * The last second of a local day, re-expressed in the server timezone like the other dates.
+     *
+     * @throws \InvalidArgumentException when the date is unparseable or already past
+     */
+    public function endOfDay(string $date, string $timezone, \DateTimeImmutable $now): \DateTimeImmutable
+    {
+        try {
+            $day = new \DateTimeImmutable($date, new \DateTimeZone($timezone));
+        } catch (\Exception $e) {
+            throw new \InvalidArgumentException(\sprintf('Invalid date "%s": %s', $date, $e->getMessage()), 0, $e);
+        }
+
+        $end = $day->setTime(23, 59, 59);
+        if ($end <= $now) {
+            throw new \InvalidArgumentException('The "ends_at" date must be in the future.');
+        }
+
+        return $end->setTimezone(new \DateTimeZone(date_default_timezone_get()));
     }
 }

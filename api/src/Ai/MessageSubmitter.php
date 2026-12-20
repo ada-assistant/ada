@@ -30,6 +30,7 @@ use App\Mercure\UserEventPublisher;
 use App\Message\UserMessage;
 use App\Repository\ChatMessageRepository;
 use App\Repository\ConversationRepository;
+use App\Schedule\TaskRunQuote;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\AI\Platform\Message\Role;
@@ -54,8 +55,13 @@ final readonly class MessageSubmitter
     /**
      * @param list<PreparedAttachment> $attachments
      */
-    public function startConversation(string $content, ?User $owner, ?string $tier = null, ?Project $project = null, ?string $reasoning = null, ?CliOrigin $cli = null, array $attachments = [], bool $temporary = false, bool $interview = false, ?ChannelOrigin $channel = null): Conversation
+    public function startConversation(string $content, ?User $owner, ?string $tier = null, ?Project $project = null, ?string $reasoning = null, ?CliOrigin $cli = null, array $attachments = [], bool $temporary = false, bool $interview = false, ?ChannelOrigin $channel = null, ?TaskRunQuote $quote = null): Conversation
     {
+        // what a temporary conversation leaves behind must not point at a task's run
+        if ($quote instanceof TaskRunQuote && ($temporary || $interview || $cli instanceof CliOrigin || $channel instanceof ChannelOrigin)) {
+            throw new \LogicException('A task result can only be quoted in an ordinary web conversation.');
+        }
+
         // a messaging app conversation is an ordinary one held elsewhere: listed, remembered (when direct), never a terminal's
         if ($channel instanceof ChannelOrigin && ($temporary || $interview || $cli instanceof CliOrigin || $project instanceof Project)) {
             throw new \LogicException('A messaging app conversation cannot be temporary, an interview, a CLI one or part of a project.');
@@ -87,6 +93,11 @@ final readonly class MessageSubmitter
         // conversation" title for the whole first turn plus LLM latency. A temporary conversation
         // is listed nowhere, so it keeps none: its first message is not copied into a second column
         $provisionalTitle = $temporary ? null : ConversationTitle::fromMessage($content);
+        if ($quote instanceof TaskRunQuote) {
+            // the question is the stored message's head; the quote is appended once the title is guessed from it
+            $conversation->setSourceTaskRun($quote->run);
+            $content = $quote->appendTo($content);
+        }
         if (null !== $provisionalTitle) {
             $conversation->setTitle($provisionalTitle);
             $conversation->setTitlePending(true);
@@ -219,6 +230,8 @@ final readonly class MessageSubmitter
         $this->deleteResponsesAfter($conversation, $lastUserId);
         $this->rewindMemoryWatermarks($conversation, $lastUserId);
 
+        // a question about a task's result stays about it when it is reworded
+        $content = TaskRunQuote::keepQuote((string) $lastUser->getContent(), $content);
         $lastUser->setContent($content);
         $unarchived = $conversation->markActivity();
         $this->entityManager->flush();

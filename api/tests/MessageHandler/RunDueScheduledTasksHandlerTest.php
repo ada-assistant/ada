@@ -15,11 +15,13 @@ namespace App\Tests\MessageHandler;
 
 use App\Entity\ScheduledTask;
 use App\Entity\User;
+use App\Mercure\UserEventPublisher;
 use App\Message\RunDueScheduledTasks;
 use App\Message\RunScheduledTask;
 use App\MessageHandler\RunDueScheduledTasksHandler;
 use App\Repository\ScheduledTaskRepository;
 use App\Repository\ScheduledTaskRunRepository;
+use App\Repository\UserRepository;
 use App\Schedule\ScheduleComputer;
 use App\Schedule\ScheduledTaskDispatcher;
 use App\Schedule\StaleRunReaper;
@@ -51,6 +53,8 @@ final class RunDueScheduledTasksHandlerTest extends TestCase
         $reaper = new StaleRunReaper(
             $this->createStub(ScheduledTaskRunRepository::class),
             $this->createStub(LoggerInterface::class),
+            $this->createStub(UserEventPublisher::class),
+            $this->createStub(UserRepository::class),
         );
 
         $this->handler = new RunDueScheduledTasksHandler(

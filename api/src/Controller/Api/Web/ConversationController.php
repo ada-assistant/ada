@@ -42,13 +42,16 @@ use App\Entity\Project;
 use App\Entity\User;
 use App\Enum\ApprovalStatus;
 use App\Enum\ConversationBulkAction;
+use App\Enum\ScheduledTaskRunStatus;
 use App\Enum\TierSurface;
 use App\Mercure\UserEventPublisher;
 use App\Repository\ChatMessageRepository;
 use App\Repository\ConversationRepository;
 use App\Repository\NotificationRepository;
 use App\Repository\ProjectRepository;
+use App\Repository\ScheduledTaskRunRepository;
 use App\Repository\ToolApprovalRequestRepository;
+use App\Schedule\TaskRunQuote;
 use Doctrine\ORM\EntityManagerInterface;
 use Nelmio\ApiDocBundle\Attribute\Model;
 use OpenApi\Attributes as OA;
@@ -63,6 +66,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\HttpKernel\Attribute\MapUploadedFile;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Requirement\Requirement;
@@ -91,6 +95,7 @@ final class ConversationController extends AbstractController
         private readonly ProjectRepository $projectRepository,
         private readonly ViolationFactory $violations,
         private readonly RateLimitGuard $rateLimit,
+        private readonly ScheduledTaskRunRepository $taskRuns,
         private readonly AttachmentRequestHandler $attachmentRequests,
         #[Autowire(service: 'limiter.web_message')]
         private readonly RateLimiterFactory $messageLimiter,
@@ -171,8 +176,10 @@ final class ConversationController extends AbstractController
     ): JsonResponse {
         $this->rateLimit->consume($this->messageLimiter, (string) $user->getId());
 
+        $quote = $this->quoteOf($payload, $user);
         $content = $this->attachmentRequests->content($payload->message, $attachments);
-        $tier = $this->configuredTiers->resolve($payload->tier, TierSurface::WEB);
+        // a result produced by a private model is first talked about on that model, not a public one
+        $tier = $this->configuredTiers->resolve($payload->tier ?? $quote?->run->getTask()?->getModel(), TierSurface::WEB);
         $prepared = $this->attachmentRequests->prepare($attachments, $tier);
 
         $project = null;
@@ -187,7 +194,7 @@ final class ConversationController extends AbstractController
         }
 
         try {
-            $conversation = $this->messageSubmitter->startConversation($content, $user, $tier->name, $project, $payload->reasoning, attachments: $prepared, temporary: $payload->temporary);
+            $conversation = $this->messageSubmitter->startConversation($content, $user, $tier->name, $project, $payload->reasoning, attachments: $prepared, temporary: $payload->temporary, quote: $quote);
         } catch (AttachmentException $e) {
             throw $this->attachmentRequests->problem($e);
         }
@@ -232,6 +239,10 @@ final class ConversationController extends AbstractController
         $this->denyAccessUnlessGranted('OWNER', $conversation);
         if ($conversation->isReadOnly()) {
             throw new ApiProblemException(Response::HTTP_CONFLICT, 'read_only');
+        }
+        // a result is quoted when a conversation starts, not added to one
+        if (null !== $payload->taskRunId) {
+            throw $this->violations->unprocessable('task_run_id', 'This value is not valid.', $payload->taskRunId);
         }
         $this->rateLimit->consume($this->messageLimiter, (string) $user->getId());
 
@@ -476,6 +487,27 @@ final class ConversationController extends AbstractController
 
         return $this->projectRepository->findOneByIdAndOwner($projectId, $user)
             ?? throw $this->violations->unprocessable('project_id', 'This value is not valid.', $projectId);
+    }
+
+    /**
+     * The result a new conversation asks about: the owner's own run, one that delivered a text.
+     */
+    private function quoteOf(WebMessageRequest $payload, User $user): ?TaskRunQuote
+    {
+        if (null === $payload->taskRunId) {
+            return null;
+        }
+
+        $run = $this->taskRuns->findOneByIdAndOwner($payload->taskRunId, $user) ?? throw new NotFoundHttpException();
+        // a run still going, a silent one and a failure have no result to ask about, and the question is the point
+        if (ScheduledTaskRunStatus::SUCCESS !== $run->getStatus() || '' === trim((string) $run->getOutput()) || '' === trim($payload->message)) {
+            throw $this->violations->unprocessable('task_run_id', 'This value is not valid.', $payload->taskRunId);
+        }
+        if ($payload->temporary) {
+            throw $this->violations->unprocessable('temporary', 'This value is not valid.', true);
+        }
+
+        return TaskRunQuote::of($run);
     }
 
     private function idOf(Conversation $conversation): int

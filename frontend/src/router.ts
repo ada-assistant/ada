@@ -36,6 +36,7 @@ export const routes: RouteRecordRaw[] = [
   { path: '/scheduled-tasks', name: 'scheduled-tasks', component: () => import('@/views/scheduled-tasks/TasksView.vue'), meta: { titleKey: 'scheduled_task.heading' } },
   { path: '/scheduled-tasks/new', name: 'scheduled-task-new', component: () => import('@/views/scheduled-tasks/TaskFormView.vue'), meta: { depth: 1, titleKey: 'scheduled_task.heading' } },
   { path: '/scheduled-tasks/:id', name: 'scheduled-task', component: () => import('@/views/scheduled-tasks/TaskView.vue'), meta: { depth: 1, titleKey: 'scheduled_task.heading' } },
+  { path: '/scheduled-tasks/:id/runs/:runId', name: 'scheduled-task-run', component: () => import('@/views/scheduled-tasks/RunView.vue'), meta: { depth: 2, titleKey: 'scheduled_task.heading' } },
   { path: '/scheduled-tasks/:id/edit', name: 'scheduled-task-edit', component: () => import('@/views/scheduled-tasks/TaskFormView.vue'), meta: { depth: 2, titleKey: 'scheduled_task.heading' } },
   { path: '/inbox', redirect: { name: 'notifications' } },
   { path: '/notifications', name: 'notifications', component: () => import('@/views/inbox/InboxView.vue'), meta: { titleKey: 'inbox.heading' } },

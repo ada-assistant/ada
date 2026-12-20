@@ -23,6 +23,11 @@ final readonly class ScheduledTaskStatsResource
         public int $runCount,
         #[SerializedName('success_count')]
         public int $successCount,
+        // runs that found nothing to say since the last result delivered, and when the first one ran
+        #[SerializedName('silent_streak')]
+        public int $silentStreak = 0,
+        #[SerializedName('silent_since')]
+        public ?string $silentSince = null,
     ) {
     }
 }
