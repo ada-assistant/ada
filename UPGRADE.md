@@ -6,6 +6,48 @@ the section of every version you skip, oldest first. A release without a section
 
 The changes themselves are in the [changelog](CHANGELOG.md).
 
+## Upgrade to 0.5
+
+From 0.4.0. Step 1 is required if your `config.json` has an `advanced.utility` key, the others are optional. The
+database migrations run by themselves.
+
+### 1. Replace `advanced.utility` (before the update)
+
+`advanced.utility` is removed, and the `php` container refuses to start while `config.json` still carries it. Titles
+now run on the model of their conversation; only the memory keeps a model of its own. In `config.json`, move the model
+to `advanced.memory.model` (merge it with an existing `memory` object; if `advanced.memory.model` is already set,
+just delete `utility`):
+
+```json
+"advanced": {
+    "memory": { "model": "qwen4b" }
+}
+```
+
+Then `docker compose pull && docker compose up -d`. To check a configuration without restarting, use
+`docker compose exec php php bin/console ada:config:validate`. If you pinned the chat and the internal calls to
+different llama.cpp slots, titles now use the `options` of the conversation's model (see
+[AI providers](docs/configuration/ai-providers.md#a-small-model-you-host-yourself)).
+
+### 2. Keep the public host in the reverse proxy
+
+The isolated frame of an artifact loads its charting and diagram scripts from the origin Ada sees. A proxy that
+rewrites `Host` leaves HTML artifacts without charts and diagrams blank. See
+[Reverse proxy](docs/installation.md#reverse-proxy).
+
+### 3. Mind the storage space (optional)
+
+Generated files count towards 500 MB per user (`advanced.artifacts.max_storage_mb`). An account already above it
+creates nothing more until something is deleted from the library: raise the limit if that is too tight.
+
+### 4. Reinstall the app on iOS (optional)
+
+Remove the app from the home screen and add it again for the splash screen to appear.
+
+### 5. Update the `ada` CLI
+
+The client is released with the server: run `ada --update` on every machine that uses it.
+
 ## Upgrade to 0.3
 
 From 0.2.0. Step 1 is required, the others are optional: the last two are for answering in a messaging app and

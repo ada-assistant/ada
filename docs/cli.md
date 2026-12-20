@@ -15,7 +15,7 @@ and puts `ada` in `~/.local/bin`, without `sudo`. No PHP is needed.
 
 | Variable | Default | What it does |
 |---|---|---|
-| `ADA_VERSION` | the release the script came with | Installs another version, e.g. `ADA_VERSION=0.1.0`. |
+| `ADA_VERSION` | the release the script came with | Installs another version, e.g. `ADA_VERSION=0.5.0`. |
 | `ADA_INSTALL_DIR` | `~/.local/bin` | The directory `ada` is installed in. |
 
 ### By hand
