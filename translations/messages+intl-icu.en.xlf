@@ -363,11 +363,19 @@
             </trans-unit>
             <trans-unit id="tool_approval.remember">
                 <source>tool_approval.remember</source>
-                <target>Always allow in this conversation</target>
+                <target>Allow for this conversation</target>
             </trans-unit>
             <trans-unit id="tool_approval.approve">
                 <source>tool_approval.approve</source>
                 <target>Allow</target>
+            </trans-unit>
+            <trans-unit id="tool_approval.show_more">
+                <source>tool_approval.show_more</source>
+                <target>Show more</target>
+            </trans-unit>
+            <trans-unit id="tool_approval.show_less">
+                <source>tool_approval.show_less</source>
+                <target>Show less</target>
             </trans-unit>
             <trans-unit id="tool_approval.deny">
                 <source>tool_approval.deny</source>

@@ -1,24 +1,65 @@
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { nextTick } from 'vue'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import ToolApproval from './ToolApproval.vue'
 
 const approval = { id: 4, tool_name: 'shell_run', tool_label: 'Run a command', arguments_summary: 'ls' }
 const render = (over: Record<string, unknown> = {}) => mount(ToolApproval, { props: { approval: { ...approval, ...over } }, global: { stubs: { Icon: true } } })
 
 describe('ToolApproval', () => {
-  it('asks, and remembers the choice only when approving', async () => {
+  const button = (w: ReturnType<typeof render>, label: string) => w.findAll('button').find((b) => b.text().includes(label))!
+
+  it('offers three decisions, and remembers the choice only through its own button', async () => {
     const w = render()
     expect(w.text()).toContain('tool_approval.title')
-    await w.find('input[type="checkbox"]').setValue(true)
-    await w.findAll('button')[0].trigger('click')
+    expect(w.find('input[type="checkbox"]').exists()).toBe(false)
+    await button(w, 'tool_approval.approve').trigger('click')
+    expect(w.emitted('decide')![0]).toEqual(['approve', false])
+    expect(w.findAll('button').every((b) => b.attributes('disabled') !== undefined)).toBe(true)
+  })
+
+  it('approves and remembers in one click', async () => {
+    const w = render()
+    await button(w, 'tool_approval.remember').trigger('click')
     expect(w.emitted('decide')![0]).toEqual(['approve', true])
   })
 
   it('never remembers a denial', async () => {
     const w = render()
-    await w.find('input[type="checkbox"]').setValue(true)
-    await w.findAll('button')[1].trigger('click')
+    await button(w, 'tool_approval.deny').trigger('click')
     expect(w.emitted('decide')![0]).toEqual(['deny', false])
+  })
+
+  describe('folded details', () => {
+    const size = (scroll: number, client: number) => {
+      // happy-dom declares these on different prototypes, and measures nothing
+      for (const [name, value] of [['scrollHeight', scroll], ['clientHeight', client]] as const) {
+        let owner: object | null = document.createElement('div')
+        while (owner && !Object.getOwnPropertyDescriptor(owner, name)) owner = Object.getPrototypeOf(owner)
+        vi.spyOn(owner as HTMLElement, name, 'get').mockReturnValue(value)
+      }
+    }
+    afterEach(() => vi.restoreAllMocks())
+
+    it('folds a long detail behind a toggle', async () => {
+      size(400, 160)
+      const w = render()
+      await nextTick()
+      const toggle = button(w, 'tool_approval.show_more')
+      expect(toggle.attributes('aria-expanded')).toBe('false')
+      expect(w.find(`#${toggle.attributes('aria-controls')}`).classes()).toContain('max-h-40')
+      await toggle.trigger('click')
+      expect(toggle.attributes('aria-expanded')).toBe('true')
+      expect(toggle.text()).toContain('tool_approval.show_less')
+      expect(w.find(`#${toggle.attributes('aria-controls')}`).classes()).not.toContain('max-h-40')
+    })
+
+    it('shows no toggle when the detail fits', async () => {
+      size(100, 100)
+      const w = render()
+      await nextTick()
+      expect(w.findAll('button').map((b) => b.text())).toEqual(['tool_approval.approve', 'tool_approval.remember', 'tool_approval.deny'])
+    })
   })
 
   it.each([
