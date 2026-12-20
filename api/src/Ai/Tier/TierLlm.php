@@ -18,7 +18,7 @@ use Symfony\AI\Platform\PlatformInterface;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 
 /**
- * UtilityLlm's one-shot call, on a chosen tier instead of the utility model: for the few internal
+ * OneShotLlm's one-shot call, on a chosen tier instead of the utility model: for the few internal
  * tasks that read what only that tier may see (a private conversation drafted into a task). No tools,
  * no system prompt of the chat, the tier's internal reasoning mode. The caller meters it.
  *
@@ -36,7 +36,7 @@ readonly class TierLlm
     ) {
     }
 
-    // '' when the model returned nothing usable, like UtilityLlm
+    // '' when the model returned nothing usable, like OneShotLlm
     public function invoke(Tier $tier, string $prompt, ?int $maxTokens = null, ?string $system = null): string
     {
         if (!$this->platforms->has($tier->platform)) {
@@ -45,6 +45,6 @@ readonly class TierLlm
 
         $options = array_merge($tier->options, $tier->reasoning?->internal()->options ?? []);
 
-        return (new UtilityLlm($this->platforms->get($tier->platform), $tier->model, $options, $this->logger))->invoke($prompt, $maxTokens, $system);
+        return (new OneShotLlm($this->platforms->get($tier->platform), $tier->model, $options, $this->logger))->invoke($prompt, $maxTokens, $system);
     }
 }

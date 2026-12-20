@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace App\Tests\DependencyInjection;
 
 use App\Ai\Streaming\EmptyAnswerRescuer;
-use App\Ai\Tier\UtilityLlm;
+use App\Ai\Tier\OneShotLlm;
 use App\Memory\MemoryLlm;
 use Psr\Container\ContainerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -33,12 +33,12 @@ final class UtilityModelKernelSmokeTest extends KernelTestCase
         self::assertTrue(self::getContainer()->has('ai.platform.generic.tiny'));
     }
 
-    public function testTheUtilityLlmResolvesToTheUtilityModel(): void
+    public function testTheOneShotLlmResolvesToTheUtilityModel(): void
     {
         self::bootKernel();
 
         // instantiating it is the assertion: the platform Reference has to resolve
-        self::assertInstanceOf(UtilityLlm::class, self::getContainer()->get(UtilityLlm::class));
+        self::assertInstanceOf(OneShotLlm::class, self::getContainer()->get(OneShotLlm::class));
     }
 
     public function testTheMemoryPipelineResolvesItsOwnLlmOnADeclaredPlatform(): void
@@ -46,7 +46,7 @@ final class UtilityModelKernelSmokeTest extends KernelTestCase
         self::bootKernel();
 
         // the same model as the utility one unless config names another: either way the Reference resolves
-        self::assertInstanceOf(UtilityLlm::class, self::getContainer()->get('app.memory_llm'));
+        self::assertInstanceOf(OneShotLlm::class, self::getContainer()->get('app.memory_llm'));
         self::assertInstanceOf(MemoryLlm::class, self::getContainer()->get(MemoryLlm::class));
     }
 

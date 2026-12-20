@@ -13,7 +13,7 @@ declare(strict_types=1);
 
 namespace App\Tests\DependencyInjection;
 
-use App\Ai\Tier\UtilityLlm;
+use App\Ai\Tier\OneShotLlm;
 use App\DependencyInjection\Compiler\AdaUtilityModelPass;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -21,7 +21,7 @@ use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Reference;
 
 /**
- * Unit tests for the wiring of UtilityLlm's platform/model/options from the ada.utility_model
+ * Unit tests for the wiring of OneShotLlm's platform/model/options from the ada.utility_model
  * parameter.
  */
 final class AdaUtilityModelPassTest extends TestCase
@@ -33,11 +33,11 @@ final class AdaUtilityModelPassTest extends TestCase
     {
         $container = new ContainerBuilder();
         $container->setParameter('ada.utility_model', $utilityModel);
-        $container->setDefinition(UtilityLlm::class, new Definition(UtilityLlm::class));
+        $container->setDefinition(OneShotLlm::class, new Definition(OneShotLlm::class));
 
         (new AdaUtilityModelPass())->process($container);
 
-        return $container->getDefinition(UtilityLlm::class);
+        return $container->getDefinition(OneShotLlm::class);
     }
 
     /**
@@ -120,7 +120,7 @@ final class AdaUtilityModelPassTest extends TestCase
 
     public function testLeavesTheDefinitionUntouchedWhenNoModelIsConfigured(): void
     {
-        // UtilityLlm throws at runtime instead, so the build itself must not fail
+        // OneShotLlm throws at runtime instead, so the build itself must not fail
         $definition = $this->process(null);
 
         self::assertSame([], $definition->getArguments());
@@ -131,12 +131,12 @@ final class AdaUtilityModelPassTest extends TestCase
         $container = new ContainerBuilder();
         $container->setParameter('ada.utility_model', $this->modelRow());
         $container->setParameter('ada.memory_model', $this->modelRow(['platform' => 'big', 'model' => 'qwen3-30b', 'options' => []]));
-        $container->setDefinition(UtilityLlm::class, new Definition(UtilityLlm::class));
-        $container->setDefinition('app.memory_llm', new Definition(UtilityLlm::class));
+        $container->setDefinition(OneShotLlm::class, new Definition(OneShotLlm::class));
+        $container->setDefinition('app.memory_llm', new Definition(OneShotLlm::class));
 
         (new AdaUtilityModelPass())->process($container);
 
-        self::assertSame('glm-5.2', $container->getDefinition(UtilityLlm::class)->getArgument('$model'));
+        self::assertSame('glm-5.2', $container->getDefinition(OneShotLlm::class)->getArgument('$model'));
         self::assertSame('qwen3-30b', $container->getDefinition('app.memory_llm')->getArgument('$model'));
         self::assertEquals(new Reference('ai.platform.generic.big'), $container->getDefinition('app.memory_llm')->getArgument('$platform'));
     }
@@ -145,8 +145,8 @@ final class AdaUtilityModelPassTest extends TestCase
     {
         $container = new ContainerBuilder();
         $container->setParameter('ada.utility_model', $this->modelRow());
-        $container->setDefinition(UtilityLlm::class, new Definition(UtilityLlm::class));
-        $container->setDefinition('app.memory_llm', new Definition(UtilityLlm::class));
+        $container->setDefinition(OneShotLlm::class, new Definition(OneShotLlm::class));
+        $container->setDefinition('app.memory_llm', new Definition(OneShotLlm::class));
 
         (new AdaUtilityModelPass())->process($container);
 

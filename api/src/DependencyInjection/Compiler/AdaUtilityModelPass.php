@@ -13,13 +13,13 @@ declare(strict_types=1);
 
 namespace App\DependencyInjection\Compiler;
 
-use App\Ai\Tier\UtilityLlm;
+use App\Ai\Tier\OneShotLlm;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Reference;
 
 /**
- * Wires UtilityLlm's platform + model from the ada.utility_model param, and the memory pipeline's
+ * Wires OneShotLlm's platform + model from the ada.utility_model param, and the memory pipeline's
  * own copy (app.memory_llm) from ada.memory_model; an unconfigured model throws at runtime rather
  * than failing the build.
  *
@@ -31,7 +31,7 @@ final class AdaUtilityModelPass implements CompilerPassInterface
 {
     /** the services that run on a configured model, and the parameter naming it */
     private const array USERS = [
-        UtilityLlm::class => 'ada.utility_model',
+        OneShotLlm::class => 'ada.utility_model',
         'app.memory_llm' => 'ada.memory_model',
     ];
 

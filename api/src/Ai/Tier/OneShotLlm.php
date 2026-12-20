@@ -24,7 +24,7 @@ use Symfony\AI\Platform\PlatformInterface;
  * Runs on the config.json model named by "advanced.utility.model" (or the default tier's own
  * model when none is); platform + model are wired by AdaUtilityModelPass.
  */
-readonly class UtilityLlm
+readonly class OneShotLlm
 {
     /**
      * @param array<string, mixed> $options per-model call options from config.json

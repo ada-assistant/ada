@@ -58,7 +58,7 @@ final class AdaExtension extends Extension implements PrependExtensionInterface
 
         $container->prependExtensionConfig('ai', [
             'platform' => $this->platformConfig(array_values(array_unique($referencedPlatforms))),
-            // no ai.agent.* for the utility model: UtilityLlm invokes the platform directly
+            // no ai.agent.* for the utility model: OneShotLlm invokes the platform directly
             'agent' => $this->agentConfig($tiers, $config->maxToolCalls()),
         ]);
     }
@@ -93,7 +93,7 @@ final class AdaExtension extends Extension implements PrependExtensionInterface
         // labels/descriptions are free text: a lone "%" would otherwise be read as a %parameter% placeholder
         $container->setParameter('ada.chat_tiers', self::escapeParameterValue($tiers));
 
-        // null only when neither an "advanced.utility" model nor any agent tier is configured; UtilityLlm
+        // null only when neither an "advanced.utility" model nor any agent tier is configured; OneShotLlm
         // then throws at runtime rather than failing the build
         $utilityModel = $config->utilityModel();
         $container->setParameter('ada.utility_model', self::escapeParameterValue($utilityModel));

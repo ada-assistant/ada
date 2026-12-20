@@ -16,7 +16,7 @@ namespace App\Tests\Schedule\Draft;
 use App\Ai\Tier\ConfiguredTiers;
 use App\Ai\Tier\Tier;
 use App\Ai\Tier\TierLlm;
-use App\Ai\Tier\UtilityLlm;
+use App\Ai\Tier\OneShotLlm;
 use App\Entity\Calendar;
 use App\Entity\ChatMessage;
 use App\Entity\Conversation;
@@ -40,7 +40,7 @@ use Symfony\Component\Clock\MockClock;
 #[AllowMockObjectsWithoutExpectations]
 final class TaskDraftGeneratorTest extends TestCase
 {
-    private UtilityLlm&MockObject $utility;
+    private OneShotLlm&MockObject $utility;
     private TierLlm&MockObject $tierLlm;
     private TokenQuotaManager&MockObject $quota;
     private ChatMessageRepository $messages;
@@ -50,7 +50,7 @@ final class TaskDraftGeneratorTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->utility = $this->createMock(UtilityLlm::class);
+        $this->utility = $this->createMock(OneShotLlm::class);
         $this->tierLlm = $this->createMock(TierLlm::class);
         $this->quota = $this->createMock(TokenQuotaManager::class);
         $this->messages = $this->createStub(ChatMessageRepository::class);
@@ -168,7 +168,7 @@ final class TaskDraftGeneratorTest extends TestCase
         self::assertSame(12, $known['feed_id']);
         self::assertSame(['release', 'security'], $known['keywords']);
 
-        $this->utility = $this->createMock(UtilityLlm::class);
+        $this->utility = $this->createMock(OneShotLlm::class);
         $this->answers(['prompt' => 'Summarise', 'trigger' => 'feed', 'source' => 'Nowhere']);
         self::assertArrayNotHasKey('feed_id', $this->generator()->fromText('x', $this->owner)->fields);
     }

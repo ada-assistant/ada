@@ -109,7 +109,7 @@ final readonly class SubagentRunner
         $text = \is_string($content) ? $content : '';
 
         // a model that inlines its chain of thought in <think> tags would otherwise hand the
-        // trace to the delegating agent as if it were the report (same guard as UtilityLlm)
+        // trace to the delegating agent as if it were the report (same guard as OneShotLlm)
         $report = trim(ThinkTagFilter::splitCompleteText(trim($text))['text']);
 
         $this->logger->info('Delegated sub-task finished.', [

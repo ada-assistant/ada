@@ -109,7 +109,7 @@ final class ThinkTagFilter
     }
 
     /**
-     * One-shot split of an already-complete response (see App\Ai\Tier\UtilityLlm).
+     * One-shot split of an already-complete response (see App\Ai\Tier\OneShotLlm).
      *
      * @return array{text: string, reasoning: string}
      */

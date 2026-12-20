@@ -109,11 +109,11 @@ services:
         class: App\Ai\Http\ChunkedContentHttpClient
         arguments: ['@app.ai.http_client.configured']
 
-    # UtilityLlm: $platform/$model are injected by AdaUtilityModelPass at compile time from the
+    # OneShotLlm: $platform/$model are injected by AdaUtilityModelPass at compile time from the
     # "advanced.utility" model in config.json. Null defaults here prevent autowiring from attempting
     # (and failing) to resolve the ambiguous PlatformInterface type itself; the pass overwrites
     # them once a model is configured.
-    App\Ai\Tier\UtilityLlm:
+    App\Ai\Tier\OneShotLlm:
         arguments:
             $platform: ~
             $model: ~
@@ -126,7 +126,7 @@ services:
     # the memory pipeline's LLM: the same class on "advanced.memory.model" (the utility model when none
     # is named), wired by the same pass
     app.memory_llm:
-        class: App\Ai\Tier\UtilityLlm
+        class: App\Ai\Tier\OneShotLlm
         arguments:
             $platform: ~
             $model: ~

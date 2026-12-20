@@ -16,7 +16,7 @@ namespace App\Schedule\Draft;
 use App\Ai\Tier\ConfiguredTiers;
 use App\Ai\Tier\Tier;
 use App\Ai\Tier\TierLlm;
-use App\Ai\Tier\UtilityLlm;
+use App\Ai\Tier\OneShotLlm;
 use App\Entity\ChatMessage;
 use App\Entity\Conversation;
 use App\Entity\User;
@@ -75,7 +75,7 @@ final readonly class TaskDraftGenerator
         TXT;
 
     public function __construct(
-        private UtilityLlm $utility,
+        private OneShotLlm $utility,
         private TierLlm $tierLlm,
         private ConfiguredTiers $tiers,
         private TokenQuotaManager $quota,

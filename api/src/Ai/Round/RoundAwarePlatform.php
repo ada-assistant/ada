@@ -45,11 +45,11 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  * the bundle did not end up creating is simply absent) — Ada only ever configures
  * the generic bridge, so in practice this is every ai.platform.generic.<name> instance. Two guards
  * keep the chain from running where it must not:
- *  - $input must be a MessageBag: App\Ai\Tier\UtilityLlm is the only other direct
+ *  - $input must be a MessageBag: App\Ai\Tier\OneShotLlm is the only other direct
  *    PlatformInterface::invoke() caller, and it never carries a toolbox worth gating;
  *  - $options['tools'] must be a non-empty list of resolved Tool objects: absent, empty or still a
  *    flat name list means there is nothing here yet for a round processor to act on (or, for
- *    UtilityLlm again, no toolbox at all).
+ *    OneShotLlm again, no toolbox at all).
  */
 #[AsTagDecorator('ai.platform', onInvalid: ContainerInterface::IGNORE_ON_INVALID_REFERENCE)]
 final readonly class RoundAwarePlatform implements PlatformInterface

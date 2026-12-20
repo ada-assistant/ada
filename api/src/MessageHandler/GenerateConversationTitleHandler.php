@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace App\MessageHandler;
 
 use App\Ai\ConversationTitle;
-use App\Ai\Tier\UtilityLlm;
+use App\Ai\Tier\OneShotLlm;
 use App\Mercure\UserEventPublisher;
 use App\Message\GenerateConversationTitle;
 use App\Repository\ConversationRepository;
@@ -30,7 +30,7 @@ final readonly class GenerateConversationTitleHandler
     public function __construct(
         private ConversationRepository $conversationRepository,
         private EntityManagerInterface $entityManager,
-        private UtilityLlm $utilityLlm,
+        private OneShotLlm $oneShotLlm,
         private UserEventPublisher $userEventPublisher,
         private ?LoggerInterface $logger = null,
     ) {
@@ -117,7 +117,7 @@ final readonly class GenerateConversationTitleHandler
             mb_substr($assistantMessage, 0, 400),
         );
 
-        $title = $this->utilityLlm->invoke($prompt);
+        $title = $this->oneShotLlm->invoke($prompt);
 
         return mb_substr(trim($this->sanitizeTitle($title), " \"'."), 0, 255);
     }

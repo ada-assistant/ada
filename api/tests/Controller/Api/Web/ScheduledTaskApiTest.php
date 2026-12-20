@@ -13,7 +13,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Controller\Api\Web;
 
-use App\Ai\Tier\UtilityLlm;
+use App\Ai\Tier\OneShotLlm;
 use App\Entity\ScheduledTask;
 use App\Enum\ConversationSurface;
 use App\Enum\PrivacyLevel;
@@ -838,9 +838,9 @@ final class ScheduledTaskApiTest extends WebTestCase
      */
     private function utilityAnswers(string $answer): void
     {
-        $utility = $this->createStub(UtilityLlm::class);
+        $utility = $this->createStub(OneShotLlm::class);
         $utility->method('invoke')->willReturn($answer);
-        self::getContainer()->set(UtilityLlm::class, $utility);
+        self::getContainer()->set(OneShotLlm::class, $utility);
     }
 
     public function testASentenceBecomesADraftThatSavesNothing(): void
