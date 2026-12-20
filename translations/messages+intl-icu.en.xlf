@@ -1700,6 +1700,10 @@
                 <source>scheduled_task.new</source>
                 <target>New task</target>
             </trans-unit>
+            <trans-unit id="scheduled_task.new_short">
+                <source>scheduled_task.new_short</source>
+                <target>New</target>
+            </trans-unit>
             <trans-unit id="scheduled_task.preset.daily_briefing.title">
                 <source>scheduled_task.preset.daily_briefing.title</source>
                 <target>Daily briefing</target>
@@ -4479,6 +4483,14 @@ The link works once, for {minutes} minutes.</target>
             <trans-unit id="artifact.back_to_current">
                 <source>artifact.back_to_current</source>
                 <target>Back to the current version</target>
+            </trans-unit>
+            <trans-unit id="artifact.current_short">
+                <source>artifact.current_short</source>
+                <target>Current</target>
+            </trans-unit>
+            <trans-unit id="artifact.restore_short">
+                <source>artifact.restore_short</source>
+                <target>Restore</target>
             </trans-unit>
             <trans-unit id="artifact.old_version">
                 <source>artifact.old_version</source>

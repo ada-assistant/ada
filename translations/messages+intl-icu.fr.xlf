@@ -1554,6 +1554,10 @@
                 <source>scheduled_task.new</source>
                 <target>Nouvelle tâche</target>
             </trans-unit>
+            <trans-unit id="scheduled_task.new_short">
+                <source>scheduled_task.new_short</source>
+                <target>Nouvelle</target>
+            </trans-unit>
             <trans-unit id="scheduled_task.preset.daily_briefing.title">
                 <source>scheduled_task.preset.daily_briefing.title</source>
                 <target>Briefing quotidien</target>
@@ -4477,6 +4481,14 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
             <trans-unit id="artifact.back_to_current">
                 <source>artifact.back_to_current</source>
                 <target>Revenir à la version actuelle</target>
+            </trans-unit>
+            <trans-unit id="artifact.current_short">
+                <source>artifact.current_short</source>
+                <target>Actuelle</target>
+            </trans-unit>
+            <trans-unit id="artifact.restore_short">
+                <source>artifact.restore_short</source>
+                <target>Restaurer</target>
             </trans-unit>
             <trans-unit id="artifact.old_version">
                 <source>artifact.old_version</source>

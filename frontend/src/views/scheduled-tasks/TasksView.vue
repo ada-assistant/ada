@@ -114,7 +114,7 @@ async function remove(id: number): Promise<void> {
       </template>
     </template>
     <template #action>
-      <Button :as="RouterLink" :to="{ name: 'scheduled-task-new' }"><Icon name="lucide:plus" class="max-sm:hidden" />{{ t('scheduled_task.new') }}</Button>
+      <Button :as="RouterLink" :to="{ name: 'scheduled-task-new' }"><Icon name="lucide:plus" class="max-sm:hidden" /><span class="sm:hidden">{{ t('scheduled_task.new_short') }}</span><span class="max-sm:hidden">{{ t('scheduled_task.new') }}</span></Button>
     </template>
     <template #empty>
       <EmptyState :title="t('scheduled_task.empty.title')" :description="t('scheduled_task.empty.help')">
@@ -147,8 +147,8 @@ async function remove(id: number): Promise<void> {
         <RunStatusBadge v-if="isRunning(task.id)" status="running" />
         <RunStatusBadge v-else-if="task.latest_run" :status="task.latest_run.status" />
         <span class="truncate">{{ task.schedule_label }}</span>
-        <span v-if="!task.active" class="truncate" data-paused>· {{ t('scheduled_task.status.inactive') }}</span>
-        <time v-else-if="task.next_run_at" :datetime="task.next_run_at" class="truncate">· {{ formatDayTime(task.next_run_at, locale) }}</time>
+        <span v-if="!task.active" class="truncate" data-paused>{{ t('scheduled_task.status.inactive') }}</span>
+        <time v-else-if="task.next_run_at" :datetime="task.next_run_at" class="truncate">{{ formatDayTime(task.next_run_at, locale) }}</time>
       </template>
     </ResourceCard>
     </template>

@@ -174,7 +174,7 @@ describe('ArtifactPanel', () => {
     expect(wrapper.find('[aria-label="common.edit"]').exists()).toBe(false)
     expect(wrapper.text()).toContain('artifact.old_version {"number":1}')
 
-    await wrapper.findAll('button').find((b) => b.text() === 'artifact.restore')!.trigger('click')
+    await wrapper.findAll('button').find((b) => b.find('.artifact-panel__wide').exists() && b.find('.artifact-panel__wide').text() === 'artifact.restore')!.trigger('click')
     await flushPromises()
     expect(calls.at(-1)).toMatchObject({ method: 'POST', path: `/api/web/artifacts/${ID}/restore`, body: { version: 1 } })
     expect(wrapper.findComponent({ name: 'ArtifactView' }).props('version')).toBe(3)

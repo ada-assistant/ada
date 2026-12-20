@@ -69,7 +69,7 @@ describe('TasksView', () => {
     expect(titles(wrapper)).toEqual(['Daily briefing', 'Tech watch', 'Weekly review'])
     const add = wrapper.findAll('a[href="/scheduled-tasks/new"]')
     expect(add).toHaveLength(1)
-    expect(add[0].text()).toBe('scheduled_task.new')
+    expect(add[0].text()).toContain('scheduled_task.new')
   })
 
   it('each card says what it does and when, not that it is active', async () => {
