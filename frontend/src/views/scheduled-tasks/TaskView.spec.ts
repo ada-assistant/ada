@@ -40,9 +40,10 @@ const task = (extra: Record<string, unknown> = {}) => ({
   ...extra,
 })
 const runs = [
-  { id: 1, status: 'success', started_at: '2030-01-01T07:30:00+00:00', duration_ms: 4200, conversation_uuid: 'run-1' },
-  { id: 2, status: 'failure', started_at: '2029-12-31T07:30:00+00:00', duration_ms: 900, error_message: 'Calendar unreachable', conversation_uuid: null },
+  { id: 2, status: 'success', started_at: '2030-01-01T07:30:00+00:00', duration_ms: 4200, conversation_uuid: 'run-1', excerpt: 'All quiet today', trigger: 'schedule' },
+  { id: 1, status: 'failure', started_at: '2029-12-31T07:30:00+00:00', duration_ms: 900, error_message: 'Calendar unreachable', conversation_uuid: null, trigger: 'schedule' },
 ]
+const latest = { run: runs[0], task_id: 4, task_title: 'Morning brief', message: null, output: 'The **day** looks calm', trigger_payload: null, previous_id: 1, next_id: null }
 
 const json = (body: unknown, url: string, status = 200) => {
   const response = new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -50,7 +51,7 @@ const json = (body: unknown, url: string, status = 200) => {
   return response
 }
 
-async function setup(taskData: ReturnType<typeof task>, detail: Record<string, unknown> = {}, webhook: () => Response | null = () => null) {
+async function setup(taskData: ReturnType<typeof task>, detail: Record<string, unknown> = {}, webhook: () => Response | null = () => null, history: { runs: unknown[]; has_more: boolean }[] = [{ runs, has_more: false }]) {
   const calls: string[] = []
   vi.stubGlobal(
     'fetch',
@@ -66,7 +67,13 @@ async function setup(taskData: ReturnType<typeof task>, detail: Record<string, u
         }
       }
       if (request.method === 'POST') return Promise.resolve(json(taskData, request.url))
-      return Promise.resolve(json({ task: taskData, runs, ...detail }, request.url))
+      if (request.url.includes('/runs')) {
+        const url = new URL(request.url)
+        const page = history[url.searchParams.has('before') ? 1 : 0] ?? { runs: [], has_more: false }
+        const rows = url.searchParams.get('status') === 'failure' ? page.runs.filter((r) => (r as { status: string }).status === 'failure') : page.runs
+        return Promise.resolve(json({ runs: rows, has_more: page.has_more }, request.url))
+      }
+      return Promise.resolve(json({ task: taskData, latest_result: latest, stats: { run_count: 2, success_count: 1 }, ...detail }, request.url))
     }),
   )
   const router = createRouter({
@@ -76,6 +83,7 @@ async function setup(taskData: ReturnType<typeof task>, detail: Record<string, u
       { path: '/scheduled-tasks/new', name: 'scheduled-task-new', component: { template: '<i />' } },
       { path: '/scheduled-tasks/:id', name: 'scheduled-task', component: TaskView },
       { path: '/scheduled-tasks/:id/edit', component: { template: '<i />' } },
+      { path: '/scheduled-tasks/:id/runs/:runId', name: 'scheduled-task-run', component: { template: '<i />' } },
       { path: '/chat/:uuid', component: { template: '<i />' } },
       { path: '/settings/calendars/:id', name: 'calendar', component: { template: '<i />' } },
       { path: '/settings/feeds/:id', name: 'feed', component: { template: '<i />' } },
@@ -92,14 +100,46 @@ describe('TaskView', () => {
   beforeEach(() => setActivePinia(createPinia()))
   afterEach(() => vi.unstubAllGlobals())
 
-  it('shows the instructions, the run history and the model', async () => {
+  it('opens on the latest result, then the history, with the instructions folded away', async () => {
     const { wrapper } = await setup(task())
-    expect(wrapper.text()).toContain('Summarise my day')
-    expect(wrapper.text()).toContain('Calendar unreachable')
+    const text = wrapper.text()
+    expect(text.indexOf('The day looks calm')).toBeGreaterThan(-1)
+    expect(text.indexOf('scheduled_task.latest_result')).toBeLessThan(text.indexOf('scheduled_task.history'))
+    expect(wrapper.find('[data-latest-result] a[data-read-more]').attributes('href')).toBe('/scheduled-tasks/4/runs/2')
+    expect(wrapper.find('details[data-instructions]').attributes('open')).toBeUndefined()
+    expect(wrapper.find('details[data-instructions]').text()).toContain('Summarise my day')
     expect(wrapper.text()).toContain('Fast')
-    expect(wrapper.findAll('a').map((a) => a.attributes('href'))).toEqual(expect.arrayContaining(['/chat/run-1', '/chat/task-chat']))
-    // a run without a conversation has nothing to open
-    expect(wrapper.findAll('a[href^="/chat/"]')).toHaveLength(2)
+  })
+
+  it('lists every run as a link to its page, with the first lines of its answer or its error', async () => {
+    const { wrapper } = await setup(task())
+    const rows = wrapper.findAll('[data-run-row]')
+    expect(rows.map((row) => row.attributes('href'))).toEqual(['/scheduled-tasks/4/runs/2', '/scheduled-tasks/4/runs/1'])
+    expect(rows[0].text()).toContain('All quiet today')
+    expect(rows[1].text()).toContain('Calendar unreachable')
+    expect(wrapper.find('a[href="/chat/task-chat"]').exists()).toBe(true)
+  })
+
+  it('shows more runs on demand, and keeps the filter in the address', async () => {
+    const older = { id: 0, status: 'success', started_at: '2029-12-30T07:30:00+00:00', duration_ms: 100, trigger: 'schedule', excerpt: 'Long ago' }
+    const { wrapper, router } = await setup(task(), {}, () => null, [{ runs, has_more: true }, { runs: [older], has_more: false }])
+    expect(wrapper.findAll('[data-run-row]')).toHaveLength(2)
+
+    await wrapper.find('[data-show-more]').trigger('click')
+    await flushPromises()
+    expect(wrapper.findAll('[data-run-row]')).toHaveLength(3)
+    expect(wrapper.find('[data-show-more]').exists()).toBe(false)
+
+    await wrapper.findAll('[role="tab"]').find((tab) => tab.text() === 'scheduled_task.runs_filter.failure')!.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query.runs).toBe('failure')
+    expect(wrapper.findAll('[data-run-row]')).toHaveLength(1)
+  })
+
+  it('opens the instructions of a task that has never run, with a way to run it', async () => {
+    const { wrapper } = await setup(task(), { latest_result: null }, () => null, [{ runs: [], has_more: false }])
+    expect(wrapper.find('details[data-instructions]').attributes('open')).toBeDefined()
+    expect(wrapper.find('[data-latest-result]').text()).toContain('scheduled_task.run_now')
   })
 
   it('lists the next runs of an active task and says a paused one is paused', async () => {
@@ -170,7 +210,9 @@ describe('TaskView triggers', () => {
   it('a feed task shows what it watches instead of a next run, and what started each run', async () => {
     const { wrapper } = await setup(
       task({ trigger: 'feed', feed_id: 12, keywords: ['symfony'], next_run_at: null }),
-      { schedule_label: 'On a new article', upcoming_run_at: [], trigger_source: { type: 'feed', id: 12, label: 'Symfony Blog', status: 'ok' }, runs: [{ id: 1, status: 'success', started_at: '2030-01-01T07:30:00+00:00', trigger: 'feed' }, { id: 2, status: 'success', started_at: '2029-12-31T07:30:00+00:00', trigger: 'manual' }] },
+      { schedule_label: 'On a new article', upcoming_run_at: [], trigger_source: { type: 'feed', id: 12, label: 'Symfony Blog', status: 'ok' }, },
+      () => null,
+      [{ runs: [{ id: 2, status: 'success', started_at: '2030-01-01T07:30:00+00:00', trigger: 'feed' }, { id: 1, status: 'success', started_at: '2029-12-31T07:30:00+00:00', trigger: 'manual' }], has_more: false }],
     )
     expect(wrapper.find('[data-trigger-status]').text()).toBe('On a new article')
     expect(wrapper.text()).not.toContain('Next run')
@@ -181,7 +223,7 @@ describe('TaskView triggers', () => {
   })
 
   it('a clock task only tells a manual run apart', async () => {
-    const { wrapper } = await setup(task(), { runs: [{ id: 1, status: 'success', started_at: '2030-01-01T07:30:00+00:00', trigger: 'schedule' }, { id: 2, status: 'success', started_at: '2029-12-31T07:30:00+00:00', trigger: 'manual' }] })
+    const { wrapper } = await setup(task(), {}, () => null, [{ runs: [{ id: 2, status: 'success', started_at: '2030-01-01T07:30:00+00:00', trigger: 'schedule' }, { id: 1, status: 'success', started_at: '2029-12-31T07:30:00+00:00', trigger: 'manual' }], has_more: false }])
     expect(wrapper.findAll('[data-run-trigger]').map((node) => node.text())).toEqual(['Manual'])
   })
 

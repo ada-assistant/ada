@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { api, ApiError, call } from '@/api/client'
+import type { components } from '@/api/schema'
 import CopyButton from '@/components/chat/CopyButton.vue'
 import DetailMenu from '@/components/layout/DetailMenu.vue'
 import DetailPage from '@/components/layout/DetailPage.vue'
+import RunResult from '@/components/scheduled-tasks/RunResult.vue'
 import Button from '@/components/ui/Button.vue'
 import Icon from '@/components/ui/Icon.vue'
 import ItemList from '@/components/ui/ItemList.vue'
@@ -17,14 +19,17 @@ import RunStatusBadge from '@/components/ui/RunStatusBadge.vue'
 import SectionHeading from '@/components/ui/SectionHeading.vue'
 import RowListSkeleton from '@/components/ui/skeleton/RowListSkeleton.vue'
 import SkeletonText from '@/components/ui/SkeletonText.vue'
+import Tabs from '@/components/ui/Tabs.vue'
 import StatList from '@/components/ui/StatList.vue'
 import Switch from '@/components/ui/Switch.vue'
 import { confirm } from '@/composables/useConfirm'
 import { guarded, useRequest } from '@/composables/useRequest'
+import { useQueryChoice } from '@/composables/useQueryChoice'
 import { useTrans } from '@/composables/useTrans'
 import { monogram } from '@/lib/monogram'
 import { ReauthCancelled, withReauth } from '@/lib/reauth'
 import { formatDate, formatDayTime } from '@/lib/dates'
+import { keepScroll } from '@/lib/pageScroll'
 import { upcomingDates } from '@/lib/schedule'
 import { timeAgo } from '@/lib/timeAgo'
 import { useTiersStore } from '@/stores/tiers'
@@ -41,7 +46,42 @@ const id = computed(() => String(route.params.id))
 const params = computed(() => ({ params: { path: { id: id.value } } }))
 const { data, loading, error, reload, retry } = useRequest(() => call(api.GET('/api/web/scheduled-tasks/{id}', params.value)))
 const task = computed(() => data.value?.task)
-const runs = computed(() => data.value?.runs ?? [])
+const latest = computed(() => data.value?.latest_result ?? null)
+
+type RunRow = components['schemas']['ScheduledTaskRunResource']
+const filter = useQueryChoice('runs', ['all', 'success', 'failure'] as const)
+const filterTabs = computed(() => (['all', 'success', 'failure'] as const).map((value) => ({ value, label: t(`scheduled_task.runs_filter.${value}`) })))
+const history = ref<RunRow[]>([])
+const hasMore = ref(false)
+const historyLoading = ref(true)
+let historySeq = 0
+
+// a page of the history, replacing the list or extending it; an answer for a filter left since is dropped
+async function loadHistory(more = false): Promise<void> {
+  const seq = ++historySeq
+  historyLoading.value = true
+  try {
+    const before = more ? history.value.at(-1)?.id : undefined
+    const page = await call(api.GET('/api/web/scheduled-tasks/{id}/runs', { params: { path: { id: id.value }, query: { status: filter.value, ...(before != null && { before }) } } }))
+    if (seq !== historySeq) return
+    history.value = more ? [...history.value, ...page.runs] : page.runs
+    hasMore.value = page.has_more
+  } catch (e) {
+    if (!(e instanceof ApiError)) throw e
+    if (seq === historySeq) toasts.error(e.message)
+  } finally {
+    if (seq === historySeq) historyLoading.value = false
+  }
+}
+onMounted(() => loadHistory())
+watch(filter, () => loadHistory())
+
+async function showMore(): Promise<void> {
+  keepScroll()
+  await loadHistory(true)
+}
+
+const runLink = (runId: number | null | undefined) => ({ name: 'scheduled-task-run', params: { id: id.value, runId: runId ?? 0 } })
 
 const fmt = (iso: string) => formatDayTime(iso, locale.value)
 
@@ -105,7 +145,7 @@ async function generateWebhook(): Promise<void> {
   await reload()
 }
 
-const lastRun = computed(() => runs.value[0]?.started_at ?? task.value?.last_run_at ?? null)
+const lastRun = computed(() => latest.value?.run.started_at ?? task.value?.last_run_at ?? null)
 const stats = computed(() => {
   const items: { label: string; value: string }[] = []
   if (lastRun.value) items.push({ label: t('scheduled_task.last'), value: timeAgo(lastRun.value) })
@@ -127,7 +167,7 @@ async function toggle(): Promise<void> {
 async function run(): Promise<void> {
   if (await guarded(() => call(api.POST('/api/web/scheduled-tasks/{id}/run', params.value)))) {
     toasts.success(t('scheduled_task.flash.run'))
-    await reload()
+    await Promise.all([reload(), loadHistory()])
   }
 }
 
@@ -216,36 +256,62 @@ async function remove(): Promise<void> {
 
     <template #main>
       <template v-if="task">
-        <div>
-          <SectionHeading as="h2" class="mb-2 px-1">{{ t('scheduled_task.instructions') }}</SectionHeading>
-          <p class="rounded-xl bg-field p-4 text-body-sm leading-relaxed whitespace-pre-wrap text-ink-secondary ring-1 ring-line">{{ task.prompt }}</p>
+        <div data-latest-result>
+          <SectionHeading as="h2" class="mb-2 px-1">{{ t('scheduled_task.latest_result') }}</SectionHeading>
+          <div v-if="latest" class="rounded-xl bg-field ring-1 ring-line">
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pt-3 text-xs text-ink-secondary">
+              <time :datetime="latest.run.started_at">{{ fmt(latest.run.started_at) }}</time>
+              <RunStatusBadge :status="latest.run.status" />
+              <span v-if="latest.run.duration_ms != null">{{ duration(latest.run.duration_ms) }}</span>
+            </div>
+            <div class="relative max-h-72 overflow-hidden px-4 pt-3 pb-4">
+              <RunResult :detail="latest" />
+              <div class="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-field to-transparent" aria-hidden="true" />
+            </div>
+            <div class="border-t border-line px-4 py-2">
+              <Button :as="RouterLink" :to="runLink(latest.run.id)" variant="ghost" size="sm" data-read-more><span>{{ t('scheduled_task.read_more') }}</span><Icon name="lucide:arrow-right" class="h-3.5 w-3.5" /></Button>
+            </div>
+          </div>
+          <div v-else class="rounded-xl px-4 py-6 text-center ring-1 ring-line">
+            <p class="text-sm text-ink-tertiary">{{ t('scheduled_task.no_results') }}</p>
+            <Button class="mt-3" @click="run"><Icon name="lucide:play" />{{ t('scheduled_task.run_now') }}</Button>
+          </div>
         </div>
 
-        <div>
-          <div class="mb-2 flex items-baseline justify-between px-1">
+        <div data-history>
+          <div class="mb-2 flex flex-wrap items-baseline justify-between gap-2 px-1">
             <SectionHeading as="h2">{{ t('scheduled_task.history') }}</SectionHeading>
-            <span class="text-xs text-ink-secondary">{{ t('scheduled_task.runs_count', { count: runs.length }) }}</span>
+            <span class="text-xs text-ink-secondary">{{ t('scheduled_task.runs_count', { count: data?.stats.run_count ?? 0 }) }}</span>
           </div>
-          <div v-if="runs.length === 0" class="rounded-xl px-4 py-6 text-center text-sm text-ink-tertiary ring-1 ring-line">{{ t('scheduled_task.no_results') }}</div>
+          <Tabs v-model="filter" class="mb-2 px-1" :label="t('common.filter')" :options="filterTabs" />
+          <RowListSkeleton v-if="historyLoading && history.length === 0" :count="3" :actions="1" />
+          <div v-else-if="history.length === 0" class="rounded-xl px-4 py-6 text-center text-sm text-ink-tertiary ring-1 ring-line">{{ t('scheduled_task.no_results') }}</div>
           <ItemList v-else>
-            <ItemRow v-for="(item, index) in runs" :key="item.id ?? index" :icon="runIcon(item.status)" :title="fmt(item.started_at)">
+            <ItemRow v-for="item in history" :key="item.id ?? 0" :as="RouterLink" :to="runLink(item.id)" :icon="runIcon(item.status)" :title="fmt(item.started_at)" data-run-row>
               <template #meta>
                 <span class="flex items-center gap-2">
                   <span v-if="item.duration_ms != null">{{ duration(item.duration_ms) }}</span>
                   <RunStatusBadge :status="item.status" />
                   <span v-if="!clock || item.trigger === 'manual'" data-run-trigger>{{ t(`enum.task_trigger.${item.trigger}`) }}</span>
                   <span v-if="item.error_message" class="truncate text-danger-ink">{{ item.error_message }}</span>
+                  <span v-else-if="item.excerpt" class="truncate">{{ item.excerpt }}</span>
                 </span>
-              </template>
-              <template v-if="item.conversation_uuid" #actions>
-                <Button :as="RouterLink" :to="`/chat/${item.conversation_uuid}`" variant="ghost" size="sm" collapse :aria-label="t('scheduled_task.view_run')"><span class="hidden sm:inline">{{ t('scheduled_task.view_run') }}</span><Icon name="lucide:arrow-right" class="h-3.5 w-3.5" /></Button>
               </template>
             </ItemRow>
           </ItemList>
-          <Button v-if="task.conversation_uuid" :as="RouterLink" :to="`/chat/${task.conversation_uuid}`" variant="tinted" class="mt-3">
+          <Button v-if="hasMore" type="button" variant="tinted" class="mt-3" :disabled="historyLoading" data-show-more @click="showMore">{{ t('scheduled_task.show_more') }}</Button>
+          <Button v-if="task.conversation_uuid" :as="RouterLink" :to="`/chat/${task.conversation_uuid}`" variant="ghost" size="sm" class="mt-3">
             <Icon name="lucide:messages-square" class="h-3.5 w-3.5 shrink-0" />{{ t('scheduled_task.view_results') }}
           </Button>
         </div>
+
+        <details data-instructions class="group rounded-xl bg-field ring-1 ring-line" :open="!latest && history.length === 0 && !historyLoading">
+          <summary class="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-semibold text-ink">
+            {{ t('scheduled_task.instructions') }}
+            <Icon name="lucide:chevron-down" class="h-4 w-4 text-ink-secondary transition-transform group-open:rotate-180" />
+          </summary>
+          <p class="px-4 pb-4 text-body-sm leading-relaxed whitespace-pre-wrap text-ink-secondary">{{ task.prompt }}</p>
+        </details>
       </template>
     </template>
 

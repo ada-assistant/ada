@@ -3536,6 +3536,130 @@
                 }
             }
         },
+        "/api/web/scheduled-tasks/{id}/runs": {
+            "get": {
+                "operationId": "get_api_web_scheduled_tasks_runs",
+                "parameters": [
+                    {
+                        "name": "before",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "nullable": true,
+                            "default": null
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "all"
+                        }
+                    },
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "\\d+"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "A page of the task's runs, newest first",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ScheduledTaskRunPageResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/web/scheduled-tasks/{id}/runs/{runId}": {
+            "get": {
+                "operationId": "get_api_web_scheduled_tasks_run_show",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "\\d+"
+                        }
+                    },
+                    {
+                        "name": "runId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "\\d+"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "One run with the bubble it wrote and what set it off",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ScheduledTaskRunDetailResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/web/scheduled-tasks/{id}/runs/{runId}/retry": {
+            "post": {
+                "operationId": "post_api_web_scheduled_tasks_run_retry",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "\\d+"
+                        }
+                    },
+                    {
+                        "name": "runId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "\\d+"
+                        }
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "The run is queued again with what had set it off"
+                    },
+                    "409": {
+                        "description": "`run_in_progress`: the run has not ended",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/web/scheduled-tasks/{id}/toggle": {
             "post": {
                 "operationId": "post_api_web_scheduled_tasks_toggle",
@@ -7256,7 +7380,7 @@
                         "type": "string",
                         "nullable": true
                     },
-                    "output": {
+                    "excerpt": {
                         "type": "string",
                         "nullable": true
                     },
@@ -7488,6 +7612,55 @@
                 },
                 "type": "object"
             },
+            "ScheduledTaskRunDetailResource": {
+                "required": [
+                    "run",
+                    "task_id",
+                    "task_title"
+                ],
+                "properties": {
+                    "run": {
+                        "$ref": "#/components/schemas/ScheduledTaskRunResource"
+                    },
+                    "task_id": {
+                        "type": "integer"
+                    },
+                    "task_title": {
+                        "type": "string"
+                    },
+                    "message": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/MessageResource"
+                            },
+                            {
+                                "type": "object",
+                                "nullable": true,
+                                "enum": [
+                                    null
+                                ]
+                            }
+                        ]
+                    },
+                    "output": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "trigger_payload": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "previous_id": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "next_id": {
+                        "type": "integer",
+                        "nullable": true
+                    }
+                },
+                "type": "object"
+            },
             "ScheduledTaskStatsResource": {
                 "required": [
                     "run_count",
@@ -7529,7 +7702,6 @@
             "ScheduledTaskDetailResource": {
                 "required": [
                     "task",
-                    "runs",
                     "stats",
                     "upcoming_run_at",
                     "schedule_label",
@@ -7539,11 +7711,19 @@
                     "task": {
                         "$ref": "#/components/schemas/ScheduledTaskResource"
                     },
-                    "runs": {
-                        "type": "array",
-                        "items": {
-                            "$ref": "#/components/schemas/ScheduledTaskRunResource"
-                        }
+                    "latest_result": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/ScheduledTaskRunDetailResource"
+                            },
+                            {
+                                "type": "object",
+                                "nullable": true,
+                                "enum": [
+                                    null
+                                ]
+                            }
+                        ]
                     },
                     "stats": {
                         "$ref": "#/components/schemas/ScheduledTaskStatsResource"
@@ -7577,6 +7757,24 @@
                             }
                         ],
                         "default": null
+                    }
+                },
+                "type": "object"
+            },
+            "ScheduledTaskRunPageResource": {
+                "required": [
+                    "runs",
+                    "has_more"
+                ],
+                "properties": {
+                    "runs": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ScheduledTaskRunResource"
+                        }
+                    },
+                    "has_more": {
+                        "type": "boolean"
                     }
                 },
                 "type": "object"

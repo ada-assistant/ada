@@ -1315,6 +1315,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/web/scheduled-tasks/{id}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_api_web_scheduled_tasks_runs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/scheduled-tasks/{id}/runs/{runId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_api_web_scheduled_tasks_run_show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/scheduled-tasks/{id}/runs/{runId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_api_web_scheduled_tasks_run_retry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/web/scheduled-tasks/{id}/toggle": {
         parameters: {
             query?: never;
@@ -2493,7 +2541,7 @@ export interface components {
             finished_at?: string | null;
             duration_ms?: number | null;
             error_message?: string | null;
-            output?: string | null;
+            excerpt?: string | null;
             conversation_uuid?: string | null;
             /** @default manual */
             trigger: string;
@@ -2547,6 +2595,16 @@ export interface components {
             label: string;
             upcoming_run_at: string[];
         };
+        ScheduledTaskRunDetailResource: {
+            run: components["schemas"]["ScheduledTaskRunResource"];
+            task_id: number;
+            task_title: string;
+            message?: components["schemas"]["MessageResource"] | (never | null);
+            output?: string | null;
+            trigger_payload?: string | null;
+            previous_id?: number | null;
+            next_id?: number | null;
+        };
         ScheduledTaskStatsResource: {
             run_count: number;
             success_count: number;
@@ -2559,13 +2617,17 @@ export interface components {
         };
         ScheduledTaskDetailResource: {
             task: components["schemas"]["ScheduledTaskResource"];
-            runs: components["schemas"]["ScheduledTaskRunResource"][];
+            latest_result?: components["schemas"]["ScheduledTaskRunDetailResource"] | (never | null);
             stats: components["schemas"]["ScheduledTaskStatsResource"];
             upcoming_run_at: string[];
             schedule_label: string;
             sources_read: components["schemas"]["SourceReadResource"][];
             /** @default null */
             trigger_source: components["schemas"]["SourceReadResource"] | (never | null);
+        };
+        ScheduledTaskRunPageResource: {
+            runs: components["schemas"]["ScheduledTaskRunResource"][];
+            has_more: boolean;
         };
         WebhookUrlResource: {
             url: string;
@@ -5599,6 +5661,84 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_api_web_scheduled_tasks_runs: {
+        parameters: {
+            query?: {
+                before?: number | null;
+                status?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of the task's runs, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduledTaskRunPageResource"];
+                };
+            };
+        };
+    };
+    get_api_web_scheduled_tasks_run_show: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One run with the bubble it wrote and what set it off */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduledTaskRunDetailResource"];
+                };
+            };
+        };
+    };
+    post_api_web_scheduled_tasks_run_retry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run is queued again with what had set it off */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `run_in_progress`: the run has not ended */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
             };
         };
     };
