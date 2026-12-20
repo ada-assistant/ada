@@ -17,6 +17,7 @@ use App\Api\Presenter\ScheduledTaskDetailPresenter;
 use App\Api\Presenter\ScheduledTaskPresenter;
 use App\Api\Presenter\ScheduledTaskUpcomingPresenter;
 use App\Api\Problem\ApiProblemException;
+use App\Api\RateLimitGuard;
 use App\Api\Resource\ProblemResource;
 use App\Api\Resource\ScheduledTaskDetailResource;
 use App\Api\Resource\ScheduledTaskListResource;
@@ -25,20 +26,26 @@ use App\Api\Resource\ScheduledTaskRunDetailResource;
 use App\Api\Resource\ScheduledTaskRunPageResource;
 use App\Api\Resource\ScheduledTaskUpcomingResource;
 use App\Api\Resource\SchedulePreviewResource;
+use App\Api\Resource\TaskDraftResponseResource;
 use App\Api\Resource\WebhookUrlResource;
 use App\Api\ViolationFactory;
 use App\Dto\Web\ScheduledTaskRequest;
 use App\Dto\Web\SchedulePreviewRequest;
+use App\Dto\Web\TaskDraftRequest;
 use App\Entity\ScheduledTask;
 use App\Entity\ScheduledTaskRun;
 use App\Entity\User;
+use App\Enum\ConversationSurface;
 use App\Enum\ScheduledTaskRunStatus;
 use App\Enum\ScheduleFrequency;
 use App\Enum\TaskTrigger;
 use App\Http\AppUrl;
 use App\Message\RunScheduledTask;
+use App\Repository\ChatMessageRepository;
 use App\Repository\ScheduledTaskRepository;
 use App\Repository\ScheduledTaskRunRepository;
+use App\Schedule\Draft\QuotaExhaustedException;
+use App\Schedule\Draft\TaskDraftGenerator;
 use App\Schedule\ScheduledTaskFormMapper;
 use App\Schedule\ScheduleLabelFormatter;
 use App\Schedule\SchedulePresetRegistry;
@@ -50,11 +57,13 @@ use Doctrine\ORM\EntityManagerInterface;
 use Nelmio\ApiDocBundle\Attribute\Model;
 use OpenApi\Attributes as OA;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
@@ -97,6 +106,39 @@ final class ScheduledTaskController extends AbstractController
         $this->em->flush();
 
         return $this->json($this->presenter->present($task), Response::HTTP_CREATED);
+    }
+
+    #[Route('/draft', name: 'draft', methods: ['POST'])]
+    #[OA\Response(response: 200, description: 'A draft of the task form from a sentence or a message; nothing is saved', content: new OA\JsonContent(ref: new Model(type: TaskDraftResponseResource::class)))]
+    #[OA\Response(response: 429, description: 'Too many drafts, or the monthly quota of a private conversation\'s model is spent', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
+    public function draft(
+        #[MapRequestPayload] TaskDraftRequest $payload,
+        #[CurrentUser] User $user,
+        TaskDraftGenerator $generator,
+        ChatMessageRepository $messages,
+        RateLimitGuard $rateLimit,
+        #[Autowire(service: 'limiter.web_task_draft')]
+        RateLimiterFactory $draftLimiter,
+    ): JsonResponse {
+        $rateLimit->consume($draftLimiter, (string) $user->getId());
+
+        try {
+            if (null !== $payload->messageId) {
+                $message = $messages->find($payload->messageId);
+                $conversation = $message?->getConversation();
+                // the owner's own web conversation, of the kind a task can come from: anything else is a 404
+                if (null === $message || null === $conversation || $conversation->getOwner() !== $user || ConversationSurface::WEB !== $conversation->getSurface() || $conversation->isScheduled() || $conversation->isTemporary() || $conversation->isInterview()) {
+                    throw $this->createNotFoundException();
+                }
+                $draft = $generator->fromMessage($message, $user);
+            } else {
+                $draft = $generator->fromText((string) $payload->text, $user);
+            }
+        } catch (QuotaExhaustedException) {
+            throw new ApiProblemException(Response::HTTP_TOO_MANY_REQUESTS, 'quota_exceeded');
+        }
+
+        return $this->json(new TaskDraftResponseResource($this->presenter->draft($draft), $draft->understood));
     }
 
     #[Route('/upcoming', name: 'upcoming', methods: ['GET'])]

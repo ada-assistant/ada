@@ -13,7 +13,9 @@ declare(strict_types=1);
 
 namespace App\Tests\Controller\Api\Web;
 
+use App\Ai\Tier\UtilityLlm;
 use App\Entity\ScheduledTask;
+use App\Enum\ConversationSurface;
 use App\Enum\PrivacyLevel;
 use App\Enum\ScheduledTaskRunStatus;
 use App\Enum\TaskTrigger;
@@ -829,6 +831,94 @@ final class ScheduledTaskApiTest extends WebTestCase
         $data = $this->api($client, 'GET', '/api/web/scheduled-tasks/upcoming?days=500');
 
         self::assertCount(48, $data['occurrences']);
+    }
+
+    /**
+     * Gives the container a utility model that answers $answer, whatever it is asked.
+     */
+    private function utilityAnswers(string $answer): void
+    {
+        $utility = $this->createStub(UtilityLlm::class);
+        $utility->method('invoke')->willReturn($answer);
+        self::getContainer()->set(UtilityLlm::class, $utility);
+    }
+
+    public function testASentenceBecomesADraftThatSavesNothing(): void
+    {
+        $client = self::createClient();
+        $client->loginUser(UserFactory::createOne());
+        $this->utilityAnswers('{"title":"Digest","prompt":"Summarise the news","frequency":"weekly","time":"09:00","weekdays":[1,2,3,4,5]}');
+
+        $data = $this->api($client, 'POST', '/api/web/scheduled-tasks/draft', ['text' => 'every weekday at 9, summarise the news']);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame('weekly', $data['draft']['frequency']);
+        self::assertSame([1, 2, 3, 4, 5], $data['draft']['weekdays']);
+        self::assertSame('Summarise the news', $data['draft']['prompt']);
+        self::assertContains('frequency', $data['understood']);
+        self::assertSame(0, self::getContainer()->get(EntityManagerInterface::class)->getRepository(ScheduledTask::class)->count([]));
+    }
+
+    public function testAMessageOfAConversationBecomesADraftOnTheConversationsTier(): void
+    {
+        $client = self::createClient();
+        $user = UserFactory::createOne();
+        $client->loginUser($user);
+        $conversation = ConversationFactory::createOne(['owner' => $user, 'model' => 'medium']);
+        $message = ChatMessageFactory::new()->user()->create(['conversation' => $conversation, 'content' => 'Weather in Lyon every morning']);
+        $this->utilityAnswers('{"prompt":"Give the weather in Lyon","frequency":"daily","time":"07:00"}');
+
+        $data = $this->api($client, 'POST', '/api/web/scheduled-tasks/draft', ['message_id' => $message->getId()]);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame('Give the weather in Lyon', $data['draft']['prompt']);
+        self::assertSame('medium', $data['draft']['model']);
+    }
+
+    public function testADraftNeedsExactlyOneSource(): void
+    {
+        $client = self::createClient();
+        $client->loginUser(UserFactory::createOne());
+
+        $this->api($client, 'POST', '/api/web/scheduled-tasks/draft', []);
+        self::assertResponseStatusCodeSame(422);
+        $this->api($client, 'POST', '/api/web/scheduled-tasks/draft', ['text' => 'x', 'message_id' => 1]);
+        self::assertResponseStatusCodeSame(422);
+        $this->api($client, 'POST', '/api/web/scheduled-tasks/draft', ['text' => str_repeat('a', 2001)]);
+        self::assertResponseStatusCodeSame(422);
+    }
+
+    public function testAMessageOfSomeoneElseOrOfAConversationThatCannotBeScheduledIsNotFound(): void
+    {
+        $client = self::createClient();
+        $user = UserFactory::createOne();
+        $client->loginUser($user);
+        $foreign = ChatMessageFactory::new()->user()->create(['conversation' => ConversationFactory::createOne(['owner' => UserFactory::createOne()])]);
+        $temporary = ChatMessageFactory::new()->user()->create(['conversation' => ConversationFactory::createOne(['owner' => $user, 'temporary' => true])]);
+        $scheduled = ChatMessageFactory::new()->assistant()->create(['conversation' => ConversationFactory::createOne(['owner' => $user, 'type' => \App\Enum\ConversationType::SCHEDULED])]);
+        $terminal = ChatMessageFactory::new()->user()->create(['conversation' => ConversationFactory::createOne(['owner' => $user, 'surface' => ConversationSurface::CLI])]);
+
+        foreach ([$foreign, $temporary, $scheduled, $terminal, null] as $message) {
+            $this->api($client, 'POST', '/api/web/scheduled-tasks/draft', ['message_id' => $message?->getId() ?? 999999]);
+            self::assertResponseStatusCodeSame(404);
+        }
+    }
+
+    public function testDraftsAreLimitedPerUser(): void
+    {
+        $client = self::createClient();
+        // the limiter lives in the container's cache: a rebooted kernel would forget every request
+        $client->disableReboot();
+        $client->loginUser(UserFactory::createOne());
+        $this->utilityAnswers('{}');
+
+        for ($i = 0; $i < 10; ++$i) {
+            $this->api($client, 'POST', '/api/web/scheduled-tasks/draft', ['text' => 'x']);
+            self::assertResponseIsSuccessful();
+        }
+        $this->api($client, 'POST', '/api/web/scheduled-tasks/draft', ['text' => 'x']);
+
+        self::assertResponseStatusCodeSame(429);
     }
 
     private function reloadTask(ScheduledTask $task): ScheduledTask

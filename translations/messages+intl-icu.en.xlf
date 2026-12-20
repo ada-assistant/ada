@@ -2028,6 +2028,34 @@
                 <source>chat.scheduled.ask</source>
                 <target>Reply to the latest result</target>
             </trans-unit>
+            <trans-unit id="scheduled_task.describe_label">
+                <source>scheduled_task.describe_label</source>
+                <target>Describe the task</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.describe_placeholder">
+                <source>scheduled_task.describe_placeholder</source>
+                <target>Every Monday at 9, summarise what is new on the Symfony blog…</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.prepare">
+                <source>scheduled_task.prepare</source>
+                <target>Prepare</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.draft_deduced">
+                <source>scheduled_task.draft_deduced</source>
+                <target>Deduced from your description</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.draft_fallback">
+                <source>scheduled_task.draft_fallback</source>
+                <target>I could not work out the schedule: your text is now the instructions. Fill in the rest.</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.draft_overwrite">
+                <source>scheduled_task.draft_overwrite</source>
+                <target>Replace what is already filled in with this description?</target>
+            </trans-unit>
+            <trans-unit id="chat.schedule_action">
+                <source>chat.schedule_action</source>
+                <target>Schedule this</target>
+            </trans-unit>
             <trans-unit id="enum.schedule_frequency.once">
                 <source>enum.schedule_frequency.once</source>
                 <target>Once</target>

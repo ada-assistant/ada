@@ -36,8 +36,9 @@ ada-console ada:user:edit someone@example.com --input-quota=5000000 --output-quo
 ada-console ada:user:reset-quota someone@example.com      # start the month again
 ```
 
-Conversations, scheduled tasks and generated images, audio and videos count; titles and memory
-maintenance do not. A tier's [`quota_multiplier`](configuration/config-json.md#agents) weights what a
+Conversations, scheduled tasks and generated images, audio and videos count, as does turning a
+conversation held on a `private` tier into a scheduled task (drafted on that same tier); titles and
+memory maintenance do not. A tier's [`quota_multiplier`](configuration/config-json.md#agents) weights what a
 turn on that tier costs. Once a quota is spent, the user is told when it resets and no further turn
 runs until then.
 

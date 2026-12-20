@@ -99,6 +99,10 @@ delivered and a notebook it keeps for itself. Say in the prompt what to note ("n
 seen"). Leave both at their defaults (`always`, no memory) for a plain recurring report. The user can
 change both from the task's page.
 
+The Scheduled tasks page also has a box to describe a task in a sentence, and a "Schedule this" action on
+chat messages: both prepare the form for the user to review. They are not a duplicate to explain; just
+create the task when the user asks you to here.
+
 ### 4. Create the task
 
 Call `schedule_create` with `title`, `prompt`, and either `cron` or `run_at` (+ `timezone`). On

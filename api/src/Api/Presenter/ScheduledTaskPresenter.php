@@ -16,9 +16,11 @@ namespace App\Api\Presenter;
 use App\Api\Resource\ScheduledTaskResource;
 use App\Api\Resource\ScheduledTaskRunResource;
 use App\Api\Resource\SchedulePresetResource;
+use App\Api\Resource\TaskDraftResource;
 use App\Entity\ScheduledTask;
 use App\Entity\ScheduledTaskRun;
 use App\Enum\ScheduledTaskRunStatus;
+use App\Schedule\Draft\TaskDraft;
 use App\Schedule\ScheduledTaskFormMapper;
 use App\Schedule\ScheduleLabelFormatter;
 use App\Schedule\SchedulePreset;
@@ -102,6 +104,34 @@ final readonly class ScheduledTaskPresenter
         $text = trim(preg_replace('/\s+/', ' ', $text) ?? $text);
 
         return mb_strlen($text) > 300 ? rtrim(mb_substr($text, 0, 300)).'…' : $text;
+    }
+
+    public function draft(TaskDraft $draft): TaskDraftResource
+    {
+        $f = $draft->fields;
+
+        return new TaskDraftResource(
+            $f['title'] ?? null,
+            $f['description'] ?? null,
+            $f['prompt'] ?? null,
+            $f['trigger'] ?? null,
+            $f['frequency'] ?? null,
+            $f['time'] ?? null,
+            $f['weekdays'] ?? null,
+            $f['interval_hours'] ?? null,
+            $f['minute'] ?? null,
+            $f['day_of_month'] ?? null,
+            $f['once_at'] ?? null,
+            $f['ends_on'] ?? null,
+            $f['feed_id'] ?? null,
+            $f['calendar_id'] ?? null,
+            $f['minutes_before'] ?? null,
+            $f['keywords'] ?? null,
+            $f['notify'] ?? null,
+            $f['remember'] ?? null,
+            $f['model'] ?? null,
+            $f['reasoning'] ?? null,
+        );
     }
 
     public function preset(SchedulePreset $preset): SchedulePresetResource
