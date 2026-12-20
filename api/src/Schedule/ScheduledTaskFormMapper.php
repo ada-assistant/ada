@@ -50,6 +50,8 @@ final readonly class ScheduledTaskFormMapper
         // resolves a mode the model no longer declares; null for a tier that declares none
         $model->reasoning = $tier->reasoning?->resolve($task->getReasoning())->name;
 
+        $model->notifyMode = $task->getNotifyMode();
+        $model->remember = $task->isRemember();
         $model->timezone = $task->getTimezone();
         $model->endsOn = null === $task->getEndsAt() ? null : new \DateTimeImmutable($task->getEndsAt()->setTimezone(new \DateTimeZone($task->getTimezone()))->format('Y-m-d'));
 
@@ -178,6 +180,8 @@ final readonly class ScheduledTaskFormMapper
     {
         $task->setTitle($model->title ?? '');
         $task->setDescription($model->description);
+        $task->setNotifyMode($model->notifyMode);
+        $task->setRemember($model->remember);
         $task->setPrompt($model->prompt ?? '');
         // resolves: covers a single-tier deployment (field absent) or a tier removed since creation
         $tier = $this->configuredTiers->resolve($model->model, TierSurface::WEB);

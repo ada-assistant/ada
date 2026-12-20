@@ -53,6 +53,8 @@ final readonly class ScheduledTaskPresenter
             $task->getTimezone(),
             $model->endsOn?->format('Y-m-d'),
             $this->labels->format($task, $task->getOwner()?->getLocale()),
+            $task->getNotifyMode()->value,
+            $task->isRemember(),
             $task->isActive(),
             $task->getNextRunAt()?->format(\DATE_ATOM),
             $task->getLastRunAt()?->format(\DATE_ATOM),

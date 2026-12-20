@@ -1734,6 +1734,86 @@
                 <source>scheduled_task.run_in_thread</source>
                 <target>Voir dans le fil</target>
             </trans-unit>
+            <trans-unit id="tool.activity.task_stay_silent">
+                <source>tool.activity.task_stay_silent</source>
+                <target>Reste silencieuse</target>
+            </trans-unit>
+            <trans-unit id="tool.activity.task_note_save">
+                <source>tool.activity.task_note_save</source>
+                <target>Enregistre une note pour la prochaine exécution</target>
+            </trans-unit>
+            <trans-unit id="enum.task_run_status.silent">
+                <source>enum.task_run_status.silent</source>
+                <target>Rien à signaler</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.status.silent">
+                <source>scheduled_task.status.silent</source>
+                <target>Rien à signaler</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.runs_filter.silent">
+                <source>scheduled_task.runs_filter.silent</source>
+                <target>Rien à signaler</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.form.section_notification">
+                <source>scheduled_task.form.section_notification</source>
+                <target>Notification</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.form.section_notification_help">
+                <source>scheduled_task.form.section_notification_help</source>
+                <target>Quand une exécution terminée vous parvient.</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.notify">
+                <source>form.scheduled_task.notify</source>
+                <target>Me prévenir</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.notify_always">
+                <source>form.scheduled_task.notify_always</source>
+                <target>À chaque exécution</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.notify_when_relevant">
+                <source>form.scheduled_task.notify_when_relevant</source>
+                <target>Seulement s’il y a du nouveau</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.notify_help">
+                <source>form.scheduled_task.notify_help</source>
+                <target>Écrivez la condition dans les instructions, par exemple « si le prix passe sous 400 € ». Une exécution qui ne trouve rien apparaît dans l’historique, avec sa raison.</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.remember">
+                <source>form.scheduled_task.remember</source>
+                <target>Se souvenir d’une exécution à l’autre</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.remember_help">
+                <source>form.scheduled_task.remember_help</source>
+                <target>Chaque exécution reçoit le dernier résultat livré et un bloc-notes qu’elle tient pour elle-même, pour pouvoir comparer. Désactivé, chaque exécution repart des seules instructions.</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.memory_heading">
+                <source>scheduled_task.memory_heading</source>
+                <target>Mémoire de la tâche</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.memory_updated">
+                <source>scheduled_task.memory_updated</source>
+                <target>Mise à jour {date}</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.memory_clear">
+                <source>scheduled_task.memory_clear</source>
+                <target>Effacer</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.memory_clear_confirm">
+                <source>scheduled_task.memory_clear_confirm</source>
+                <target>Effacer ce que cette tâche retient ? Sa prochaine exécution repartira sans.</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.flash.note_cleared">
+                <source>scheduled_task.flash.note_cleared</source>
+                <target>La mémoire de la tâche est effacée.</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.silent_streak">
+                <source>scheduled_task.silent_streak</source>
+                <target>{count, plural, one {# exécution} other {# exécutions}} sans rien à signaler depuis le {date}.</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.memory_empty">
+                <source>scheduled_task.memory_empty</source>
+                <target>Rien pour l’instant : la tâche écrit ses notes pendant ses exécutions.</target>
+            </trans-unit>
             <trans-unit id="enum.schedule_frequency.once">
                 <source>enum.schedule_frequency.once</source>
                 <target>Une fois</target>

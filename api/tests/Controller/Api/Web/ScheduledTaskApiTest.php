@@ -14,6 +14,8 @@ declare(strict_types=1);
 namespace App\Tests\Controller\Api\Web;
 
 use App\Entity\ScheduledTask;
+use App\Enum\PrivacyLevel;
+use App\Enum\ScheduledTaskRunStatus;
 use App\Enum\TaskTrigger;
 use App\Factory\CalendarFactory;
 use App\Factory\ChatMessageFactory;
@@ -57,7 +59,7 @@ final class ScheduledTaskApiTest extends WebTestCase
         $data = $this->api($client, 'GET', '/api/web/scheduled-tasks/'.$task->getId());
 
         self::assertResponseIsSuccessful();
-        self::assertSame(['run_count' => 4, 'success_count' => 3], $data['stats']);
+        self::assertSame(['run_count' => 4, 'success_count' => 3, 'silent_streak' => 0, 'silent_since' => null], $data['stats']);
         self::assertCount(3, $data['upcoming_run_at']);
         self::assertSame('07:30', (new \DateTimeImmutable($data['upcoming_run_at'][0]))->format('H:i'));
         self::assertNotEmpty($data['schedule_label']);
@@ -88,7 +90,7 @@ final class ScheduledTaskApiTest extends WebTestCase
 
         $data = $this->api($client, 'GET', '/api/web/scheduled-tasks/'.$task->getId());
 
-        self::assertSame(['run_count' => 0, 'success_count' => 0], $data['stats']);
+        self::assertSame(['run_count' => 0, 'success_count' => 0, 'silent_streak' => 0, 'silent_since' => null], $data['stats']);
     }
 
     public function testTheSourcesAnswersReadAreListedWithTheirSyncStatus(): void
@@ -688,6 +690,73 @@ final class ScheduledTaskApiTest extends WebTestCase
 
         $this->api($client, 'POST', '/api/web/scheduled-tasks/'.$task->getId().'/runs/'.$running->getId().'/retry');
         self::assertResponseStatusCodeSame(409);
+    }
+
+    public function testTheNotificationModeAndMemoryAreSavedAndReturned(): void
+    {
+        $client = self::createClient();
+        $client->loginUser(UserFactory::createOne());
+
+        $created = $this->api($client, 'POST', '/api/web/scheduled-tasks', ['notify' => 'when_relevant', 'remember' => true] + $this->payload());
+
+        self::assertResponseStatusCodeSame(201);
+        self::assertSame('when_relevant', $created['notify']);
+        self::assertTrue($created['remember']);
+
+        $plain = $this->api($client, 'POST', '/api/web/scheduled-tasks', $this->payload());
+        self::assertSame('always', $plain['notify']);
+        self::assertFalse($plain['remember']);
+
+        $this->api($client, 'POST', '/api/web/scheduled-tasks', ['notify' => 'sometimes'] + $this->payload());
+        self::assertResponseStatusCodeSame(422);
+    }
+
+    public function testSilentRunsAreCountedAsFinishedAndFilterable(): void
+    {
+        $client = self::createClient();
+        $user = UserFactory::createOne();
+        $client->loginUser($user);
+        $task = ScheduledTaskFactory::new()->daily()->create(['owner' => $user]);
+        ScheduledTaskRunFactory::new()->success()->create(['task' => $task]);
+        $silent = ScheduledTaskRunFactory::new()->create(['task' => $task, 'status' => ScheduledTaskRunStatus::SILENT, 'output' => 'Price unchanged']);
+
+        $detail = $this->api($client, 'GET', '/api/web/scheduled-tasks/'.$task->getId());
+        self::assertSame(['run_count' => 2, 'success_count' => 2], array_intersect_key($detail['stats'], ['run_count' => 1, 'success_count' => 1]));
+        self::assertSame(1, $detail['stats']['silent_streak']);
+        self::assertNotNull($detail['stats']['silent_since']);
+
+        $list = $this->api($client, 'GET', '/api/web/scheduled-tasks/'.$task->getId().'/runs?status=silent');
+        self::assertSame([$silent->getId()], array_column($list['runs'], 'id'));
+        self::assertSame('silent', $list['runs'][0]['status']);
+        self::assertSame('Price unchanged', $list['runs'][0]['excerpt']);
+    }
+
+    public function testTheNotebookIsShownAsTextAndCanBeCleared(): void
+    {
+        $client = self::createClient();
+        $user = UserFactory::createOne();
+        $client->loginUser($user);
+        $task = ScheduledTaskFactory::new()->daily()->create(['owner' => $user, 'remember' => true]);
+        $task->saveNote('last price: 449 <b>', PrivacyLevel::PRIVATE, new \DateTimeImmutable());
+        self::getContainer()->get(EntityManagerInterface::class)->flush();
+
+        $detail = $this->api($client, 'GET', '/api/web/scheduled-tasks/'.$task->getId());
+        self::assertSame('last price: 449 <b>', $detail['note']['content']);
+
+        $this->api($client, 'DELETE', '/api/web/scheduled-tasks/'.$task->getId().'/note');
+        self::assertResponseStatusCodeSame(204);
+        self::assertNull($this->api($client, 'GET', '/api/web/scheduled-tasks/'.$task->getId())['note']);
+    }
+
+    public function testAnotherUsersNotebookCannotBeCleared(): void
+    {
+        $client = self::createClient();
+        $client->loginUser(UserFactory::createOne());
+        $task = ScheduledTaskFactory::new()->daily()->create(['owner' => UserFactory::createOne()]);
+
+        $this->api($client, 'DELETE', '/api/web/scheduled-tasks/'.$task->getId().'/note');
+
+        self::assertResponseStatusCodeSame(403);
     }
 
     private function reloadTask(ScheduledTask $task): ScheduledTask

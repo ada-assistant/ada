@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace App\Schedule;
 
 use App\Enum\ScheduleFrequency;
+use App\Enum\TaskNotifyMode;
 use App\Enum\TaskTrigger;
 
 final class ScheduledTaskFormModel
@@ -41,6 +42,10 @@ final class ScheduledTaskFormModel
 
     /** @var list<string> */
     public array $keywords = [];
+
+    public TaskNotifyMode $notifyMode = TaskNotifyMode::ALWAYS;
+
+    public bool $remember = false;
 
     // only read for a SCHEDULE trigger
     public ?ScheduleFrequency $frequency = null;

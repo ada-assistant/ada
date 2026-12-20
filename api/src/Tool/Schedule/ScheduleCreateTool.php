@@ -16,6 +16,7 @@ namespace App\Tool\Schedule;
 use App\Ai\ConversationContext;
 use App\Entity\ScheduledTask;
 use App\Enum\PolicyDecision;
+use App\Enum\TaskNotifyMode;
 use App\Enum\TaskTrigger;
 use App\Enum\ToolDisclosure;
 use App\Repository\ScheduledTaskRepository;
@@ -51,6 +52,8 @@ final readonly class ScheduleCreateTool
      * @param string|null $source         label of the feed or calendar to watch. Omit for all of them.
      * @param int|null    $minutes_before calendar only: minutes before the event starts (default 15)
      * @param string|null $keywords       feed or calendar: comma-separated, run only when one matches
+     * @param string      $notify         always (every run is notified) or when_relevant (only a run that found something to say; the condition goes in the prompt)
+     * @param bool        $remember       give each run the last result delivered and a notebook (task_note_save); use it to compare with the previous run
      * @param string|null $ends_at        recurring cron only: last day it runs (YYYY-MM-DD, in the task's timezone)
      */
     public function __invoke(
@@ -64,14 +67,17 @@ final readonly class ScheduleCreateTool
         ?int $minutes_before = null,
         ?string $keywords = null,
         ?string $ends_at = null,
+        string $notify = 'always',
+        bool $remember = false,
     ): string {
         $owner = $this->conversationContext->requireOwner();
 
         if (TaskTrigger::SCHEDULE->value !== $trigger) {
-            return $this->createTriggered($title, $prompt, $trigger, $cron ?? $run_at, $source, $minutes_before, $keywords);
+            return $this->createTriggered($title, $prompt, $trigger, $cron ?? $run_at, $source, $minutes_before, $keywords, $notify, $remember);
         }
 
         try {
+            $mode = $this->notifyMode($notify);
             $this->scheduleComputer->assertExactlyOneTrigger($cron, $run_at);
 
             $timezone ??= $owner->getTimezone() ?? date_default_timezone_get();
@@ -117,7 +123,9 @@ final readonly class ScheduleCreateTool
             // stored explicitly, like the UI does: reordering config.json later must never
             // silently change how an existing task runs
             ->setModel($owner->getDefaultTier())
-            ->setTimezone($timezone);
+            ->setTimezone($timezone)
+            ->setNotifyMode($mode)
+            ->setRemember($remember);
 
         if (null !== $cron) {
             $task->setCronExpression($cron)->setNextRunAt($nextRunAt)->setEndsAt($endsAt);
@@ -137,7 +145,12 @@ final readonly class ScheduleCreateTool
         ]);
     }
 
-    private function createTriggered(string $title, string $prompt, string $trigger, ?string $clock, ?string $source, ?int $minutesBefore, ?string $keywords): string
+    private function notifyMode(string $notify): TaskNotifyMode
+    {
+        return TaskNotifyMode::tryFrom($notify) ?? throw new \InvalidArgumentException('"notify" is always or when_relevant.');
+    }
+
+    private function createTriggered(string $title, string $prompt, string $trigger, ?string $clock, ?string $source, ?int $minutesBefore, ?string $keywords, string $notify, bool $remember): string
     {
         $owner = $this->conversationContext->requireOwner();
 
@@ -163,7 +176,9 @@ final readonly class ScheduleCreateTool
                 ->setTitle($title)
                 ->setPrompt($prompt)
                 ->setModel($owner->getDefaultTier())
-                ->setTimezone($owner->getTimezone() ?? date_default_timezone_get());
+                ->setTimezone($owner->getTimezone() ?? date_default_timezone_get())
+                ->setNotifyMode($this->notifyMode($notify))
+                ->setRemember($remember);
 
             $sourceId = $this->triggers->sourceId($owner, $type, $source);
             $this->triggers->apply($task, $type, [

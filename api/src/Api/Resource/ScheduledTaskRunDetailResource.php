@@ -29,6 +29,9 @@ final readonly class ScheduledTaskRunDetailResource
         // null for a run from before runs pointed at their message: `output` is then all there is
         public ?MessageResource $message,
         public ?string $output,
+        // what a silent run did, kept in place of a bubble
+        /** @var list<StepResource> */
+        public array $steps,
         // third-party content (article titles, a webhook body): the page shows it as plain text
         #[SerializedName('trigger_payload')]
         public ?string $triggerPayload,

@@ -18,6 +18,7 @@ use App\Entity\Conversation;
 use App\Entity\Feed;
 use App\Entity\ScheduledTask;
 use App\Entity\User;
+use App\Enum\TaskNotifyMode;
 use App\Enum\TaskTrigger;
 use App\Repository\CalendarRepository;
 use App\Repository\FeedRepository;
@@ -391,5 +392,29 @@ final class ScheduleCreateToolTest extends TestCase
 
         $this->assertFalse($oneOff['created']);
         $this->assertFalse($past['created']);
+    }
+
+    public function testNotifyAndRememberAreSetOnTheTask(): void
+    {
+        $persisted = null;
+        $em = $this->createMock(EntityManagerInterface::class);
+        $em->method('persist')->willReturnCallback(static function (object $task) use (&$persisted): void {
+            $persisted = $task;
+        });
+        $tool = new ScheduleCreateTool($this->context, new ScheduleComputer(), $em, $this->taskRepository, new TriggerConfigurator($this->createStub(FeedRepository::class), $this->createStub(CalendarRepository::class)));
+
+        $data = json_decode($tool('Price watch', 'Check the price', cron: '0 9 * * *', notify: 'when_relevant', remember: true), true);
+
+        $this->assertTrue($data['created']);
+        $this->assertSame(TaskNotifyMode::WHEN_RELEVANT, $persisted->getNotifyMode());
+        $this->assertTrue($persisted->isRemember());
+    }
+
+    public function testAnUnknownNotifyModeIsRefusedWithAReadableError(): void
+    {
+        $data = json_decode(($this->tool)('Price watch', 'Check', cron: '0 9 * * *', notify: 'sometimes'), true);
+
+        $this->assertFalse($data['created']);
+        $this->assertStringContainsString('when_relevant', $data['error']);
     }
 }

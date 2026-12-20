@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace App\Dto\Web;
 
 use App\Enum\ScheduleFrequency;
+use App\Enum\TaskNotifyMode;
 use App\Enum\TaskTrigger;
 use App\Schedule\ScheduledTaskFormMapper;
 use App\Schedule\ScheduledTaskFormModel;
@@ -76,6 +77,10 @@ final readonly class ScheduledTaskRequest implements GroupSequenceProviderInterf
         #[SerializedName('ends_on')]
         public ?\DateTimeImmutable $endsOn = null,
         public TaskTrigger $trigger = TaskTrigger::SCHEDULE,
+        // always: every run is notified; when_relevant: only a run that found something to say
+        public TaskNotifyMode $notify = TaskNotifyMode::ALWAYS,
+        // hand each run the last result delivered and the task's notebook
+        public bool $remember = false,
         // null: any feed of the user; ownership is checked by TriggerConfigurator
         #[Assert\Positive]
         #[SerializedName('feed_id')]
@@ -121,6 +126,8 @@ final readonly class ScheduledTaskRequest implements GroupSequenceProviderInterf
         $model->timezone = $this->timezone;
         $model->endsOn = $this->endsOn;
         $model->trigger = $this->trigger;
+        $model->notifyMode = $this->notify;
+        $model->remember = $this->remember;
         $model->feedId = $this->feedId;
         $model->calendarId = $this->calendarId;
         $model->minutesBefore = $this->minutesBefore;

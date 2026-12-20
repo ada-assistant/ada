@@ -16,6 +16,7 @@ namespace App\Tool\Schedule;
 use App\Ai\ConversationContext;
 use App\Entity\ScheduledTask;
 use App\Enum\PolicyDecision;
+use App\Enum\TaskNotifyMode;
 use App\Enum\TaskTrigger;
 use App\Enum\ToolDisclosure;
 use App\Repository\ScheduledTaskRepository;
@@ -51,6 +52,8 @@ final readonly class ScheduleEditTool
      * @param string|null $source         label of the feed or calendar to watch, "*" for all of them
      * @param int|null    $minutes_before calendar only: minutes before the event starts
      * @param string|null $keywords       comma-separated, "" to remove them
+     * @param string|null $notify         always or when_relevant
+     * @param bool|null   $remember       give each run the last result delivered and a notebook
      * @param string|null $ends_at        recurring cron only: last day it runs (YYYY-MM-DD), "" to remove it
      */
     public function __invoke(
@@ -66,6 +69,8 @@ final readonly class ScheduleEditTool
         ?int $minutes_before = null,
         ?string $keywords = null,
         ?string $ends_at = null,
+        ?string $notify = null,
+        ?bool $remember = null,
     ): string {
         $owner = $this->conversationContext->requireOwner();
 
@@ -89,6 +94,12 @@ final readonly class ScheduleEditTool
             }
             if (null !== $active) {
                 $task->setActive($active);
+            }
+            if (null !== $notify) {
+                $task->setNotifyMode(TaskNotifyMode::tryFrom($notify) ?? throw new \InvalidArgumentException('"notify" is always or when_relevant.'));
+            }
+            if (null !== $remember) {
+                $task->setRemember($remember);
             }
 
             $this->applyTrigger($task, $trigger, null !== $cron || null !== $run_at, $source, $minutes_before, $keywords);

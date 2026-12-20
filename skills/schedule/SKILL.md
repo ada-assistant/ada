@@ -89,6 +89,16 @@ Never refuse to create a task just because a similar one already exists — mult
 time are allowed. An identical active task is not created again: the call returns `duplicate: true`
 with the existing `id` — tell the user it already exists.
 
+### 3c. Watches: stay quiet unless there is news
+
+For "tell me if…", "watch…", "warn me when…": create the task with `notify: "when_relevant"` and write
+the condition in the prompt ("if the price is under €400, say so; otherwise stay silent"). Each run
+that finds nothing is listed in the task's history with its reason, but does not notify. Such a task
+compares with what it saw before, so also pass `remember: true`: each run then gets the last result
+delivered and a notebook it keeps for itself. Say in the prompt what to note ("note the last price
+seen"). Leave both at their defaults (`always`, no memory) for a plain recurring report. The user can
+change both from the task's page.
+
 ### 4. Create the task
 
 Call `schedule_create` with `title`, `prompt`, and either `cron` or `run_at` (+ `timezone`). On
@@ -101,7 +111,7 @@ success it returns the new `id`, `next_run_at` and whether it is `recurring`. Va
 To change or remove a task, call `schedule_list` first to find its `id`. Then:
 
 - `schedule_edit` — pass `id` plus only the fields you want to change (`title`, `prompt`, `cron`,
-  `run_at`, `timezone`, `active`, `trigger`, `source`, `minutes_before`, `keywords`, `ends_at`); omitted fields
+  `run_at`, `timezone`, `active`, `trigger`, `source`, `minutes_before`, `keywords`, `ends_at`, `notify`, `remember`); omitted fields
   keep their current value. Set `active: false` to
   pause a task, `active: true` to resume it. Changing `cron` clears `run_at` and vice versa.
 - `schedule_delete` — pass `id` to permanently remove it.

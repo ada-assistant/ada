@@ -19,6 +19,7 @@ use App\Entity\Feed;
 use App\Entity\ScheduledTask;
 use App\Entity\User;
 use App\Enum\ScheduleFrequency;
+use App\Enum\TaskNotifyMode;
 use App\Enum\TaskTrigger;
 use App\Repository\CalendarRepository;
 use App\Repository\FeedRepository;
@@ -450,5 +451,22 @@ final class ScheduledTaskFormMapperTest extends TestCase
 
         self::assertSame('2099-03-10 23:59:59 +09:00', $task->getEndsAt()?->setTimezone(new \DateTimeZone('Asia/Tokyo'))->format('Y-m-d H:i:s P'));
         self::assertSame('2099-03-10', $mapper->applyToModel($task)->endsOn?->format('Y-m-d'));
+    }
+
+    public function testTheNotificationModeAndMemoryRoundTrip(): void
+    {
+        $mapper = $this->mapper($this->multiTier());
+        $model = $this->dailyModel();
+        $model->notifyMode = TaskNotifyMode::WHEN_RELEVANT;
+        $model->remember = true;
+        $task = (new ScheduledTask())->setOwner(new User());
+
+        $mapper->applyToTask($model, $task);
+
+        self::assertSame(TaskNotifyMode::WHEN_RELEVANT, $task->getNotifyMode());
+        self::assertTrue($task->isRemember());
+        $back = $mapper->applyToModel($task);
+        self::assertSame(TaskNotifyMode::WHEN_RELEVANT, $back->notifyMode);
+        self::assertTrue($back->remember);
     }
 }

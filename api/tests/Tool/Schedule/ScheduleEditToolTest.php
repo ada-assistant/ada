@@ -17,6 +17,7 @@ use App\Ai\ConversationContext;
 use App\Entity\Conversation;
 use App\Entity\ScheduledTask;
 use App\Entity\User;
+use App\Enum\TaskNotifyMode;
 use App\Enum\TaskTrigger;
 use App\Repository\CalendarRepository;
 use App\Repository\FeedRepository;
@@ -359,5 +360,16 @@ final class ScheduleEditToolTest extends TestCase
 
         $this->assertFalse($data['updated']);
         $this->assertSame('0 8 * * *', $task->getCronExpression());
+    }
+
+    public function testNotifyAndRememberAreEditable(): void
+    {
+        $task = $this->makeTask();
+
+        $data = json_decode(($this->buildTool($task))(1, notify: 'when_relevant', remember: true), true);
+
+        $this->assertTrue($data['updated']);
+        $this->assertSame(TaskNotifyMode::WHEN_RELEVANT, $task->getNotifyMode());
+        $this->assertTrue($task->isRemember());
     }
 }

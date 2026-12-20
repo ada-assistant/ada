@@ -46,6 +46,10 @@ final readonly class ScheduledTaskResource
         // the schedule in a sentence, in the owner's language
         #[SerializedName('schedule_label')]
         public string $scheduleLabel,
+        // when a finished run reaches the user: always, or when_relevant
+        public string $notify,
+        // whether a run is given the last result and the notebook
+        public bool $remember,
         public bool $active,
         #[SerializedName('next_run_at')]
         public ?string $nextRunAt,

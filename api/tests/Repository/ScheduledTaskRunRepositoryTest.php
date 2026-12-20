@@ -258,4 +258,39 @@ final class ScheduledTaskRunRepositoryTest extends KernelTestCase
         self::assertSame($done->getId(), $this->repository->findLatestFinished($task)?->getId());
         self::assertNull($this->repository->findLatestFinished(ScheduledTaskFactory::createOne()));
     }
+
+    public function testASilentRunIsAFinishedRunThatSucceeded(): void
+    {
+        $task = ScheduledTaskFactory::createOne();
+        ScheduledTaskRunFactory::new()->success()->create(['task' => $task]);
+        ScheduledTaskRunFactory::new()->create(['task' => $task, 'status' => ScheduledTaskRunStatus::SILENT]);
+        ScheduledTaskRunFactory::new()->failed()->create(['task' => $task]);
+
+        self::assertSame(['run_count' => 3, 'success_count' => 2], $this->repository->statsFor($task));
+    }
+
+    public function testTheSilentStreakCountsTheQuietRunsSinceTheLastDeliveredResult(): void
+    {
+        $task = ScheduledTaskFactory::createOne();
+        ScheduledTaskRunFactory::new()->create(['task' => $task, 'status' => ScheduledTaskRunStatus::SILENT, 'startedAt' => new \DateTimeImmutable('-5 days')]);
+        ScheduledTaskRunFactory::new()->success()->create(['task' => $task, 'startedAt' => new \DateTimeImmutable('-4 days')]);
+        $first = ScheduledTaskRunFactory::new()->create(['task' => $task, 'status' => ScheduledTaskRunStatus::SILENT, 'startedAt' => new \DateTimeImmutable('-3 days')]);
+        ScheduledTaskRunFactory::new()->create(['task' => $task, 'status' => ScheduledTaskRunStatus::SILENT, 'startedAt' => new \DateTimeImmutable('-2 days')]);
+
+        $streak = $this->repository->silentStreak($task);
+
+        self::assertSame(2, $streak['count']);
+        self::assertSame($first->getStartedAt()->format('Y-m-d H:i'), $streak['since']?->format('Y-m-d H:i'));
+        self::assertSame(['count' => 0, 'since' => null], $this->repository->silentStreak(ScheduledTaskFactory::createOne()));
+    }
+
+    public function testTheLastSuccessfulRunSkipsSilentAndFailedOnes(): void
+    {
+        $task = ScheduledTaskFactory::createOne();
+        $delivered = ScheduledTaskRunFactory::new()->success()->create(['task' => $task]);
+        ScheduledTaskRunFactory::new()->create(['task' => $task, 'status' => ScheduledTaskRunStatus::SILENT]);
+        ScheduledTaskRunFactory::new()->failed()->create(['task' => $task]);
+
+        self::assertSame($delivered->getId(), $this->repository->findLastSuccessful($task)?->getId());
+    }
 }

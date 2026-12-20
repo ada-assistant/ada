@@ -152,7 +152,7 @@ final class ScheduledTaskController extends AbstractController
     #[OA\Response(response: 200, description: 'A page of the task\'s runs, newest first', content: new OA\JsonContent(ref: new Model(type: ScheduledTaskRunPageResource::class)))]
     public function runs(ScheduledTask $task, #[MapQueryParameter] ?int $before = null, #[MapQueryParameter] string $status = 'all'): JsonResponse
     {
-        if (!\in_array($status, ['all', 'success', 'failure'], true)) {
+        if (!\in_array($status, ['all', 'success', 'failure', 'silent'], true)) {
             throw $this->violations->unprocessable('status', 'form.scheduled_task.frequency.invalid');
         }
 
@@ -187,6 +187,15 @@ final class ScheduledTaskController extends AbstractController
         $messageBus->dispatch(new RunScheduledTask($task->getId() ?? throw new \LogicException('Task has no ID.'), null, $run->getTriggerType(), null === $payload ? null : $cipher->encrypt($payload)));
 
         return new Response(status: Response::HTTP_ACCEPTED);
+    }
+
+    #[Route('/{id}/note', name: 'note_clear', requirements: ['id' => '\d+'], methods: ['DELETE'])]
+    #[IsGranted('OWNER', 'task')]
+    #[OA\Response(response: 204, description: 'The task\'s notebook is emptied')]
+    public function clearNote(ScheduledTask $task): void
+    {
+        $task->clearNote();
+        $this->em->flush();
     }
 
     #[Route('/{id}/toggle', name: 'toggle', requirements: ['id' => '\d+'], methods: ['POST'])]

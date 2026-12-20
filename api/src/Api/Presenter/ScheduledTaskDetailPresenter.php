@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace App\Api\Presenter;
 
 use App\Api\Resource\ScheduledTaskDetailResource;
+use App\Api\Resource\ScheduledTaskNoteResource;
 use App\Api\Resource\ScheduledTaskRunDetailResource;
 use App\Api\Resource\ScheduledTaskStatsResource;
 use App\Api\Resource\SourceReadResource;
@@ -52,15 +53,17 @@ final readonly class ScheduledTaskDetailPresenter
     public function detail(ScheduledTask $task, User $viewer): ScheduledTaskDetailResource
     {
         ['run_count' => $runCount, 'success_count' => $successCount] = $this->runs->statsFor($task);
+        ['count' => $silentCount, 'since' => $silentSince] = $this->runs->silentStreak($task);
 
         return new ScheduledTaskDetailResource(
             $this->tasks->present($task),
             null === ($latest = $this->runs->findLatestFinished($task)) ? null : $this->run($latest),
-            new ScheduledTaskStatsResource($runCount, $successCount),
+            new ScheduledTaskStatsResource($runCount, $successCount, $silentCount, $silentSince?->format(\DATE_ATOM)),
             array_map(static fn (\DateTimeImmutable $at): string => $at->format(\DATE_ATOM), $this->upcoming($task)),
             $this->labels->format($task, $viewer->getLocale()),
             $this->sourcesRead($task),
             $this->triggerSource($task),
+            null === $task->getNote() || '' === $task->getNote() ? null : new ScheduledTaskNoteResource($task->getNote(), $task->getNoteUpdatedAt()?->format(\DATE_ATOM)),
         );
     }
 
@@ -75,6 +78,7 @@ final readonly class ScheduledTaskDetailPresenter
             (string) $task->getTitle(),
             null === $run->getMessage() ? null : $this->messages->present($run->getMessage()),
             $run->getOutput(),
+            $this->messages->steps($run->getSteps() ?? []),
             $run->getTriggerPayload(),
             $previous,
             $next,

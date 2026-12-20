@@ -33,6 +33,7 @@ use App\Quota\TokenQuotaManager;
 use App\Repository\ChatMessageRepository;
 use App\Repository\ConversationRepository;
 use App\Repository\MessageAttachmentRepository;
+use App\Schedule\ScheduledRunScope;
 use App\Schedule\ScheduledTaskRunResult;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
@@ -67,6 +68,7 @@ readonly class ConversationRunner
         private TranslatorInterface $translator,
         private RunningTurnStore $runningTurns,
         private EventDispatcherInterface $eventDispatcher,
+        private ScheduledRunScope $runScope,
     ) {
     }
 
@@ -272,6 +274,15 @@ readonly class ConversationRunner
         }
 
         $accumulatedText = $streamResult->text;
+
+        if ('' === $accumulatedText && null !== ($silence = $this->runScope->silentReason())) {
+            // the model looked and said there is nothing to report: no bubble (an hourly channel does not
+            // fill with "nothing to report"), but the tokens were spent and the turn is over
+            $this->tokenQuotaManager->recordUsage($channelOwner, $streamResult->promptTokens, $streamResult->completionTokens, $this->configuredTiers->resolveFor($channel));
+            $this->streamPublisher->publishTurnComplete($userId, $channelId);
+
+            return ScheduledTaskRunResult::silent($silence, $streamResult->steps);
+        }
 
         if ('' === $accumulatedText) {
             // the model gathered its reports and wrote nothing, even when asked again: the reports are the deliverable

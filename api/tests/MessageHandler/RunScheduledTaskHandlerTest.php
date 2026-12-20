@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace App\Tests\MessageHandler;
 
 use App\Ai\ConversationRunner;
+use App\Ai\Tier\ConfiguredTiers;
 use App\Entity\ChatMessage;
 use App\Entity\Conversation;
 use App\Entity\ScheduledTask;
@@ -22,6 +23,9 @@ use App\Entity\User;
 use App\Enum\ConversationType;
 use App\Enum\NotificationImportance;
 use App\Enum\NotificationKind;
+use App\Enum\PrivacyLevel;
+use App\Enum\ScheduledTaskRunStatus;
+use App\Enum\TaskNotifyMode;
 use App\Enum\TaskTrigger;
 use App\Mercure\UserEventPublisher;
 use App\Message\RunScheduledTask;
@@ -31,11 +35,14 @@ use App\Repository\ChatMessageRepository;
 use App\Repository\ConversationRepository;
 use App\Repository\ScheduledTaskRepository;
 use App\Repository\ScheduledTaskRunRepository;
+use App\Schedule\ScheduledRunScope;
 use App\Schedule\ScheduledTaskRunResult;
+use App\Schedule\TaskPromptComposer;
 use App\Security\SecretCipher;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
@@ -54,6 +61,8 @@ final class RunScheduledTaskHandlerTest extends TestCase
     private ConversationRepository&Stub $conversationRepository;
     private ScheduledTaskRunRepository&Stub $runRepository;
     private ChatMessageRepository&Stub $chatMessages;
+    private ScheduledRunScope $scope;
+    private ConfiguredTiers $tiers;
 
     protected function setUp(): void
     {
@@ -69,6 +78,13 @@ final class RunScheduledTaskHandlerTest extends TestCase
         $this->runRepository = $this->createStub(ScheduledTaskRunRepository::class);
         $this->runRepository->method('existsForOccurrence')->willReturn(false);
         $this->chatMessages = $this->createStub(ChatMessageRepository::class);
+        $this->scope = new ScheduledRunScope();
+        $this->tiers = self::tiers('public');
+    }
+
+    private static function tiers(string $privacy): ConfiguredTiers
+    {
+        return new ConfiguredTiers(['fast' => ['platform' => 'p', 'model' => 'm', 'options' => [], 'reasoning' => null, 'privacy' => $privacy, 'label' => 'Fast', 'description' => '', 'quota_multiplier' => 1.0, 'is_default' => true, 'inline_memory' => true, 'vision' => false]]);
     }
 
     private function buildHandler(): RunScheduledTaskHandler
@@ -85,6 +101,9 @@ final class RunScheduledTaskHandlerTest extends TestCase
             $this->runRepository,
             new SecretCipher(str_repeat('k', 32)),
             $this->chatMessages,
+            $this->scope,
+            new TaskPromptComposer($this->runRepository, $this->tiers),
+            $this->tiers,
         );
     }
 
@@ -558,5 +577,153 @@ final class RunScheduledTaskHandlerTest extends TestCase
             ->willReturn(new ScheduledTaskRunResult(true, null));
 
         ($this->buildHandler())(new RunScheduledTask(1, null, TaskTrigger::WEBHOOK, 'not a ciphertext'));
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testASilentRunIsAFinishedRunWithItsReasonAndNothingElse(): void
+    {
+        $channel = $this->makeConversation();
+        $task = $this->makeTask(1, $channel)->setNotifyMode(TaskNotifyMode::WHEN_RELEVANT);
+        $this->taskRepository->method('find')->willReturn($task);
+        $run = $this->claimRunsAs(55);
+        $steps = [['tool' => 'web_fetch', 'detail' => null, 'started_at' => '2026-12-20T08:00:00+00:00', 'ended_at' => '2026-12-20T08:00:01+00:00', 'ok' => true]];
+
+        $this->runner->method('runScheduledTask')->willReturn(ScheduledTaskRunResult::silent('Price unchanged at 449 €', $steps));
+
+        // a quiet run: no notification, no unread dot, no bubble
+        $this->notificationDispatcher->expects($this->never())->method('notify');
+        $this->userEventPublisher->expects($this->never())->method('conversationActivity');
+
+        ($this->buildHandler())(new RunScheduledTask(1));
+
+        self::assertSame(ScheduledTaskRunStatus::SILENT, $run()->getStatus());
+        self::assertSame('Price unchanged at 449 €', $run()->getOutput());
+        self::assertSame($steps, $run()->getSteps());
+        self::assertNull($run()->getMessage());
+        self::assertNotNull($run()->getFinishedAt());
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testTheRunRecordsThePrivacyOfTheTierThatRanIt(): void
+    {
+        $channel = $this->makeConversation();
+        $task = $this->makeTask(1, $channel);
+        $this->taskRepository->method('find')->willReturn($task);
+        $run = $this->claimRunsAs(55);
+        $this->runner->method('runScheduledTask')->willReturn(new ScheduledTaskRunResult(true, null, 'out'));
+
+        ($this->buildHandler())(new RunScheduledTask(1));
+
+        self::assertSame(PrivacyLevel::PUBLIC, $run()->getPrivacy());
+    }
+
+    /**
+     * @return iterable<string, array{ScheduledTaskRunResult}>
+     */
+    public static function everyOutcome(): iterable
+    {
+        yield 'a delivered result' => [new ScheduledTaskRunResult(true, null, 'out')];
+        yield 'a silent run' => [ScheduledTaskRunResult::silent('quiet', [])];
+        yield 'a failure' => [new ScheduledTaskRunResult(false, 'boom')];
+    }
+
+    #[DataProvider('everyOutcome')]
+    #[AllowMockObjectsWithoutExpectations]
+    public function testTheNotebookIsKeptWhateverTheOutcome(ScheduledTaskRunResult $outcome): void
+    {
+        $channel = $this->makeConversation();
+        $task = $this->makeTask(1, $channel)->setRemember(true);
+        $this->taskRepository->method('find')->willReturn($task);
+        $this->claimRunsAs(55);
+        $this->runner->method('runScheduledTask')->willReturnCallback(function () use ($outcome): ScheduledTaskRunResult {
+            $this->scope->saveNote('last price: 449');
+
+            return $outcome;
+        });
+
+        ($this->buildHandler())(new RunScheduledTask(1));
+
+        self::assertSame('last price: 449', $task->getNote());
+        self::assertSame(PrivacyLevel::PUBLIC, $task->getNotePrivacy());
+        self::assertNotNull($task->getNoteUpdatedAt());
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testTheNotebookIsKeptEvenWhenTheRunnerThrows(): void
+    {
+        $channel = $this->makeConversation();
+        $task = $this->makeTask(1, $channel)->setRemember(true);
+        $this->taskRepository->method('find')->willReturn($task);
+        $this->claimRunsAs(55);
+        $this->runner->method('runScheduledTask')->willReturnCallback(function (): never {
+            $this->scope->saveNote('seen before the crash');
+
+            throw new \RuntimeException('boom');
+        });
+
+        ($this->buildHandler())(new RunScheduledTask(1));
+
+        self::assertSame('seen before the crash', $task->getNote());
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testAnEmptyNotebookClearsIt(): void
+    {
+        $channel = $this->makeConversation();
+        $task = $this->makeTask(1, $channel)->setRemember(true)->saveNote('old', PrivacyLevel::PUBLIC, new \DateTimeImmutable());
+        $this->taskRepository->method('find')->willReturn($task);
+        $this->claimRunsAs(55);
+        $this->runner->method('runScheduledTask')->willReturnCallback(function (): ScheduledTaskRunResult {
+            $this->scope->saveNote('');
+
+            return new ScheduledTaskRunResult(true, null, 'out');
+        });
+
+        ($this->buildHandler())(new RunScheduledTask(1));
+
+        self::assertNull($task->getNote());
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testARunThatDidNotTouchTheNotebookLeavesItAlone(): void
+    {
+        $channel = $this->makeConversation();
+        $task = $this->makeTask(1, $channel)->setRemember(true)->saveNote('kept', PrivacyLevel::PUBLIC, new \DateTimeImmutable());
+        $this->taskRepository->method('find')->willReturn($task);
+        $this->claimRunsAs(55);
+        $this->runner->method('runScheduledTask')->willReturn(new ScheduledTaskRunResult(true, null, 'out'));
+
+        ($this->buildHandler())(new RunScheduledTask(1));
+
+        self::assertSame('kept', $task->getNote());
+    }
+
+    #[AllowMockObjectsWithoutExpectations]
+    public function testTheScopeOfOneRunNeverLeaksIntoTheNextOneOfTheSameWorker(): void
+    {
+        $channel = $this->makeConversation();
+        $first = $this->makeTask(1, $channel)->setNotifyMode(TaskNotifyMode::WHEN_RELEVANT)->setRemember(true);
+        $second = $this->makeTask(2, $channel);
+        $this->taskRepository->method('find')->willReturnOnConsecutiveCalls($first, $second);
+        $this->claimRunsAs(55);
+        $calls = 0;
+        $this->runner->method('runScheduledTask')->willReturnCallback(function () use (&$calls): ScheduledTaskRunResult {
+            if (1 === ++$calls) {
+                $this->scope->staySilent('quiet');
+                $this->scope->saveNote('first task note');
+            } else {
+                self::assertNull($this->scope->silentReason());
+                self::assertNull($this->scope->note());
+                self::assertFalse($this->scope->allowsSilence());
+            }
+
+            return new ScheduledTaskRunResult(true, null, 'out');
+        });
+
+        $handler = $this->buildHandler();
+        $handler(new RunScheduledTask(1));
+        $handler(new RunScheduledTask(2));
+
+        self::assertNull($second->getNote());
     }
 }

@@ -210,6 +210,7 @@ services:
     App\Ai\Round\SubagentToolFilterRoundProcessor: ~
     App\Ai\Round\DelegationRoundProcessor: ~
     App\Ai\Round\FinalRoundRoundProcessor: ~
+    App\Ai\Round\ScheduledToolRoundProcessor: ~
     App\Ai\Round\DuplicateThinkingRoundProcessor: ~
     App\Ai\Round\ContextBudgetRoundProcessor: ~
     App\Ai\Round\PromptFingerprintRoundProcessor: ~

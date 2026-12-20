@@ -36,6 +36,8 @@ final readonly class ScheduledTaskDetailResource
         // the one feed or calendar a trigger watches; null for "all of them", another trigger, or a deleted source
         #[SerializedName('trigger_source')]
         public ?SourceReadResource $triggerSource = null,
+        // what the task wrote for its next run; null when it has no notebook or it is empty
+        public ?ScheduledTaskNoteResource $note = null,
     ) {
     }
 }

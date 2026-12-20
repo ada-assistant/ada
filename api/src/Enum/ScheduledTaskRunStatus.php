@@ -20,6 +20,8 @@ enum ScheduledTaskRunStatus: string
     case RUNNING = 'running';
     case SUCCESS = 'success';
     case FAILURE = 'failure';
+    // the task looked and had nothing to report: a finished run, never a delivered one
+    case SILENT = 'silent';
 
     public function label(): TranslatableMessage
     {
@@ -27,6 +29,7 @@ enum ScheduledTaskRunStatus: string
             self::RUNNING => 'enum.task_run_status.running',
             self::SUCCESS => 'enum.task_run_status.success',
             self::FAILURE => 'enum.task_run_status.failure',
+            self::SILENT => 'enum.task_run_status.silent',
         });
     }
 }

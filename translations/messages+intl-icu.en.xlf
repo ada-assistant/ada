@@ -1880,6 +1880,86 @@
                 <source>scheduled_task.run_in_thread</source>
                 <target>View in the thread</target>
             </trans-unit>
+            <trans-unit id="tool.activity.task_stay_silent">
+                <source>tool.activity.task_stay_silent</source>
+                <target>Staying silent</target>
+            </trans-unit>
+            <trans-unit id="tool.activity.task_note_save">
+                <source>tool.activity.task_note_save</source>
+                <target>Saving a note for the next run</target>
+            </trans-unit>
+            <trans-unit id="enum.task_run_status.silent">
+                <source>enum.task_run_status.silent</source>
+                <target>Nothing to report</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.status.silent">
+                <source>scheduled_task.status.silent</source>
+                <target>Nothing to report</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.runs_filter.silent">
+                <source>scheduled_task.runs_filter.silent</source>
+                <target>Nothing to report</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.form.section_notification">
+                <source>scheduled_task.form.section_notification</source>
+                <target>Notification</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.form.section_notification_help">
+                <source>scheduled_task.form.section_notification_help</source>
+                <target>When a finished run reaches you.</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.notify">
+                <source>form.scheduled_task.notify</source>
+                <target>Notify me</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.notify_always">
+                <source>form.scheduled_task.notify_always</source>
+                <target>Every run</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.notify_when_relevant">
+                <source>form.scheduled_task.notify_when_relevant</source>
+                <target>Only when there is something new</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.notify_help">
+                <source>form.scheduled_task.notify_help</source>
+                <target>Write the condition in the instructions, for example “if the price drops below €400”. A run that finds nothing is listed in the history, with its reason.</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.remember">
+                <source>form.scheduled_task.remember</source>
+                <target>Remember from one run to the next</target>
+            </trans-unit>
+            <trans-unit id="form.scheduled_task.remember_help">
+                <source>form.scheduled_task.remember_help</source>
+                <target>Each run is given the last result delivered and a notebook it keeps for itself, so it can compare. Off, every run starts from the instructions alone.</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.memory_heading">
+                <source>scheduled_task.memory_heading</source>
+                <target>Task memory</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.memory_updated">
+                <source>scheduled_task.memory_updated</source>
+                <target>Updated {date}</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.memory_clear">
+                <source>scheduled_task.memory_clear</source>
+                <target>Clear</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.memory_clear_confirm">
+                <source>scheduled_task.memory_clear_confirm</source>
+                <target>Clear what this task remembers? Its next run starts without it.</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.flash.note_cleared">
+                <source>scheduled_task.flash.note_cleared</source>
+                <target>The task’s memory is cleared.</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.silent_streak">
+                <source>scheduled_task.silent_streak</source>
+                <target>{count, plural, one {# run} other {# runs}} with nothing to report since {date}.</target>
+            </trans-unit>
+            <trans-unit id="scheduled_task.memory_empty">
+                <source>scheduled_task.memory_empty</source>
+                <target>Nothing yet: the task writes its notes while it runs.</target>
+            </trans-unit>
             <trans-unit id="enum.schedule_frequency.once">
                 <source>enum.schedule_frequency.once</source>
                 <target>Once</target>

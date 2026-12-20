@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace App\MessageHandler;
 
 use App\Ai\ConversationRunner;
+use App\Ai\Tier\ConfiguredTiers;
 use App\Entity\ChatMessage;
 use App\Entity\Conversation;
 use App\Entity\ScheduledTask;
@@ -22,7 +23,9 @@ use App\Entity\User;
 use App\Enum\ConversationType;
 use App\Enum\NotificationImportance;
 use App\Enum\NotificationKind;
+use App\Enum\PrivacyLevel;
 use App\Enum\ScheduledTaskRunStatus;
+use App\Enum\TierSurface;
 use App\Mercure\UserEventPublisher;
 use App\Message\RunScheduledTask;
 use App\Notification\NotificationDispatcher;
@@ -30,7 +33,8 @@ use App\Repository\ChatMessageRepository;
 use App\Repository\ConversationRepository;
 use App\Repository\ScheduledTaskRepository;
 use App\Repository\ScheduledTaskRunRepository;
-use App\Schedule\Trigger\TriggerPromptComposer;
+use App\Schedule\ScheduledRunScope;
+use App\Schedule\TaskPromptComposer;
 use App\Security\SecretCipher;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
@@ -57,6 +61,9 @@ final readonly class RunScheduledTaskHandler
         private ScheduledTaskRunRepository $runRepository,
         private SecretCipher $cipher,
         private ChatMessageRepository $chatMessages,
+        private ScheduledRunScope $scope,
+        private TaskPromptComposer $prompts,
+        private ConfiguredTiers $tiers,
     ) {
     }
 
@@ -91,6 +98,7 @@ final readonly class RunScheduledTaskHandler
         }
 
         $payload = $this->payloadOf($message);
+        $this->scope->begin($task);
 
         // persist RUNNING before the AI call so a worker crash leaves a visible trace
         $run = (new ScheduledTaskRun())
@@ -98,7 +106,8 @@ final readonly class RunScheduledTaskHandler
             ->setStatus(ScheduledTaskRunStatus::RUNNING)
             ->setScheduledFor($message->scheduledFor)
             ->setTriggerType($message->trigger)
-            ->setTriggerPayload($payload);
+            ->setTriggerPayload($payload)
+            ->setPrivacy($this->tiers->resolve($task->getModel(), TierSurface::WEB)->privacy);
 
         $this->entityManager->persist($run);
 
@@ -124,14 +133,16 @@ final readonly class RunScheduledTaskHandler
             $result = $this->runner->runScheduledTask(
                 $channel,
                 $task->getTitle() ?? '',
-                TriggerPromptComposer::compose($task->getPrompt() ?? '', $message->trigger, $payload),
+                $this->prompts->compose($task, $message->trigger, $payload),
                 $owner,
             );
 
             $run->setOutput($result->output);
 
             $now = new \DateTimeImmutable();
-            if ($result->success) {
+            if ($result->silent) {
+                $run->markSilent($now, (string) $result->output)->setSteps($result->steps);
+            } elseif ($result->success) {
                 $run->markSuccess($now);
                 if (null !== $result->assistantMessageId) {
                     $run->setMessage($this->entityManager->getReference(ChatMessage::class, $result->assistantMessageId));
@@ -150,11 +161,17 @@ final readonly class RunScheduledTaskHandler
                 'exception' => $e,
             ]);
         } finally {
+            $this->keepNote($task, $run);
             $this->entityManager->flush();
         }
 
         $conversation = $run->getConversation();
         $url = '/scheduled-tasks/'.$task->getId().'/runs/'.$run->getId();
+
+        // a quiet run is a line of the history and nothing else: no unread dot, no notification
+        if (ScheduledTaskRunStatus::SILENT === $run->getStatus()) {
+            return;
+        }
 
         // success and failure both persist an assistant reply (markActivity()-ed in
         // ConversationRunner::runScheduledTask()/scheduledTaskFailure()), so both count as new
@@ -191,6 +208,26 @@ final readonly class RunScheduledTaskHandler
                 conversation: $conversation,
             );
         }
+    }
+
+    /**
+     * What the run wrote in the task's notebook is kept whatever its outcome: a watch that stayed
+     * silent must still remember the last value it saw.
+     */
+    private function keepNote(ScheduledTask $task, ScheduledTaskRun $run): void
+    {
+        $note = $this->scope->note();
+        if (null === $note) {
+            return;
+        }
+
+        if ('' === $note) {
+            $task->clearNote();
+
+            return;
+        }
+
+        $task->saveNote($note, $run->getPrivacy() ?? PrivacyLevel::PRIVATE, new \DateTimeImmutable());
     }
 
     private function payloadOf(RunScheduledTask $message): ?string
