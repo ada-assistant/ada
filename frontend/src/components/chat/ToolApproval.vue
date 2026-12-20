@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useId } from 'vue'
 import Button from '@/components/ui/Button.vue'
 import Icon from '@/components/ui/Icon.vue'
 import { useTrans } from '@/composables/useTrans'
@@ -8,8 +8,11 @@ import type { Approval } from '@/lib/events'
 const props = defineProps<{ approval: Approval }>()
 const emit = defineEmits<{ decide: [decision: 'approve' | 'deny', remember: boolean] }>()
 const { t } = useTrans()
-const remember = ref(false)
 const busy = ref(false)
+const detail = ref<HTMLElement | null>(null)
+const detailId = `approval-detail-${useId()}`
+const expanded = ref(false)
+const overflowing = ref(false)
 
 const lines = (object: object): [string, string][] => Object.entries(object).map(([key, value]) => [key, typeof value === 'string' ? value : JSON.stringify(value)])
 
@@ -28,9 +31,25 @@ const args = computed<[string, string][] | null>(() => {
   }
 })
 
-function decide(decision: 'approve' | 'deny'): void {
+// only measurable while folded: once unfolded nothing clips, so the toggle must stay
+function measure(): void {
+  const el = detail.value
+  if (el && !expanded.value) overflowing.value = el.scrollHeight > el.clientHeight + 1
+}
+
+let observer: ResizeObserver | undefined
+onMounted(() => {
+  measure()
+  if (detail.value && typeof ResizeObserver !== 'undefined') {
+    observer = new ResizeObserver(measure)
+    observer.observe(detail.value)
+  }
+})
+onBeforeUnmount(() => observer?.disconnect())
+
+function decide(decision: 'approve' | 'deny', remember = false): void {
   busy.value = true
-  emit('decide', decision, decision === 'approve' && remember.value)
+  emit('decide', decision, remember)
 }
 </script>
 
@@ -50,23 +69,33 @@ function decide(decision: 'approve' | 'deny'): void {
       <code class="hidden shrink-0 rounded-md bg-fill px-2 py-0.5 font-mono text-xs text-ink-secondary sm:block">{{ approval.tool_name }}</code>
     </div>
 
-    <dl v-if="args" class="mx-5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 rounded-lg bg-surface-2 px-4 py-3.5 text-meta">
-      <template v-for="[key, value] in args" :key="key">
-        <dt class="text-ink-secondary">{{ key }}</dt>
-        <dd class="font-mono break-words whitespace-pre-wrap text-ink">{{ value }}</dd>
-      </template>
-    </dl>
-    <pre v-else-if="approval.arguments_summary" class="mx-5 rounded-lg bg-surface-2 px-4 py-3.5 font-mono text-meta leading-relaxed break-words whitespace-pre-wrap text-ink">{{ approval.arguments_summary }}</pre>
-
-    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-5 pt-4 pb-[18px]">
-      <label class="flex cursor-pointer items-center gap-2 text-meta text-ink-secondary select-none">
-        <input v-model="remember" type="checkbox" class="h-4 w-4 cursor-pointer" />
-        <span>{{ t('tool_approval.remember') }}</span>
-      </label>
-      <div class="flex items-center gap-2">
-        <Button data-haptic="success" :disabled="busy" @click="decide('approve')">{{ t('tool_approval.approve') }}</Button>
-        <Button variant="secondary" data-haptic="warning" :disabled="busy" @click="decide('deny')">{{ t('tool_approval.deny') }}</Button>
+    <div v-if="args || approval.arguments_summary" class="mx-5">
+      <div ref="detail" :id="detailId" :class="['rounded-lg bg-surface-2', !expanded && 'max-h-40 overflow-hidden', !expanded && overflowing && 'approval-fade']">
+        <dl v-if="args" class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 px-4 py-3.5 text-meta">
+          <template v-for="[key, value] in args" :key="key">
+            <dt class="text-ink-secondary">{{ key }}</dt>
+            <dd class="font-mono break-words whitespace-pre-wrap text-ink">{{ value }}</dd>
+          </template>
+        </dl>
+        <pre v-else class="px-4 py-3.5 font-mono text-meta leading-relaxed break-words whitespace-pre-wrap text-ink">{{ approval.arguments_summary }}</pre>
       </div>
+      <Button v-if="overflowing" variant="ghost" size="sm" class="mt-1" :aria-expanded="expanded" :aria-controls="detailId" @click="expanded = !expanded">
+        {{ expanded ? t('tool_approval.show_less') : t('tool_approval.show_more') }}
+        <Icon name="lucide:chevron-down" :class="['transition-transform', expanded && 'rotate-180']" />
+      </Button>
+    </div>
+
+    <div class="flex flex-col gap-2 px-5 pt-4 pb-[18px] sm:flex-row sm:flex-wrap sm:justify-end">
+      <Button class="w-full sm:w-auto" data-haptic="success" :disabled="busy" @click="decide('approve')">{{ t('tool_approval.approve') }}</Button>
+      <Button variant="tinted" class="w-full sm:w-auto" data-haptic="success" :disabled="busy" @click="decide('approve', true)">{{ t('tool_approval.remember') }}</Button>
+      <Button variant="secondary" class="w-full sm:w-auto" data-haptic="warning" :disabled="busy" @click="decide('deny')">{{ t('tool_approval.deny') }}</Button>
     </div>
   </div>
 </template>
+
+<style scoped>
+.approval-fade {
+  -webkit-mask-image: linear-gradient(to bottom, #000 60%, transparent);
+  mask-image: linear-gradient(to bottom, #000 60%, transparent);
+}
+</style>
