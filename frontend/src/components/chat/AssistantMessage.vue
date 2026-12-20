@@ -14,7 +14,6 @@ import { formatDayTime, formatDuration, formatTime } from '@/lib/dates'
 import { type CitationSource, citedSources } from '@/lib/markdownCitations'
 import { safeHttpUrl, siteOf } from '@/lib/url'
 import { useTiersStore } from '@/stores/tiers'
-import AssistantSignature from './AssistantSignature.vue'
 import AssistantSteps from './AssistantSteps.vue'
 import CitationCard from './CitationCard.vue'
 import CopyButton from './CopyButton.vue'
@@ -67,12 +66,10 @@ const summary = computed(() => {
   if (thinking.value) return ongoing(t('tool.activity.reasoning'))
   const count = props.message.steps.length
   const failed = props.message.steps.filter((s) => s.ok === false).length
-  return failed > 0 ? t('chat.assistant.steps_failed', { count, failed }) : t('chat.assistant.steps', { count })
-})
-
-const duration = computed(() => {
   const ms = props.message.durationMs
-  return props.message.streaming || ms === null ? undefined : formatDuration(ms, locale.value)
+  if (props.message.streaming || ms === null) return failed > 0 ? t('chat.assistant.steps_failed', { count, failed }) : t('chat.assistant.steps', { count })
+  const duration = formatDuration(ms, locale.value)
+  return failed > 0 ? t('chat.assistant.steps_failed_timed', { count, failed, duration }) : t('chat.assistant.steps_timed', { count, duration })
 })
 
 // the tier that answered and how hard it thought; a tier since removed from the configuration keeps its name
@@ -88,13 +85,9 @@ const time = (iso: string) => formatTime(iso, locale.value)
 
 <template>
   <div class="min-w-0" :id="message.id ? `message-${message.id}` : message.streamId ? `assistant-stream-${message.streamId}` : undefined">
-    <AssistantSignature>
-      <span v-if="scheduled && message.createdAt">· {{ formatDayTime(message.createdAt, locale) }}</span>
-    </AssistantSignature>
-
     <TraceCollapsible v-if="message.steps.length > 0 || active" class="mb-3" :open="expanded" :collapsible="message.steps.length > 0" @update:open="(open) => (manual = open)">
       <template #trigger>
-        <TraceLine :icon="active ? 'lucide:loader-circle' : 'lucide:list-checks'" :spin="active" :status="active ? 'running' : undefined" :description="duration">{{ summary }}</TraceLine>
+        <TraceLine :icon="active ? 'lucide:loader-circle' : undefined" :spin="active" :status="active ? 'running' : undefined">{{ summary }}</TraceLine>
       </template>
       <AssistantSteps :steps="message.steps" :streaming="message.streaming" />
     </TraceCollapsible>
@@ -127,7 +120,7 @@ const time = (iso: string) => formatTime(iso, locale.value)
       <span class="ml-auto flex min-w-0 items-center gap-1.5 text-2xs text-ink-secondary">
         <span v-if="answeredBy" class="truncate">{{ answeredBy }}</span>
         <span v-if="answeredBy && message.createdAt" aria-hidden="true">·</span>
-        <time v-if="message.createdAt" :datetime="message.createdAt" class="shrink-0">{{ time(message.createdAt) }}</time>
+        <time v-if="message.createdAt" :datetime="message.createdAt" class="shrink-0">{{ scheduled ? formatDayTime(message.createdAt, locale) : time(message.createdAt) }}</time>
       </span>
     </div>
   </div>

@@ -70,8 +70,7 @@ describe('AssistantMessage', () => {
   it('folds the steps by default and unfolds them on click', async () => {
     const w = render(message({ steps: [step(), step()], durationMs: 6000 }))
     const button = w.find('button[aria-expanded]')
-    expect(button.text()).toContain('chat.assistant.steps')
-    expect(button.text()).toMatch(/6\s?s/)
+    expect(button.text()).toContain('chat.assistant.steps_timed')
     expect(button.attributes('aria-expanded')).toBe('false')
     expect(w.find('ol').exists()).toBe(false)
     await button.trigger('click')
@@ -115,13 +114,25 @@ describe('AssistantMessage', () => {
 
   it('shows only the count while streaming, no duration', () => {
     const w = render(message({ streaming: true, steps: [step()], durationMs: 3000 }))
-    expect(w.find('button[aria-expanded]').text()).not.toMatch(/\d\s?s/)
+    expect(w.find('button[aria-expanded]').text()).not.toContain('_timed')
+  })
+
+  it('falls back to the bare count when the duration is unknown', () => {
+    const text = render(message({ steps: [step()], durationMs: null })).find('button[aria-expanded]').text()
+    expect(text).toContain('chat.assistant.steps')
+    expect(text).not.toContain('_timed')
+  })
+
+  it('carries no Ada signature and puts the full date in the foot of a scheduled answer', () => {
+    expect(render(message()).text()).not.toContain('Ada')
+    const time = render(message(), { scheduled: true }).find('time')
+    expect(time.text()).not.toBe(render(message()).find('time').text())
   })
 
   it('counts the failed steps in the summary and marks their line', async () => {
-    const w = render(message({ steps: [step(), step({ ok: false })] }))
+    const w = render(message({ steps: [step(), step({ ok: false })], durationMs: 2000 }))
     const button = w.find('button[aria-expanded]')
-    expect(button.text()).toContain('chat.assistant.steps_failed')
+    expect(button.text()).toContain('chat.assistant.steps_failed_timed')
     await button.trigger('click')
     expect(w.findAll('li [data-status="error"]')).toHaveLength(1)
   })
