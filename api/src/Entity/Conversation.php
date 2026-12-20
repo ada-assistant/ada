@@ -92,7 +92,7 @@ class Conversation
      * starting PRIVATE and latching to PUBLIC the first time a public tier responds, never back.
      * Chat::setModel() lets a conversation change tier mid-way, so a mined window can straddle
      * both regimes; this is what decides whether the facts App\Memory\MemoryMaintenanceRunner
-     * extracts from it may reach a public utility model. Classification follows where a fact has
+     * extracts from it may reach a public memory model. Classification follows where a fact has
      * already been exposed, not how sensitive it looks — see markExposure().
      */
     #[ORM\Column(length: 10, enumType: PrivacyLevel::class, options: ['default' => 'private'])]

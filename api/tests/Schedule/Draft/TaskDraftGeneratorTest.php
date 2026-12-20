@@ -16,7 +16,6 @@ namespace App\Tests\Schedule\Draft;
 use App\Ai\Tier\ConfiguredTiers;
 use App\Ai\Tier\Tier;
 use App\Ai\Tier\TierLlm;
-use App\Ai\Tier\UtilityLlm;
 use App\Entity\Calendar;
 use App\Entity\ChatMessage;
 use App\Entity\Conversation;
@@ -40,7 +39,6 @@ use Symfony\Component\Clock\MockClock;
 #[AllowMockObjectsWithoutExpectations]
 final class TaskDraftGeneratorTest extends TestCase
 {
-    private UtilityLlm&MockObject $utility;
     private TierLlm&MockObject $tierLlm;
     private TokenQuotaManager&MockObject $quota;
     private ChatMessageRepository $messages;
@@ -50,7 +48,6 @@ final class TaskDraftGeneratorTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->utility = $this->createMock(UtilityLlm::class);
         $this->tierLlm = $this->createMock(TierLlm::class);
         $this->quota = $this->createMock(TokenQuotaManager::class);
         $this->messages = $this->createStub(ChatMessageRepository::class);
@@ -78,7 +75,7 @@ final class TaskDraftGeneratorTest extends TestCase
         $calendars->method('findByOwner')->willReturn([$calendar]);
 
         // 2026-12-20 is a Sunday
-        return new TaskDraftGenerator($this->utility, $this->tierLlm, self::tiers($privacy), $this->quota, new TriggerConfigurator($feeds, $calendars), $feeds, $calendars, $this->messages, new MockClock('2026-12-20 10:00:00', 'UTC'));
+        return new TaskDraftGenerator($this->tierLlm, self::tiers($privacy), $this->quota, new TriggerConfigurator($feeds, $calendars), $feeds, $calendars, $this->messages, new MockClock('2026-12-20 10:00:00', 'UTC'));
     }
 
     /**
@@ -86,7 +83,7 @@ final class TaskDraftGeneratorTest extends TestCase
      */
     private function answers(array $answer): void
     {
-        $this->utility->method('invoke')->willReturn(json_encode($answer, \JSON_THROW_ON_ERROR));
+        $this->tierLlm->method('invoke')->willReturn(json_encode($answer, \JSON_THROW_ON_ERROR));
     }
 
     public function testADailySentenceBecomesADailyDraft(): void
@@ -168,7 +165,7 @@ final class TaskDraftGeneratorTest extends TestCase
         self::assertSame(12, $known['feed_id']);
         self::assertSame(['release', 'security'], $known['keywords']);
 
-        $this->utility = $this->createMock(UtilityLlm::class);
+        $this->tierLlm = $this->createMock(TierLlm::class);
         $this->answers(['prompt' => 'Summarise', 'trigger' => 'feed', 'source' => 'Nowhere']);
         self::assertArrayNotHasKey('feed_id', $this->generator()->fromText('x', $this->owner)->fields);
     }
@@ -206,7 +203,7 @@ final class TaskDraftGeneratorTest extends TestCase
     #[DataProvider('unreadable')]
     public function testAnAnswerThatCannotBeReadLeavesTheTextAsTheInstructions(string $raw): void
     {
-        $this->utility->method('invoke')->willReturn($raw);
+        $this->tierLlm->method('invoke')->willReturn($raw);
 
         $draft = $this->generator()->fromText('  every monday, summarise  ', $this->owner);
 
@@ -216,14 +213,14 @@ final class TaskDraftGeneratorTest extends TestCase
 
     public function testAFailingCallLeavesTheTextAsTheInstructions(): void
     {
-        $this->utility->method('invoke')->willThrowException(new \RuntimeException('no model'));
+        $this->tierLlm->method('invoke')->willThrowException(new \RuntimeException('no model'));
 
         self::assertSame(['prompt' => 'water the plants'], $this->generator()->fromText('water the plants', $this->owner)->fields);
     }
 
     public function testAFencedAnswerIsRead(): void
     {
-        $this->utility->method('invoke')->willReturn("```json\n{\"prompt\":\"Do it\",\"frequency\":\"daily\",\"time\":\"08:00\"}\n```");
+        $this->tierLlm->method('invoke')->willReturn("```json\n{\"prompt\":\"Do it\",\"frequency\":\"daily\",\"time\":\"08:00\"}\n```");
 
         self::assertSame('daily', $this->generator()->fromText('x', $this->owner)->fields['frequency']);
     }
@@ -231,7 +228,7 @@ final class TaskDraftGeneratorTest extends TestCase
     public function testTheRequestIsCappedAndHandedOverAsDataWithTheClockAndTheSources(): void
     {
         $seen = null;
-        $this->utility->method('invoke')->willReturnCallback(static function (string $prompt, ?int $max, ?string $system) use (&$seen): string {
+        $this->tierLlm->method('invoke')->willReturnCallback(static function (Tier $tier, string $prompt, ?int $max, ?string $system) use (&$seen): string {
             $seen = [$prompt, $system];
 
             return '{}';
@@ -269,7 +266,7 @@ final class TaskDraftGeneratorTest extends TestCase
             $last = $this->message($conversation, 'user', $quoted, 3),
         ];
         $seen = null;
-        $this->utility->method('invoke')->willReturnCallback(static function (string $prompt) use (&$seen): string {
+        $this->tierLlm->method('invoke')->willReturnCallback(static function (Tier $tier, string $prompt) use (&$seen): string {
             $seen = $prompt;
 
             return '{"prompt":"Give the Lyon weather","frequency":"daily","time":"07:00"}';
@@ -287,7 +284,7 @@ final class TaskDraftGeneratorTest extends TestCase
     {
         $conversation = $this->conversation();
         $this->window = [$this->message($conversation, 'user', 'Weather in Lyon?', 1), $answer = $this->message($conversation, 'assistant', 'Sunny.', 2)];
-        $this->utility->method('invoke')->willReturn('not json');
+        $this->tierLlm->method('invoke')->willReturn('not json');
 
         self::assertSame('Weather in Lyon?', $this->generator()->fromMessage($answer, $this->owner)->fields['prompt']);
     }
@@ -297,7 +294,7 @@ final class TaskDraftGeneratorTest extends TestCase
         $conversation = $this->conversation();
         $this->window = [$last = $this->message($conversation, 'user', str_repeat('b', 5000), 1)];
         $seen = null;
-        $this->utility->method('invoke')->willReturnCallback(static function (string $prompt) use (&$seen): string {
+        $this->tierLlm->method('invoke')->willReturnCallback(static function (Tier $tier, string $prompt) use (&$seen): string {
             $seen = $prompt;
 
             return '{}';
@@ -308,12 +305,10 @@ final class TaskDraftGeneratorTest extends TestCase
         self::assertStringNotContainsString(str_repeat('b', TaskDraftGenerator::MAX_TEXT + 1), (string) $seen);
     }
 
-    public function testAPrivateConversationIsDraftedOnItsOwnModelAndMeteredNotOnTheUtilityOne(): void
+    public function testAConversationIsDraftedOnItsOwnTierAndMetered(): void
     {
         $conversation = $this->conversation();
         $this->window = [$last = $this->message($conversation, 'user', 'Check my medical results every week', 1)];
-        $this->utility->expects($this->never())->method('invoke');
-        $this->quota->method('isExhausted')->willReturn(false);
         $this->tierLlm->expects($this->once())->method('invoke')->willReturnCallback(static function (Tier $tier): string {
             self::assertSame('fast', $tier->name);
 
@@ -326,37 +321,36 @@ final class TaskDraftGeneratorTest extends TestCase
         self::assertSame('daily', $draft->fields['frequency']);
     }
 
-    public function testAPublicConversationNeverTouchesTheTierModelNorTheQuota(): void
+    public function testASentenceIsDraftedOnTheDefaultTierAndMetered(): void
     {
-        $conversation = $this->conversation();
-        $this->window = [$last = $this->message($conversation, 'user', 'Weather?', 1)];
-        $this->tierLlm->expects($this->never())->method('invoke');
-        $this->quota->expects($this->never())->method('recordUsage');
-        $this->utility->expects($this->once())->method('invoke')->willReturn('{}');
+        $this->tierLlm->expects($this->once())->method('invoke')->willReturnCallback(static function (Tier $tier): string {
+            self::assertSame('fast', $tier->name);
 
-        $this->generator('public')->fromMessage($last, $this->owner);
+            return '{}';
+        });
+        $this->quota->expects($this->once())->method('recordUsage');
+
+        $this->generator()->fromText('every monday, summarise', $this->owner);
     }
 
-    public function testAPrivateConversationOfSomeoneOutOfQuotaIsRefusedNotSentElsewhere(): void
+    public function testSomeoneOutOfQuotaIsRefusedBeforeAnyModelIsCalled(): void
     {
         $conversation = $this->conversation();
         $this->window = [$last = $this->message($conversation, 'user', 'Secret plan', 1)];
         $this->quota->method('isExhausted')->willReturn(true);
         $this->tierLlm->expects($this->never())->method('invoke');
-        $this->utility->expects($this->never())->method('invoke');
 
         $this->expectException(QuotaExhaustedException::class);
 
         $this->generator('private')->fromMessage($last, $this->owner);
     }
 
-    public function testAFailingPrivateCallLeavesTheTextWithoutFallingBackToTheUtilityModel(): void
+    public function testAFailingCallLeavesTheText(): void
     {
         $conversation = $this->conversation();
         $this->window = [$last = $this->message($conversation, 'user', 'Secret plan', 1)];
-        $this->quota->method('isExhausted')->willReturn(false);
         $this->tierLlm->method('invoke')->willThrowException(new \RuntimeException('down'));
-        $this->utility->expects($this->never())->method('invoke');
+        $this->quota->expects($this->never())->method('recordUsage');
 
         $draft = $this->generator('private')->fromMessage($last, $this->owner);
 

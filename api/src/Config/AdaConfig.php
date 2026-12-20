@@ -23,7 +23,7 @@ use Symfony\Component\Filesystem\Path;
  * @phpstan-type ReasoningModeConfig array{label: string, description: string, options: array<string, mixed>, is_internal: bool, is_default: bool}
  * @phpstan-type ReasoningConfig array<string, ReasoningModeConfig>
  * @phpstan-type ModelConfig array{platform: string, model: string, options: array<string, mixed>,
- *   reasoning: ReasoningConfig|null, is_utility: bool, privacy: string, inline_memory: bool, static_tools: bool, compact_prompt: bool, exclude_tools: list<string>, output: string, path: string|null, vision: bool, quota_cost: int, quota_multiplier: float, context_budget_tokens?: int|null}
+ *   reasoning: ReasoningConfig|null, privacy: string, inline_memory: bool, static_tools: bool, compact_prompt: bool, exclude_tools: list<string>, output: string, path: string|null, vision: bool, quota_cost: int, quota_multiplier: float, context_budget_tokens?: int|null}
  * @phpstan-type AgentTier array{platform: string, model: string, options: array<string, mixed>,
  *   reasoning: ReasoningConfig|null, label: string, description: string, quota_multiplier: float,
  *   is_default: bool, surfaces?: list<string>, privacy: string, inline_memory: bool, static_tools?: bool, compact_prompt?: bool, exclude_tools?: list<string>, vision: bool, context_budget_tokens?: int|null}
@@ -98,7 +98,7 @@ final class AdaConfig
     private const TIER_SURFACES = ['web', 'cli'];
     private const ROOT_KEYS = ['platforms', 'models', 'agents', 'sso', 'channels', 'web_search', 'advanced'];
 
-    private const ADVANCED_KEYS = ['utility', 'max_tool_calls', 'max_output_tokens', 'http_timeout', 'streaming_flush_interval', 'context_budget_tokens', 'context_keep_tool_results', 'memory', 'subagent', 'device', 'attachments', 'artifacts', 'triggers'];
+    private const ADVANCED_KEYS = ['max_tool_calls', 'max_output_tokens', 'http_timeout', 'streaming_flush_interval', 'context_budget_tokens', 'context_keep_tool_results', 'memory', 'subagent', 'device', 'attachments', 'artifacts', 'triggers'];
 
     private const DEFAULT_MAX_TOOL_CALLS = 10;
 
@@ -179,6 +179,9 @@ final class AdaConfig
 
         self::assertKnownKeys($data, self::ROOT_KEYS, '');
         if (\is_array($data['advanced'] ?? null)) {
+            if (\array_key_exists('utility', $data['advanced'])) {
+                throw new \RuntimeException('Ada config: "advanced.utility" was removed. Titles and task drafts now run on the conversation\'s own model; the memory pipeline runs on "advanced.memory.model" (the default tier\'s model when unset) — move the model there, then run "bin/console cache:clear".');
+            }
             self::assertKnownKeys($data['advanced'], self::ADVANCED_KEYS, 'advanced.');
         }
 
@@ -251,10 +254,10 @@ final class AdaConfig
                 throw new \RuntimeException(\sprintf('Ada config: agent tier "%s" key "quota_multiplier" must not be negative.', $name));
             }
 
-            // the flag moved to advanced.utility; a leftover "internal": false is just as
-            // stale, so key presence — not its value — is what we reject
+            // a leftover "internal": false is just as stale as a true one, so key presence — not its
+            // value — is what we reject
             if (\array_key_exists('internal', $entry)) {
-                throw new \RuntimeException(\sprintf('Ada config: agent tier "%s" carries the removed "internal" flag. Internal tasks (conversation titles, memory folds) now run on the "models" entry named by "advanced.utility.model" — drop "internal" here, set "advanced": {"utility": {"model": "…"}} instead, then run "bin/console cache:clear".', $name));
+                throw new \RuntimeException(\sprintf('Ada config: agent tier "%s" carries the removed "internal" flag. Titles now run on the model of their conversation and the memory on the "models" entry named by "advanced.memory.model" — drop "internal" here, set "advanced": {"memory": {"model": "…"}} instead, then run "bin/console cache:clear".', $name));
             }
 
             if (isset($entry['default']) && !\is_bool($entry['default'])) {
@@ -338,8 +341,8 @@ final class AdaConfig
      * Named models: a platform reference, the provider-side model name, and a free-form
      * option bag flattened into the inference request body (temperature, reasoning_effort, …).
      *
-     * Unlike agent tiers, no row is flagged by default: "no utility model" is the nominal case,
-     * and utilityModel() falls back to the default tier's own model.
+     * Unlike agent tiers, no row is flagged by default: "no memory model" is the nominal case,
+     * and memoryModel() falls back to the default tier's own model.
      *
      * @return array<string, ModelConfig>
      */
@@ -350,9 +353,8 @@ final class AdaConfig
         $platforms = $this->platforms();
 
         $models = [];
-        $utilityName = $this->utilityModelName();
         $memoryName = $this->memoryModelName();
-        // the one model of each non-text output (image, audio, video), as utility is for internal tasks
+        // the one model of each non-text output (image, audio, video)
         $outputNames = [];
 
         foreach ($raw as $name => $entry) {
@@ -383,7 +385,7 @@ final class AdaConfig
                 throw new \RuntimeException(\sprintf('Ada config: model "%s" key "options" must be a JSON object.', $name));
             }
 
-            $removed = ['utility' => '"advanced": {"utility": {"model": "'.$name.'"}}', 'output' => '"modalities": {"output": ["image"]} ("audio" or "video" likewise)', 'vision' => '"modalities": {"input": ["text", "image"]}'];
+            $removed = ['utility' => '"advanced": {"memory": {"model": "'.$name.'"}}', 'output' => '"modalities": {"output": ["image"]} ("audio" or "video" likewise)', 'vision' => '"modalities": {"input": ["text", "image"]}'];
             foreach ($removed as $key => $replacement) {
                 if (\array_key_exists($key, $entry)) {
                     throw new \RuntimeException(\sprintf('Ada config: model "%s" carries the removed "%s" key. Declare %s instead, then run "bin/console cache:clear".', $name, $key, $replacement));
@@ -469,7 +471,6 @@ final class AdaConfig
                 'model' => $modelName,
                 'options' => $options,
                 'reasoning' => $this->reasoningModes($name, $entry['reasoning'] ?? null),
-                'is_utility' => $name === $utilityName,
                 'privacy' => $privacy,
                 'inline_memory' => (bool) ($entry['inline_memory'] ?? $preset['inline_memory']),
                 'static_tools' => 'static' === $toolDisclosure,
@@ -482,16 +483,6 @@ final class AdaConfig
                 'quota_multiplier' => $quotaMultiplier,
                 'context_budget_tokens' => $contextBudget,
             ];
-        }
-
-        if (null !== $utilityName) {
-            if (!isset($models[$utilityName])) {
-                throw new \RuntimeException(\sprintf('Ada config: "advanced.utility.model" references unknown model "%s" (not defined in "models").', $utilityName));
-            }
-
-            if (self::OUTPUT_TEXT !== $models[$utilityName]['output']) {
-                throw new \RuntimeException(\sprintf('Ada config: "advanced.utility.model" references "%s" whose "modalities.output" is "%s": internal tasks write text.', $utilityName, $models[$utilityName]['output']));
-            }
         }
 
         if (null !== $memoryName) {
@@ -585,41 +576,14 @@ final class AdaConfig
         return $memory['model'];
     }
 
-    private function utilityModelName(): ?string
-    {
-        $advanced = \is_array($this->data['advanced'] ?? null) ? $this->data['advanced'] : [];
-        if (!\array_key_exists('utility', $advanced)) {
-            return null;
-        }
-
-        $utility = $advanced['utility'];
-        if (!\is_array($utility) || ($utility && array_is_list($utility))) {
-            throw new \RuntimeException('Ada config: "advanced.utility" must be a JSON object such as {"model": "qwen4b"}.');
-        }
-
-        $model = $utility['model'] ?? null;
-        if (!\is_string($model) || '' === $model) {
-            throw new \RuntimeException('Ada config: "advanced.utility" is missing a "model" naming an entry of "models".');
-        }
-
-        return $model;
-    }
-
     /**
-     * The model short internal tasks run on — conversation titles, memory folds: the one named by
-     * "advanced.utility.model", else the default tier's own model. A tier carries a label, a description
-     * and a quota weighting an internal task has no use for, hence a models row either way.
+     * The default tier's own model as a models row: a tier carries a label, a description and a quota
+     * weighting a background task has no use for.
      *
-     * @return ModelConfig|null null only when neither a utility model nor any agent tier exists
+     * @return ModelConfig|null null when no agent tier exists
      */
-    public function utilityModel(): ?array
+    private function defaultTierModel(): ?array
     {
-        foreach ($this->models() as $model) {
-            if ($model['is_utility']) {
-                return $model;
-            }
-        }
-
         foreach ($this->agentTiers() as $tier) {
             if ($tier['is_default']) {
                 return [
@@ -627,7 +591,6 @@ final class AdaConfig
                     'model' => $tier['model'],
                     'options' => $tier['options'],
                     'reasoning' => $tier['reasoning'],
-                    'is_utility' => false,
                     'privacy' => $tier['privacy'],
                     'inline_memory' => $tier['inline_memory'],
                     'static_tools' => $tier['static_tools'] ?? false,
@@ -648,16 +611,15 @@ final class AdaConfig
 
     /**
      * The model the memory pipeline runs on — extraction, integration, the written notes, the working
-     * summary: the one named by "advanced.memory.model", else the utility model. Long-term memory is
-     * better served by a capable model than titles are, hence a model of its own.
+     * summary: the one named by "advanced.memory.model", else the default tier's own model.
      *
-     * @return ModelConfig|null null only when neither a memory model, a utility model nor any agent tier exists
+     * @return ModelConfig|null null only when neither a memory model nor any agent tier exists
      */
     public function memoryModel(): ?array
     {
         $name = $this->memoryModelName();
 
-        return null === $name ? $this->utilityModel() : ($this->models()[$name] ?? null);
+        return null === $name ? $this->defaultTierModel() : ($this->models()[$name] ?? null);
     }
 
     /**

@@ -9,7 +9,7 @@ use Symfony\Contracts\HttpClient\ResponseInterface;
 
 /**
  * A request in flight that a UI tick asks about, instead of blocking the screen until the server
- * answers (a compaction is one utility-model call: seconds). It reads the response the way ApiClient
+ * answers (a compaction is one memory-model call: seconds). It reads the response the way ApiClient
  * reads every other: a revoked session, a problem body or a failure throws from poll().
  */
 final class PendingCall

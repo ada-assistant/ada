@@ -1045,9 +1045,9 @@
                 <source>memory.privacy.make_private</source>
                 <target>Rendre privé</target>
             </trans-unit>
-            <trans-unit id="memory.utility_disclosure">
-                <source>memory.utility_disclosure</source>
-                <target>Les tâches internes (titres, consolidation de la mémoire) tournent toujours sur un modèle classé {level}.</target>
+            <trans-unit id="memory.memory_disclosure">
+                <source>memory.memory_disclosure</source>
+                <target>La consolidation de la mémoire tourne toujours sur un modèle classé {level}.</target>
             </trans-unit>
 
             <!-- ═══════════════════════════════════════════════════════════════

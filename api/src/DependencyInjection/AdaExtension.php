@@ -40,17 +40,12 @@ final class AdaExtension extends Extension implements PrependExtensionInterface
         $config = $this->loadConfig($container);
         // validates the whole "agents" section: an error surfaces here, at cache:clear
         $tiers = $config->agentTiers();
-        $utility = $config->utilityModel();
         // validated here too, so a misdeclared image, audio or video model fails at cache:clear
         $config->mediaModel(AdaConfig::OUTPUT_IMAGE);
 
-        // the utility model may sit on a platform no tier references (a second, small inference
-        // server), and AdaUtilityModelPass references it — so it must be declared here too
         $referencedPlatforms = array_column($tiers, 'platform');
-        if (null !== $utility) {
-            $referencedPlatforms[] = $utility['platform'];
-        }
-        // and so may the memory model, which has a platform of its own when one is configured
+        // the memory model may sit on a platform no tier references (a second, small inference
+        // server), and AdaMemoryModelPass references it — so it must be declared here too
         $memory = $config->memoryModel();
         if (null !== $memory) {
             $referencedPlatforms[] = $memory['platform'];
@@ -58,7 +53,7 @@ final class AdaExtension extends Extension implements PrependExtensionInterface
 
         $container->prependExtensionConfig('ai', [
             'platform' => $this->platformConfig(array_values(array_unique($referencedPlatforms))),
-            // no ai.agent.* for the utility model: UtilityLlm invokes the platform directly
+            // no ai.agent.* for the memory model: OneShotLlm invokes the platform directly
             'agent' => $this->agentConfig($tiers, $config->maxToolCalls()),
         ]);
     }
@@ -93,18 +88,12 @@ final class AdaExtension extends Extension implements PrependExtensionInterface
         // labels/descriptions are free text: a lone "%" would otherwise be read as a %parameter% placeholder
         $container->setParameter('ada.chat_tiers', self::escapeParameterValue($tiers));
 
-        // null only when neither an "advanced.utility" model nor any agent tier is configured; UtilityLlm
-        // then throws at runtime rather than failing the build
-        $utilityModel = $config->utilityModel();
-        $container->setParameter('ada.utility_model', self::escapeParameterValue($utilityModel));
-
-        // read directly by App\Privacy\PrivacyPolicy — no utility model configured is the
-        // fail-closed default (PUBLIC), same as an absent "privacy" key on a model
-        $container->setParameter('ada.utility_model_privacy', $utilityModel['privacy'] ?? PrivacyLevel::PUBLIC->value);
-
-        // the memory pipeline's own model, the utility one unless "advanced.memory.model" names another
+        // the memory pipeline's model: "advanced.memory.model", else the default tier's own. Null only
+        // when no agent tier is configured; app.memory_llm then throws at runtime rather than failing the build
         $memoryModel = $config->memoryModel();
         $container->setParameter('ada.memory_model', self::escapeParameterValue($memoryModel));
+        // read directly by App\Privacy\PrivacyPolicy — no model configured is the fail-closed default
+        // (PUBLIC), same as an absent "privacy" key on a model
         $container->setParameter('ada.memory_model_privacy', $memoryModel['privacy'] ?? PrivacyLevel::PUBLIC->value);
 
         // null runs delegated sub-tasks on the default tier; App\Tool\Delegate\DelegateTaskTool resolves it

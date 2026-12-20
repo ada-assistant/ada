@@ -13,7 +13,7 @@ declare(strict_types=1);
 
 namespace App\Memory;
 
-use App\Ai\Tier\UtilityLlm;
+use App\Ai\Tier\OneShotLlm;
 use App\Entity\ChatMessage;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -86,7 +86,7 @@ readonly class MemoryLlm
 
     public function __construct(
         #[Autowire(service: 'app.memory_llm')]
-        private UtilityLlm $utilityLlm,
+        private OneShotLlm $oneShotLlm,
         private TranscriptRenderer $transcriptRenderer,
         #[Autowire('%kernel.default_locale%')]
         private string $locale = 'en',
@@ -149,7 +149,7 @@ readonly class MemoryLlm
             {$transcript}
             PROMPT;
 
-        return $this->utilityLlm->invoke($prompt, 400);
+        return $this->oneShotLlm->invoke($prompt, 400);
     }
 
     /**
@@ -173,11 +173,11 @@ readonly class MemoryLlm
 
         // sampling comes from config.json (advanced.memory.options): extraction is selection, not
         // writing, and a quantized model loops at temperature 0
-        $response = $this->utilityLlm->invoke($prompt, self::EXTRACTION_MAX_TOKENS, $this->extractionRules($locale, $themes), $this->options);
+        $response = $this->oneShotLlm->invoke($prompt, self::EXTRACTION_MAX_TOKENS, $this->extractionRules($locale, $themes), $this->options);
 
         $trimmed = trim($response);
 
-        // UtilityLlm swallows platform errors and returns '', which is otherwise indistinguishable
+        // OneShotLlm swallows platform errors and returns '', which is otherwise indistinguishable
         // from a legitimate "nothing new" — the exact blind spot that hid a weeks-long outage.
         if ('' === $trimmed) {
             $this->logger?->warning('Memory extraction returned nothing; the internal LLM call may have failed.', [
@@ -514,7 +514,7 @@ readonly class MemoryLlm
         $prompt = "THEME: {$theme}\n\nFACTS:\n".([] === $known ? '(none)' : implode("\n", $known))
             .([] === $waiting ? '' : "\n\nNEW FACTS:\n".implode("\n", $waiting));
 
-        $response = trim($this->utilityLlm->invoke($prompt, min(3000, 100 * (\count($existing) + \count($new)) + 300), $system, $this->options));
+        $response = trim($this->oneShotLlm->invoke($prompt, min(3000, 100 * (\count($existing) + \count($new)) + 300), $system, $this->options));
         $data = '' === $response ? null : self::decodeJson($response);
         $items = null === $data ? null : ($data['ops'] ?? (array_is_list($data) ? $data : null));
 
@@ -607,7 +607,7 @@ readonly class MemoryLlm
 
         $prompt = "KNOWN FACTS:\n".([] === $known ? '(none)' : implode("\n", $known))."\n\nCONVERSATIONS:\n".implode("\n\n", $blocks);
 
-        $response = trim($this->utilityLlm->invoke($prompt, 1500, $system, $this->options));
+        $response = trim($this->oneShotLlm->invoke($prompt, 1500, $system, $this->options));
         $data = '' === $response ? null : self::decodeJson($response);
         $items = null === $data ? null : ($data['ops'] ?? (array_is_list($data) ? $data : null));
 
@@ -705,7 +705,7 @@ readonly class MemoryLlm
 
         $prompt = "EXISTING THEMES:\n".([] === $known ? '(none)' : implode("\n", $known))."\n\nFACTS:\n".implode("\n", $numbered);
 
-        $response = trim($this->utilityLlm->invoke($prompt, 40 * \count($facts) + 100, $system, $this->options));
+        $response = trim($this->oneShotLlm->invoke($prompt, 40 * \count($facts) + 100, $system, $this->options));
         $data = '' === $response ? null : self::decodeJson($response);
         $items = null === $data ? null : ($data['assignments'] ?? (array_is_list($data) ? $data : null));
 
@@ -770,7 +770,7 @@ readonly class MemoryLlm
             - Answer only the lines, nothing else.
             PROMPT;
 
-        $response = trim($this->utilityLlm->invoke("FACTS:\n".implode("\n", $numbered), 15 * \count($facts) + 40, $system, $this->options));
+        $response = trim($this->oneShotLlm->invoke("FACTS:\n".implode("\n", $numbered), 15 * \count($facts) + 40, $system, $this->options));
 
         if ('' === $response) {
             $this->logger?->warning('Memory labelling returned nothing; the internal LLM call may have failed.', ['facts' => \count($facts)]);
@@ -839,7 +839,7 @@ readonly class MemoryLlm
         $prompt = ([] === $known ? '' : "KNOWN SUBJECTS:\n".implode("\n", array_map(static fn (string $s): string => '- '.$s, $known))."\n\n")
             ."FACTS:\n".implode("\n", $numbered);
 
-        $response = trim($this->utilityLlm->invoke($prompt, 15 * \count($facts) + 40, $system, $this->options));
+        $response = trim($this->oneShotLlm->invoke($prompt, 15 * \count($facts) + 40, $system, $this->options));
 
         if ('' === $response) {
             $this->logger?->warning('Memory subject labelling returned nothing; the internal LLM call may have failed.', ['facts' => \count($facts)]);
@@ -918,7 +918,7 @@ readonly class MemoryLlm
 
         $user = "TOPIC: {$name}\n\nFACTS:\n".implode("\n", array_map(static fn (string $f): string => '- '.$f, $facts));
 
-        $response = trim($this->utilityLlm->invoke($user, 250 + (int) ($maxChars / 2), $system, $this->options));
+        $response = trim($this->oneShotLlm->invoke($user, 250 + (int) ($maxChars / 2), $system, $this->options));
         $data = '' === $response ? null : self::decodeJson($response);
 
         if (null === $data || !\is_string($data['index'] ?? null) || '' === trim($data['index'])) {

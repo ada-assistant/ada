@@ -35,14 +35,15 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  * which throws before the context-less branch is ever reached, so the two never actually
  * disagree in practice.
  *
- * The utility model (titles, memory folds, extraction, consolidation) is deliberately NOT gated
- * by this policy. It is one admin-chosen, admin-trusted pipe for internal upkeep — self-hosted or
- * not — not a second access-control boundary layered on top of the per-message classification
- * above: requiring a private utility model before those tasks would work at all would make the
- * whole memory system unusable for an install that cannot afford to self-host one. utilityLevel()
- * and memoryLevel() exist only for *disclosure* (the /memory page states plainly which model handles those tasks
+ * The memory model (folds, extraction, consolidation) is deliberately NOT gated by this policy.
+ * It is one admin-chosen, admin-trusted pipe for internal upkeep — self-hosted or not — not a
+ * second access-control boundary layered on top of the per-message classification above:
+ * requiring a private memory model before those tasks would work at all would make the whole
+ * memory system unusable for an install that cannot afford to self-host one. memoryLevel()
+ * exists only for *disclosure* (the /memory page states plainly which model handles those tasks
  * and at what level, so the user can judge for themselves) — never as a condition that skips or
- * degrades a task.
+ * degrades a task. Titles and task drafts run on the conversation's own tier, so they need no
+ * disclosure.
  */
 final readonly class PrivacyPolicy
 {
@@ -53,25 +54,18 @@ final readonly class PrivacyPolicy
         ConversationContext $conversationContext,
         SubagentScope $subagentScope,
         ConfiguredTiers $configuredTiers,
-        #[Autowire('%ada.utility_model_privacy%')]
-        private string $utilityModelPrivacy = 'public',
         #[Autowire('%ada.memory_model_privacy%')]
-        private ?string $memoryModelPrivacy = null,
+        private string $memoryModelPrivacy = 'public',
         private ?ChannelSettingsProvider $channels = null,
     ) {
         $this->conversationContext = $conversationContext;
         $this->activeTier = new ActiveTierResolver($conversationContext, $subagentScope, $configuredTiers);
     }
 
-    public function utilityLevel(): PrivacyLevel
-    {
-        return PrivacyLevel::fromConfig($this->utilityModelPrivacy);
-    }
-
-    /** the level of the model the memory pipeline runs on, the utility model's unless another is configured */
+    /** the level of the model the memory pipeline runs on */
     public function memoryLevel(): PrivacyLevel
     {
-        return PrivacyLevel::fromConfig($this->memoryModelPrivacy ?? $this->utilityModelPrivacy);
+        return PrivacyLevel::fromConfig($this->memoryModelPrivacy);
     }
 
     public function effectiveLevel(): PrivacyLevel

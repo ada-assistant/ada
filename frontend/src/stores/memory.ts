@@ -21,13 +21,13 @@ const idPath = (id: number | null | undefined) => ({ params: { path: { id: Strin
 
 export const useMemoryStore = defineStore('memory', () => {
   const themes = ref<MemoryTheme[]>([])
-  const utilityPrivacy = ref<string>('private')
+  const memoryPrivacy = ref<string>('private')
   const loaded = ref(false)
 
   async function load(): Promise<void> {
     const data = await call(api.GET('/api/web/memory'))
     themes.value = catchAllLast(data.themes)
-    utilityPrivacy.value = data.utility_privacy
+    memoryPrivacy.value = data.memory_privacy
     loaded.value = true
   }
 
@@ -141,7 +141,7 @@ export const useMemoryStore = defineStore('memory', () => {
 
   return {
     themes,
-    utilityPrivacy,
+    memoryPrivacy,
     loaded,
     count: computed(() => themes.value.length),
     load,

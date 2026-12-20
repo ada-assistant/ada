@@ -35,7 +35,7 @@ docker compose restart
         "authelia": { "issuer": "https://auth.example.com", "client_id": "ada", "client_secret": "" }
     },
     "advanced": {
-        "utility": { "model": "qwen4b" },
+        "memory": { "model": "qwen4b" },
         "max_tool_calls": 10,
         "context_budget_tokens": 128000
     }
@@ -103,7 +103,7 @@ ignores that option is not counted against the quota.
   reads the published facts only; a tier on a `private` model reads all of them.
 - The files and the shell of a machine connected with the [`ada` CLI](../cli.md) go to `private`
   models only, unless the device's owner allows public ones.
-- The [utility model](#the-utility-model) is not concerned: it reads whole conversations whatever its
+- The [memory model](#the-memory-model) is not concerned: it reads whole conversations whatever its
   `privacy`.
 
 ### `reasoning`
@@ -153,12 +153,13 @@ they are declared. With one mode, no picker is shown and the mode always applies
 | Key | Values | |
 |---|---|---|
 | `input` | `text`, `image` | Must include `text`. With `image`, the tiers on this model accept image attachments. |
-| `output` | `text`, `image`, `audio`, `video` | One value. A model that outputs anything but text generates media: it cannot back a tier, be the utility model or declare `reasoning`. One model per kind of output at most. |
+| `output` | `text`, `image`, `audio`, `video` | One value. A model that outputs anything but text generates media: it cannot back a tier, be the memory model or declare `reasoning`. One model per kind of output at most. |
 
-### The utility model
+### The memory model
 
-Conversation titles and the memory pipeline run on the default tier's model, unless
-`advanced.utility.model` names another one:
+The memory pipeline (extraction, filing, the written notes, the working summary) runs on the default
+tier's model, unless `advanced.memory.model` names another one. Conversation titles and the drafts of
+scheduled tasks are not concerned: they run on the model of the conversation they belong to.
 
 ```json
 "models": {
@@ -169,13 +170,15 @@ Conversation titles and the memory pipeline run on the default tier's model, unl
     "fast": { "model": "small", "label": "Fast", "default": true }
 },
 "advanced": {
-    "utility": { "model": "qwen4b" }
+    "memory": { "model": "qwen4b" }
 }
 ```
 
-It is never offered as a choice to users and nothing it does counts against a quota. Titles work with
-a small model; long-term memory is better served by a capable one (about 30B parameters) with its
-reasoning switched off.
+It is never offered as a choice to users and nothing it does counts against a quota. Long-term memory
+is better served by a capable model (about 30B parameters) with its reasoning switched off.
+
+`advanced.utility`, which used to name the model of titles and memory together, was removed: a
+configuration that still carries it fails at `cache:clear`. Move its model to `advanced.memory.model`.
 
 ### Image, audio and video generation
 
@@ -325,7 +328,6 @@ All optional.
 
 | Key | Default | |
 |---|---|---|
-| `utility.model` | the default tier's model | The model of titles and memory. See [the utility model](#the-utility-model). |
 | `max_tool_calls` | `10` | Tool rounds one turn may make. |
 | `max_output_tokens` | `4096` | Length cap of an answer (`max_tokens`). |
 | `http_timeout` | `90` | Seconds to wait for the model provider. |
@@ -372,7 +374,7 @@ The assistant can hand a research that needs many reads to a sub-task, which ret
 | `extractions_per_night` | `5` | Conversations read per user each night. Each one is a model call. |
 | `archive_days` | `30` | Days a fact the nightly pass merged away stays restorable from the theme's "recent merges". |
 | `synthesis_chars` | `1500` | Longest written note of a theme. A longer one is refused and written again. |
-| `model` | the utility model | The `models` entry the memory runs on: extraction, filing, the written notes and the working summary. Long-term memory is better served by a capable model than conversation titles are. Like the utility model, it is never gated on its `privacy`; `/memory` states which level it runs at. |
+| `model` | the default tier's model | The `models` entry the memory runs on: extraction, filing, the written notes and the working summary. See [the memory model](#the-memory-model). It is never gated on its `privacy`; `/memory` states which level it runs at. |
 | `dream` | off | The weekly reflection: the memory reads each person's recent conversations together with what it holds, and notices a fact the nightly pass missed, a fact that changed, or a habit that keeps coming back. `{"enabled": true, "every_days": 7, "conversations": 15}`. What it infers is marked "inferred", enters the inbox as private, and a fact it replaces goes to the archive. Judge it on a real account first: `ada:memory:dream --owner=… --dry-run`. |
 | `options` | `{"temperature": 0.1}` | Sampling options of the memory calls. For llama.cpp with a Qwen model, `{"temperature": 0.1, "top_p": 0.8, "top_k": 20}` is a good start. |
 

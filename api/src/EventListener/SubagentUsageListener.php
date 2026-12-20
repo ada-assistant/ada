@@ -28,7 +28,7 @@ use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
  * final result no longer carries.
  *
  * Scoped to an active delegation on purpose: it must not touch the parent turn (whose usage
- * ConversationRunner records from the stream) nor UtilityLlm. Non-streaming only, which is
+ * ConversationRunner records from the stream) nor OneShotLlm. Non-streaming only, which is
  * exactly the sub-agent — a streamed result reports its usage through TokenUsageStreamListener
  * while the stream is consumed, i.e. after this event has already fired.
  */

@@ -249,44 +249,44 @@ final class AdaExtensionTest extends TestCase
         }
     }
 
-    public function testLoadSetsTheUtilityModelParameterFromTheUtilityFlag(): void
+    public function testLoadSetsTheMemoryModelParameterFromTheMemoryModel(): void
     {
-        [$container, $dir] = $this->buildContainer('{"platforms": {"mistral": {"base_url": "https://api.mistral.ai/v1"}}, "models": {"a": {"platform": "mistral", "model": "a-model"}, "b": {"platform": "mistral", "model": "b-model"}}, "advanced": {"utility": {"model": "b"}}, "agents": {"rapide": {"model": "a", "default": true}}}');
+        [$container, $dir] = $this->buildContainer('{"platforms": {"mistral": {"base_url": "https://api.mistral.ai/v1"}}, "models": {"a": {"platform": "mistral", "model": "a-model"}, "b": {"platform": "mistral", "model": "b-model", "privacy": "private"}}, "advanced": {"memory": {"model": "b"}}, "agents": {"rapide": {"model": "a", "default": true}}}');
 
         try {
-            /** @var array{model: string, is_utility: bool}|null $utility */
-            $utility = $container->getParameter('ada.utility_model');
-            self::assertNotNull($utility);
-            self::assertSame('b-model', $utility['model']);
-            self::assertTrue($utility['is_utility']);
+            /** @var array{model: string}|null $memory */
+            $memory = $container->getParameter('ada.memory_model');
+            self::assertNotNull($memory);
+            self::assertSame('b-model', $memory['model']);
+            self::assertSame('private', $container->getParameter('ada.memory_model_privacy'));
         } finally {
             @unlink($dir.'/config.test.json');
             @rmdir($dir);
         }
     }
 
-    public function testLoadFallsBackToTheDefaultTiersModelForUtility(): void
+    public function testLoadFallsBackToTheDefaultTiersModelForTheMemory(): void
     {
         [$container, $dir] = $this->buildContainer('{"platforms": {"mistral": {"base_url": "https://api.mistral.ai/v1"}}, "models": {"a": {"platform": "mistral", "model": "a-model"}}, "agents": {"rapide": {"model": "a"}}}');
 
         try {
-            /** @var array{model: string, is_utility: bool}|null $utility */
-            $utility = $container->getParameter('ada.utility_model');
-            self::assertNotNull($utility);
-            self::assertSame('a-model', $utility['model']);
-            self::assertFalse($utility['is_utility']);
+            /** @var array{model: string}|null $memory */
+            $memory = $container->getParameter('ada.memory_model');
+            self::assertNotNull($memory);
+            self::assertSame('a-model', $memory['model']);
         } finally {
             @unlink($dir.'/config.test.json');
             @rmdir($dir);
         }
     }
 
-    public function testLoadSetsTheUtilityModelParameterToNullWhenNothingIsConfigured(): void
+    public function testLoadSetsTheMemoryModelParameterToNullWhenNothingIsConfigured(): void
     {
         [$container, $dir] = $this->buildContainer('{"platforms": {"mistral": {"base_url": "https://api.mistral.ai/v1"}}}');
 
         try {
-            self::assertNull($container->getParameter('ada.utility_model'));
+            self::assertNull($container->getParameter('ada.memory_model'));
+            self::assertSame('public', $container->getParameter('ada.memory_model_privacy'));
         } finally {
             @unlink($dir.'/config.test.json');
             @rmdir($dir);
@@ -294,13 +294,13 @@ final class AdaExtensionTest extends TestCase
     }
 
     /**
-     * The regression this whole feature hinges on: AdaUtilityModelPass references
-     * ai.platform.generic.<utility platform>, so prepend() must declare it even though no tier
+     * The regression this whole feature hinges on: AdaMemoryModelPass references
+     * ai.platform.generic.<memory platform>, so prepend() must declare it even though no tier
      * points at it — the very shape of a second, small inference server.
      */
-    public function testPrependDeclaresThePlatformOfAUtilityModelNoTierReferences(): void
+    public function testPrependDeclaresThePlatformOfAMemoryModelNoTierReferences(): void
     {
-        [$container, $dir] = $this->buildContainer('{"platforms": {"mistral": {"base_url": "https://api.mistral.ai/v1"}, "tiny": {"base_url": "http://127.0.0.1:9"}}, "models": {"a": {"platform": "mistral", "model": "a-model"}, "util": {"platform": "tiny", "model": "qwen3-4b"}}, "advanced": {"utility": {"model": "util"}}, "agents": {"rapide": {"model": "a"}}}');
+        [$container, $dir] = $this->buildContainer('{"platforms": {"mistral": {"base_url": "https://api.mistral.ai/v1"}, "tiny": {"base_url": "http://127.0.0.1:9"}}, "models": {"a": {"platform": "mistral", "model": "a-model"}, "mem": {"platform": "tiny", "model": "qwen3-4b"}}, "advanced": {"memory": {"model": "mem"}}, "agents": {"rapide": {"model": "a"}}}');
 
         try {
             $platformKeys = [];

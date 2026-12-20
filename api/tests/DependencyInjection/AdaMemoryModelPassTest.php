@@ -13,31 +13,31 @@ declare(strict_types=1);
 
 namespace App\Tests\DependencyInjection;
 
-use App\Ai\Tier\UtilityLlm;
-use App\DependencyInjection\Compiler\AdaUtilityModelPass;
+use App\Ai\Tier\OneShotLlm;
+use App\DependencyInjection\Compiler\AdaMemoryModelPass;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Reference;
 
 /**
- * Unit tests for the wiring of UtilityLlm's platform/model/options from the ada.utility_model
+ * Unit tests for the wiring of the memory LLM's platform/model/options from the ada.memory_model
  * parameter.
  */
-final class AdaUtilityModelPassTest extends TestCase
+final class AdaMemoryModelPassTest extends TestCase
 {
     /**
-     * @param array<string, mixed>|null $utilityModel
+     * @param array<string, mixed>|null $memoryModel
      */
-    private function process(?array $utilityModel): Definition
+    private function process(?array $memoryModel): Definition
     {
         $container = new ContainerBuilder();
-        $container->setParameter('ada.utility_model', $utilityModel);
-        $container->setDefinition(UtilityLlm::class, new Definition(UtilityLlm::class));
+        $container->setParameter('ada.memory_model', $memoryModel);
+        $container->setDefinition('app.memory_llm', new Definition(OneShotLlm::class));
 
-        (new AdaUtilityModelPass())->process($container);
+        (new AdaMemoryModelPass())->process($container);
 
-        return $container->getDefinition(UtilityLlm::class);
+        return $container->getDefinition('app.memory_llm');
     }
 
     /**
@@ -52,7 +52,6 @@ final class AdaUtilityModelPassTest extends TestCase
             'model' => 'glm-5.2',
             'options' => ['temperature' => 0.3],
             'reasoning' => null,
-            'is_utility' => true,
         ], $overrides);
     }
 
@@ -78,7 +77,7 @@ final class AdaUtilityModelPassTest extends TestCase
 
     public function testForcesTheModeMarkedInternalWhateverTheUserPicks(): void
     {
-        // titles and memory folds run on a tiny token budget that a thinking trace would swallow
+        // memory calls run on a tiny token budget that a thinking trace would swallow
         $definition = $this->process($this->modelRow([
             'options' => ['temperature' => 0.3, 'reasoning_effort' => 'high'],
             'reasoning' => [
@@ -120,35 +119,18 @@ final class AdaUtilityModelPassTest extends TestCase
 
     public function testLeavesTheDefinitionUntouchedWhenNoModelIsConfigured(): void
     {
-        // UtilityLlm throws at runtime instead, so the build itself must not fail
+        // the memory LLM throws at runtime instead, so the build itself must not fail
         $definition = $this->process(null);
 
         self::assertSame([], $definition->getArguments());
     }
 
-    public function testTheMemoryPipelineGetsItsOwnModelAndTheUtilityOneIsLeftAlone(): void
-    {
-        $container = new ContainerBuilder();
-        $container->setParameter('ada.utility_model', $this->modelRow());
-        $container->setParameter('ada.memory_model', $this->modelRow(['platform' => 'big', 'model' => 'qwen3-30b', 'options' => []]));
-        $container->setDefinition(UtilityLlm::class, new Definition(UtilityLlm::class));
-        $container->setDefinition('app.memory_llm', new Definition(UtilityLlm::class));
-
-        (new AdaUtilityModelPass())->process($container);
-
-        self::assertSame('glm-5.2', $container->getDefinition(UtilityLlm::class)->getArgument('$model'));
-        self::assertSame('qwen3-30b', $container->getDefinition('app.memory_llm')->getArgument('$model'));
-        self::assertEquals(new Reference('ai.platform.generic.big'), $container->getDefinition('app.memory_llm')->getArgument('$platform'));
-    }
-
     public function testAMissingMemoryParameterLeavesTheMemoryServiceAlone(): void
     {
         $container = new ContainerBuilder();
-        $container->setParameter('ada.utility_model', $this->modelRow());
-        $container->setDefinition(UtilityLlm::class, new Definition(UtilityLlm::class));
-        $container->setDefinition('app.memory_llm', new Definition(UtilityLlm::class));
+        $container->setDefinition('app.memory_llm', new Definition(OneShotLlm::class));
 
-        (new AdaUtilityModelPass())->process($container);
+        (new AdaMemoryModelPass())->process($container);
 
         self::assertSame([], $container->getDefinition('app.memory_llm')->getArguments());
     }

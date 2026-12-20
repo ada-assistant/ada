@@ -16,13 +16,13 @@ namespace App\Schedule\Draft;
 use App\Ai\Tier\ConfiguredTiers;
 use App\Ai\Tier\Tier;
 use App\Ai\Tier\TierLlm;
-use App\Ai\Tier\UtilityLlm;
 use App\Entity\ChatMessage;
 use App\Entity\Conversation;
 use App\Entity\User;
 use App\Enum\ScheduleFrequency;
 use App\Enum\TaskNotifyMode;
 use App\Enum\TaskTrigger;
+use App\Enum\TierSurface;
 use App\Quota\TokenQuotaManager;
 use App\Repository\CalendarRepository;
 use App\Repository\ChatMessageRepository;
@@ -75,7 +75,6 @@ final readonly class TaskDraftGenerator
         TXT;
 
     public function __construct(
-        private UtilityLlm $utility,
         private TierLlm $tierLlm,
         private ConfiguredTiers $tiers,
         private TokenQuotaManager $quota,
@@ -125,10 +124,8 @@ final readonly class TaskDraftGenerator
         $prompt = $this->context($owner)."\n\n".$request;
 
         try {
-            // a conversation held on a private model is drafted on that model: what it says never goes to a public one
-            $raw = null !== $conversationTier && $conversationTier->privacy->isPrivate()
-                ? $this->onTier($conversationTier, $prompt, $owner)
-                : $this->utility->invoke($prompt, self::MAX_OUTPUT_TOKENS, self::SYSTEM);
+            // the conversation's own tier, so what it says never goes to a model it did not already reach
+            $raw = $this->onTier($conversationTier ?? $this->tiers->default(TierSurface::WEB), $prompt, $owner);
         } catch (\Throwable $e) {
             if ($e instanceof QuotaExhaustedException) {
                 throw $e;
@@ -160,7 +157,7 @@ final readonly class TaskDraftGenerator
         }
 
         $raw = $this->tierLlm->invoke($tier, $prompt, self::MAX_OUTPUT_TOKENS, self::SYSTEM);
-        // a private tier is metered like the chat: the characters stand in for tokens, four to one
+        // metered like the chat: the characters stand in for tokens, four to one
         $this->quota->recordUsage($owner, (int) ceil((mb_strlen($prompt) + mb_strlen(self::SYSTEM)) / 4), (int) ceil(mb_strlen($raw) / 4), $tier);
 
         return $raw;

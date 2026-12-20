@@ -13,7 +13,9 @@ declare(strict_types=1);
 
 namespace App\Tests\MessageHandler;
 
-use App\Ai\Tier\UtilityLlm;
+use App\Ai\Tier\ConfiguredTiers;
+use App\Ai\Tier\Tier;
+use App\Ai\Tier\TierLlm;
 use App\Entity\ChatMessage;
 use App\Entity\Conversation;
 use App\Entity\ScheduledTaskRun;
@@ -50,9 +52,16 @@ final class GenerateConversationTitleHandlerTest extends TestCase
         $conversation->getMessages()->add($message);
     }
 
+    private static function tiers(): ConfiguredTiers
+    {
+        $tier = static fn (string $label, string $model, bool $default): array => ['platform' => 'p', 'model' => $model, 'options' => [], 'reasoning' => null, 'privacy' => 'public', 'label' => $label, 'description' => '', 'quota_multiplier' => 1.0, 'is_default' => $default, 'inline_memory' => true, 'vision' => false];
+
+        return new ConfiguredTiers(['fast' => $tier('Fast', 'small', true), 'expert' => $tier('Expert', 'large', false)]);
+    }
+
     private function buildHandler(
         ?Conversation $conversation,
-        UtilityLlm $utilityLlm,
+        TierLlm $tierLlm,
         ?UserEventPublisher $userEventPublisher = null,
         ?LoggerInterface $logger = null,
     ): GenerateConversationTitleHandler {
@@ -64,7 +73,7 @@ final class GenerateConversationTitleHandlerTest extends TestCase
 
         $userEventPublisher ??= $this->createStub(UserEventPublisher::class);
 
-        return new GenerateConversationTitleHandler($repo, $em, $utilityLlm, $userEventPublisher, $logger);
+        return new GenerateConversationTitleHandler($repo, $em, $tierLlm, self::tiers(), $userEventPublisher, $logger);
     }
 
     public function testGeneratesTitleFromFirstExchange(): void
@@ -73,18 +82,38 @@ final class GenerateConversationTitleHandlerTest extends TestCase
         self::addMessage($conversation, 'user', 'How do I cook rice?');
         self::addMessage($conversation, 'assistant', 'Boil water, add rice…');
 
-        $utilityLlm = $this->createMock(UtilityLlm::class);
-        $utilityLlm->expects($this->once())
+        $tierLlm = $this->createMock(TierLlm::class);
+        $tierLlm->expects($this->once())
             ->method('invoke')
             ->willReturn('Cooking rice');
 
         $userEventPublisher = $this->createMock(UserEventPublisher::class);
         $userEventPublisher->expects($this->once())->method('conversationUpdated');
 
-        $handler = $this->buildHandler($conversation, $utilityLlm, $userEventPublisher);
+        $handler = $this->buildHandler($conversation, $tierLlm, $userEventPublisher);
         $handler(new GenerateConversationTitle(1));
 
         $this->assertSame('Cooking rice', $conversation->getTitle());
+    }
+
+    public function testTheTitleIsWrittenByTheModelOfTheConversation(): void
+    {
+        $conversation = self::makeConversation(1);
+        $conversation->setModel('expert');
+        self::addMessage($conversation, 'user', 'How do I cook rice?');
+        self::addMessage($conversation, 'assistant', 'Boil water, add rice…');
+
+        $used = null;
+        $tierLlm = $this->createStub(TierLlm::class);
+        $tierLlm->method('invoke')->willReturnCallback(static function (Tier $tier) use (&$used): string {
+            $used = $tier->model;
+
+            return 'Cooking rice';
+        });
+
+        ($this->buildHandler($conversation, $tierLlm))(new GenerateConversationTitle(1));
+
+        $this->assertSame('large', $used);
     }
 
     public function testAQuotedTaskResultIsNotSentToTheTitleModel(): void
@@ -95,14 +124,14 @@ final class GenerateConversationTitleHandlerTest extends TestCase
         self::addMessage($conversation, 'assistant', 'Because of a sale.');
 
         $prompt = null;
-        $utilityLlm = $this->createStub(UtilityLlm::class);
-        $utilityLlm->method('invoke')->willReturnCallback(static function (string $p) use (&$prompt): string {
+        $tierLlm = $this->createStub(TierLlm::class);
+        $tierLlm->method('invoke')->willReturnCallback(static function (Tier $t, string $p) use (&$prompt): string {
             $prompt = $p;
 
             return 'Price drop';
         });
 
-        ($this->buildHandler($conversation, $utilityLlm))(new GenerateConversationTitle(1));
+        ($this->buildHandler($conversation, $tierLlm))(new GenerateConversationTitle(1));
 
         $this->assertStringContainsString('Why did it drop?', (string) $prompt);
         $this->assertStringNotContainsString('SECRET RESULT TEXT', (string) $prompt);
@@ -114,10 +143,10 @@ final class GenerateConversationTitleHandlerTest extends TestCase
         $conversation = self::makeConversation(1, 'Existing title');
         self::addMessage($conversation, 'user', 'Hi');
 
-        $utilityLlm = $this->createMock(UtilityLlm::class);
-        $utilityLlm->expects($this->never())->method('invoke');
+        $tierLlm = $this->createMock(TierLlm::class);
+        $tierLlm->expects($this->never())->method('invoke');
 
-        $handler = $this->buildHandler($conversation, $utilityLlm);
+        $handler = $this->buildHandler($conversation, $tierLlm);
         $handler(new GenerateConversationTitle(1));
 
         $this->assertSame('Existing title', $conversation->getTitle());
@@ -129,15 +158,15 @@ final class GenerateConversationTitleHandlerTest extends TestCase
         self::addMessage($conversation, 'user', 'Tell me a story about dragons');
         self::addMessage($conversation, 'assistant', 'Once upon a time…');
 
-        $utilityLlm = $this->createMock(UtilityLlm::class);
-        $utilityLlm->expects($this->once())
+        $tierLlm = $this->createMock(TierLlm::class);
+        $tierLlm->expects($this->once())
             ->method('invoke')
             ->willReturn('Dragons bedtime story');
 
         $userEventPublisher = $this->createMock(UserEventPublisher::class);
         $userEventPublisher->expects($this->once())->method('conversationUpdated');
 
-        $handler = $this->buildHandler($conversation, $utilityLlm, $userEventPublisher);
+        $handler = $this->buildHandler($conversation, $tierLlm, $userEventPublisher);
         $handler(new GenerateConversationTitle(1));
 
         $this->assertSame('Dragons bedtime story', $conversation->getTitle());
@@ -152,13 +181,13 @@ final class GenerateConversationTitleHandlerTest extends TestCase
         self::addMessage($conversation, 'user', 'Tell me a story about dragons');
         self::addMessage($conversation, 'assistant', 'Once upon a time…');
 
-        $utilityLlm = $this->createStub(UtilityLlm::class);
-        $utilityLlm->method('invoke')->willThrowException(new \RuntimeException('Mistral down'));
+        $tierLlm = $this->createStub(TierLlm::class);
+        $tierLlm->method('invoke')->willThrowException(new \RuntimeException('Mistral down'));
 
         $userEventPublisher = $this->createMock(UserEventPublisher::class);
         $userEventPublisher->expects($this->never())->method('conversationUpdated');
 
-        $handler = $this->buildHandler($conversation, $utilityLlm, $userEventPublisher);
+        $handler = $this->buildHandler($conversation, $tierLlm, $userEventPublisher);
         $handler(new GenerateConversationTitle(1));
 
         $this->assertSame('Tell me a story about dragons', $conversation->getTitle());
@@ -171,10 +200,10 @@ final class GenerateConversationTitleHandlerTest extends TestCase
         self::addMessage($conversation, 'user', 'Tell me a story about dragons');
         self::addMessage($conversation, 'assistant', 'Once upon a time…');
 
-        $utilityLlm = $this->createStub(UtilityLlm::class);
-        $utilityLlm->method('invoke')->willThrowException(new \RuntimeException('Mistral down'));
+        $tierLlm = $this->createStub(TierLlm::class);
+        $tierLlm->method('invoke')->willThrowException(new \RuntimeException('Mistral down'));
 
-        $handler = $this->buildHandler($conversation, $utilityLlm);
+        $handler = $this->buildHandler($conversation, $tierLlm);
         $handler(new GenerateConversationTitle(1));
 
         $this->assertSame('Tell me a story about dragons', $conversation->getTitle());
@@ -185,11 +214,11 @@ final class GenerateConversationTitleHandlerTest extends TestCase
         $conversation = self::makeConversation(1);
         self::addMessage($conversation, 'user', 'Tell me a story about dragons');
 
-        $utilityLlm = $this->createStub(UtilityLlm::class);
-        $utilityLlm->method('invoke')->willThrowException(new \RuntimeException('Mistral down'));
+        $tierLlm = $this->createStub(TierLlm::class);
+        $tierLlm->method('invoke')->willThrowException(new \RuntimeException('Mistral down'));
         $logger = new RecordingLogger();
 
-        ($this->buildHandler($conversation, $utilityLlm, null, $logger))(new GenerateConversationTitle(1));
+        ($this->buildHandler($conversation, $tierLlm, null, $logger))(new GenerateConversationTitle(1));
 
         $this->assertInstanceOf(\RuntimeException::class, $logger->records[0]['context']['exception']);
         $this->assertSame(1, $logger->records[0]['context']['conversation_id']);
@@ -197,18 +226,18 @@ final class GenerateConversationTitleHandlerTest extends TestCase
 
     public function testFallsBackToTruncatedUserMessageWhenLlmReturnsEmptyString(): void
     {
-        // UtilityLlm::invoke() swallows failures and returns ''; must not persist that as-is
+        // OneShotLlm::invoke() swallows failures and returns ''; must not persist that as-is
         $conversation = self::makeConversation(1);
         self::addMessage($conversation, 'user', 'Tell me a story about dragons');
         self::addMessage($conversation, 'assistant', 'Once upon a time…');
 
-        $utilityLlm = $this->createStub(UtilityLlm::class);
-        $utilityLlm->method('invoke')->willReturn('');
+        $tierLlm = $this->createStub(TierLlm::class);
+        $tierLlm->method('invoke')->willReturn('');
 
         $userEventPublisher = $this->createMock(UserEventPublisher::class);
         $userEventPublisher->expects($this->once())->method('conversationUpdated');
 
-        $handler = $this->buildHandler($conversation, $utilityLlm, $userEventPublisher);
+        $handler = $this->buildHandler($conversation, $tierLlm, $userEventPublisher);
         $handler(new GenerateConversationTitle(1));
 
         $this->assertSame('Tell me a story about dragons', $conversation->getTitle());
@@ -219,13 +248,13 @@ final class GenerateConversationTitleHandlerTest extends TestCase
         $conversation = self::makeConversation(1);
         self::addMessage($conversation, 'user', '   ');
 
-        $utilityLlm = $this->createStub(UtilityLlm::class);
-        $utilityLlm->method('invoke')->willReturn('');
+        $tierLlm = $this->createStub(TierLlm::class);
+        $tierLlm->method('invoke')->willReturn('');
 
         $userEventPublisher = $this->createMock(UserEventPublisher::class);
         $userEventPublisher->expects($this->never())->method('conversationUpdated');
 
-        $handler = $this->buildHandler($conversation, $utilityLlm, $userEventPublisher);
+        $handler = $this->buildHandler($conversation, $tierLlm, $userEventPublisher);
         $handler(new GenerateConversationTitle(1));
 
         $this->assertNull($conversation->getTitle());
@@ -239,13 +268,13 @@ final class GenerateConversationTitleHandlerTest extends TestCase
         $conversation = self::makeConversation(1, null, titlePending: true);
         self::addMessage($conversation, 'user', '   ');
 
-        $utilityLlm = $this->createStub(UtilityLlm::class);
-        $utilityLlm->method('invoke')->willReturn('');
+        $tierLlm = $this->createStub(TierLlm::class);
+        $tierLlm->method('invoke')->willReturn('');
 
         $userEventPublisher = $this->createMock(UserEventPublisher::class);
         $userEventPublisher->expects($this->never())->method('conversationUpdated');
 
-        $handler = $this->buildHandler($conversation, $utilityLlm, $userEventPublisher);
+        $handler = $this->buildHandler($conversation, $tierLlm, $userEventPublisher);
         $handler(new GenerateConversationTitle(1));
 
         $this->assertNull($conversation->getTitle());
@@ -254,10 +283,10 @@ final class GenerateConversationTitleHandlerTest extends TestCase
 
     public function testIgnoresUnknownConversation(): void
     {
-        $utilityLlm = $this->createMock(UtilityLlm::class);
-        $utilityLlm->expects($this->never())->method('invoke');
+        $tierLlm = $this->createMock(TierLlm::class);
+        $tierLlm->expects($this->never())->method('invoke');
 
-        $handler = $this->buildHandler(null, $utilityLlm);
+        $handler = $this->buildHandler(null, $tierLlm);
         $handler(new GenerateConversationTitle(999));
 
         $this->addToAssertionCount(1);
@@ -273,10 +302,10 @@ final class GenerateConversationTitleHandlerTest extends TestCase
 
         $before = $conversation->getLastActivityAt();
 
-        $utilityLlm = $this->createStub(UtilityLlm::class);
-        $utilityLlm->method('invoke')->willReturn('Cooking rice');
+        $tierLlm = $this->createStub(TierLlm::class);
+        $tierLlm->method('invoke')->willReturn('Cooking rice');
 
-        $handler = $this->buildHandler($conversation, $utilityLlm);
+        $handler = $this->buildHandler($conversation, $tierLlm);
         $handler(new GenerateConversationTitle(1));
 
         self::assertSame('Cooking rice', $conversation->getTitle());

@@ -1115,9 +1115,9 @@
                 <source>memory.privacy.make_private</source>
                 <target>Mark private</target>
             </trans-unit>
-            <trans-unit id="memory.utility_disclosure">
-                <source>memory.utility_disclosure</source>
-                <target>Internal tasks (titles, memory consolidation) always run on a model classified {level}.</target>
+            <trans-unit id="memory.memory_disclosure">
+                <source>memory.memory_disclosure</source>
+                <target>Memory consolidation always runs on a model classified {level}.</target>
             </trans-unit>
 
             <!-- ═══════════════════════════════════════════════════════════════

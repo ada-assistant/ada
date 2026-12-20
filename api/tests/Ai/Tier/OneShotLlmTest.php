@@ -13,7 +13,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Ai\Tier;
 
-use App\Ai\Tier\UtilityLlm;
+use App\Ai\Tier\OneShotLlm;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Symfony\AI\Platform\Message\MessageInterface;
@@ -26,12 +26,12 @@ use Symfony\AI\Platform\Result\TextResult;
 use Symfony\AI\Platform\ResultConverterInterface;
 
 /**
- * The utility model runs titles and memory folds, whose whole point is a short, clean string —
+ * The one-shot calls write titles and memory folds, whose whole point is a short, clean string —
  * a model that inlines its chain of thought must not have it end up in either.
  */
-final class UtilityLlmTest extends TestCase
+final class OneShotLlmTest extends TestCase
 {
-    private function llm(string $response, ?LoggerInterface $logger = null): UtilityLlm
+    private function llm(string $response, ?LoggerInterface $logger = null): OneShotLlm
     {
         $converter = $this->createStub(ResultConverterInterface::class);
         $converter->method('convert')->willReturn(new TextResult($response));
@@ -41,15 +41,15 @@ final class UtilityLlmTest extends TestCase
             new DeferredResult($converter, $this->createStub(RawResultInterface::class)),
         );
 
-        return new UtilityLlm($platform, 'utility-model', logger: $logger);
+        return new OneShotLlm($platform, 'one-shot-model', logger: $logger);
     }
 
     public function testThrowsWhenNoModelIsConfigured(): void
     {
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('"advanced.utility.model"');
+        $this->expectExceptionMessage('"advanced.memory.model"');
 
-        (new UtilityLlm(null, null))->invoke('title this');
+        (new OneShotLlm(null, null))->invoke('title this');
     }
 
     public function testStripsAnInlineThinkBlock(): void
@@ -127,7 +127,7 @@ final class UtilityLlmTest extends TestCase
             },
         );
 
-        $call(new UtilityLlm($platform, 'utility-model', $modelOptions));
+        $call(new OneShotLlm($platform, 'one-shot-model', $modelOptions));
 
         return $captured;
     }
@@ -135,7 +135,7 @@ final class UtilityLlmTest extends TestCase
     public function testTheSystemPromptTravelsAsASystemMessageBeforeTheUserOne(): void
     {
         $messages = $this->capture(
-            static fn (UtilityLlm $llm) => $llm->invoke('the transcript', null, 'the rules'),
+            static fn (OneShotLlm $llm) => $llm->invoke('the transcript', null, 'the rules'),
         )['messages'];
 
         self::assertCount(2, $messages);
@@ -147,7 +147,7 @@ final class UtilityLlmTest extends TestCase
     /** the three other callers pass no system message and must keep the bag they always had */
     public function testNoSystemMessageIsAddedWhenNoneIsGiven(): void
     {
-        $messages = $this->capture(static fn (UtilityLlm $llm) => $llm->invoke('title this'))['messages'];
+        $messages = $this->capture(static fn (OneShotLlm $llm) => $llm->invoke('title this'))['messages'];
 
         self::assertCount(1, $messages);
         self::assertInstanceOf(UserMessage::class, $messages[0]);
@@ -160,7 +160,7 @@ final class UtilityLlmTest extends TestCase
     public function testAPerCallOptionOverridesTheModelsOwn(): void
     {
         $options = $this->capture(
-            static fn (UtilityLlm $llm) => $llm->invoke('extract', null, null, ['temperature' => 0]),
+            static fn (OneShotLlm $llm) => $llm->invoke('extract', null, null, ['temperature' => 0]),
             ['temperature' => 0.3],
         )['options'];
 
@@ -170,7 +170,7 @@ final class UtilityLlmTest extends TestCase
     public function testTheCallersMaxTokensOutranksAPerCallOption(): void
     {
         $options = $this->capture(
-            static fn (UtilityLlm $llm) => $llm->invoke('extract', 400, null, ['max_tokens' => 99]),
+            static fn (OneShotLlm $llm) => $llm->invoke('extract', 400, null, ['max_tokens' => 99]),
             ['max_tokens' => 12],
         )['options'];
 

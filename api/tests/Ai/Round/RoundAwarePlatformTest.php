@@ -37,7 +37,7 @@ final class RoundAwarePlatformTest extends TestCase
     }
 
     /**
-     * The only other direct PlatformInterface::invoke() caller (App\Ai\Tier\UtilityLlm) never
+     * The only other direct PlatformInterface::invoke() caller (App\Ai\Tier\OneShotLlm) never
      * passes a MessageBag with a resolved toolset — this is its escape hatch.
      */
     public function testANonMessageBagInputBypassesTheChain(): void
@@ -70,7 +70,7 @@ final class RoundAwarePlatformTest extends TestCase
     /**
      * Runner::exposeTools() only ever leaves a flat name list or a resolved Tool[] in
      * $options['tools'] — a name list means the round hasn't reached PlatformInterface::invoke()
-     * with resolved tools yet (or never will, e.g. UtilityLlm), so it must not trigger the chain.
+     * with resolved tools yet (or never will, e.g. OneShotLlm), so it must not trigger the chain.
      */
     public function testAFlatToolNameListBypassesTheChain(): void
     {

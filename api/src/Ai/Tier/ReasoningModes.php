@@ -82,7 +82,7 @@ final readonly class ReasoningModes
     /**
      * The mode marked "internal": true, or the default one. What every short, budgeted task runs
      * on whatever the user picked — conversation titles and memory folds (through
-     * AdaUtilityModelPass → UtilityLlm).
+     * TierLlm and AdaMemoryModelPass → OneShotLlm).
      */
     public function internal(): ReasoningMode
     {

@@ -13,7 +13,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Memory;
 
-use App\Ai\Tier\UtilityLlm;
+use App\Ai\Tier\OneShotLlm;
 use App\Memory\Extraction;
 use App\Memory\MemoryLlm;
 use App\Memory\TranscriptRenderer;
@@ -30,8 +30,8 @@ final class MemoryLlmTest extends TestCase
 {
     private function makeLlm(string $response): MemoryLlm
     {
-        /** @var Stub&UtilityLlm $internal */
-        $internal = $this->createStub(UtilityLlm::class);
+        /** @var Stub&OneShotLlm $internal */
+        $internal = $this->createStub(OneShotLlm::class);
         $internal->method('invoke')->willReturn($response);
 
         return new MemoryLlm($internal, new TranscriptRenderer());
@@ -140,8 +140,8 @@ final class MemoryLlmTest extends TestCase
     /** the facts are the user's data: an unreadable answer is logged by size only */
     public function testAnUnreadableAnswerIsLoggedWithoutItsContent(): void
     {
-        /** @var Stub&UtilityLlm $internal */
-        $internal = $this->createStub(UtilityLlm::class);
+        /** @var Stub&OneShotLlm $internal */
+        $internal = $this->createStub(OneShotLlm::class);
         $internal->method('invoke')->willReturn('Possède une voiture secrète');
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects($this->once())->method('warning')->with(
@@ -298,8 +298,8 @@ final class MemoryLlmTest extends TestCase
 
     public function testAWarningIsLoggedWhenEveryFactWasDroppedAndItNeverQuotesThem(): void
     {
-        /** @var Stub&UtilityLlm $internal */
-        $internal = $this->createStub(UtilityLlm::class);
+        /** @var Stub&OneShotLlm $internal */
+        $internal = $this->createStub(OneShotLlm::class);
         $internal->method('invoke')->willReturn(self::json([['Voiture', 'A une voiture de 12 ans, très secret']]));
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects($this->once())->method('warning')->with(
@@ -557,8 +557,8 @@ final class MemoryLlmTest extends TestCase
     {
         $captured = ['user' => '', 'system' => null, 'options' => [], 'max_tokens' => null];
 
-        /** @var Stub&UtilityLlm $internal */
-        $internal = $this->createStub(UtilityLlm::class);
+        /** @var Stub&OneShotLlm $internal */
+        $internal = $this->createStub(OneShotLlm::class);
         $internal->method('invoke')->willReturnCallback(
             static function (string $sent, ?int $maxTokens = null, ?string $system = null, array $options = []) use (&$captured, $response): string {
                 $captured = ['user' => $sent, 'system' => $system, 'options' => $options, 'max_tokens' => $maxTokens];

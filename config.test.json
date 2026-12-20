@@ -5,7 +5,7 @@
     },
     "models": {
         "small": { "platform": "mistral", "model": "mistral-small-latest", "privacy": "public" },
-        "utility": { "platform": "tiny", "model": "qwen3-4b", "privacy": "private" },
+        "memory": { "platform": "tiny", "model": "qwen3-4b", "privacy": "private" },
         "large": {
             "platform": "mistral",
             "model": "mistral-large-latest",
@@ -35,10 +35,9 @@
         "fake": {}
     },
     "advanced": {
-        "utility": { "model": "utility" },
         "max_tool_calls": 10,
         "subagent": { "tier": "fast", "max_delegations": 3, "max_tool_calls": 5, "max_output_tokens": 4096, "max_duration": 600 },
-        "memory": { "keep_recent": 5, "buffer_threshold": 10, "buffer_tokens": 0, "max_souvenirs": 40, "max_chars": 600, "max_themes": 10 },
+        "memory": { "model": "memory", "keep_recent": 5, "buffer_threshold": 10, "buffer_tokens": 0, "max_souvenirs": 40, "max_chars": 600, "max_themes": 10 },
         "streaming_flush_interval": 0.08,
         "max_output_tokens": 4096,
         "http_timeout": 90

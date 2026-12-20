@@ -74,7 +74,7 @@ final class AdaConfigTest extends TestCase
 
     public function testEveryDocumentedAdvancedKeyIsAccepted(): void
     {
-        $config = $this->config('{"advanced": {"utility": {"model": "m"}, "max_tool_calls": 4, "max_output_tokens": 1, "http_timeout": 1, "streaming_flush_interval": 0.1, "context_budget_tokens": 1, "context_keep_tool_results": 1, "memory": {}, "subagent": {}, "device": {}, "attachments": {}, "artifacts": {}}}');
+        $config = $this->config('{"advanced": {"max_tool_calls": 4, "max_output_tokens": 1, "http_timeout": 1, "streaming_flush_interval": 0.1, "context_budget_tokens": 1, "context_keep_tool_results": 1, "memory": {}, "subagent": {}, "device": {}, "attachments": {}, "artifacts": {}}}');
 
         self::assertSame(4, $config->maxToolCalls());
     }
@@ -304,7 +304,6 @@ final class AdaConfigTest extends TestCase
                 'model' => 'glm-5.2',
                 'options' => ['reasoning_effort' => 'high', 'temperature' => 0.3],
                 'reasoning' => null,
-                'is_utility' => false,
                 'privacy' => 'public',
                 'inline_memory' => true,
                 'static_tools' => false,
@@ -561,7 +560,7 @@ final class AdaConfigTest extends TestCase
         $this->config('{"platforms": {"p": {"base_url": "https://x"}}, "models": {"m": {"platform": "p", "model": "a", '.$legacy.'}}}')->models();
     }
 
-    public function testTheUtilityFallbackCarriesTheVisionOfTheDefaultTier(): void
+    public function testTheMemoryFallbackCarriesTheVisionOfTheDefaultTier(): void
     {
         $config = $this->config('{
             "platforms": {"p": {"base_url": "https://x"}},
@@ -569,7 +568,7 @@ final class AdaConfigTest extends TestCase
             "agents": {"seer": {"model": "seer"}}
         }');
 
-        self::assertTrue($config->utilityModel()['vision'] ?? false);
+        self::assertTrue($config->memoryModel()['vision'] ?? false);
     }
 
     public function testModelsDefaultsOptionsToAnEmptyArray(): void
@@ -802,56 +801,21 @@ final class AdaConfigTest extends TestCase
     }
 
     // ──────────────────────────────────────────────────────────────
-    //  advanced.utility
+    //  removed: advanced.utility
     // ──────────────────────────────────────────────────────────────
 
-    public function testModelsFlagsTheUtilityModel(): void
-    {
-        $models = $this->config('{'.self::MODELS_SECTION_WITH_UTILITY.'}')->models();
-
-        self::assertFalse($models['gpt']['is_utility']);
-        self::assertTrue($models['tiny']['is_utility']);
-    }
-
-    public function testModelsLeavesIsUtilityFalseWhenNoneIsFlagged(): void
-    {
-        // unlike "default" on a tier, nothing is promoted: utilityModel() falls back instead
-        $models = $this->config('{'.self::MODELS_SECTION.'}')->models();
-
-        self::assertFalse($models['gpt']['is_utility']);
-        self::assertFalse($models['large']['is_utility']);
-    }
-
-    /**
-     * @return iterable<string, array{string, string}>
-     */
-    public static function invalidUtilitySections(): iterable
-    {
-        yield 'not an object' => ['"tiny"', 'must be a JSON object'];
-        yield 'a list' => ['["tiny"]', 'must be a JSON object'];
-        yield 'no model' => ['{}', 'missing a "model"'];
-        yield 'model not a string' => ['{"model": 3}', 'missing a "model"'];
-        yield 'unknown model' => ['{"model": "ghost"}', 'unknown model "ghost"'];
-        yield 'image model' => ['{"model": "flux"}', 'whose "modalities.output" is "image"'];
-    }
-
-    #[DataProvider('invalidUtilitySections')]
-    public function testAMalformedUtilitySectionIsRefused(string $utility, string $message): void
+    public function testTheRemovedUtilitySectionIsRefusedWithWhatToDoInstead(): void
     {
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage($message);
+        $this->expectExceptionMessage('"advanced.utility" was removed');
 
-        $this->config('{
-            "platforms": {"p": {"base_url": "https://x"}},
-            "models": {"tiny": {"platform": "p", "model": "a"}, "flux": {"platform": "p", "model": "f", "modalities": {"output": ["image"]}}},
-            "advanced": {"utility": '.$utility.'}
-        }')->models();
+        $this->config('{"advanced": {"utility": {"model": "tiny"}}}');
     }
 
     public function testTheUtilityFlagOnAModelIsRefused(): void
     {
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('carries the removed "utility" key. Declare "advanced": {"utility": {"model": "a"}}');
+        $this->expectExceptionMessage('carries the removed "utility" key. Declare "advanced": {"memory": {"model": "a"}}');
 
         $this->config('{
             "platforms": {"openai": {"base_url": "https://api.openai.com/v1"}},
@@ -905,24 +869,46 @@ final class AdaConfigTest extends TestCase
             "flux": {"platform": "p", "model": "f", "modalities": {"output": ["image"]}}
         }';
 
-    public function testTheMemoryModelIsTheUtilityModelUnlessAnotherIsNamed(): void
+    public function testTheMemoryModelIsTheOneNamedByTheMemorySection(): void
     {
-        $same = $this->config('{'.self::MEMORY_MODEL_SECTION.', "advanced": {"utility": {"model": "tiny"}}}');
-        $own = $this->config('{'.self::MEMORY_MODEL_SECTION.', "advanced": {"utility": {"model": "tiny"}, "memory": {"model": "large"}}}');
+        $own = $this->config('{'.self::MEMORY_MODEL_SECTION.', "advanced": {"memory": {"model": "large"}}}');
 
-        self::assertSame('qwen3-4b', $same->memoryModel()['model'] ?? null);
         self::assertSame('qwen3-30b', $own->memoryModel()['model'] ?? null);
         self::assertSame('big', $own->memoryModel()['platform']);
         self::assertSame('private', $own->memoryModel()['privacy']);
-        // the titles keep the utility model
-        self::assertSame('qwen3-4b', $own->utilityModel()['model'] ?? null);
     }
 
-    public function testWithNeitherAMemoryNorAUtilityModelTheDefaultTiersOneIsUsed(): void
+    public function testWithoutAMemoryModelTheDefaultTiersOneIsUsed(): void
     {
         $config = $this->config('{"platforms": {"p": {"base_url": "https://x"}}, "models": {"m": {"platform": "p", "model": "a"}}, "agents": {"fast": {"model": "m", "label": "Fast"}}}');
 
         self::assertSame('a', $config->memoryModel()['model'] ?? null);
+    }
+
+    public function testTheMemoryModelCarriesTheModelsReasoningModes(): void
+    {
+        $model = $this->config('{
+            "platforms": {"tiny": {"base_url": "http://127.0.0.1:9"}},
+            "models": {"t": {"platform": "tiny", "model": "qwen3-4b", "reasoning": {"off": {"options": {"reasoning_effort": "none"}}, "deep": {"options": {"reasoning_effort": "high"}}}}},
+            "advanced": {"memory": {"model": "t"}}
+        }')->memoryModel();
+
+        self::assertNotNull($model);
+        self::assertSame(['off', 'deep'], array_keys($model['reasoning'] ?? []));
+        self::assertTrue($model['reasoning']['off']['is_internal']);
+    }
+
+    public function testTheMemoryModelResolvesWithoutAnyAgentTier(): void
+    {
+        // no chat is possible, but the memory folds still have a model to run on
+        $model = $this->config('{'.self::MEMORY_MODEL_SECTION.', "advanced": {"memory": {"model": "large"}}}')->memoryModel();
+
+        self::assertSame('qwen3-30b', $model['model'] ?? null);
+    }
+
+    public function testTheMemoryModelIsNullWhenNothingIsConfigured(): void
+    {
+        self::assertNull($this->config('{}')->memoryModel());
     }
 
     /**
@@ -943,75 +929,6 @@ final class AdaConfigTest extends TestCase
         $this->expectExceptionMessage($message);
 
         $this->config('{'.self::MEMORY_MODEL_SECTION.', "advanced": {"memory": {"model": '.$model.'}}}')->models();
-    }
-
-    // ──────────────────────────────────────────────────────────────
-    //  utilityModel
-    // ──────────────────────────────────────────────────────────────
-
-    private const MODELS_SECTION_WITH_UTILITY = '
-        "platforms": {"openai": {"base_url": "https://api.openai.com/v1"}, "tiny": {"base_url": "http://127.0.0.1:9"}},
-        "models": {
-            "gpt": {"platform": "openai", "model": "gpt-4o"},
-            "tiny": {"platform": "tiny", "model": "qwen3-4b"}
-        },
-        "advanced": {"utility": {"model": "tiny"}}';
-
-    public function testUtilityModelReturnsTheFlaggedModel(): void
-    {
-        $model = $this->config('{'.self::MODELS_SECTION_WITH_UTILITY.', "agents": {"fast": {"model": "gpt"}}}')->utilityModel();
-
-        self::assertNotNull($model);
-        self::assertSame('qwen3-4b', $model['model']);
-        self::assertTrue($model['is_utility']);
-    }
-
-    public function testUtilityModelWinsOverTheDefaultTiersModel(): void
-    {
-        // the point of the feature: a second inference server no tier references
-        $model = $this->config('{'.self::MODELS_SECTION_WITH_UTILITY.', "agents": {"fast": {"model": "gpt", "default": true}}}')->utilityModel();
-
-        self::assertNotNull($model);
-        self::assertSame('tiny', $model['platform']);
-        self::assertSame('qwen3-4b', $model['model']);
-    }
-
-    public function testUtilityModelFallsBackToTheDefaultTiersModel(): void
-    {
-        $model = $this->config('{'.self::MODELS_SECTION.', "agents": {"fast": {"model": "gpt"}, "medium": {"model": "large", "default": true}}}')->utilityModel();
-
-        self::assertNotNull($model);
-        self::assertSame('mistral', $model['platform']);
-        self::assertSame('mistral-large-latest', $model['model']);
-        self::assertSame(['temperature' => 0.3], $model['options']);
-        self::assertFalse($model['is_utility']);
-    }
-
-    public function testUtilityModelCarriesTheModelsReasoningModes(): void
-    {
-        $model = $this->config('{
-            "platforms": {"tiny": {"base_url": "http://127.0.0.1:9"}},
-            "models": {"t": {"platform": "tiny", "model": "qwen3-4b", "reasoning": {"off": {"options": {"reasoning_effort": "none"}}, "deep": {"options": {"reasoning_effort": "high"}}}}},
-            "advanced": {"utility": {"model": "t"}}
-        }')->utilityModel();
-
-        self::assertNotNull($model);
-        self::assertSame(['off', 'deep'], array_keys($model['reasoning'] ?? []));
-        self::assertTrue($model['reasoning']['off']['is_internal']);
-    }
-
-    public function testUtilityModelResolvesWithoutAnyAgentTier(): void
-    {
-        // no chat is possible, but titles and memory folds still have a model to run on
-        $model = $this->config('{'.self::MODELS_SECTION_WITH_UTILITY.'}')->utilityModel();
-
-        self::assertNotNull($model);
-        self::assertSame('qwen3-4b', $model['model']);
-    }
-
-    public function testUtilityModelIsNullWhenNothingIsConfigured(): void
-    {
-        self::assertNull($this->config('{}')->utilityModel());
     }
 
     // ──────────────────────────────────────────────────────────────

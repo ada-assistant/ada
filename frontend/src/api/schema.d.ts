@@ -2546,7 +2546,7 @@ export interface components {
         MemoryResource: {
             themes: components["schemas"]["MemoryThemeResource"][];
             inbox_count: number;
-            utility_privacy: string;
+            memory_privacy: string;
         };
         MemoryArchiveResource: {
             id: number;
