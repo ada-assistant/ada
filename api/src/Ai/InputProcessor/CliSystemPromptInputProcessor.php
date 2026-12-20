@@ -45,6 +45,7 @@ final readonly class CliSystemPromptInputProcessor implements InputProcessorInte
             return;
         }
 
-        $input->setMessageBag($bag->withSystemMessage(Message::forSystem($prompt)));
+        // in place: AssistantStreamer reads the bag it passed to the agent back as the turn's transcript
+        $bag->prepend(Message::forSystem($prompt));
     }
 }

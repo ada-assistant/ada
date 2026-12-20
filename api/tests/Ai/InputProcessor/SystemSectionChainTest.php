@@ -109,6 +109,21 @@ final class SystemSectionChainTest extends TestCase
         self::assertSame(1, substr_count($system, '# Delegated Task Execution'));
     }
 
+    public function testTheChainFillsTheBagItWasGiven(): void
+    {
+        // AssistantStreamer keeps the bag it hands the agent as the turn's transcript (the empty-answer
+        // rescue replays it): a processor that swaps the bag leaves it without system prompt or tool results
+        $bag = new MessageBag(Message::forSystem('Base prompt.'), Message::ofUser('hi'));
+        $input = new Input('gpt', $bag);
+
+        foreach ($this->chain(withMemory: true) as $processor) {
+            $processor->processInput($input);
+        }
+
+        self::assertSame($bag, $input->getMessageBag());
+        self::assertStringContainsString('# Available Skills', (string) $bag->getSystemMessage()?->getContent());
+    }
+
     /**
      * @return list<InputProcessorInterface>
      */
