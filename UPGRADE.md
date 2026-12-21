@@ -6,6 +6,46 @@ the section of every version you skip, oldest first. A release without a section
 
 The changes themselves are in the [changelog](CHANGELOG.md).
 
+## Upgrade to 0.6
+
+From 0.5.x. Both steps are about your `compose.yaml`: the release's one already has them, so the simplest is to
+download it again (see [Updating](docs/updating.md)) and re-apply what you changed in it. The database migrations run
+by themselves.
+
+### 1. Healthchecks
+
+The `php` service now asks the application whether it can serve, and the three workers are checked by their heartbeat.
+In your `compose.yaml`:
+
+- `php`: the test of its `healthcheck` becomes `curl -fsS http://localhost/api/health/ready > /dev/null || exit 1`
+  (it asked `localhost:2019/metrics`);
+- `worker-chat`, `worker-scheduler`, `worker-channels`: replace `healthcheck: { disable: true }` with
+
+  ```yaml
+  healthcheck:
+      test: ["CMD", "php", "bin/console", "ada:health:worker"]
+      interval: 60s
+      timeout: 30s
+      retries: 3
+      start_period: 60s
+  ```
+
+### 2. Logs
+
+The production logs are JSON lines on stderr: `docker compose logs php worker-chat` shows them, and
+`var/log/prod.log` is no longer written (you can delete it). Docker rotates them: add
+
+```yaml
+logging:
+    driver: json-file
+    options:
+        max-size: 50m
+        max-file: "5"
+```
+
+to the `x-ada` block of your `compose.yaml`, or use the logging driver you already have. `ADA_LOG_LEVEL` in `.env`
+sets the lowest level kept (default `info`).
+
 ## Upgrade to 0.5
 
 From 0.4.0. Step 1 is required if your `config.json` has an `advanced.utility` key, the others are optional. The

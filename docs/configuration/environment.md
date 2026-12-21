@@ -19,6 +19,7 @@ The `.env` next to `compose.yaml` holds the deployment settings; the
 | Variable | Default | |
 |---|---|---|
 | `ADA_VERSION` | `latest` | The release to run, e.g. `0.5.1`. Pin it, so that an update is your decision. |
+| `ADA_LOG_LEVEL` | `info` | The lowest level the [logs](../operations.md#logs) keep: `debug`, `info`, `notice`, `warning` or `error`. |
 | `ADA_PORT` | `127.0.0.1:8080` | The host address and port Ada listens on in plain HTTP, for the [reverse proxy](../installation.md#reverse-proxy). A port alone (`8080`) publishes it on every interface, for a proxy on another host: close it in the firewall. |
 | `TRUSTED_PROXIES` | `private_ranges` | The addresses whose `X-Forwarded-*` headers Ada believes, comma-separated IPs or CIDRs. The default covers a proxy on the host or the Docker network. |
 | `MAILER_DSN` | `null://null` | How e-mails are sent, as a [Symfony Mailer DSN](https://symfony.com/doc/current/mailer.html), e.g. `smtp://user:pass@smtp.example.com:587`. The default sends nothing: no password reset, no welcome e-mail. |

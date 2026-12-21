@@ -9,6 +9,17 @@ The server, the web interface and the `ada` command-line client are released tog
 
 ## [Unreleased]
 
+### Added
+
+- `ada:status` shows whether the instance is healthy: the checks, the workers, the queues, the failed messages by class and the recurring jobs.
+- Every worker and messaging listener writes a heartbeat, and three public endpoints (`/api/health/live`, `/api/health/ready`, `/api/health`) answer for a monitor. See [Operations](docs/operations.md).
+- `ADA_LOG_LEVEL` sets the level of the production logs.
+
+### Changed
+
+- The healthcheck of the `php` service asks the application, not only the web server, and the three workers have a healthcheck of their own. The compose file of an installation has to be updated: see [UPGRADE.md](UPGRADE.md).
+- In production the logs are JSON lines on stderr (`docker compose logs`), not `var/log/prod.log`.
+
 ## [0.5.1] - 2026-12-21
 
 ### Changed

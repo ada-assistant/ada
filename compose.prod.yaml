@@ -11,6 +11,12 @@ x-ada: &ada
         args:
             ADA_VERSION: ${ADA_VERSION:-dev}
     restart: unless-stopped
+    # the logs are JSON lines on stderr: this is their rotation
+    logging:
+        driver: json-file
+        options:
+            max-size: 50m
+            max-file: "5"
     security_opt:
         - no-new-privileges:true
     cap_drop:
