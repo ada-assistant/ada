@@ -36,7 +36,7 @@ final class SecretPaths
      *
      * @return array{document: array<string, mixed>, secrets: list<string>}
      */
-    public static function mask(array $document): array
+    public static function mask(#[\SensitiveParameter] array $document): array
     {
         $set = [];
         foreach (self::locate($document) as [$section, $name, $key]) {
@@ -65,7 +65,7 @@ final class SecretPaths
      *
      * @throws InvalidConfigException
      */
-    public static function keep(array $document, array $stored): array
+    public static function keep(#[\SensitiveParameter] array $document, #[\SensitiveParameter] array $stored): array
     {
         foreach (self::locate($stored) as [$section, $name, $key]) {
             if (null === $name) {
@@ -124,7 +124,7 @@ final class SecretPaths
      *
      * @return list<array{string, string|null, string}> section, entry name (none for a flat section), key
      */
-    private static function locate(array $document): array
+    private static function locate(#[\SensitiveParameter] array $document): array
     {
         $found = [];
 

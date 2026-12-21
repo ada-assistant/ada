@@ -68,7 +68,7 @@ class InstanceConfigStore implements ResetInterface
      * @throws InvalidConfigException
      * @throws ConfigConflictException
      */
-    public function save(array $document, int $expectedRevision, ?User $by = null): void
+    public function save(#[\SensitiveParameter] array $document, int $expectedRevision, ?User $by = null): void
     {
         AdaConfig::fromArray($document)->validate();
 

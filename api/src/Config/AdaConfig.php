@@ -120,14 +120,14 @@ final class AdaConfig
     /**
      * @param array<string, mixed> $data
      */
-    private function __construct(private readonly array $data)
+    private function __construct(#[\SensitiveParameter] private readonly array $data)
     {
     }
 
     /**
      * @param array<array-key, mixed> $data the document as stored (empty for an instance never configured)
      */
-    public static function fromArray(array $data): self
+    public static function fromArray(#[\SensitiveParameter] array $data): self
     {
         if (\array_key_exists('plugins', $data)) {
             throw new InvalidConfigException('Ada config: the "plugins" section was removed along with the plugin system. Weather, news and web search are built in: the web search key is "web_search": {"api_key": "…"} and an SSO provider goes under "sso".');
@@ -145,7 +145,7 @@ final class AdaConfig
         return new self($data);
     }
 
-    public static function fromJson(string $json): self
+    public static function fromJson(#[\SensitiveParameter] string $json): self
     {
         try {
             $data = json_decode($json, true, 512, \JSON_THROW_ON_ERROR);
