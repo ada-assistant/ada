@@ -121,15 +121,23 @@ class InstanceConfigStore implements ResetInterface
         return [];
     }
 
-    private function load(): AdaConfig
+    /**
+     * @return array{document: string, revision: int|string}|false false while nothing was saved
+     */
+    protected function readRow(): array|false
     {
         try {
-            $row = $this->connection->fetchAssociative('SELECT document, revision FROM instance_config WHERE id = ?', [InstanceConfig::ID]);
+            /* @var array{document: string, revision: int|string}|false */
+            return $this->connection->fetchAssociative('SELECT document, revision FROM instance_config WHERE id = ?', [InstanceConfig::ID]);
         } catch (TableNotFoundException) {
             // before the first migration (the entrypoint clears the cache first): nothing is configured yet
-            $row = false;
+            return false;
         }
+    }
 
+    private function load(): AdaConfig
+    {
+        $row = $this->readRow();
         if (false === $row) {
             $this->revision = 0;
 
@@ -138,6 +146,6 @@ class InstanceConfigStore implements ResetInterface
 
         $this->revision = (int) $row['revision'];
 
-        return AdaConfig::fromJson($this->cipher->decrypt((string) $row['document']));
+        return AdaConfig::fromJson($this->cipher->decrypt($row['document']));
     }
 }
