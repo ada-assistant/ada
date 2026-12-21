@@ -77,7 +77,8 @@ describe('administration: users', () => {
     const { wrapper, router } = await setup('/admin/users')
     // the side list links to the page itself: the rows are what leads to an account
     const rows = () => wrapper.findAll('li a').map((a) => a.attributes('href')).filter((href) => /\d$/.test(href ?? ''))
-    expect(rows()).toEqual(['/admin/users/1', '/admin/users/2', '/admin/users/3'])
+    // the page is an async component of the one administration route
+    await vi.waitFor(() => expect(rows()).toEqual(['/admin/users/1', '/admin/users/2', '/admin/users/3']))
     expect(wrapper.text()).toContain('The Boss')
     expect(wrapper.text()).toContain('admin.users.badge.blocked')
 
@@ -123,7 +124,7 @@ describe('administration: users', () => {
     await flushPromises()
 
     expect(calls.some((c) => c.method === 'DELETE' && c.path === '/api/web/admin/users/2')).toBe(true)
-    expect(router.currentRoute.value.name).toBe('admin-users')
+    expect(router.currentRoute.value.name).toBe('admin-section')
   })
 })
 
@@ -131,7 +132,7 @@ describe('administration: route guard', () => {
   beforeEach(() => setActivePinia(createPinia()))
 
   it.each([
-    [true, 'admin-users'],
+    [true, 'admin-section'],
     [false, 'new'],
   ])('an account with is_admin=%s lands on %s', async (isAdmin, name) => {
     useAuthStore().session = { user: { email: 'ada@example.com', is_admin: isAdmin } } as never

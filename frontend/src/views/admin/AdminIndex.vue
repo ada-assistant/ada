@@ -8,5 +8,5 @@ const { t } = useTrans()
 
 <template>
   <p class="max-w-[56ch] text-ui text-ink-secondary text-pretty">{{ t('admin.help') }}</p>
-  <SectionsIndex :sections="adminSections" prefix="admin" />
+  <SectionsIndex :sections="adminSections" prefix="admin" param="section" />
 </template>

@@ -5140,6 +5140,510 @@ The link works once, for {minutes} minutes.</target>
                 <source>admin.users.flash.deleted</source>
                 <target>Account deleted.</target>
             </trans-unit>
+            <trans-unit id="admin.tab.platforms">
+                <source>admin.tab.platforms</source>
+                <target>Providers</target>
+            </trans-unit>
+            <trans-unit id="admin.tab.models">
+                <source>admin.tab.models</source>
+                <target>Models</target>
+            </trans-unit>
+            <trans-unit id="admin.tab.tiers">
+                <source>admin.tab.tiers</source>
+                <target>Tiers</target>
+            </trans-unit>
+            <trans-unit id="admin.tab.web-search">
+                <source>admin.tab.web-search</source>
+                <target>Web search</target>
+            </trans-unit>
+            <trans-unit id="admin.tab.sso">
+                <source>admin.tab.sso</source>
+                <target>Single sign-on</target>
+            </trans-unit>
+            <trans-unit id="admin.tab.channels">
+                <source>admin.tab.channels</source>
+                <target>Messaging apps</target>
+            </trans-unit>
+            <trans-unit id="admin.tab.advanced">
+                <source>admin.tab.advanced</source>
+                <target>Advanced</target>
+            </trans-unit>
+            <trans-unit id="admin.config.name">
+                <source>admin.config.name</source>
+                <target>Name</target>
+            </trans-unit>
+            <trans-unit id="admin.config.name_help">
+                <source>admin.config.name_help</source>
+                <target>Lowercase letters, digits and hyphens. The rest of the configuration refers to it, so it cannot be changed afterwards.</target>
+            </trans-unit>
+            <trans-unit id="admin.config.name_taken">
+                <source>admin.config.name_taken</source>
+                <target>This name is already used.</target>
+            </trans-unit>
+            <trans-unit id="admin.config.secret_set">
+                <source>admin.config.secret_set</source>
+                <target>Saved — type a new one to replace it</target>
+            </trans-unit>
+            <trans-unit id="admin.config.secret_unset">
+                <source>admin.config.secret_unset</source>
+                <target>Not set</target>
+            </trans-unit>
+            <trans-unit id="admin.config.secret_help">
+                <source>admin.config.secret_help</source>
+                <target>Stored encrypted and never shown again. Leave empty to keep the saved one.</target>
+            </trans-unit>
+            <trans-unit id="admin.config.invalid_json">
+                <source>admin.config.invalid_json</source>
+                <target>“{field}” must be a JSON object.</target>
+            </trans-unit>
+            <trans-unit id="admin.config.move_up">
+                <source>admin.config.move_up</source>
+                <target>Move up</target>
+            </trans-unit>
+            <trans-unit id="admin.config.move_down">
+                <source>admin.config.move_down</source>
+                <target>Move down</target>
+            </trans-unit>
+            <trans-unit id="admin.config.delete_confirm">
+                <source>admin.config.delete_confirm</source>
+                <target>Delete “{name}”?</target>
+            </trans-unit>
+            <trans-unit id="admin.config.flash.saved">
+                <source>admin.config.flash.saved</source>
+                <target>Configuration saved: it applies from the next message.</target>
+            </trans-unit>
+            <trans-unit id="admin.config.flash.deleted">
+                <source>admin.config.flash.deleted</source>
+                <target>Removed from the configuration.</target>
+            </trans-unit>
+            <trans-unit id="admin.config.no_tier">
+                <source>admin.config.no_tier</source>
+                <target>The assistant cannot answer yet: add a provider, a model, then a tier.</target>
+            </trans-unit>
+            <trans-unit id="admin.config.stored_invalid">
+                <source>admin.config.stored_invalid</source>
+                <target>The saved configuration is refused by this version: {error}</target>
+            </trans-unit>
+            <trans-unit id="admin.platforms.help">
+                <source>admin.platforms.help</source>
+                <target>The inference servers Ada talks to. Any OpenAI-compatible API works: a cloud provider, or a server of your own.</target>
+            </trans-unit>
+            <trans-unit id="admin.platforms.add">
+                <source>admin.platforms.add</source>
+                <target>Add a provider</target>
+            </trans-unit>
+            <trans-unit id="admin.platforms.empty">
+                <source>admin.platforms.empty</source>
+                <target>No provider yet.</target>
+            </trans-unit>
+            <trans-unit id="admin.platforms.base_url">
+                <source>admin.platforms.base_url</source>
+                <target>Address</target>
+            </trans-unit>
+            <trans-unit id="admin.platforms.base_url_help">
+                <source>admin.platforms.base_url_help</source>
+                <target>The root of the API, without /v1.</target>
+            </trans-unit>
+            <trans-unit id="admin.platforms.api_key">
+                <source>admin.platforms.api_key</source>
+                <target>API key</target>
+            </trans-unit>
+            <trans-unit id="admin.platforms.test.action">
+                <source>admin.platforms.test.action</source>
+                <target>Test</target>
+            </trans-unit>
+            <trans-unit id="admin.platforms.test.ok">
+                <source>admin.platforms.test.ok</source>
+                <target>{name} answers ({ms} ms, {models, plural, one {# model} other {# models}}).</target>
+            </trans-unit>
+            <trans-unit id="admin.platforms.test.refused">
+                <source>admin.platforms.test.refused</source>
+                <target>{name} answered with an error {status}: check the key and the address.</target>
+            </trans-unit>
+            <trans-unit id="admin.platforms.test.unreachable">
+                <source>admin.platforms.test.unreachable</source>
+                <target>{name} cannot be reached: check the address.</target>
+            </trans-unit>
+            <trans-unit id="admin.models.help">
+                <source>admin.models.help</source>
+                <target>What a provider serves, with how Ada should talk to it. A tier, the memory and the generated media each run on one of these.</target>
+            </trans-unit>
+            <trans-unit id="admin.models.add">
+                <source>admin.models.add</source>
+                <target>Add a model</target>
+            </trans-unit>
+            <trans-unit id="admin.models.empty">
+                <source>admin.models.empty</source>
+                <target>No model yet: add a provider first.</target>
+            </trans-unit>
+            <trans-unit id="admin.models.platform">
+                <source>admin.models.platform</source>
+                <target>Provider</target>
+            </trans-unit>
+            <trans-unit id="admin.models.model">
+                <source>admin.models.model</source>
+                <target>Model identifier</target>
+            </trans-unit>
+            <trans-unit id="admin.models.model_help">
+                <source>admin.models.model_help</source>
+                <target>As the provider names it.</target>
+            </trans-unit>
+            <trans-unit id="admin.models.privacy">
+                <source>admin.models.privacy</source>
+                <target>Privacy</target>
+            </trans-unit>
+            <trans-unit id="admin.models.privacy_help">
+                <source>admin.models.privacy_help</source>
+                <target>Private memories are only ever sent to a private model: choose it for a server you host.</target>
+            </trans-unit>
+            <trans-unit id="admin.models.output">
+                <source>admin.models.output</source>
+                <target>Produces</target>
+            </trans-unit>
+            <trans-unit id="admin.models.output_help">
+                <source>admin.models.output_help</source>
+                <target>A model that produces images, audio or video powers the matching tool instead of a tier.</target>
+            </trans-unit>
+            <trans-unit id="admin.models.output_kind.text">
+                <source>admin.models.output_kind.text</source>
+                <target>Text</target>
+            </trans-unit>
+            <trans-unit id="admin.models.output_kind.image">
+                <source>admin.models.output_kind.image</source>
+                <target>Images</target>
+            </trans-unit>
+            <trans-unit id="admin.models.output_kind.audio">
+                <source>admin.models.output_kind.audio</source>
+                <target>Audio</target>
+            </trans-unit>
+            <trans-unit id="admin.models.output_kind.video">
+                <source>admin.models.output_kind.video</source>
+                <target>Video</target>
+            </trans-unit>
+            <trans-unit id="admin.models.profile">
+                <source>admin.models.profile</source>
+                <target>Profile</target>
+            </trans-unit>
+            <trans-unit id="admin.models.profile_help">
+                <source>admin.models.profile_help</source>
+                <target>A small model gets a shorter prompt, every tool from the start and fewer of them.</target>
+            </trans-unit>
+            <trans-unit id="admin.models.profile_kind.standard">
+                <source>admin.models.profile_kind.standard</source>
+                <target>Standard</target>
+            </trans-unit>
+            <trans-unit id="admin.models.profile_kind.small">
+                <source>admin.models.profile_kind.small</source>
+                <target>Small model</target>
+            </trans-unit>
+            <trans-unit id="admin.models.vision">
+                <source>admin.models.vision</source>
+                <target>Reads images</target>
+            </trans-unit>
+            <trans-unit id="admin.models.vision_help">
+                <source>admin.models.vision_help</source>
+                <target>Lets people attach pictures on the tiers that use this model.</target>
+            </trans-unit>
+            <trans-unit id="admin.models.options">
+                <source>admin.models.options</source>
+                <target>Call options (JSON)</target>
+            </trans-unit>
+            <trans-unit id="admin.models.options_help">
+                <source>admin.models.options_help</source>
+                <target>Sent as they are in every request: temperature, top_p…</target>
+            </trans-unit>
+            <trans-unit id="admin.models.more">
+                <source>admin.models.more</source>
+                <target>Other settings (JSON)</target>
+            </trans-unit>
+            <trans-unit id="admin.models.more_help">
+                <source>admin.models.more_help</source>
+                <target>Reasoning modes, excluded tools, context budget, quotas: every other key of a model, as the documentation describes them.</target>
+            </trans-unit>
+            <trans-unit id="admin.tiers.help">
+                <source>admin.tiers.help</source>
+                <target>What people choose from in the model picker, in this order. Each tier runs on one model.</target>
+            </trans-unit>
+            <trans-unit id="admin.tiers.add">
+                <source>admin.tiers.add</source>
+                <target>Add a tier</target>
+            </trans-unit>
+            <trans-unit id="admin.tiers.empty">
+                <source>admin.tiers.empty</source>
+                <target>No tier yet: nobody can chat.</target>
+            </trans-unit>
+            <trans-unit id="admin.tiers.label">
+                <source>admin.tiers.label</source>
+                <target>Label</target>
+            </trans-unit>
+            <trans-unit id="admin.tiers.label_help">
+                <source>admin.tiers.label_help</source>
+                <target>What people read in the picker.</target>
+            </trans-unit>
+            <trans-unit id="admin.tiers.model">
+                <source>admin.tiers.model</source>
+                <target>Model</target>
+            </trans-unit>
+            <trans-unit id="admin.tiers.description">
+                <source>admin.tiers.description</source>
+                <target>Description</target>
+            </trans-unit>
+            <trans-unit id="admin.tiers.quota_multiplier">
+                <source>admin.tiers.quota_multiplier</source>
+                <target>Quota multiplier</target>
+            </trans-unit>
+            <trans-unit id="admin.tiers.quota_multiplier_help">
+                <source>admin.tiers.quota_multiplier_help</source>
+                <target>What a token on this tier weighs against the monthly quota: 0 is free, 2 counts double.</target>
+            </trans-unit>
+            <trans-unit id="admin.tiers.default">
+                <source>admin.tiers.default</source>
+                <target>Default tier</target>
+            </trans-unit>
+            <trans-unit id="admin.tiers.default_help">
+                <source>admin.tiers.default_help</source>
+                <target>Used by a conversation that names none. Internal tasks fall back to it too.</target>
+            </trans-unit>
+            <trans-unit id="admin.tiers.default_badge">
+                <source>admin.tiers.default_badge</source>
+                <target>default</target>
+            </trans-unit>
+            <trans-unit id="admin.tiers.web">
+                <source>admin.tiers.web</source>
+                <target>Offered on the web and in messaging apps</target>
+            </trans-unit>
+            <trans-unit id="admin.tiers.cli">
+                <source>admin.tiers.cli</source>
+                <target>Offered in the terminal app</target>
+            </trans-unit>
+            <trans-unit id="admin.tiers.no_surface">
+                <source>admin.tiers.no_surface</source>
+                <target>A tier must be offered somewhere: on the web, in the terminal, or both.</target>
+            </trans-unit>
+            <trans-unit id="admin.web_search.help">
+                <source>admin.web_search.help</source>
+                <target>The Tavily key behind the web search tool. Without one, the assistant cannot search the web.</target>
+            </trans-unit>
+            <trans-unit id="admin.web_search.api_key">
+                <source>admin.web_search.api_key</source>
+                <target>Tavily API key</target>
+            </trans-unit>
+            <trans-unit id="admin.web_search.remove">
+                <source>admin.web_search.remove</source>
+                <target>Remove the key</target>
+            </trans-unit>
+            <trans-unit id="admin.web_search.remove_confirm">
+                <source>admin.web_search.remove_confirm</source>
+                <target>Remove the web search key? The assistant will no longer search the web.</target>
+            </trans-unit>
+            <trans-unit id="admin.sso.help">
+                <source>admin.sso.help</source>
+                <target>OpenID Connect providers people may sign in with. The name is part of the callback address: /api/web/sso/&lt;name&gt;/callback.</target>
+            </trans-unit>
+            <trans-unit id="admin.sso.add">
+                <source>admin.sso.add</source>
+                <target>Add a provider</target>
+            </trans-unit>
+            <trans-unit id="admin.sso.empty">
+                <source>admin.sso.empty</source>
+                <target>No single sign-on provider.</target>
+            </trans-unit>
+            <trans-unit id="admin.sso.label">
+                <source>admin.sso.label</source>
+                <target>Label</target>
+            </trans-unit>
+            <trans-unit id="admin.sso.label_help">
+                <source>admin.sso.label_help</source>
+                <target>Shown on the sign-in button. Its name, capitalised, when left empty.</target>
+            </trans-unit>
+            <trans-unit id="admin.sso.issuer">
+                <source>admin.sso.issuer</source>
+                <target>Issuer</target>
+            </trans-unit>
+            <trans-unit id="admin.sso.issuer_help">
+                <source>admin.sso.issuer_help</source>
+                <target>The address the provider publishes its OpenID configuration under.</target>
+            </trans-unit>
+            <trans-unit id="admin.sso.client_id">
+                <source>admin.sso.client_id</source>
+                <target>Client ID</target>
+            </trans-unit>
+            <trans-unit id="admin.sso.client_secret">
+                <source>admin.sso.client_secret</source>
+                <target>Client secret</target>
+            </trans-unit>
+            <trans-unit id="admin.sso.link_by_email">
+                <source>admin.sso.link_by_email</source>
+                <target>Link an existing account by e-mail</target>
+            </trans-unit>
+            <trans-unit id="admin.sso.link_by_email_help">
+                <source>admin.sso.link_by_email_help</source>
+                <target>Only an account nobody signs in to yet is linked this way.</target>
+            </trans-unit>
+            <trans-unit id="admin.sso.auto_create">
+                <source>admin.sso.auto_create</source>
+                <target>Create an account at first sign-in</target>
+            </trans-unit>
+            <trans-unit id="admin.sso.auto_create_help">
+                <source>admin.sso.auto_create_help</source>
+                <target>Anyone the provider lets in gets an account here.</target>
+            </trans-unit>
+            <trans-unit id="admin.sso.allow_private_network">
+                <source>admin.sso.allow_private_network</source>
+                <target>The provider is on the private network</target>
+            </trans-unit>
+            <trans-unit id="admin.sso.allow_private_network_help">
+                <source>admin.sso.allow_private_network_help</source>
+                <target>For a provider you host beside Ada. Leave it off for one on the Internet.</target>
+            </trans-unit>
+            <trans-unit id="admin.channels.help">
+                <source>admin.channels.help</source>
+                <target>Chat apps the assistant answers in. Each person then links their own account from their profile.</target>
+            </trans-unit>
+            <trans-unit id="admin.channels.empty">
+                <source>admin.channels.empty</source>
+                <target>This version knows no messaging app.</target>
+            </trans-unit>
+            <trans-unit id="admin.channels.enabled">
+                <source>admin.channels.enabled</source>
+                <target>Enabled</target>
+            </trans-unit>
+            <trans-unit id="admin.channels.privacy">
+                <source>admin.channels.privacy</source>
+                <target>Privacy</target>
+            </trans-unit>
+            <trans-unit id="admin.channels.privacy_help">
+                <source>admin.channels.privacy_help</source>
+                <target>Private only for a server you host: private memories would then be sent there.</target>
+            </trans-unit>
+            <trans-unit id="admin.channels.list_help">
+                <source>admin.channels.list_help</source>
+                <target>Identifiers separated by commas. Empty: everywhere the bot is.</target>
+            </trans-unit>
+            <trans-unit id="admin.channels.app.mattermost">
+                <source>admin.channels.app.mattermost</source>
+                <target>Mattermost</target>
+            </trans-unit>
+            <trans-unit id="admin.channels.app.telegram">
+                <source>admin.channels.app.telegram</source>
+                <target>Telegram</target>
+            </trans-unit>
+            <trans-unit id="admin.channels.app.slack">
+                <source>admin.channels.app.slack</source>
+                <target>Slack</target>
+            </trans-unit>
+            <trans-unit id="admin.channels.field.base_url">
+                <source>admin.channels.field.base_url</source>
+                <target>Server address</target>
+            </trans-unit>
+            <trans-unit id="admin.channels.field.bot_token">
+                <source>admin.channels.field.bot_token</source>
+                <target>Bot token</target>
+            </trans-unit>
+            <trans-unit id="admin.channels.field.app_token">
+                <source>admin.channels.field.app_token</source>
+                <target>App-level token</target>
+            </trans-unit>
+            <trans-unit id="admin.channels.field.team_id">
+                <source>admin.channels.field.team_id</source>
+                <target>Workspace ID</target>
+            </trans-unit>
+            <trans-unit id="admin.channels.field.allowed_channels">
+                <source>admin.channels.field.allowed_channels</source>
+                <target>Channels where a mention is answered</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.limits">
+                <source>admin.advanced.limits</source>
+                <target>Limits</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.limits_help">
+                <source>admin.advanced.limits_help</source>
+                <target>Left empty, a limit keeps its default. A change restarts the workers after their current message.</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.default">
+                <source>admin.advanced.default</source>
+                <target>Default: {value}</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.max_tool_calls">
+                <source>admin.advanced.max_tool_calls</source>
+                <target>Tool rounds per turn</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.max_output_tokens">
+                <source>admin.advanced.max_output_tokens</source>
+                <target>Output tokens per answer</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.context_budget_tokens">
+                <source>admin.advanced.context_budget_tokens</source>
+                <target>Context budget (tokens)</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.context_budget_tokens_help">
+                <source>admin.advanced.context_budget_tokens_help</source>
+                <target>About two thirds of the window of your smallest model. Default: 128000.</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.http_timeout">
+                <source>admin.advanced.http_timeout</source>
+                <target>Provider timeout (seconds)</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.triggers_max_runs">
+                <source>admin.advanced.triggers_max_runs</source>
+                <target>Triggered runs per task and per day</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.models">
+                <source>admin.advanced.models</source>
+                <target>Internal models</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.memory_model">
+                <source>admin.advanced.memory_model</source>
+                <target>Memory model</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.memory_model_help">
+                <source>admin.advanced.memory_model_help</source>
+                <target>Runs the memory extraction and its summaries. Never metered.</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.memory_model_default">
+                <source>admin.advanced.memory_model_default</source>
+                <target>The default tier’s model</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.subagent_tier">
+                <source>admin.advanced.subagent_tier</source>
+                <target>Sub-task tier</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.subagent_tier_help">
+                <source>admin.advanced.subagent_tier_help</source>
+                <target>The tier a delegated sub-task runs on.</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.subagent_tier_default">
+                <source>admin.advanced.subagent_tier_default</source>
+                <target>The default tier</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.backup">
+                <source>admin.advanced.backup</source>
+                <target>Backup</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.backup_help">
+                <source>admin.advanced.backup_help</source>
+                <target>An automatic backup of the database and the files, kept on the server.</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.backup_schedule">
+                <source>admin.advanced.backup_schedule</source>
+                <target>Schedule (cron)</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.backup_schedule_help">
+                <source>admin.advanced.backup_schedule_help</source>
+                <target>Empty: no automatic backup.</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.backup_keep">
+                <source>admin.advanced.backup_keep</source>
+                <target>Archives kept</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.more">
+                <source>admin.advanced.more</source>
+                <target>Other settings (JSON)</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.more_help">
+                <source>admin.advanced.more_help</source>
+                <target>Every other key of the “advanced” section, as the documentation describes them: memory, sub-tasks, devices, attachments, artifacts.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

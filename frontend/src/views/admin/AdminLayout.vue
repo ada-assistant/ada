@@ -7,5 +7,5 @@ const { t } = useTrans()
 </script>
 
 <template>
-  <SectionsLayout :sections="adminSections" prefix="admin" :heading="t('admin.heading')" />
+  <SectionsLayout :sections="adminSections" prefix="admin" param="section" :heading="t('admin.heading')" />
 </template>

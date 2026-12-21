@@ -73,7 +73,7 @@ onMounted(async () => {
     show(await call(api.GET('/api/web/admin/users/{id}', path.value)))
   } catch {
     toasts.error(t('admin.users.not_found'))
-    await router.replace({ name: 'admin-users' })
+    await router.replace({ name: 'admin-section', params: { section: 'users' } })
   } finally {
     loading.value = false
   }
@@ -109,7 +109,7 @@ async function remove(): Promise<void> {
   if (deleting.value.trim().toLowerCase() !== user.value?.email.toLowerCase()) return
   if (!(await guarded(() => withReauth(() => call(api.DELETE('/api/web/admin/users/{id}', path.value)))))) return
   toasts.success(t('admin.users.flash.deleted'))
-  await router.push({ name: 'admin-users' })
+  await router.push({ name: 'admin-section', params: { section: 'users' } })
 }
 </script>
 
@@ -117,11 +117,11 @@ async function remove(): Promise<void> {
   <FormPage
     form-id="admin-user-form"
     :parent-label="t('admin.tab.users')"
-    :parent-to="{ name: 'admin-users' }"
+    :parent-to="{ name: 'admin-section', params: { section: 'users' } }"
     :current="user?.name || user?.email || ''"
     :title="user?.name || user?.email || ''"
     :description="user ? t('admin.users.created_at', { date: user.created_at ? formatDate(user.created_at, locale, { dateStyle: 'long' }) : '—' }) : null"
-    :cancel-to="{ name: 'admin-users' }"
+    :cancel-to="{ name: 'admin-section', params: { section: 'users' } }"
     :submit-label="t('common.save')"
     :submitting="form.submitting"
     :loading="loading"

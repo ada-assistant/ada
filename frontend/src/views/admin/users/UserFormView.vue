@@ -46,11 +46,11 @@ async function submit(): Promise<void> {
   <FormPage
     form-id="admin-user-form"
     :parent-label="t('admin.tab.users')"
-    :parent-to="{ name: 'admin-users' }"
+    :parent-to="{ name: 'admin-section', params: { section: 'users' } }"
     :current="t('admin.users.new')"
     :title="t('admin.users.new')"
     :description="t('admin.users.new_help')"
-    :cancel-to="{ name: 'admin-users' }"
+    :cancel-to="{ name: 'admin-section', params: { section: 'users' } }"
     :submit-label="t('admin.users.create')"
     :submitting="form.submitting"
     :form-error="form.formError"

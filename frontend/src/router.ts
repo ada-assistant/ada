@@ -80,7 +80,7 @@ export const routes: RouteRecordRaw[] = [
     meta: { admin: true, titleKey: 'admin.heading' },
     children: [
       { path: '', name: 'admin', component: () => import('@/views/admin/AdminIndex.vue'), meta: { titleKey: 'admin.heading' } },
-      { path: 'users', name: 'admin-users', component: () => import('@/views/admin/users/UsersSection.vue'), meta: { depth: 1, titleKey: 'admin.tab.users' } },
+      { path: ':section', name: 'admin-section', component: () => import('@/views/admin/AdminSection.vue'), meta: { depth: 1 } },
     ],
   },
   { path: '/admin/users/new', name: 'admin-user-new', component: () => import('@/views/admin/users/UserFormView.vue'), meta: { admin: true, depth: 2, titleKey: 'admin.tab.users' } },
