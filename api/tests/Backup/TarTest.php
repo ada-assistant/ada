@@ -163,7 +163,7 @@ final class TarTest extends BackupTestCase
     private function forged(string $name, string $type = '0'): string
     {
         $header = str_pad($name, 100, "\0").'0000600'."\0".'0000000'."\0".'0000000'."\0".'00000000001'."\0".'00000000000'."\0".'        '.$type
-            .str_repeat("\0", 100)."ustar\0".'00'.str_repeat("\0", 255);
+            .str_repeat("\0", 100)."ustar\0".'00'.str_repeat("\0", 235);
         $header = str_pad($header, 512, "\0");
         $header = substr($header, 0, 148).\sprintf('%06o', array_sum(unpack('C*', $header)))."\0 ".substr($header, 156);
 

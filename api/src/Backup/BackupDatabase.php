@@ -15,6 +15,8 @@ namespace App\Backup;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
+use Doctrine\Migrations\DependencyFactory;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
 
@@ -25,8 +27,11 @@ use Symfony\Component\Process\Process;
  */
 class BackupDatabase
 {
-    public function __construct(private readonly Connection $connection)
-    {
+    public function __construct(
+        private readonly Connection $connection,
+        #[Autowire(service: 'doctrine.migrations.dependency_factory')]
+        private readonly DependencyFactory $migrations,
+    ) {
     }
 
     /** @throws BackupException */
@@ -70,6 +75,36 @@ class BackupDatabase
     public function migrationHead(): string
     {
         return (string) $this->connection->fetchOne('SELECT MAX(version) FROM doctrine_migration_versions');
+    }
+
+    /** the head of the schema this code knows: what an archive has to carry to be restored here */
+    public function codeMigrationHead(): string
+    {
+        $versions = array_map(static fn ($migration): string => (string) $migration->getVersion(), $this->migrations->getMigrationPlanCalculator()->getMigrations()->getItems());
+
+        return [] === $versions ? '' : max($versions);
+    }
+
+    /** nothing to lose: no schema yet, or no account in it */
+    public function isEmpty(): bool
+    {
+        if (null === $this->connection->fetchOne("SELECT to_regclass('public.\"user\"')")) {
+            return true;
+        }
+
+        return 0 === (int) $this->connection->fetchOne('SELECT count(*) FROM "user"');
+    }
+
+    /** connections other than this one open on the database: what a restoration would pull the tables from under */
+    public function otherConnections(): int
+    {
+        return (int) $this->connection->fetchOne('SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()');
+    }
+
+    /** @param 'user'|'conversation' $table */
+    public function count(string $table): int
+    {
+        return (int) $this->connection->fetchOne(\sprintf('SELECT count(*) FROM "%s"', $table));
     }
 
     private function clientMajor(): int

@@ -183,38 +183,3 @@ final class BackupCreatorTest extends BackupTestCase
         self::assertNotNull($this->creator()->create());
     }
 }
-
-/** answers for the database: the real one needs PostgreSQL and its client tools */
-final class FakeDatabase extends BackupDatabase
-{
-    /** @var list<string> */
-    public static array $excluded = [];
-    public bool $failDump = false;
-
-    public function __construct()
-    {
-    }
-
-    public function assertReady(): void
-    {
-    }
-
-    public function dump(string $file, string ...$excludedTables): void
-    {
-        self::$excluded = $excludedTables;
-        if ($this->failDump) {
-            throw new BackupException('pg_dump failed');
-        }
-        file_put_contents($file, 'DUMP-OF-THE-DATABASE');
-    }
-
-    public function serverVersionNumber(): int
-    {
-        return 180001;
-    }
-
-    public function migrationHead(): string
-    {
-        return 'App\\Migrations\\Version1';
-    }
-}
