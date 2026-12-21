@@ -65,7 +65,7 @@ services:
             # plain HTTP that trusts the forwarded headers: reachable from the host only, unless ADA_PORT says otherwise
             - "${ADA_PORT:-127.0.0.1:8080}:80"
         healthcheck:
-            test: ["CMD-SHELL", "curl -fsS http://localhost:2019/metrics > /dev/null || exit 1"]
+            test: ["CMD-SHELL", "curl -fsS http://localhost/api/health/ready > /dev/null || exit 1"]
             interval: 10s
             timeout: 5s
             retries: 5
@@ -74,9 +74,13 @@ services:
 
     worker-chat:
         <<: *ada
-        # the image's check asks Caddy, which only the web server runs
+        # alive while every worker and listener of this container keeps writing its heartbeat
         healthcheck:
-            disable: true
+            test: ["CMD", "php", "bin/console", "ada:health:worker"]
+            interval: 60s
+            timeout: 30s
+            retries: 3
+            start_period: 60s
         depends_on:
             php:
                 condition: service_healthy
@@ -86,9 +90,13 @@ services:
 
     worker-scheduler:
         <<: *ada
-        # the image's check asks Caddy, which only the web server runs
+        # alive while every worker and listener of this container keeps writing its heartbeat
         healthcheck:
-            disable: true
+            test: ["CMD", "php", "bin/console", "ada:health:worker"]
+            interval: 60s
+            timeout: 30s
+            retries: 3
+            start_period: 60s
         depends_on:
             php:
                 condition: service_healthy
@@ -98,9 +106,13 @@ services:
     # keeps a connection open, and the single consumer of their queue. Idle when the section is empty.
     worker-channels:
         <<: *ada
-        # the image's check asks Caddy, which only the web server runs
+        # alive while every worker and listener of this container keeps writing its heartbeat
         healthcheck:
-            disable: true
+            test: ["CMD", "php", "bin/console", "ada:health:worker"]
+            interval: 60s
+            timeout: 30s
+            retries: 3
+            start_period: 60s
         depends_on:
             php:
                 condition: service_healthy

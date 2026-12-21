@@ -53,6 +53,11 @@ services:
             - ./:/srv/app
         entrypoint: []
         command: php bin/console messenger:consume scheduler_memory scheduler_tasks background -vv --time-limit=180 --memory-limit=256M
+        healthcheck:
+            test: ["CMD", "php", "bin/console", "ada:health:worker"]
+            interval: 60s
+            timeout: 30s
+            start_period: 60s
 
     worker-chat:
         build:
@@ -74,6 +79,11 @@ services:
             - ./:/srv/app
         entrypoint: []
         command: php bin/console messenger:consume chat -vv --concurrency=2 --time-limit=180 --memory-limit=256M
+        healthcheck:
+            test: ["CMD", "php", "bin/console", "ada:health:worker"]
+            interval: 60s
+            timeout: 30s
+            start_period: 60s
 
     # the messaging apps of the "channels" section of config.json: one listener per platform that
     # keeps a connection open, and the consumer of their queue. Idle when the section is empty.
@@ -97,6 +107,11 @@ services:
             - ./:/srv/app
         entrypoint: []
         command: php bin/console ada:channels:run -vv
+        healthcheck:
+            test: ["CMD", "php", "bin/console", "ada:health:worker"]
+            interval: 60s
+            timeout: 30s
+            start_period: 60s
 
     # a throwaway Mattermost for `make api-test-mattermost`: started only by that target
     mattermost:
