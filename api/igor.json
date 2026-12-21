@@ -6,6 +6,7 @@
     "src/Controller/Api/CliConversationController.php",
     "src/DependencyInjection/AdaExtension.php",
     "src/Doctrine/Type/EncryptedStringType.php",
+    "src/EventListener/WorkerHeartbeatListener.php",
     "src/Kernel.php",
     "src/Config/AdaConfig.php",
     "src/Controller/Api/DeviceAuthorizationController.php",
