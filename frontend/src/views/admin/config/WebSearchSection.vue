@@ -33,7 +33,7 @@ async function remove(): Promise<void> {
 </script>
 
 <template>
-  <FormSection as="form" :title="t('admin.tab.web-search')" :description="t('admin.web_search.help')" @submit.prevent="save">
+  <FormSection as="form" :description="t('admin.web_search.help')" @submit.prevent="save">
     <Banner v-if="form.formError" tone="danger" icon="lucide:triangle-alert">{{ form.formError }}</Banner>
     <Field :label="t('admin.web_search.api_key')" for="web_search_key" :help="t('admin.config.secret_help')">
       <SecretInput id="web_search_key" v-model="key" path="web_search.api_key" />

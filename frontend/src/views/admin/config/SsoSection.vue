@@ -27,7 +27,6 @@ const toEntry = (draft: Draft): ConfigObject => ({ ...draft, label: draft.label.
   <ConfigEntries
     section="sso"
     icon="lucide:key-round"
-    :title="t('admin.tab.sso')"
     :description="t('admin.sso.help')"
     :add-label="t('admin.sso.add')"
     :empty-label="t('admin.sso.empty')"

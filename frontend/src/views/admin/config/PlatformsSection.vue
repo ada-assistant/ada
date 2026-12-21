@@ -37,7 +37,6 @@ async function test(name: string): Promise<void> {
   <ConfigEntries
     section="platforms"
     icon="lucide:server"
-    :title="t('admin.tab.platforms')"
     :description="t('admin.platforms.help')"
     :add-label="t('admin.platforms.add')"
     :empty-label="t('admin.platforms.empty')"

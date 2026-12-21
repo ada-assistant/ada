@@ -5156,7 +5156,7 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
             </trans-unit>
             <trans-unit id="admin.tab.sso">
                 <source>admin.tab.sso</source>
-                <target>Authentification unique</target>
+                <target>Connexion SSO</target>
             </trans-unit>
             <trans-unit id="admin.tab.channels">
                 <source>admin.tab.channels</source>

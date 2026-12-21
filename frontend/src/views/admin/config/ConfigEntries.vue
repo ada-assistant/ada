@@ -20,7 +20,7 @@ import { useToastStore } from '@/stores/toasts'
 // (a slot prop cannot be called `name`: on <slot> that is the name of the slot itself)
 const props = defineProps<{
   section: ConfigSection
-  title: string
+  // the page already carries its title in the header bar
   description: string
   icon: string
   addLabel: string
@@ -98,7 +98,7 @@ async function move(index: number, by: number): Promise<void> {
 </script>
 
 <template>
-  <FormSection :title="title" :description="description">
+  <FormSection :description="description">
     <template #aside>
       <Button v-if="editing === null" @click="open('')"><Icon name="lucide:plus" class="max-sm:hidden" />{{ addLabel }}</Button>
     </template>

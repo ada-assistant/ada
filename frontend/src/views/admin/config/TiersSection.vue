@@ -48,7 +48,6 @@ const summary = (entry: ConfigObject) => [entry.label, entry.model, entry.defaul
     section="agents"
     icon="lucide:layers"
     sortable
-    :title="t('admin.tab.tiers')"
     :description="t('admin.tiers.help')"
     :add-label="t('admin.tiers.add')"
     :empty-label="t('admin.tiers.empty')"

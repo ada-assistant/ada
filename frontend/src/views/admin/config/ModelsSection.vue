@@ -55,7 +55,6 @@ const summary = (entry: ConfigObject) => [entry.platform, entry.model, t(`enum.p
   <ConfigEntries
     section="models"
     icon="lucide:cpu"
-    :title="t('admin.tab.models')"
     :description="t('admin.models.help')"
     :add-label="t('admin.models.add')"
     :empty-label="t('admin.models.empty')"
