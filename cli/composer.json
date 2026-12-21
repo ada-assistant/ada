@@ -12,7 +12,7 @@
         "php": "^8.6",
         "ext-fileinfo": "*",
         "ext-sodium": "*",
-        "league/commonmark": "~2.10.12",
+        "league/commonmark": "~2.10.15",
         "symfony/console": "8.2.*",
         "symfony/http-client": "8.2.*",
         "symfony/mime": "8.2.*",
@@ -23,7 +23,7 @@
     "require-dev": {
         "friendsofphp/php-cs-fixer": "^3.95.33",
         "phpstan/phpstan": "^2.3.7",
-        "phpunit/phpunit": "^13.5.0"
+        "phpunit/phpunit": "^13.5.4"
     },
     "autoload": {
         "psr-4": {

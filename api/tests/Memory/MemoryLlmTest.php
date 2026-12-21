@@ -605,8 +605,8 @@ final class MemoryLlmTest extends TestCase
 
         self::assertStringContainsString("1. Has a daughter\n2. Uses Symfony", $captured['user']);
         self::assertStringNotContainsString('TOPICS', $captured['user']);
-        self::assertStringContainsString('Famille', $captured['system'] ?? '');
-        self::assertStringContainsString('French', $captured['system'] ?? '');
+        self::assertStringContainsString('Famille', $captured['system']);
+        self::assertStringContainsString('French', $captured['system']);
     }
 
     public function testIntegrationReadsDropsAndMerges(): void
@@ -653,8 +653,8 @@ final class MemoryLlmTest extends TestCase
         self::assertStringContainsString('[12] (2026-01) Possède une Seat', $captured['user']);
         self::assertStringContainsString('NEW FACTS:', $captured['user']);
         self::assertStringContainsString('[n1] Roule en Tesla', $captured['user']);
-        self::assertStringContainsString('in French', $captured['system'] ?? '');
-        self::assertStringContainsString('When in doubt, change', $captured['system'] ?? '');
+        self::assertStringContainsString('in French', $captured['system']);
+        self::assertStringContainsString('When in doubt, change', $captured['system']);
     }
 
     public function testIntegrationOfAThemeWithNothingNewHasNoNewFactsSection(): void
@@ -687,7 +687,7 @@ final class MemoryLlmTest extends TestCase
 
         self::assertStringContainsString('- Voiture: Les voitures', $captured['user']);
         self::assertStringContainsString('1. Cultive des tomates', $captured['user']);
-        self::assertStringContainsString('in English', $captured['system'] ?? '');
+        self::assertStringContainsString('in English', $captured['system']);
     }
 
     public function testSubjectsParseOneLinePerFactWithNoneAsNull(): void
@@ -712,7 +712,7 @@ final class MemoryLlmTest extends TestCase
         );
 
         self::assertStringContainsString("1. Possède une Seat Ateca\n2. A une fille", $captured['user']);
-        self::assertStringContainsString('NONE', $captured['system'] ?? '');
+        self::assertStringContainsString('NONE', $captured['system']);
     }
 
     public function testSubjectsPromptListsTheSubjectsAlreadyKnown(): void
@@ -723,7 +723,7 @@ final class MemoryLlmTest extends TestCase
         );
 
         self::assertStringContainsString("KNOWN SUBJECTS:\n- Volkswagen Golf\n- Seat Ateca\n\nFACTS:\n1. Possède une VW Golf", $captured['user']);
-        self::assertStringContainsString('exact spelling', $captured['system'] ?? '');
+        self::assertStringContainsString('exact spelling', $captured['system']);
 
         $without = $this->captureCall(static fn (MemoryLlm $llm) => $llm->subjectsOf(['a']), '1: NONE');
         self::assertStringNotContainsString('KNOWN SUBJECTS', $without['user']);
@@ -771,7 +771,7 @@ final class MemoryLlmTest extends TestCase
 
         self::assertStringContainsString('TOPIC: Work', $captured['user']);
         self::assertStringContainsString("- (2026-01) Uses Symfony\n- (2026-03) Uses Messenger", $captured['user']);
-        $system = $captured['system'] ?? '';
+        $system = $captured['system'];
         self::assertStringContainsString('in French', $system);
         self::assertStringContainsString('at most 40 words in total', $system);
         self::assertStringContainsString('Name the user as "Chloé"', $system);
@@ -837,7 +837,7 @@ final class MemoryLlmTest extends TestCase
         self::assertStringContainsString('[12] Voiture — (2026-01) Possède une Golf', $captured['user']);
         self::assertStringContainsString("=== c1 ===\nUser : je roule en Seat", $captured['user']);
         self::assertStringContainsString("=== c2 ===\nUser : encore la Seat", $captured['user']);
-        $system = $captured['system'] ?? '';
+        $system = $captured['system'];
         self::assertStringContainsString('in French', $system);
         self::assertStringContainsString('"correct"', $system);
         self::assertStringContainsString('at least three', $system);

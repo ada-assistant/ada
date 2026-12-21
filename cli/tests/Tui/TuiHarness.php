@@ -161,6 +161,8 @@ final class TuiHarness
     /**
      * A forced render bypasses the ScreenWriter's line-diffing, so the assertion sees the whole
      * screen, not just what changed since the previous call.
+     *
+     * @phpstan-impure
      */
     public function screen(): string
     {
