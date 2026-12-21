@@ -60,10 +60,10 @@ encrypted, and are edited in the web interface by an administrator. Nothing is i
 content is typed again, once. Keep the file open beside you while you do it.
 
 1. [Back up](docs/backup.md), then update as usual (`docker compose pull && docker compose up -d`).
-2. Name an administrator, then sign in again with that account:
+2. Make your account an administrator (it keeps its password), then sign in again with it:
 
    ```bash
-   docker compose exec php php bin/console ada:user:edit you@example.com --admin
+   docker compose exec php php bin/console ada:admin:create you@example.com
    ```
 
 3. In the account menu, open **Administration** and enter what your `config.json` held, in this order: **Providers**
@@ -83,7 +83,8 @@ content is typed again, once. Keep the file open beside you while you do it.
    `docker compose up -d`, and **delete `config.json`**: it holds your keys in clear.
 
 From now on a change made in Administration applies from the next message: no `docker compose restart`.
-`ada:config:validate` is gone, `ada:config:show` replaces it. The configuration is part of the
+`ada:config:validate` is gone, `ada:config:show` replaces it. The `ada:user:*` commands are gone too: accounts
+are created, edited, blocked and deleted on the Users page, and a script that called them has to be dropped. The configuration is part of the
 [backups](docs/backup.md), encrypted with `ADA_ENCRYPTION_KEY`: keep `.env` with them.
 
 ## Upgrade to 0.5

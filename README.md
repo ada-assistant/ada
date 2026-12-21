@@ -65,7 +65,7 @@ VAPID_PUBLIC_KEY=
 VAPID_PRIVATE_KEY=
 EOF
 docker compose up -d
-docker compose exec php php bin/console ada:user:create you@example.com --admin --ask-password --no-email
+docker compose exec php php bin/console ada:admin:create you@example.com --ask-password --no-email
 ```
 
 Sign in, open **Administration** in the account menu and add your model provider, a model and a tier: the assistant

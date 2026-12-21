@@ -59,15 +59,15 @@ listens on port 8080 of the host itself (`127.0.0.1`); `ADA_PORT` changes it, an
 
 ```bash
 docker compose up -d
-docker compose exec php php bin/console ada:user:create you@example.com --first=Your --last=Name --admin --ask-password --no-email
+docker compose exec php php bin/console ada:admin:create you@example.com --first=Your --last=Name --ask-password --no-email
 ```
 
 The `php` service applies the database migrations before it serves anything, and the three workers start
 once it is healthy: the first start takes a minute or two. Ada now answers in plain HTTP on port 8080:
 point your reverse proxy at it, then open `https://<ADA_DOMAIN>` and sign in.
 
-`--admin` makes this first account an [administrator](administration.md#administrators): the one who
-sets the instance up and manages the others.
+This first account is an [administrator](administration.md#administrators): the one who sets the
+instance up and manages the others, from the web interface.
 
 ## Configure the assistant
 

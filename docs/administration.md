@@ -1,8 +1,7 @@
 # Administration
 
 An instance is run by its administrators, from the web interface: account menu → **Administration**.
-The same account commands exist in the server console, for the first administrator, for scripts and
-for the day the interface cannot be reached.
+The server console only creates the first of them.
 
 ## Administrators
 
@@ -11,14 +10,18 @@ An administrator manages the accounts and the [configuration of the instance](co
 an account holds: conversations, memory, files and connectors stay their owner's, and nobody can sign
 in as someone else.
 
-The first administrator is named from the console, at creation or afterwards:
+The first administrator is created from the console, the one account it deals with:
 
 ```bash
-docker compose exec php php bin/console ada:user:create you@example.com --admin --ask-password --no-email
-docker compose exec php php bin/console ada:user:edit you@example.com --admin
+docker compose exec php php bin/console ada:admin:create you@example.com --ask-password --no-email
 ```
 
-The others are named from the Users page, or with the same option (`--no-admin` takes the role away).
+Without `--no-email` the account is mailed a link to choose its password; without `--ask-password`
+(or `--password`) and without the mail, a generated password is printed. `--first` and `--last` set
+the name. Given the address of an account that already exists, the command makes it an administrator
+and changes nothing else: this is also the way back in when no administrator can sign in any more.
+
+Every other account, and the other administrators, are managed from the Users page.
 
 - Giving or taking the role signs the account out everywhere: it signs in again with its new rights.
 - Every change made in Administration asks for the password or a passkey again when the last sign-in
@@ -41,23 +44,6 @@ blocked, administrators).
 - **Block** closes the account's sessions at once and deletes nothing. **Delete** removes the account
   with its conversations, memory, tasks, devices and files, once its e-mail address was typed.
 
-The same from the console, where every command below runs in the `php` container:
-
-```bash
-alias ada-console='docker compose exec php php bin/console'
-ada-console ada:user:list
-ada-console ada:user:create someone@example.com --first=Some --last=One
-ada-console ada:user:edit someone@example.com --block
-ada-console ada:user:delete someone@example.com
-```
-
-| Command | What it does |
-|---|---|
-| `ada:user:list` | Lists the accounts with their role and their token usage for the current month. |
-| `ada:user:create <email>` | Creates an account and e-mails its owner a link to choose a password. `--admin` makes it an administrator, `--no-email` skips the e-mail and prints a generated password, `--ask-password` lets you type one, `--sso-only` creates an account without password that signs in through an [SSO provider](configuration/instance.md#sso) only. |
-| `ada:user:edit <email>` | `--email`, `--first`, `--last`, `--admin` / `--no-admin`, `--block` / `--unblock`, `--input-quota`, `--output-quota`, and `--disable-totp` for someone who lost their authenticator app and recovery codes. |
-| `ada:user:delete <email>` | Deletes the account with its conversations, memory, tasks, devices and files. Asks for confirmation unless `--force`. |
-
 A user can also delete their own account from their profile. Backups taken before a deletion still
 hold the data until they expire.
 
@@ -66,12 +52,7 @@ hold the data until they expire.
 Each account has a monthly quota, counted separately for input and output tokens: 5,000,000 in and
 1,000,000 out by default. It resets on the 1st of each month.
 
-Both are set on the account's page, which also starts the month again; from the console:
-
-```bash
-ada-console ada:user:edit someone@example.com --input-quota=5000000 --output-quota=2000000
-ada-console ada:user:reset-quota someone@example.com      # start the month again
-```
+Both are set on the account's page, which also starts the month again.
 
 Conversations, scheduled tasks and generated images, audio and videos count, as does turning a
 conversation held on a `private` tier into a scheduled task (drafted on that same tier); titles and

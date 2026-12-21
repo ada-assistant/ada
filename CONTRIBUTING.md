@@ -25,7 +25,7 @@ frontend dependencies and runs the Vite dev server by itself. E-mails land in Ma
 The fixtures store a starting configuration (a Mistral provider without its key, a model, a tier):
 sign in as the demo account, open **Administration → Providers** and type your key, or replace the
 provider with yours. Without the fixtures, create an administrator
-(`bin/console ada:user:create you@example.com --admin --ask-password --no-email`) and add a provider,
+(`bin/console ada:admin:create you@example.com --ask-password --no-email`) and add a provider,
 a model and a tier there. Nothing is read from a file, and a change applies at once.
 
 PHP commands run inside the `php` container: `make php` opens a shell there.

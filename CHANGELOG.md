@@ -17,7 +17,7 @@ The server, the web interface and the `ada` command-line client are released tog
 - `ADA_LOG_LEVEL` sets the level of the production logs.
 - `ada:backup:create`, `ada:backup:list`, `ada:backup:verify` and `ada:backup:restore`: one archive of the database and the media files, optionally encrypted by `ADA_BACKUP_PASSPHRASE`, restorable on a new installation. `advanced.backup` in the configuration schedules it and sets how many archives are kept. See [Backup and restore](docs/backup.md).
 - The image carries the PostgreSQL 18 client, and `compose.yaml` a `backups` volume. A new CI job restores a backup on a machine that starts from nothing.
-- An administrator role and an **Administration** space in the web interface. Its Users page lists the accounts with their usage, creates them, edits their name, address, role and quotas, blocks them, removes a lost authenticator app and deletes them. `ada:user:create --admin` and `ada:user:edit --admin` / `--no-admin` name the administrators from the console; the last one can never be removed, blocked or deleted. See [Administration](docs/administration.md).
+- An administrator role and an **Administration** space in the web interface. Its Users page lists the accounts with their usage, creates them, edits their name, address, role and quotas, blocks them, removes a lost authenticator app and deletes them. `ada:admin:create` creates the first administrator from the console, or makes an existing account one; the last one can never be removed, blocked or deleted. See [Administration](docs/administration.md).
 - The instance is configured in Administration: providers, models, tiers, web search, single sign-on, messaging apps and limits each have a page, with a **Test** button on a provider. See [Instance configuration](docs/configuration/instance.md).
 - `ada:config:show` prints what the instance is configured with, without any secret.
 - The chat says so when no model is configured yet, instead of failing.
@@ -34,6 +34,7 @@ The server, the web interface and the `ada` command-line client are released tog
 ### Removed
 
 - `config.json`, `config.example.json` (no longer published with a release), the `ADA_CONFIG_FILE` variable and the `ada:config:validate` command.
+- The `ada:user:*` commands (`create`, `edit`, `delete`, `list`, `reset-quota`): accounts are managed in Administration. `ada:admin:create` is what is left of them.
 
 ### Fixed
 
