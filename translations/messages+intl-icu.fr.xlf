@@ -2489,6 +2489,14 @@ Collez l’URL se terminant par .ics, ou un lien webcal://.</target>
             <!-- ═══════════════════════════════════════════════════════════════
                  DEVICES (CLI)
                  ═══════════════════════════════════════════════════════════════ -->
+            <trans-unit id="notification.totp.removed.subject">
+                <source>notification.totp.removed.subject</source>
+                <target>Votre application d’authentification a été retirée</target>
+            </trans-unit>
+            <trans-unit id="notification.totp.removed.content">
+                <source>notification.totp.removed.content</source>
+                <target>Un administrateur a retiré l’application d’authentification de votre compte. Vous pouvez en configurer une nouvelle dans votre profil, rubrique Sécurité.</target>
+            </trans-unit>
             <trans-unit id="notification.device.approved.subject">
                 <source>notification.device.approved.subject</source>
                 <target>Nouvel appareil connecté : {name}</target>

@@ -15,6 +15,9 @@ namespace App\User;
 
 use App\Entity\ResetPasswordRequest;
 use App\Entity\User;
+use App\Enum\NotificationImportance;
+use App\Enum\NotificationKind;
+use App\Notification\NotificationDispatcher;
 use App\Quota\TokenQuotaManager;
 use App\Repository\UserRepository;
 use App\Security\Totp\TotpManager;
@@ -22,6 +25,7 @@ use App\Security\WebSessionRegistry;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * What an administrator does to an account, from the console and from the web alike. An actor is
@@ -36,6 +40,8 @@ class UserAdministration
         private readonly TotpManager $totp,
         private readonly WebSessionRegistry $sessions,
         private readonly TokenQuotaManager $quota,
+        private readonly NotificationDispatcher $notifications,
+        private readonly TranslatorInterface $translator,
         private readonly LoggerInterface $logger,
     ) {
     }
@@ -166,8 +172,23 @@ class UserAdministration
 
     public function disableTotp(User $user, ?User $actor = null): void
     {
+        if (!$this->totp->isEnabled($user)) {
+            return;
+        }
+
         $this->totp->disable($user);
         $this->log('totp_disabled', $user, $actor);
+
+        // the account just lost a protection it chose: its owner must hear of it
+        $locale = $user->getLocale();
+        $this->notifications->notify(
+            $user,
+            $this->translator->trans('notification.totp.removed.subject', locale: $locale),
+            $this->translator->trans('notification.totp.removed.content', locale: $locale),
+            NotificationImportance::HIGH,
+            '/profile/security',
+            kind: NotificationKind::SYSTEM,
+        );
     }
 
     public function delete(User $user, ?User $actor = null): void

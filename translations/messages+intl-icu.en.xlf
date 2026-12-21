@@ -779,6 +779,14 @@
                 <source>scheduled_task.trigger_label.webhook</source>
                 <target>On a webhook call</target>
             </trans-unit>
+            <trans-unit id="notification.totp.removed.subject">
+                <source>notification.totp.removed.subject</source>
+                <target>Your authenticator app was removed</target>
+            </trans-unit>
+            <trans-unit id="notification.totp.removed.content">
+                <source>notification.totp.removed.content</source>
+                <target>An administrator removed the authenticator app from your account. Set one up again from your profile, under Security.</target>
+            </trans-unit>
             <trans-unit id="notification.device.approved.subject">
                 <source>notification.device.approved.subject</source>
                 <target>New device connected: {name}</target>

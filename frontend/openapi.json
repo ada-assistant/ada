@@ -5,6 +5,392 @@
         "version": "1.0"
     },
     "paths": {
+        "/api/web/admin/users": {
+            "get": {
+                "operationId": "get_api_web_admin_users_list",
+                "parameters": [
+                    {
+                        "name": "q",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": ""
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "all"
+                        }
+                    },
+                    {
+                        "name": "sort",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "recent"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The accounts with their token usage of the month",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AdminUserListResource"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "`forbidden`: not an administrator; `reauth_required` on a write: the last sign-in with a password or a passkey is too old",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "operationId": "post_api_web_admin_users_create",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AdminUserCreateRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The new account; its owner is e-mailed a link to choose a password",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AdminUserCreatedResource"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "`forbidden`: not an administrator; `reauth_required` on a write: the last sign-in with a password or a passkey is too old",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/web/admin/users/{id}": {
+            "get": {
+                "operationId": "get_api_web_admin_users_show",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "\\d+"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The account",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AdminUserResource"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "`forbidden`: not an administrator; `reauth_required` on a write: the last sign-in with a password or a passkey is too old",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "delete_api_web_admin_users_delete",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "\\d+"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The account and everything it owns are deleted"
+                    },
+                    "409": {
+                        "description": "`last_admin`, or `self_action`: an administrator deletes its own account from its profile",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "`forbidden`: not an administrator; `reauth_required` on a write: the last sign-in with a password or a passkey is too old",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "operationId": "patch_api_web_admin_users_update",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "\\d+"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AdminUserUpdateRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The updated account. A new e-mail address or a new role closes its sessions",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AdminUserResource"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "`last_admin` or `self_action`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "`forbidden`: not an administrator; `reauth_required` on a write: the last sign-in with a password or a passkey is too old",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/web/admin/users/{id}/block": {
+            "post": {
+                "operationId": "post_api_web_admin_users_block",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "\\d+"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The account is blocked and its sessions are closed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AdminUserResource"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "`last_admin` or `self_action`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "`forbidden`: not an administrator; `reauth_required` on a write: the last sign-in with a password or a passkey is too old",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/web/admin/users/{id}/unblock": {
+            "post": {
+                "operationId": "post_api_web_admin_users_unblock",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "\\d+"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The account can sign in again",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AdminUserResource"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "`forbidden`: not an administrator; `reauth_required` on a write: the last sign-in with a password or a passkey is too old",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/web/admin/users/{id}/reset-quota": {
+            "post": {
+                "operationId": "post_api_web_admin_users_reset_quota",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "\\d+"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The month starts again for this account",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AdminUserResource"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "`forbidden`: not an administrator; `reauth_required` on a write: the last sign-in with a password or a passkey is too old",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/web/admin/users/{id}/totp": {
+            "delete": {
+                "operationId": "delete_api_web_admin_users_disable_totp",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "\\d+"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The authenticator app is removed; the account is told",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AdminUserResource"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "`forbidden`: not an administrator; `reauth_required` on a write: the last sign-in with a password or a passkey is too old",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/web/artifacts/{uuid}": {
             "get": {
                 "operationId": "get_api_web_artifacts_show",
@@ -4347,6 +4733,86 @@
     },
     "components": {
         "schemas": {
+            "AdminUserCreateRequest": {
+                "required": [
+                    "email"
+                ],
+                "properties": {
+                    "email": {
+                        "type": "string",
+                        "maxLength": 180
+                    },
+                    "first_name": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "maxLength": 100
+                    },
+                    "last_name": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "maxLength": 100
+                    },
+                    "is_admin": {
+                        "type": "boolean",
+                        "default": false
+                    },
+                    "input_quota": {
+                        "type": "integer",
+                        "nullable": true,
+                        "default": null,
+                        "minimum": 0
+                    },
+                    "output_quota": {
+                        "type": "integer",
+                        "nullable": true,
+                        "default": null,
+                        "minimum": 0
+                    }
+                },
+                "type": "object"
+            },
+            "AdminUserUpdateRequest": {
+                "properties": {
+                    "email": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "maxLength": 180
+                    },
+                    "first_name": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "maxLength": 100
+                    },
+                    "last_name": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "maxLength": 100
+                    },
+                    "is_admin": {
+                        "type": "boolean",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "input_quota": {
+                        "type": "integer",
+                        "nullable": true,
+                        "default": null,
+                        "minimum": 0
+                    },
+                    "output_quota": {
+                        "type": "integer",
+                        "nullable": true,
+                        "default": null,
+                        "minimum": 0
+                    }
+                },
+                "type": "object"
+            },
             "ArtifactRequest": {
                 "properties": {
                     "title": {
@@ -5468,6 +5934,187 @@
                 },
                 "type": "object"
             },
+            "AdminUserSignInResource": {
+                "required": [
+                    "has_password",
+                    "passkeys",
+                    "totp",
+                    "sso"
+                ],
+                "properties": {
+                    "has_password": {
+                        "type": "boolean"
+                    },
+                    "passkeys": {
+                        "type": "integer"
+                    },
+                    "totp": {
+                        "type": "boolean"
+                    },
+                    "sso": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "type": "object"
+            },
+            "AdminUserResource": {
+                "required": [
+                    "id",
+                    "email",
+                    "name",
+                    "is_admin",
+                    "is_blocked",
+                    "input_quota",
+                    "output_quota",
+                    "input_used",
+                    "output_used"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "email": {
+                        "type": "string"
+                    },
+                    "first_name": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "last_name": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "is_admin": {
+                        "type": "boolean"
+                    },
+                    "is_blocked": {
+                        "type": "boolean"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "last_seen_at": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "input_quota": {
+                        "type": "integer"
+                    },
+                    "output_quota": {
+                        "type": "integer"
+                    },
+                    "input_used": {
+                        "type": "integer"
+                    },
+                    "output_used": {
+                        "type": "integer"
+                    },
+                    "sign_in": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/AdminUserSignInResource"
+                            },
+                            {
+                                "type": "object",
+                                "nullable": true,
+                                "enum": [
+                                    null
+                                ]
+                            }
+                        ],
+                        "default": null
+                    }
+                },
+                "type": "object"
+            },
+            "AdminUserListResource": {
+                "required": [
+                    "users",
+                    "quota_resets_at"
+                ],
+                "properties": {
+                    "users": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AdminUserResource"
+                        }
+                    },
+                    "quota_resets_at": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "ProblemResource": {
+                "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code"
+                ],
+                "properties": {
+                    "type": {
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "integer"
+                    },
+                    "detail": {
+                        "type": "string"
+                    },
+                    "code": {
+                        "type": "string"
+                    },
+                    "violations": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "oneOf": [
+                                    {
+                                        "type": "object",
+                                        "additionalProperties": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    {
+                                        "type": "string"
+                                    }
+                                ]
+                            }
+                        },
+                        "nullable": true,
+                        "default": null
+                    }
+                },
+                "type": "object"
+            },
+            "AdminUserCreatedResource": {
+                "required": [
+                    "user",
+                    "email_sent"
+                ],
+                "properties": {
+                    "user": {
+                        "$ref": "#/components/schemas/AdminUserResource"
+                    },
+                    "email_sent": {
+                        "type": "boolean"
+                    }
+                },
+                "type": "object"
+            },
             "ArtifactResource": {
                 "required": [
                     "id",
@@ -5781,54 +6428,6 @@
                     },
                     "vapid_public_key": {
                         "type": "string",
-                        "nullable": true,
-                        "default": null
-                    }
-                },
-                "type": "object"
-            },
-            "ProblemResource": {
-                "required": [
-                    "type",
-                    "title",
-                    "status",
-                    "detail",
-                    "code"
-                ],
-                "properties": {
-                    "type": {
-                        "type": "string"
-                    },
-                    "title": {
-                        "type": "string"
-                    },
-                    "status": {
-                        "type": "integer"
-                    },
-                    "detail": {
-                        "type": "string"
-                    },
-                    "code": {
-                        "type": "string"
-                    },
-                    "violations": {
-                        "type": "array",
-                        "items": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "oneOf": [
-                                    {
-                                        "type": "object",
-                                        "additionalProperties": {
-                                            "type": "string"
-                                        }
-                                    },
-                                    {
-                                        "type": "string"
-                                    }
-                                ]
-                            }
-                        },
                         "nullable": true,
                         "default": null
                     }
