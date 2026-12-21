@@ -1618,4 +1618,42 @@ final class AdaConfigTest extends TestCase
         yield 'not a number' => ['{"max_runs_per_day": "24"}'];
         yield 'not an object' => ['[24]'];
     }
+
+    public function testNoAutomaticBackupByDefaultAndSevenArchivesKept(): void
+    {
+        $env = $this->config('{}')->toEnvVars();
+
+        self::assertSame('', $env['ADA_BACKUP_SCHEDULE']);
+        self::assertSame('7', $env['ADA_BACKUP_KEEP']);
+    }
+
+    public function testTheBackupScheduleAndRetentionAreRead(): void
+    {
+        $env = $this->config('{"advanced": {"backup": {"schedule": "0 2 * * *", "keep": 14}}}')->toEnvVars();
+
+        self::assertSame('0 2 * * *', $env['ADA_BACKUP_SCHEDULE']);
+        self::assertSame('14', $env['ADA_BACKUP_KEEP']);
+    }
+
+    #[DataProvider('invalidBackupSections')]
+    public function testAnInvalidBackupSectionIsRefused(string $backup, string $message): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage($message);
+
+        $this->config('{"advanced": {"backup": '.$backup.'}}')->toEnvVars();
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function invalidBackupSections(): iterable
+    {
+        yield 'not a cron' => ['{"schedule": "every night"}', 'advanced.backup.schedule'];
+        yield 'schedule not a string' => ['{"schedule": 2}', 'advanced.backup.schedule'];
+        yield 'keep zero' => ['{"keep": 0}', 'advanced.backup.keep'];
+        yield 'keep not a number' => ['{"keep": "7"}', 'advanced.backup.keep'];
+        yield 'unknown key' => ['{"every": "day"}', 'advanced.backup.every'];
+        yield 'not an object' => ['["0 2 * * *"]', 'advanced.backup'];
+    }
 }

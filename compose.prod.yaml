@@ -25,6 +25,8 @@ x-ada: &ada
         APP_SECRET: ${APP_SECRET:?set APP_SECRET in .env}
         ADA_ENCRYPTION_KEY: ${ADA_ENCRYPTION_KEY:-}
         ADA_ENCRYPTION_KEY_PREVIOUS: ${ADA_ENCRYPTION_KEY_PREVIOUS:-}
+        # encrypts the archives of ada:backup:create; empty = in clear
+        ADA_BACKUP_PASSPHRASE: ${ADA_BACKUP_PASSPHRASE:-}
         APP_LOCALE: ${APP_LOCALE:-en}
         APP_URL_FROM: ${APP_URL_FROM:?set APP_URL_FROM in .env}
         DEFAULT_URI: https://${ADA_DOMAIN:?set ADA_DOMAIN in .env}
@@ -45,6 +47,8 @@ x-ada: &ada
         - var:/srv/app/api/var
         # generated media and uploads: back it up with the database
         - media:/srv/app/media
+        # the archives of ada:backup:create: bind it to a directory of the host that you copy elsewhere
+        - backups:/srv/app/backups
 
 services:
     php:
@@ -65,6 +69,7 @@ services:
             - ${ADA_CONFIG_FILE:-./config.json}:/srv/app/config.json:ro
             - var:/srv/app/api/var
             - media:/srv/app/media
+            - backups:/srv/app/backups
         # the frankenphp binary carries this file capability: without it in the bounding set, it cannot be executed
         cap_add:
             - NET_BIND_SERVICE
@@ -144,4 +149,5 @@ services:
 volumes:
     var:
     media:
+    backups:
     postgres_data:

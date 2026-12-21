@@ -174,28 +174,15 @@ the file and prints what Ada understood. `ada:status` says whether everything ru
 
 ## Backup
 
-Four things make an installation: the database, the `media` volume (uploads and generated files),
-`.env` (it holds the encryption key) and `config.json`. From the directory of `compose.yaml`:
+Four things make an installation: the database, the `media` volume (uploads and generated files), `.env` (it holds the
+encryption key) and `config.json`. Ada backs up the first two itself:
 
 ```bash
-day=$(date +%F)
-
-docker compose exec -T database pg_dump -U ada ada | gzip > "ada-db-$day.sql.gz"
-docker compose exec -T php tar czf - -C /srv/app/media . > "ada-media-$day.tar.gz"
-cp .env "ada-env-$day" && cp config.json "ada-config-$day.json"
+docker compose exec php php bin/console ada:backup:create
 ```
 
-To restore on a fresh server, put `compose.yaml`, the saved `.env` and `config.json` in place, then:
-
-```bash
-docker compose up -d --wait database
-
-gunzip -c ada-db-2026-12-01.sql.gz | docker compose exec -T database psql -q -U ada -d ada
-docker compose up -d
-docker compose exec -T php tar xzf - -C /srv/app/media < ada-media-2026-12-01.tar.gz
-```
-
-A backup taken on an older release restores into a newer one, not the other way round.
+[Backup and restore](backup.md) says what the archive holds, how to encrypt and schedule it, and how to restore it on a
+new server. Keep `.env` and `config.json` apart from the archives.
 
 ## Next
 

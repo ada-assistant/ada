@@ -8,7 +8,7 @@ The changes themselves are in the [changelog](CHANGELOG.md).
 
 ## Upgrade to 0.6
 
-From 0.5.x. Both steps are about your `compose.yaml`: the release's one already has them, so the simplest is to
+From 0.5.x. The steps are about your `compose.yaml`: the release's one already has them, so the simplest is to
 download it again (see [Updating](docs/updating.md)) and re-apply what you changed in it. The database migrations run
 by themselves.
 
@@ -45,6 +45,12 @@ logging:
 
 to the `x-ada` block of your `compose.yaml`, or use the logging driver you already have. `ADA_LOG_LEVEL` in `.env`
 sets the lowest level kept (default `info`).
+
+### 3. Add the `backups` volume (to use the backup commands)
+
+`ada:backup:create` writes to `/srv/app/backups`. In your `compose.yaml`, add `- backups:/srv/app/backups` to the
+volumes of the `x-ada` block **and** of `php`, and `backups:` to the top-level `volumes`. Bind the volume to a directory
+of the host that you copy elsewhere, and read [Backup and restore](docs/backup.md).
 
 ## Upgrade to 0.5
 

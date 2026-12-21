@@ -15,6 +15,8 @@ The server, the web interface and the `ada` command-line client are released tog
 - `ada:status` shows whether the instance is healthy: the checks, the workers, the queues, the failed messages by class and the recurring jobs.
 - Every worker and messaging listener writes a heartbeat, and three public endpoints (`/api/health/live`, `/api/health/ready`, `/api/health`) answer for a monitor. See [Operations](docs/operations.md).
 - `ADA_LOG_LEVEL` sets the level of the production logs.
+- `ada:backup:create`, `ada:backup:list`, `ada:backup:verify` and `ada:backup:restore`: one archive of the database and the media files, optionally encrypted by `ADA_BACKUP_PASSPHRASE`, restorable on a new installation. `advanced.backup` in `config.json` schedules it and sets how many archives are kept. See [Backup and restore](docs/backup.md).
+- The image carries the PostgreSQL 18 client, and `compose.yaml` a `backups` volume. A new CI job restores a backup on a machine that starts from nothing.
 
 ### Changed
 

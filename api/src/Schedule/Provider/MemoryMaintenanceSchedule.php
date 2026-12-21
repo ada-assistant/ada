@@ -19,8 +19,10 @@ use App\Message\PurgeMemoryArchive;
 use App\Message\PurgeOldNotifications;
 use App\Message\PurgeStaleHeartbeats;
 use App\Message\PurgeTemporaryConversations;
+use App\Message\RunBackup;
 use App\Message\RunDailyMemoryMaintenance;
 use App\Message\RunMemoryDream;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Scheduler\Attribute\AsSchedule;
 use Symfony\Component\Scheduler\RecurringMessage;
 use Symfony\Component\Scheduler\Schedule;
@@ -32,9 +34,16 @@ use Symfony\Component\Scheduler\ScheduleProviderInterface;
 #[AsSchedule('memory')]
 final readonly class MemoryMaintenanceSchedule implements ScheduleProviderInterface
 {
+    public function __construct(
+        // advanced.backup.schedule of config.json: empty, no automatic backup
+        #[Autowire('%env(ADA_BACKUP_SCHEDULE)%')]
+        private string $backupSchedule = '',
+    ) {
+    }
+
     public function getSchedule(): Schedule
     {
-        return (new Schedule())
+        $schedule = (new Schedule())
             ->add(RecurringMessage::cron('0 3 * * *', new RunDailyMemoryMaintenance()))
             ->add(RecurringMessage::cron('41 3 * * *', new PurgeExpiredDeviceAuthorizations()))
             ->add(RecurringMessage::cron('47 3 * * *', new PurgeExpiredDeviceRpcCalls()))
@@ -43,5 +52,11 @@ final readonly class MemoryMaintenanceSchedule implements ScheduleProviderInterf
             ->add(RecurringMessage::cron('5 4 * * *', new PurgeStaleHeartbeats()))
             ->add(RecurringMessage::cron('30 4 * * 0', new RunMemoryDream()))
             ->add(RecurringMessage::cron('17 * * * *', new PurgeTemporaryConversations()));
+
+        if ('' !== $this->backupSchedule) {
+            $schedule->add(RecurringMessage::cron($this->backupSchedule, new RunBackup()));
+        }
+
+        return $schedule;
     }
 }

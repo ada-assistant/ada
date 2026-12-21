@@ -55,6 +55,7 @@ framework:
             App\Message\PurgeTemporaryConversations: background
             App\Message\PurgeOldNotifications: background
             App\Message\PurgeMemoryArchive: background
+            App\Message\RunBackup: background
             App\Message\PurgeStaleHeartbeats: background
             App\Message\RunDueScheduledTasks: background
             App\Message\PollTaskTriggers: background

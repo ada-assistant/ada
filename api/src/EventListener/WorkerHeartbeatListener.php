@@ -21,6 +21,7 @@ use App\Message\PurgeMemoryArchive;
 use App\Message\PurgeOldNotifications;
 use App\Message\PurgeStaleHeartbeats;
 use App\Message\PurgeTemporaryConversations;
+use App\Message\RunBackup;
 use App\Message\RunDailyMemoryMaintenance;
 use App\Message\RunDueScheduledTasks;
 use App\Message\RunMemoryDream;
@@ -56,6 +57,7 @@ final class WorkerHeartbeatListener
         PurgeMemoryArchive::class,
         PurgeTemporaryConversations::class,
         PurgeStaleHeartbeats::class,
+        RunBackup::class,
     ];
 
     private ?string $name = null;

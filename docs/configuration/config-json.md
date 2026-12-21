@@ -342,6 +342,8 @@ All optional.
 | `artifacts.max_versions` | `50` | Versions kept for one artifact; older ones are dropped. |
 | `artifacts.max_storage_mb` | `500` | Storage space of one user: every kept version of their artifacts plus the files and media Ada generated for them. |
 | `triggers.max_runs_per_day` | `24` | Runs a feed, calendar or webhook may start for one scheduled task over 24 hours (1 to 1000). Past it the task is switched off and its owner notified. |
+| `backup.schedule` | none | A cron expression (server time) that makes Ada create a [backup](../backup.md) by itself, e.g. `0 2 * * *`. Without it, nothing is backed up automatically. |
+| `backup.keep` | `7` | Archives kept in `ADA_BACKUP_DIR`; older ones are deleted after a successful backup (1 to 365). |
 
 ### `advanced.subagent`
 

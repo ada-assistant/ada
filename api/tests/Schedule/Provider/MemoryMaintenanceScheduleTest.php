@@ -36,4 +36,17 @@ final class MemoryMaintenanceScheduleTest extends TestCase
         $this->assertContains('5 4 * * *', $triggers);
         $this->assertContains('30 4 * * 0', $triggers);
     }
+
+    public function testAScheduledBackupIsAddedWhenTheOperatorSetsOne(): void
+    {
+        $messages = new MemoryMaintenanceSchedule('0 2 * * *')->getSchedule()->getRecurringMessages();
+
+        $this->assertCount(9, $messages);
+        $this->assertContains('0 2 * * *', array_map(static fn ($m): string => (string) $m->getTrigger(), $messages));
+    }
+
+    public function testNoBackupIsScheduledByDefault(): void
+    {
+        $this->assertCount(8, new MemoryMaintenanceSchedule('')->getSchedule()->getRecurringMessages());
+    }
 }
