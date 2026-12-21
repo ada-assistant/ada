@@ -335,7 +335,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          sparse-checkout: CHANGELOG.md
+          sparse-checkout: |
+            CHANGELOG.md
+            compose.prod.yaml
+            config.example.json
           sparse-checkout-cone-mode: false
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
@@ -344,10 +347,18 @@ jobs:
           merge-multiple: true
           path: dist
 
+      # what docs/installation.md downloads: the compose file runs the release it was published with, so no
+      # version number is written by hand in the docs
+      - name: Server install files
+        run: |
+          sed "s/\${ADA_VERSION:-latest}/\${ADA_VERSION:-${GITHUB_REF_NAME}}/" compose.prod.yaml > dist/compose.yaml
+          grep -qF "\${ADA_VERSION:-${GITHUB_REF_NAME}}" dist/compose.yaml || { echo "::error::compose.prod.yaml has no \${ADA_VERSION:-latest} default to pin."; exit 1; }
+          cp config.example.json dist/config.example.json
+
       - name: Checksums
         working-directory: dist
         run: |
-          sha256sum ada.phar ada-linux-x86_64 ada-linux-aarch64 ada-macos-x86_64 ada-macos-aarch64 ada-sourcemaps.tar.gz install.sh > SHA256SUMS
+          sha256sum ada.phar ada-linux-x86_64 ada-linux-aarch64 ada-macos-x86_64 ada-macos-aarch64 ada-sourcemaps.tar.gz install.sh compose.yaml config.example.json > SHA256SUMS
 
       # the section of this version in CHANGELOG.md is the body of the release
       - name: Release notes

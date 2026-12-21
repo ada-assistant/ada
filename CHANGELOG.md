@@ -13,6 +13,10 @@ The server, the web interface and the `ada` command-line client are released tog
 
 - The encryption key of the stored secrets can be rotated: `ADA_ENCRYPTION_KEY_PREVIOUS` keeps the former keys readable, `ada:secrets:rotate` re-encrypts every value with the current one and `ada:secrets:status` shows which key each is written with. See [Administration](docs/administration.md#rotate-the-encryption-key).
 
+### Changed
+
+- The installation instructions download `compose.yaml` and `config.example.json` from the latest release, where the compose file is already pinned to that release: no version number to write by hand.
+
 ### Fixed
 
 - The administration guide gave 1,000,000 tokens each as the default monthly quota; it is 5,000,000 in and 1,000,000 out.
