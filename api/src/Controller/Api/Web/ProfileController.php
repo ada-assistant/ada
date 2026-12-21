@@ -202,7 +202,7 @@ final class ProfileController extends AbstractController
         }
 
         try {
-            // the same path as ada:user:delete: the ORM cascades reach the conversations, and through
+            // the same path as a deletion from the administration: the ORM cascades reach the conversations, and through
             // them the files on disk (AttachmentFileCleaner, GeneratedMediaFileCleaner)
             $administration->delete($user, $user);
         } catch (UserAdministrationException $e) {

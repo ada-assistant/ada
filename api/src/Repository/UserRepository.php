@@ -133,15 +133,4 @@ class UserRepository extends ServiceEntityRepository implements PasswordUpgrader
 
         return $query->getQuery()->getResult();
     }
-
-    /**
-     * @return list<User>
-     */
-    public function findAllOrderedByCreatedAt(): array
-    {
-        return $this->createQueryBuilder('u')
-            ->orderBy('u.createdAt', \SortDirection::Descending)
-            ->getQuery()
-            ->getResult();
-    }
 }

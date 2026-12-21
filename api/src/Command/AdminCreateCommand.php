@@ -11,10 +11,11 @@ declare(strict_types=1);
  * file that was distributed with this source code.
  */
 
-namespace App\Command\User;
+namespace App\Command;
 
 use App\Entity\User;
 use App\Mailer\Mailer;
+use App\Repository\UserRepository;
 use App\User\UserAdministration;
 use App\User\UserAdministrationException;
 use Symfony\Component\Console\Attribute\Argument;
@@ -24,10 +25,15 @@ use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use SymfonyCasts\Bundle\ResetPassword\ResetPasswordHelperInterface;
 
-#[AsCommand(name: 'ada:user:create', description: 'Create a user and mail them a link to choose their password, or none for an SSO-only account')]
-final readonly class CreateCommand
+/**
+ * The one account the console deals with: the administrator who then manages every other account,
+ * and the instance, from the web interface. Also the way back in when no administrator can sign in.
+ */
+#[AsCommand(name: 'ada:admin:create', description: 'Create an administrator, or make an existing account one')]
+final readonly class AdminCreateCommand
 {
     public function __construct(
+        private UserRepository $users,
         private UserAdministration $administration,
         private ResetPasswordHelperInterface $resetPasswordHelper,
         private Mailer $mailer,
@@ -42,13 +48,10 @@ final readonly class CreateCommand
         #[Option(description: 'Password (generated if absent); it stays in the shell history, prefer --ask-password')] ?string $password = null,
         #[Option(description: 'Ask for the password without echoing it')] bool $askPassword = false,
         #[Option(description: 'Do not send the welcome email')] bool $noEmail = false,
-        #[Option(description: 'No password: the account signs in through an SSO provider only')] bool $ssoOnly = false,
-        #[Option(description: 'Make the user an administrator')] bool $admin = false,
     ): int {
-        if ($ssoOnly && (null !== $password || $askPassword)) {
-            $io->error('--sso-only cannot be combined with --password or --ask-password.');
-
-            return Command::FAILURE;
+        $existing = $this->users->findOneByEmail(trim($email));
+        if (null !== $existing) {
+            return $this->promote($io, $existing);
         }
 
         if ($askPassword) {
@@ -60,24 +63,17 @@ final readonly class CreateCommand
             }
         }
 
-        $plainPassword = $ssoOnly ? null : $password ?? bin2hex(random_bytes(8));
+        $plainPassword = $password ?? bin2hex(random_bytes(8));
 
         try {
-            $user = $this->administration->create($email, $first, $last, $plainPassword, $admin);
+            $user = $this->administration->create($email, $first, $last, $plainPassword, admin: true);
         } catch (UserAdministrationException $e) {
             $io->error($e->getMessage());
 
             return Command::FAILURE;
         }
-        $email = (string) $user->getEmail();
 
-        if ($ssoOnly) {
-            $io->success(\sprintf('User created: %s (SSO only, no password)', $email));
-
-            return Command::SUCCESS;
-        }
-
-        $io->success(\sprintf('User created: %s', $email));
+        $io->success(\sprintf('Administrator created: %s', $user->getEmail()));
 
         $emailed = !$noEmail && $this->sendWelcome($io, $user);
         // a generated password nobody was told would lock the account out
@@ -88,7 +84,25 @@ final readonly class CreateCommand
         return Command::SUCCESS;
     }
 
-    // the user exists either way: a mail that cannot go out is a warning, not a failure
+    // the account keeps its name and its password: only the role changes, and its sessions are closed
+    private function promote(SymfonyStyle $io, User $user): int
+    {
+        if ($user->isAdmin()) {
+            $io->writeln(\sprintf('%s is already an administrator.', $user->getEmail()));
+
+            return Command::SUCCESS;
+        }
+
+        $this->administration->setAdmin($user, true);
+        $io->success(\sprintf('%s is now an administrator.', $user->getEmail()));
+        if ($user->isBlocked()) {
+            $io->warning('This account is blocked: it cannot sign in until an administrator unblocks it.');
+        }
+
+        return Command::SUCCESS;
+    }
+
+    // the account exists either way: a mail that cannot go out is a warning, not a failure
     private function sendWelcome(SymfonyStyle $io, User $user): bool
     {
         try {

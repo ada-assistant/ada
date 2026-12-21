@@ -18,7 +18,7 @@ use Webauthn\Bundle\Repository\PublicKeyCredentialUserEntityRepositoryInterface;
 use Webauthn\PublicKeyCredentialUserEntity;
 
 // intentionally does NOT implement CanRegisterUserEntity/CanGenerateUserEntity: Ada creates
-// accounts only through the `ada:user:create` command, so a stray sign-up ceremony fails loudly (HTTP 501)
+// accounts only through the administration (and `ada:admin:create`), so a stray sign-up ceremony fails loudly (HTTP 501)
 // instead of silently creating a user.
 final readonly class PublicKeyCredentialUserEntityRepository implements PublicKeyCredentialUserEntityRepositoryInterface
 {
