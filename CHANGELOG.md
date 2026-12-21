@@ -9,6 +9,11 @@ The server, the web interface and the `ada` command-line client are released tog
 
 ## [Unreleased]
 
+### Added
+
+- `ada:backup:create`, `ada:backup:list`, `ada:backup:verify` and `ada:backup:restore`: one archive of the database and the media files, optionally encrypted by `ADA_BACKUP_PASSPHRASE`, restorable on a new installation. `advanced.backup` in `config.json` schedules it and sets how many archives are kept. See [Backup and restore](docs/backup.md).
+- The image carries the PostgreSQL 18 client, and `compose.yaml` a `backups` volume. A new CI job restores a backup on a machine that starts from nothing.
+
 ## [0.5.1] - 2026-12-21
 
 ### Changed

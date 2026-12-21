@@ -3,7 +3,7 @@
 An update is a newer image: the database migrations are applied when it starts.
 
 Read the [release notes](https://github.com/ada-assistant/ada/releases) and the
-[upgrade notes](#upgrade-notes) of every version you skip, and [back up](installation.md#backup) first.
+[upgrade notes](#upgrade-notes) of every version you skip, and [back up](backup.md) first (`ada:backup:create`).
 
 ```bash
 # set ADA_VERSION in .env to the release you want, then
@@ -12,7 +12,7 @@ docker compose up -d
 ```
 
 The `php` service applies the migrations before it serves anything; the workers wait for it. Going
-back to an older release after its migrations ran is not supported: restore the backup instead.
+back to an older release after its migrations ran is not supported: [restore the backup](backup.md#restore-on-a-new-server) instead.
 
 ## After an update
 

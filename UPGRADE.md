@@ -6,6 +6,17 @@ the section of every version you skip, oldest first. A release without a section
 
 The changes themselves are in the [changelog](CHANGELOG.md).
 
+## Upgrade to 0.6
+
+From 0.5.x. The database migrations run by themselves.
+
+### 1. Add the `backups` volume (to use the backup commands)
+
+`ada:backup:create` writes to `/srv/app/backups`. In your `compose.yaml`, add `- backups:/srv/app/backups` to the
+volumes of the `x-ada` block **and** of `php`, and `backups:` to the top-level `volumes`; the compose file of the
+release already has them. Bind the volume to a directory of the host that you copy elsewhere, and read
+[Backup and restore](docs/backup.md).
+
 ## Upgrade to 0.5
 
 From 0.4.0. Step 1 is required if your `config.json` has an `advanced.utility` key, the others are optional. The
