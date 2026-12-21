@@ -1,0 +1,233 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * This file is part of the Ada application.
+ *
+ * (c) Loïc Sapone <loic@sapone.fr>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+namespace App\Tests\Controller\Api\Web\Admin;
+
+use App\Config\PlatformProbe;
+use App\Entity\User;
+use App\Factory\UserFactory;
+use App\Tests\Controller\Api\Web\WebApiTestTrait;
+use App\Tests\Double\StaticConfigStore;
+use Doctrine\DBAL\Connection;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\MockResponse;
+use Symfony\Component\Messenger\EventListener\StopWorkerOnRestartSignalListener;
+use Zenstruck\Foundry\Attribute\ResetDatabase;
+
+/**
+ * The suite's "never configured" state is config.test.json (FixtureConfigStore): revision 0, three
+ * tiers on two providers. The first save writes the row, and the real path runs from there.
+ */
+#[ResetDatabase]
+final class AdminConfigApiTest extends WebTestCase
+{
+    use WebApiTestTrait;
+
+    private KernelBrowser $client;
+
+    protected function setUp(): void
+    {
+        $this->client = self::createClient();
+    }
+
+    public function testOnlyAnAdministratorReadsTheConfiguration(): void
+    {
+        $this->api($this->client, 'GET', '/api/web/admin/config');
+        self::assertResponseStatusCodeSame(401);
+
+        UserFactory::createOne(['email' => 'user@example.com']);
+        $this->signIn('user@example.com');
+        $this->api($this->client, 'GET', '/api/web/admin/config');
+        self::assertResponseStatusCodeSame(403);
+        $this->api($this->client, 'PUT', '/api/web/admin/config/web_search', ['revision' => 0, 'value' => ['api_key' => 'stolen']]);
+        self::assertResponseStatusCodeSame(403);
+    }
+
+    public function testSavingNeedsFreshCredentials(): void
+    {
+        $this->client->loginUser(UserFactory::createOne(['roles' => [User::ROLE_ADMIN]]));
+
+        $this->api($this->client, 'GET', '/api/web/admin/config');
+        self::assertResponseIsSuccessful();
+
+        $problem = $this->api($this->client, 'PUT', '/api/web/admin/config/web_search', ['revision' => 0, 'value' => ['api_key' => 'k']]);
+        self::assertResponseStatusCodeSame(403);
+        self::assertSame('reauth_required', $problem['code']);
+    }
+
+    public function testASecretIsWrittenKeptAndNeverReadBack(): void
+    {
+        $this->signInAsAdmin();
+
+        $config = $this->api($this->client, 'GET', '/api/web/admin/config');
+        self::assertSame(0, $config['revision']);
+        self::assertSame(['fast', 'medium', 'private'], array_column($config['report']['tiers'], 'name'));
+        self::assertContains('fake', $config['report']['known_channels']);
+
+        $saved = $this->api($this->client, 'PUT', '/api/web/admin/config/platforms', ['revision' => 0, 'value' => [
+            'mistral' => ['base_url' => 'https://api.mistral.ai', 'api_key' => 'sk-very-secret'],
+            'tiny' => ['base_url' => 'http://127.0.0.1:9'],
+        ]]);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(1, $saved['revision']);
+        self::assertSame(['platforms.mistral.api_key'], $saved['secrets']);
+        self::assertSame(['base_url' => 'https://api.mistral.ai'], $saved['document']['platforms']['mistral']);
+        self::assertStringNotContainsString('sk-very-secret', (string) $this->client->getResponse()->getContent());
+
+        // the address changes, the key is left out: it is kept
+        $again = $this->api($this->client, 'PUT', '/api/web/admin/config/platforms', ['revision' => 1, 'value' => [
+            'mistral' => ['base_url' => 'https://api.mistral.ai/eu', 'api_key' => ''],
+            'tiny' => ['base_url' => 'http://127.0.0.1:9'],
+        ]]);
+        self::assertSame(['platforms.mistral.api_key'], $again['secrets']);
+        self::assertStringNotContainsString('sk-very-secret', (string) $this->client->getResponse()->getContent());
+
+        $row = self::getContainer()->get(Connection::class)->fetchAssociative('SELECT document, revision, updated_by_id FROM instance_config');
+        self::assertSame(2, (int) $row['revision']);
+        self::assertStringStartsWith('v1:', $row['document']);
+        self::assertStringNotContainsString('sk-very-secret', $row['document']);
+        self::assertNotNull($row['updated_by_id']);
+
+        // on another host it would be sent there: it has to be typed again
+        $problem = $this->api($this->client, 'PUT', '/api/web/admin/config/platforms', ['revision' => 2, 'value' => [
+            'mistral' => ['base_url' => 'https://elsewhere.example', 'api_key' => ''],
+            'tiny' => ['base_url' => 'http://127.0.0.1:9'],
+        ]]);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame('invalid_config', $problem['code']);
+        self::assertStringContainsString('"platforms.mistral.api_key" has to be typed again', $problem['detail']);
+        self::assertSame(2, (int) self::getContainer()->get(Connection::class)->fetchOne('SELECT revision FROM instance_config'));
+
+        // and it is what the next request runs on
+        self::assertStringNotContainsString('sk-very-secret', json_encode($this->api($this->client, 'GET', '/api/web/admin/config'), \JSON_THROW_ON_ERROR));
+        self::assertStringNotContainsString('sk-very-secret', (string) $this->client->getResponse()->getContent());
+    }
+
+    public function testASaveTakesEffectOnTheNextRequestAndTellsTheWorkers(): void
+    {
+        $this->signInAsAdmin();
+
+        $this->api($this->client, 'PUT', '/api/web/admin/config/agents', ['revision' => 0, 'value' => [
+            'brand-new' => ['model' => 'large', 'label' => 'Brand new'],
+            // the sub-task tier of the configuration: removing it is refused, like any dangling reference
+            'fast' => ['model' => 'small', 'label' => 'Fast', 'default' => true],
+        ]]);
+        self::assertResponseIsSuccessful();
+
+        // no cache:clear, no restart: the pickers of the very next request know the new tiers
+        $tiers = $this->api($this->client, 'GET', '/api/web/tiers');
+        self::assertSame(['brand-new', 'fast'], array_column($tiers['tiers'], 'name'));
+
+        $signal = self::getContainer()->get('cache.messenger.restart_workers_signal')->getItem(StopWorkerOnRestartSignalListener::RESTART_REQUESTED_TIMESTAMP_KEY);
+        self::assertTrue($signal->isHit());
+    }
+
+    public function testAnInvalidSectionIsRefusedWithWhatIsWrongAndNothingIsSaved(): void
+    {
+        $this->signInAsAdmin();
+
+        // "small" is still the model of a tier: its provider cannot go
+        $problem = $this->api($this->client, 'PUT', '/api/web/admin/config/platforms', ['revision' => 0, 'value' => [
+            'tiny' => ['base_url' => 'http://127.0.0.1:9'],
+        ]]);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame('invalid_config', $problem['code']);
+        self::assertStringContainsString('mistral', $problem['detail']);
+        self::assertStringNotContainsString('Ada config:', $problem['detail']);
+        self::assertSame(0, (int) self::getContainer()->get(Connection::class)->fetchOne('SELECT COUNT(*) FROM instance_config'));
+
+        $this->api($this->client, 'PUT', '/api/web/admin/config/advanced', ['revision' => 0, 'value' => ['max_tool_calls' => 'many']]);
+        self::assertResponseStatusCodeSame(422);
+
+        $this->api($this->client, 'PUT', '/api/web/admin/config/secrets', ['revision' => 0, 'value' => []]);
+        self::assertResponseStatusCodeSame(404);
+    }
+
+    public function testTwoAdministratorsCannotOverwriteEachOther(): void
+    {
+        $this->signInAsAdmin();
+        $this->api($this->client, 'PUT', '/api/web/admin/config/web_search', ['revision' => 0, 'value' => ['api_key' => 'first']]);
+        self::assertResponseIsSuccessful();
+
+        $problem = $this->api($this->client, 'PUT', '/api/web/admin/config/web_search', ['revision' => 0, 'value' => ['api_key' => 'second']]);
+
+        self::assertResponseStatusCodeSame(409);
+        self::assertSame('config_conflict', $problem['code']);
+    }
+
+    public function testAnEmptySectionIsRemoved(): void
+    {
+        $this->signInAsAdmin();
+
+        $saved = $this->api($this->client, 'PUT', '/api/web/admin/config/sso', ['revision' => 0, 'value' => []]);
+
+        self::assertResponseIsSuccessful();
+        self::assertArrayNotHasKey('sso', $saved['document']);
+        self::assertArrayHasKey('agents', $saved['document']);
+    }
+
+    public function testAProviderIsTestedByNameAndNothingOfItsAnswerComesBack(): void
+    {
+        $this->signInAsAdmin();
+        $this->client->disableReboot();
+        $requests = [];
+        $http = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests): MockResponse {
+            $requests[] = [$method, $url, $options['normalized_headers']['authorization'][0] ?? null, $options['max_redirects']];
+
+            return str_contains($url, 'mistral')
+                ? new MockResponse('{"data": [{"id": "a"}, {"id": "b"}], "internal": "do-not-leak"}')
+                : new MockResponse('nope', ['http_code' => 401]);
+        });
+        $store = new StaticConfigStore(['platforms' => [
+            'mistral' => ['base_url' => 'https://api.mistral.ai/', 'api_key' => 'sk-very-secret'],
+            'tiny' => ['base_url' => 'http://127.0.0.1:9'],
+        ]]);
+        self::getContainer()->set(PlatformProbe::class, new PlatformProbe($store, $http));
+
+        $ok = $this->api($this->client, 'POST', '/api/web/admin/config/platforms/mistral/test');
+        self::assertResponseIsSuccessful();
+        self::assertTrue($ok['ok']);
+        self::assertSame(200, $ok['status']);
+        self::assertSame(2, $ok['models']);
+        self::assertStringNotContainsString('do-not-leak', (string) $this->client->getResponse()->getContent());
+        self::assertSame(['GET', 'https://api.mistral.ai/v1/models', 'Authorization: Bearer sk-very-secret', 0], $requests[0]);
+
+        $refused = $this->api($this->client, 'POST', '/api/web/admin/config/platforms/tiny/test');
+        self::assertFalse($refused['ok']);
+        self::assertSame(401, $refused['status']);
+        self::assertNull($requests[1][2]);
+
+        $this->api($this->client, 'POST', '/api/web/admin/config/platforms/unknown/test');
+        self::assertResponseStatusCodeSame(404);
+        // a name is all the request carries: no address of the caller's choosing
+        $this->api($this->client, 'POST', '/api/web/admin/config/platforms/http:%2F%2Fevil/test');
+        self::assertResponseStatusCodeSame(404);
+    }
+
+    private function signInAsAdmin(): void
+    {
+        UserFactory::createOne(['email' => 'boss@example.com', 'roles' => [User::ROLE_ADMIN]]);
+        $this->signIn('boss@example.com');
+    }
+
+    // a real login: loginUser() bypasses the firewall, and with it the freshness of the credentials
+    private function signIn(string $email): void
+    {
+        $this->api($this->client, 'POST', '/api/web/login', ['username' => $email, 'password' => 'password']);
+        self::assertResponseIsSuccessful();
+    }
+}

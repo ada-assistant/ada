@@ -4,6 +4,54 @@
  */
 
 export interface paths {
+    "/api/web/admin/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_api_web_admin_config_show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/admin/config/{section}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["put_api_web_admin_config_save"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/admin/config/platforms/{name}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_api_web_admin_config_test_platform"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/web/admin/users": {
         parameters: {
             query?: never;
@@ -1811,6 +1859,13 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AdminConfigSectionRequest: {
+            revision: number;
+            /** @default [] */
+            value: {
+                [key: string]: unknown;
+            };
+        };
         AdminUserCreateRequest: {
             email: string;
             /** @default null */
@@ -2199,6 +2254,48 @@ export interface components {
             /** @default  */
             code: string;
         };
+        AdminConfigTierResource: {
+            name: string;
+            label: string;
+            platform: string;
+            model: string;
+            privacy: string;
+            is_default: boolean;
+        };
+        AdminConfigReportResource: {
+            error?: string | null;
+            tiers: components["schemas"]["AdminConfigTierResource"][];
+            memory_model?: string | null;
+            warnings: string[];
+            known_channels: string[];
+        };
+        AdminConfigResource: {
+            revision: number;
+            document: {
+                [key: string]: unknown;
+            };
+            secrets: string[];
+            report: components["schemas"]["AdminConfigReportResource"];
+        };
+        ProblemResource: {
+            type: string;
+            title: string;
+            status: number;
+            detail: string;
+            code: string;
+            /** @default null */
+            violations: {
+                [key: string]: {
+                    [key: string]: string;
+                } | string;
+            }[] | null;
+        };
+        AdminPlatformTestResource: {
+            ok: boolean;
+            status?: number | null;
+            duration_ms: number;
+            models?: number | null;
+        };
         AdminUserSignInResource: {
             has_password: boolean;
             passkeys: number;
@@ -2225,19 +2322,6 @@ export interface components {
         AdminUserListResource: {
             users: components["schemas"]["AdminUserResource"][];
             quota_resets_at: string;
-        };
-        ProblemResource: {
-            type: string;
-            title: string;
-            status: number;
-            detail: string;
-            code: string;
-            /** @default null */
-            violations: {
-                [key: string]: {
-                    [key: string]: string;
-                } | string;
-            }[] | null;
         };
         AdminUserCreatedResource: {
             user: components["schemas"]["AdminUserResource"];
@@ -3036,6 +3120,128 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    get_api_web_admin_config_show: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stored configuration without its secrets, and what it resolves to */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminConfigResource"];
+                };
+            };
+            /** @description `forbidden`: not an administrator; `reauth_required` on a write: the last sign-in with a password or a passkey is too old */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+        };
+    };
+    put_api_web_admin_config_save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                section: "platforms" | "models" | "agents" | "sso" | "channels" | "web_search" | "advanced";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminConfigSectionRequest"];
+            };
+        };
+        responses: {
+            /** @description The section is replaced and the whole configuration validated; the workers restart after their current message */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminConfigResource"];
+                };
+            };
+            /** @description `forbidden`: not an administrator; `reauth_required` on a write: the last sign-in with a password or a passkey is too old */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+            /** @description `config_conflict`: someone else saved the configuration since `revision` was read */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+            /** @description `invalid_config`: the detail names the key and what is wrong with it */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+        };
+    };
+    post_api_web_admin_config_test_platform: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Whether the saved provider answers `GET /v1/models` with its key */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPlatformTestResource"];
+                };
+            };
+            /** @description `forbidden`: not an administrator; `reauth_required` on a write: the last sign-in with a password or a passkey is too old */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+            /** @description No provider of that name is saved */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+        };
+    };
     get_api_web_admin_users_list: {
         parameters: {
             query?: {

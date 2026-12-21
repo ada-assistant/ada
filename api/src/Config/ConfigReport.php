@@ -42,11 +42,16 @@ final readonly class ConfigReport
      *     channels: list<string>,
      *     web_search: bool,
      *     warnings: list<string>,
+     *     known_channels: list<string>,
      * }
      */
     public function build(): array
     {
-        $report = ['error' => null, 'tiers' => [], 'memory_model' => null, 'media' => ['image' => null, 'audio' => null, 'video' => null], 'sso' => [], 'channels' => [], 'web_search' => false, 'warnings' => []];
+        $report = ['error' => null, 'tiers' => [], 'memory_model' => null, 'media' => ['image' => null, 'audio' => null, 'video' => null], 'sso' => [], 'channels' => [], 'web_search' => false, 'warnings' => [], 'known_channels' => []];
+
+        foreach ($this->channelAdapters as $adapter) {
+            $report['known_channels'][] = $adapter->name();
+        }
 
         try {
             $config = $this->store->current();
@@ -71,11 +76,7 @@ final readonly class ConfigReport
         $report['channels'] = array_keys($config->channels());
         $report['web_search'] = '' !== $config->webSearchApiKey();
 
-        $known = [];
-        foreach ($this->channelAdapters as $adapter) {
-            $known[] = $adapter->name();
-        }
-        foreach (array_diff($report['channels'], $known) as $unknown) {
+        foreach (array_diff($report['channels'], $report['known_channels']) as $unknown) {
             $report['warnings'][] = \sprintf('"%s" names no messaging app this version knows: nothing will listen to it.', $unknown);
         }
 

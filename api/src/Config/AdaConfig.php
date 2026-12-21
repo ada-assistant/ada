@@ -101,7 +101,7 @@ final class AdaConfig
     public const string NAME_PATTERN = '/^[a-z0-9][a-z0-9-]*$/';
 
     private const TIER_SURFACES = ['web', 'cli'];
-    private const ROOT_KEYS = ['platforms', 'models', 'agents', 'sso', 'channels', 'web_search', 'advanced'];
+    public const array SECTIONS = ['platforms', 'models', 'agents', 'sso', 'channels', 'web_search', 'advanced'];
 
     private const ADVANCED_KEYS = ['max_tool_calls', 'max_output_tokens', 'http_timeout', 'streaming_flush_interval', 'context_budget_tokens', 'context_keep_tool_results', 'memory', 'subagent', 'device', 'attachments', 'artifacts', 'triggers', 'backup'];
 
@@ -133,7 +133,7 @@ final class AdaConfig
             throw new InvalidConfigException('Ada config: the "plugins" section was removed along with the plugin system. Weather, news and web search are built in: the web search key is "web_search": {"api_key": "…"} and an SSO provider goes under "sso".');
         }
 
-        self::assertKnownKeys($data, self::ROOT_KEYS, '');
+        self::assertKnownKeys($data, self::SECTIONS, '');
         if (\is_array($data['advanced'] ?? null)) {
             if (\array_key_exists('utility', $data['advanced'])) {
                 throw new InvalidConfigException('Ada config: "advanced.utility" was removed. Titles and task drafts now run on the conversation\'s own model; the memory pipeline runs on "advanced.memory.model" (the default tier\'s model when unset).');
