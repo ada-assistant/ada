@@ -2,9 +2,11 @@
 
 Ada talks to any OpenAI-compatible endpoint (`/v1/chat/completions`): Mistral, OpenAI, Scaleway,
 OVHcloud, OpenRouter, a local Ollama or llama.cpp. You declare the endpoints, the models they serve
-and the tiers users choose from, in [`config.json`](config-json.md).
+and the tiers users choose from, in [Administration](instance.md): the Providers, Models and Tiers pages.
 
 ## A provider, a model, a tier
+
+What the three pages hold, written as the document they edit:
 
 ```json
 {
@@ -31,16 +33,16 @@ and the tiers users choose from, in [`config.json`](config-json.md).
 - With several tiers, the chat and each scheduled task let the user pick one. `default` marks the tier
   used otherwise.
 - `quota_multiplier` weights what a tier costs against the [monthly quota](../administration.md#token-quotas).
-- `privacy` decides which memory a model may read: see [`privacy`](config-json.md#privacy).
+- `privacy` decides which memory a model may read: see [`privacy`](instance.md#privacy).
 
-To let users choose how much a model thinks, declare its [`reasoning`](config-json.md#reasoning)
+To let users choose how much a model thinks, declare its [`reasoning`](instance.md#reasoning)
 modes. To run the memory on another model, such as a self-hosted one, name it in
-[`advanced.memory.model`](config-json.md#the-memory-model).
+[`advanced.memory.model`](instance.md#the-memory-model).
 
 ## Image, audio and video
 
 One model per kind of media, flagged with `modalities.output`. The fields are described in the
-[reference](config-json.md#image-audio-and-video-generation).
+[reference](instance.md#image-audio-and-video-generation).
 
 ### Images
 
@@ -139,4 +141,4 @@ With llama.cpp, the first message after a restart pays for the whole prefix. Sen
 docker compose exec php bin/console ada:ai:warmup --tier=private
 ```
 
-Only what every conversation shares is warmed: a user's own tools and instructions come after it. If you run the server with several slots, pin the chat to one with `"options": {"id_slot": 0}` and send the memory to another through the [memory model](config-json.md#the-memory-model)'s own `options` (titles are written with the options of the conversation's model). Start the server with a batch size of 1024 (`-b 1024`): it saves its cache every batch, so a prompt shorter than two batches cannot be resumed from near its end.
+Only what every conversation shares is warmed: a user's own tools and instructions come after it. If you run the server with several slots, pin the chat to one with `"options": {"id_slot": 0}` and send the memory to another through the [memory model](instance.md#the-memory-model)'s own `options` (titles are written with the options of the conversation's model). Start the server with a batch size of 1024 (`-b 1024`): it saves its cache every batch, so a prompt shorter than two batches cannot be resumed from near its end.

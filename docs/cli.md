@@ -264,7 +264,7 @@ writes itself.
 | `audit_log` | `on` | Keeps a trail of every tool call in `~/.local/state/ada/audit.jsonl`: the tool, a hash of its arguments and the outcome, never a content. |
 | `input_lines` | `6` | Visible lines of the message box before it scrolls. |
 | `read_only` | `off` | Makes `--read-only` the default, from the next start. |
-| `block_tools_on_public_tier` | `on` | Refuses every local tool call while the tier is not [private](configuration/config-json.md#privacy). |
+| `block_tools_on_public_tier` | `on` | Refuses every local tool call while the tier is not [private](configuration/instance.md#privacy). |
 | `update_check` | `on` | The daily lookup of a newer release. |
 
 ## Local policy

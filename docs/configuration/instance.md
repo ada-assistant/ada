@@ -1,17 +1,47 @@
-# `config.json` reference
+# Instance configuration
 
-`config.json` sits next to `compose.yaml`. Every section is optional except what a conversation
-needs: one platform, one model and one agent tier. An unknown key at the root or under `advanced` is an
-error that names the accepted keys.
+The AI providers, the models, the tiers, web search, single sign-on, the messaging apps and the limits
+are set in the web interface: account menu → **Administration**, by an
+[administrator](../administration.md#administrators). There is no configuration file.
 
-Check the file, then restart to apply it:
+| Page | Section of the document | |
+|---|---|---|
+| Providers | [`platforms`](#platforms) | The inference servers and their keys. |
+| Models | [`models`](#models) | What a provider serves, and how to talk to it. |
+| Tiers | [`agents`](#agents) | What people choose from in the model picker. |
+| Web search | [`web_search`](#web_search) | The Tavily key. |
+| Single sign-on | [`sso`](#sso) | OpenID Connect providers. |
+| Messaging apps | [`channels`](#channels) | Mattermost, Telegram, Slack. |
+| Advanced | [`advanced`](#advanced) | Limits, the memory, sub-tasks, backups. |
+
+Behind the pages is one JSON document, kept encrypted in the database. Its sections and keys are the
+ones described below: a page shows the common ones as fields, and the Models and Advanced pages take
+every other key in an **Other settings (JSON)** field, written as in the examples here.
+
+A conversation needs one provider, one model and one tier, added in that order. Until then the chat
+says the assistant is not configured yet.
+
+## Saving
+
+- A change applies **from the next message**: nothing to restart by hand. The web server reads the
+  configuration at each request; the workers stop after their current message and Docker starts them
+  again within seconds. Limits of the Advanced page, the connections of the messaging apps and the
+  backup schedule take effect after that restart.
+- The whole configuration is checked at each save. A provider still used by a model, a model still
+  used by a tier or an unknown key is refused, with a message that names the key.
+- When two administrators edit at once, the second save is refused: reload the page and do it again.
+- A secret (an API key, a client secret, a bot token) is written and never shown again. Leave its
+  field empty to keep the stored one. When the address of an entry (a provider's `base_url`, an SSO
+  `issuer`) moves to another server, its secret has to be typed again.
+
+From the console, `ada:config:show` prints what the instance runs on, without any secret, and
+`ada:config:show --json` the stored document without its secrets:
 
 ```bash
-docker compose exec php php bin/console ada:config:validate
-docker compose restart
+docker compose exec php php bin/console ada:config:show
 ```
 
-## Full example
+## The document
 
 ```json
 {
@@ -42,18 +72,24 @@ docker compose restart
 }
 ```
 
+The name of a provider, a model, a tier or an SSO provider is chosen when it is added and cannot be
+changed afterwards: the rest of the configuration refers to it.
+
 ## `platforms`
 
-Named OpenAI-compatible endpoints. The name is yours; models refer to it.
+The **Providers** page: named OpenAI-compatible endpoints. The name is yours; models refer to it.
+**Test** on a saved provider asks it for its models (`GET <base_url>/v1/models`) with the stored key.
 
 | Field | Required | |
 |---|---|---|
 | `base_url` | **Yes** | The endpoint's host root, e.g. `https://api.scaleway.ai`, **without** `/v1`: Ada appends `/v1/chat/completions` itself. |
-| `api_key` | No | Sent as a bearer token. Omit it for an endpoint that needs none. |
+| `api_key` | No | Sent as a bearer token. Leave it empty for an endpoint that needs none. |
 
 ## `models`
 
-Named models. The name is yours; agent tiers refer to it.
+The **Models** page: named models. The name is yours; tiers refer to it. Provider, model identifier,
+privacy, profile, what it produces, whether it reads images and its call options are fields; the other
+keys below go in **Other settings (JSON)**.
 
 | Field | Required | |
 |---|---|---|
@@ -177,9 +213,6 @@ scheduled tasks are not concerned: they run on the model of the conversation the
 It is never offered as a choice to users and nothing it does counts against a quota. Long-term memory
 is better served by a capable model (about 30B parameters) with its reasoning switched off.
 
-`advanced.utility`, which used to name the model of titles and memory together, was removed: a
-configuration that still carries it fails at `cache:clear`. Move its model to `advanced.memory.model`.
-
 ### Image, audio and video generation
 
 A model whose `modalities.output` is `image`, `audio` or `video` gives the assistant the matching
@@ -208,7 +241,8 @@ The prompt goes to the provider whatever the `privacy` of the conversation's mod
 
 ## `agents`
 
-The tiers users choose from: as many as you want, named as you like.
+The **Tiers** page: the tiers users choose from, as many as you want, named as you like. They are
+offered in the order of the list, which the arrows change.
 
 ```json
 "agents": {
@@ -239,12 +273,14 @@ Use it to keep a model out of the place it does not suit, for example a small mo
 }
 ```
 
-- Every surface needs at least one tier, or `cache:clear` fails.
+- Every surface needs at least one tier, or the save is refused.
 - The default of a surface is the tier marked `default` when that surface offers it, else the first tier it offers. Above, the CLI's default is `medium`.
-- A tier a surface does not offer is never refused: a stored choice (an old conversation, the CLI's saved model, a profile default) falls back to the surface's default, like a tier removed from the file.
+- A tier a surface does not offer is never refused: a stored choice (an old conversation, the CLI's saved model, a profile default) falls back to the surface's default, like a tier that was removed.
 - [`advanced.subagent.tier`](#advancedsubagent) is not filtered: it may name any tier.
 
 ## `web_search`
+
+The **Web search** page.
 
 ```json
 "web_search": { "api_key": "" }
@@ -254,7 +290,7 @@ A [Tavily](https://tavily.com) API key. The assistant has no web search until it
 
 ## `sso`
 
-Sign-in through OpenID Connect providers (Authelia, Keycloak, Authentik…). Each entry adds a
+The **Single sign-on** page. Sign-in through OpenID Connect providers (Authelia, Keycloak, Authentik…). Each entry adds a
 "Continue with…" button to the login page.
 
 ```json
@@ -271,9 +307,9 @@ Sign-in through OpenID Connect providers (Authelia, Keycloak, Authentik…). Eac
 }
 ```
 
-The entry's key is the provider's id: lowercase letters, digits and hyphens. It is part of the
-callback URL and stored with every linked account, so **renaming it unlinks the accounts that signed
-in through it**.
+The entry's name is the provider's id: lowercase letters, digits and hyphens. It is part of the
+callback URL and stored with every linked account, so **removing a provider and adding it again under
+another name unlinks the accounts that signed in through it**.
 
 | Key | Default | |
 |---|---|---|
@@ -291,7 +327,7 @@ On the provider, declare Ada as a confidential client using the authorization co
 ```yaml
 - client_id: ada
   client_name: Ada
-  client_secret: '$pbkdf2-sha512$…'          # the digest of the secret you put in config.json
+  client_secret: '$pbkdf2-sha512$…'          # the digest of the secret you typed in Administration
   public: false
   authorization_policy: two_factor
   require_pkce: true
@@ -310,7 +346,7 @@ A user removed from the provider keeps their open Ada session until you
 
 ## `channels`
 
-The chat applications Ada answers in, one entry per platform. Each platform has its own keys, plus
+The **Messaging apps** page. The chat applications Ada answers in, one entry per platform. Each platform has its own keys, plus
 `privacy` (`public` by default); they are described in [Messaging apps](messaging-apps.md).
 
 ```json
@@ -320,11 +356,13 @@ The chat applications Ada answers in, one entry per platform. Each platform has 
 ```
 
 A token set here never reaches the application cache. A name no platform answers to is reported by
-`ada:config:validate` and by the logs of `worker-channels`.
+`ada:config:show` and by the logs of `worker-channels`.
 
 ## `advanced`
 
-All optional.
+The **Advanced** page. All optional: an empty field keeps the default. The most common limits, the
+memory model, the sub-task tier and the backup are fields; every other key below goes in
+**Other settings (JSON)**, for example `{"memory": {"keep_recent": 8}, "device": {"call_timeout": 120}}`.
 
 | Key | Default | |
 |---|---|---|

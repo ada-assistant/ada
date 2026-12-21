@@ -26,7 +26,7 @@ Scaleway, OVHcloud, a local Ollama, …), give it the tools you need, and extend
 - **Terminal client** — the `ada` CLI is a sandboxed agent working in your project directory, with approvals and `/undo`.
 - **Attachments and generated files** — send images, PDFs and Office documents; get PDF, Word and Excel files back.
 - **Artifacts and library** — documents, slide decks, interactive pages and diagrams that open beside the conversation, stay editable by you and by Ada, keep their versions and live in your library.
-- **Sign-in** — password, passkeys, TOTP, and any OpenID Connect provider (Authelia, Keycloak, …) declared in `config.json`.
+- **Sign-in** — password, passkeys, TOTP, and any OpenID Connect provider (Authelia, Keycloak, …).
 - **Human-in-the-loop** — sensitive actions (scheduling…) require explicit
   approval.
 - **Scheduling & notifications** — scheduled tasks started by the clock (hourly to monthly, any time zone), a
@@ -52,7 +52,6 @@ On a server with Docker, behind your reverse proxy:
 
 ```bash
 curl -fsSL https://github.com/ada-assistant/ada/releases/latest/download/compose.yaml -o compose.yaml
-curl -fsSL https://github.com/ada-assistant/ada/releases/latest/download/config.example.json -o config.json
 cat > .env <<EOF
 ADA_DOMAIN=ada.example.com
 APP_LOCALE=en
@@ -65,10 +64,12 @@ MAILER_DSN=null://null
 VAPID_PUBLIC_KEY=
 VAPID_PRIVATE_KEY=
 EOF
-# put your model provider in config.json, then
 docker compose up -d
-docker compose exec php php bin/console ada:user:create you@example.com --ask-password --no-email
+docker compose exec php php bin/console ada:user:create you@example.com --admin --ask-password --no-email
 ```
+
+Sign in, open **Administration** in the account menu and add your model provider, a model and a tier: the assistant
+answers from the next message.
 
 Ada serves plain HTTP on port 8080 of the host (`127.0.0.1`): point the proxy that terminates TLS for your host name at it.
 The [installation guide](docs/installation.md) explains each step and shows the proxy configuration.
@@ -76,10 +77,10 @@ The [installation guide](docs/installation.md) explains each step and shows the 
 ## Documentation
 
 - **[Installation](docs/installation.md)**, **[updating](docs/updating.md)** (with the [upgrade notes](UPGRADE.md)) and backup.
-- **[Configuration](docs/configuration/README.md)**: [`config.json`](docs/configuration/config-json.md),
+- **[Configuration](docs/configuration/README.md)**: [the instance](docs/configuration/instance.md),
   [AI providers and tiers](docs/configuration/ai-providers.md),
   [environment variables](docs/configuration/environment.md).
-- **[Administration](docs/administration.md)**: accounts and token quotas.
+- **[Administration](docs/administration.md)**: administrators, accounts and token quotas.
 - **[Ada CLI](docs/cli.md)**: connect a machine with the `ada` command-line client.
 
 ## Contributing

@@ -15,14 +15,25 @@ The server, the web interface and the `ada` command-line client are released tog
 - `ada:status` shows whether the instance is healthy: the checks, the workers, the queues, the failed messages by class and the recurring jobs.
 - Every worker and messaging listener writes a heartbeat, and three public endpoints (`/api/health/live`, `/api/health/ready`, `/api/health`) answer for a monitor. See [Operations](docs/operations.md).
 - `ADA_LOG_LEVEL` sets the level of the production logs.
-- `ada:backup:create`, `ada:backup:list`, `ada:backup:verify` and `ada:backup:restore`: one archive of the database and the media files, optionally encrypted by `ADA_BACKUP_PASSPHRASE`, restorable on a new installation. `advanced.backup` in `config.json` schedules it and sets how many archives are kept. See [Backup and restore](docs/backup.md).
+- `ada:backup:create`, `ada:backup:list`, `ada:backup:verify` and `ada:backup:restore`: one archive of the database and the media files, optionally encrypted by `ADA_BACKUP_PASSPHRASE`, restorable on a new installation. `advanced.backup` in the configuration schedules it and sets how many archives are kept. See [Backup and restore](docs/backup.md).
 - The image carries the PostgreSQL 18 client, and `compose.yaml` a `backups` volume. A new CI job restores a backup on a machine that starts from nothing.
+- An administrator role and an **Administration** space in the web interface. Its Users page lists the accounts with their usage, creates them, edits their name, address, role and quotas, blocks them, removes a lost authenticator app and deletes them. `ada:user:create --admin` and `ada:user:edit --admin` / `--no-admin` name the administrators from the console; the last one can never be removed, blocked or deleted. See [Administration](docs/administration.md).
+- The instance is configured in Administration: providers, models, tiers, web search, single sign-on, messaging apps and limits each have a page, with a **Test** button on a provider. See [Instance configuration](docs/configuration/instance.md).
+- `ada:config:show` prints what the instance is configured with, without any secret.
+- The chat says so when no model is configured yet, instead of failing.
 
 ### Changed
 
-- The installation instructions download `compose.yaml` and `config.example.json` from the latest release, where the compose file is already pinned to that release: no version number to write by hand.
+- **Breaking: `config.json` is no longer read.** The configuration lives in the database, encrypted with the key of the stored secrets, so the keys of the providers, the SSO client secrets and the bot tokens are no longer in clear on disk. Nothing is imported: it is entered again in Administration. See [Upgrade to 0.6](UPGRADE.md#upgrade-to-06).
+- A change of configuration applies from the next message, without `docker compose restart`: the workers restart by themselves after their current message.
+- The configuration is part of the backups, and of the rotation of the encryption key.
+- The installation instructions download `compose.yaml` from the latest release, where it is already pinned to that release: no version number to write by hand.
 - The healthcheck of the `php` service asks the application, not only the web server, and the three workers have a healthcheck of their own. The compose file of an installation has to be updated: see [UPGRADE.md](UPGRADE.md).
 - In production the logs are JSON lines on stderr (`docker compose logs`), not `var/log/prod.log`.
+
+### Removed
+
+- `config.json`, `config.example.json` (no longer published with a release), the `ADA_CONFIG_FILE` variable and the `ada:config:validate` command.
 
 ### Fixed
 
@@ -61,7 +72,7 @@ The server, the web interface and the `ada` command-line client are released tog
   version that can be read again and restored, and you edit it by hand (a rich editor for documents and slides, a
   code editor for pages, images and diagrams). A page runs isolated from Ada and from the network.
 - **Library**: a new section lists everything Ada made for you, artifacts and generated files alike, with the storage
-  space it takes. See [`advanced.artifacts`](docs/configuration/config-json.md#advanced) for the limits.
+  space it takes. See [`advanced.artifacts`](docs/configuration/instance.md#advanced) for the limits.
 - A document exports to PDF and Word, a slide deck to PDF and PowerPoint.
 - **Scheduled tasks overhaul**:
   - Recurrences from hourly to monthly (several days of the week, the last day of the month), a time zone and an
@@ -105,7 +116,7 @@ The server, the web interface and the `ada` command-line client are released tog
 
 - Each agent tier of `config.json` takes a `surfaces` key (`"web"`, `"cli"`) to choose where it is offered, so a
   small model can be kept out of the `ada` terminal app, or a tier kept for it. Each surface falls back to its own
-  default tier. See [`surfaces`](docs/configuration/config-json.md#surfaces).
+  default tier. See [`surfaces`](docs/configuration/instance.md#surfaces).
 
 ### Fixed
 
