@@ -85,7 +85,7 @@ services:
             timeout: 30s
             start_period: 60s
 
-    # the messaging apps of the "channels" section of config.json: one listener per platform that
+    # the messaging apps of the "channels" section of the configuration: one listener per platform that
     # keeps a connection open, and the consumer of their queue. Idle when the section is empty.
     worker-channels:
         build:

@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace App\DataFixtures;
 
 use App\Artifact\ArtifactWriter;
+use App\Config\InstanceConfigStore;
 use App\Entity\Artifact;
 use App\Entity\Conversation;
 use App\Entity\User;
@@ -66,8 +67,17 @@ class AppFixtures extends Fixture
         </html>
         HTML;
 
-    public function __construct(private readonly ArtifactWriter $artifacts)
-    {
+    // what a contributor fills in next, in Administration: the key of the provider is left empty on purpose
+    private const array CONFIGURATION = [
+        'platforms' => ['mistral' => ['base_url' => 'https://api.mistral.ai', 'api_key' => '']],
+        'models' => ['small' => ['platform' => 'mistral', 'model' => 'mistral-small-latest']],
+        'agents' => ['fast' => ['model' => 'small', 'label' => 'Fast', 'description' => 'Quick everyday answers', 'default' => true]],
+    ];
+
+    public function __construct(
+        private readonly ArtifactWriter $artifacts,
+        private readonly InstanceConfigStore $configuration,
+    ) {
     }
 
     public function load(ObjectManager $manager): void
@@ -79,7 +89,13 @@ class AppFixtures extends Fixture
             'password' => 'password',
             'firstName' => 'Demo',
             'lastName' => 'User',
+            // the demo account runs the instance: the administration is where its provider's key goes
+            'roles' => [User::ROLE_ADMIN],
         ])->create();
+
+        // the purge emptied the stored configuration, which may have been read before it: a tier to chat on, minus its key
+        $this->configuration->reset();
+        $this->configuration->save(self::CONFIGURATION, $this->configuration->revision());
 
         // one resource of each kind, so every listing has something to render locally
         $projects = [

@@ -1477,7 +1477,7 @@ final class AssistantStreamerTest extends TestCase
     }
 
     // -------------------------------------------------------------------------
-    // Tool-call limit (config.json's advanced.max_tool_calls, enforced by ai-agent 0.13's
+    // Tool-call limit (the configuration's advanced.max_tool_calls, enforced by ai-agent 0.13's
     // Execution\Runner itself — including in streaming — as MaxIterationsExceededException)
     // -------------------------------------------------------------------------
 

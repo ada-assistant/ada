@@ -137,7 +137,6 @@ jobs:
           --health-retries=20
     env:
       APP_ENV: dev
-      ADA_CONFIG_PATH: config.test.json
       DATABASE_URL: postgresql://ada:ada@127.0.0.1:5432/ada?serverVersion=18&charset=utf8
     defaults:
       run:
@@ -184,8 +183,6 @@ jobs:
 
       - name: Prepare an installation
         run: |
-          cp config.example.json config.json
-          chmod 644 config.json
           {
             echo "ADA_DOMAIN=ada.example.com"
             echo "ADA_VERSION=ci"

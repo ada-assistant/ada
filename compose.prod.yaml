@@ -1,5 +1,5 @@
-# Production stack, meant to be saved as compose.yaml next to a .env and a config.json:
-# docs/installation.md writes the three, then `docker compose up -d`. It serves plain HTTP on
+# Production stack, meant to be saved as compose.yaml next to a .env: docs/installation.md writes
+# the two, then `docker compose up -d`. The instance itself is configured in its administration. It serves plain HTTP on
 # ADA_PORT, for a reverse proxy that terminates TLS.
 
 x-ada: &ada
@@ -42,7 +42,6 @@ x-ada: &ada
         # the reverse proxy in front of the stack reaches it from the host or the Docker network
         SYMFONY_TRUSTED_PROXIES: ${TRUSTED_PROXIES:-private_ranges}
     volumes:
-        - ${ADA_CONFIG_FILE:-./config.json}:/srv/app/config.json:ro
         # the compiled container, the shared cache pools (stop flag, rate limiters) and the logs
         - var:/srv/app/api/var
         # generated media and uploads: back it up with the database
@@ -66,7 +65,6 @@ services:
             MERCURE_EXTRA_DIRECTIVES: resource_identifier https://${ADA_DOMAIN}/.well-known/mercure
             CADDY_SERVER_EXTRA_DIRECTIVES: header Strict-Transport-Security "max-age=31536000"
         volumes:
-            - ${ADA_CONFIG_FILE:-./config.json}:/srv/app/config.json:ro
             - var:/srv/app/api/var
             - media:/srv/app/media
             - backups:/srv/app/backups
@@ -114,7 +112,7 @@ services:
                 condition: service_healthy
         command: php bin/console messenger:consume scheduler_memory scheduler_tasks background --time-limit=3600 --memory-limit=256M
 
-    # the messaging apps of the "channels" section of config.json: one listener per platform that
+    # the messaging apps of the "channels" section of the configuration: one listener per platform that
     # keeps a connection open, and the single consumer of their queue. Idle when the section is empty.
     worker-channels:
         <<: *ada

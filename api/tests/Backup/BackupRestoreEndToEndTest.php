@@ -74,7 +74,7 @@ final class BackupRestoreEndToEndTest extends KernelTestCase
 
         $url = \sprintf('postgresql://%s:%s@%s:%s/%s?serverVersion=%s&charset=utf8', rawurlencode((string) $params['user']), rawurlencode((string) $params['password']), $params['host'], $params['port'] ?? 5432, $this->dbName, $params['serverVersion'] ?? '18');
         foreach ([['doctrine:migrations:migrate', '--no-interaction'], ['doctrine:fixtures:load', '--no-interaction']] as $command) {
-            $process = new Process([\PHP_BINARY, 'bin/console', ...$command], self::getContainer()->getParameter('kernel.project_dir'), ['APP_ENV' => 'dev', 'APP_DEBUG' => '0', 'DATABASE_URL' => $url, 'ADA_CONFIG_PATH' => 'config.test.json'], timeout: 300);
+            $process = new Process([\PHP_BINARY, 'bin/console', ...$command], self::getContainer()->getParameter('kernel.project_dir'), ['APP_ENV' => 'dev', 'APP_DEBUG' => '0', 'DATABASE_URL' => $url], timeout: 300);
             $process->mustRun();
         }
 

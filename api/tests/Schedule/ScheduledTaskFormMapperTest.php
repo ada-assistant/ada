@@ -226,7 +226,7 @@ final class ScheduledTaskFormMapperTest extends TestCase
         self::assertSame('deep', $task->getReasoning());
     }
 
-    // an explicit name, so reordering config.json later never silently changes an existing task
+    // an explicit name, so reordering the configuration later never silently changes an existing task
     public function testApplyToTaskStoresTheDefaultModeExplicitlyWhenNoneWasPicked(): void
     {
         $task = new ScheduledTask();

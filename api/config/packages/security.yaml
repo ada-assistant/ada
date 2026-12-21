@@ -57,7 +57,7 @@ security:
                         result_path: /api/web/login/passkey
                 registration:
                     enabled: false
-            # one authenticator for every SSO provider of config.json: it answers their callbacks
+            # one authenticator for every SSO provider of the configuration: it answers their callbacks
             custom_authenticators:
                 - App\Security\Sso\SsoAuthenticator
                 # the code of the authenticator app, after a correct password (TotpChallengeListener)
