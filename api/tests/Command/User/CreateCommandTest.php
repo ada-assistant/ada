@@ -17,7 +17,7 @@ use App\Command\User\CreateCommand;
 use App\Factory\UserFactory;
 use App\Mailer\Mailer;
 use App\Repository\UserRepository;
-use Doctrine\ORM\EntityManagerInterface;
+use App\User\UserAdministration;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
@@ -115,9 +115,7 @@ final class CreateCommandTest extends KernelTestCase
         $helper = $this->createStub(ResetPasswordHelperInterface::class);
         $helper->method('generateResetToken')->willThrowException(new \RuntimeException('Mailer is down'));
         $command = new CreateCommand(
-            self::getContainer()->get(EntityManagerInterface::class),
-            $this->users(),
-            self::getContainer()->get(UserPasswordHasherInterface::class),
+            self::getContainer()->get(UserAdministration::class),
             $helper,
             self::getContainer()->get(Mailer::class),
         );
@@ -130,6 +128,13 @@ final class CreateCommandTest extends KernelTestCase
         self::assertStringContainsString('could not be sent: Mailer is down', $output);
         // nobody was told the generated password through the mail: it is printed instead
         self::assertStringContainsString('Generated password', $output);
+    }
+
+    public function testItCreatesAnAdministrator(): void
+    {
+        self::assertSame(Command::SUCCESS, $this->command()($this->io(), 'boss@example.com', noEmail: true, admin: true));
+
+        self::assertTrue($this->users()->findOneByEmail('boss@example.com')->isAdmin());
     }
 
     private function command(): CreateCommand

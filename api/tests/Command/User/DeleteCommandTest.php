@@ -65,6 +65,15 @@ final class DeleteCommandTest extends KernelTestCase
         self::assertStringContainsString('No user', $this->printed());
     }
 
+    public function testItRefusesToDeleteTheLastAdministrator(): void
+    {
+        UserFactory::createOne(['email' => 'boss@example.com', 'roles' => ['ROLE_ADMIN']]);
+
+        self::assertSame(Command::FAILURE, $this->command()($this->io(), 'boss@example.com', force: true));
+        self::assertStringContainsString('last administrator', $this->printed());
+        self::assertNotNull($this->users()->findOneByEmail('boss@example.com'));
+    }
+
     private function command(): DeleteCommand
     {
         return self::getContainer()->get(DeleteCommand::class);

@@ -15,23 +15,20 @@ namespace App\Command\User;
 
 use App\Entity\User;
 use App\Mailer\Mailer;
-use App\Repository\UserRepository;
-use Doctrine\ORM\EntityManagerInterface;
+use App\User\UserAdministration;
+use App\User\UserAdministrationException;
 use Symfony\Component\Console\Attribute\Argument;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Attribute\Option;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Style\SymfonyStyle;
-use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use SymfonyCasts\Bundle\ResetPassword\ResetPasswordHelperInterface;
 
 #[AsCommand(name: 'ada:user:create', description: 'Create a user and mail them a link to choose their password, or none for an SSO-only account')]
 final readonly class CreateCommand
 {
     public function __construct(
-        private EntityManagerInterface $em,
-        private UserRepository $users,
-        private UserPasswordHasherInterface $hasher,
+        private UserAdministration $administration,
         private ResetPasswordHelperInterface $resetPasswordHelper,
         private Mailer $mailer,
     ) {
@@ -46,19 +43,8 @@ final readonly class CreateCommand
         #[Option(description: 'Ask for the password without echoing it')] bool $askPassword = false,
         #[Option(description: 'Do not send the welcome email')] bool $noEmail = false,
         #[Option(description: 'No password: the account signs in through an SSO provider only')] bool $ssoOnly = false,
+        #[Option(description: 'Make the user an administrator')] bool $admin = false,
     ): int {
-        $email = trim($email);
-        if (false === filter_var($email, \FILTER_VALIDATE_EMAIL)) {
-            $io->error(\sprintf('"%s" is not a valid email address.', $email));
-
-            return Command::FAILURE;
-        }
-        if (null !== $this->users->findOneByEmail($email)) {
-            $io->error(\sprintf('A user with the email "%s" already exists.', $email));
-
-            return Command::FAILURE;
-        }
-
         if ($ssoOnly && (null !== $password || $askPassword)) {
             $io->error('--sso-only cannot be combined with --password or --ask-password.');
 
@@ -74,24 +60,22 @@ final readonly class CreateCommand
             }
         }
 
-        $user = (new User())
-            ->setEmail($email)
-            ->setFirstName($first)
-            ->setLastName($last);
+        $plainPassword = $ssoOnly ? null : $password ?? bin2hex(random_bytes(8));
+
+        try {
+            $user = $this->administration->create($email, $first, $last, $plainPassword, $admin);
+        } catch (UserAdministrationException $e) {
+            $io->error($e->getMessage());
+
+            return Command::FAILURE;
+        }
+        $email = (string) $user->getEmail();
 
         if ($ssoOnly) {
-            $this->em->persist($user);
-            $this->em->flush();
             $io->success(\sprintf('User created: %s (SSO only, no password)', $email));
 
             return Command::SUCCESS;
         }
-
-        $plainPassword = $password ?? bin2hex(random_bytes(8));
-        $user->setPassword($this->hasher->hashPassword($user, $plainPassword));
-
-        $this->em->persist($user);
-        $this->em->flush();
 
         $io->success(\sprintf('User created: %s', $email));
 

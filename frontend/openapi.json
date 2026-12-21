@@ -469,6 +469,16 @@
                     "204": {
                         "description": "The account and everything it owns are deleted, and the session is closed"
                     },
+                    "409": {
+                        "description": "`last_admin`: the instance would be left without an administrator",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
                     "403": {
                         "description": "`reauth_required`: the last sign-in with a password or a passkey is too old",
                         "content": {
@@ -5619,6 +5629,10 @@
                     "conversation_search": {
                         "type": "boolean",
                         "default": true
+                    },
+                    "is_admin": {
+                        "type": "boolean",
+                        "default": false
                     }
                 },
                 "type": "object"

@@ -14,7 +14,8 @@ declare(strict_types=1);
 namespace App\Command\User;
 
 use App\Repository\UserRepository;
-use Doctrine\ORM\EntityManagerInterface;
+use App\User\UserAdministration;
+use App\User\UserAdministrationException;
 use Symfony\Component\Console\Attribute\Argument;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Attribute\Option;
@@ -25,8 +26,8 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 final readonly class DeleteCommand
 {
     public function __construct(
-        private EntityManagerInterface $em,
         private UserRepository $users,
+        private UserAdministration $administration,
     ) {
     }
 
@@ -48,8 +49,13 @@ final readonly class DeleteCommand
             return Command::FAILURE;
         }
 
-        $this->em->remove($user);
-        $this->em->flush();
+        try {
+            $this->administration->delete($user);
+        } catch (UserAdministrationException $e) {
+            $io->error($e->getMessage());
+
+            return Command::FAILURE;
+        }
         $io->success(\sprintf('User deleted: %s', $email));
 
         return Command::SUCCESS;

@@ -38,6 +38,7 @@ final readonly class ListCommand
                 $user->getId(),
                 $user->getEmail(),
                 trim($user->getFirstName().' '.$user->getLastName()),
+                $user->isAdmin() ? 'admin' : 'user',
                 $user->isBlocked() ? 'blocked' : ($usage->isExhausted ? 'quota exhausted' : 'active'),
                 \sprintf('%s / %s (%d%%)', number_format($usage->inputUsed), number_format($usage->inputQuota), $usage->getInputPercent()),
                 \sprintf('%s / %s (%d%%)', number_format($usage->outputUsed), number_format($usage->outputQuota), $usage->getOutputPercent()),
@@ -50,7 +51,7 @@ final readonly class ListCommand
             return Command::SUCCESS;
         }
 
-        $io->table(['Id', 'Email', 'Name', 'Status', 'Input tokens', 'Output tokens'], $rows);
+        $io->table(['Id', 'Email', 'Name', 'Role', 'Status', 'Input tokens', 'Output tokens'], $rows);
 
         return Command::SUCCESS;
     }

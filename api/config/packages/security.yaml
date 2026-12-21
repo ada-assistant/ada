@@ -5,6 +5,9 @@ security:
     password_hashers:
         Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface: 'auto'
 
+    role_hierarchy:
+        ROLE_ADMIN: ROLE_USER
+
     providers:
         app_user_provider:
             # no `property`: UserRepository::loadUserByIdentifier() matches the e-mail whatever its case
@@ -84,6 +87,8 @@ security:
         - { path: ^/api/web/connectors/oauth/callback$, roles: PUBLIC_ACCESS }
         # the browser's Sentry tunnel: an error on the login page is worth knowing (anonymous requests have their own limiter)
         - { path: ^/api/web/client-envelope$, roles: PUBLIC_ACCESS }
+        # an administrator manages accounts and the instance, never what an account holds (OwnerVoter)
+        - { path: ^/api/web/admin, roles: ROLE_ADMIN }
         - { path: ^/api/(web|cli), roles: ROLE_USER }
         # the SPA shell and its static files
         - { path: ^/, roles: PUBLIC_ACCESS }

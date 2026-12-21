@@ -37,6 +37,7 @@ final class UserPresenter
             $user->isMemoryGenerationEnabled(),
             $user->isWebAccessEnabled(),
             $user->isConversationSearchEnabled(),
+            $user->isAdmin(),
         );
     }
 }

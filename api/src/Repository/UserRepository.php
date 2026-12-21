@@ -15,6 +15,8 @@ namespace App\Repository;
 
 use App\Entity\User;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\DBAL\ParameterType;
+use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Doctrine\Persistence\ManagerRegistry;
 use Symfony\Bridge\Doctrine\Security\User\UserLoaderInterface;
 use Symfony\Component\Security\Core\Exception\UnsupportedUserException;
@@ -78,6 +80,58 @@ class UserRepository extends ServiceEntityRepository implements PasswordUpgrader
             ->setParameter('id', $userId)
             ->getQuery()
             ->execute();
+    }
+
+    /**
+     * The administrators who can still sign in. `roles` is a json column, which PostgreSQL cannot
+     * search: every account is read as scalars and filtered here, an instance has few of them.
+     *
+     * @param bool $lock holds the rows until the transaction ends (PostgreSQL; SQLite locks the whole file)
+     *
+     * @return list<int>
+     */
+    public function findActiveAdminIds(bool $lock = false): array
+    {
+        $connection = $this->getEntityManager()->getConnection();
+        $sql = 'SELECT id, roles FROM "user" WHERE is_blocked = :blocked ORDER BY id';
+        if ($lock && $connection->getDatabasePlatform() instanceof PostgreSQLPlatform) {
+            $sql .= ' FOR UPDATE';
+        }
+
+        $ids = [];
+        foreach ($connection->fetchAllAssociative($sql, ['blocked' => false], ['blocked' => ParameterType::BOOLEAN]) as $row) {
+            $roles = json_decode((string) $row['roles'], true);
+            if (\is_array($roles) && \in_array(User::ROLE_ADMIN, $roles, true)) {
+                $ids[] = (int) $row['id'];
+            }
+        }
+
+        return $ids;
+    }
+
+    /**
+     * @param 'recent'|'name'|'email' $sort
+     *
+     * @return list<User>
+     */
+    public function search(string $search, string $sort): array
+    {
+        $query = $this->createQueryBuilder('u');
+
+        if ('' !== $needle = mb_strtolower(trim($search))) {
+            $query
+                ->andWhere("u.email LIKE :needle ESCAPE '!' OR LOWER(COALESCE(u.firstName, '')) LIKE :needle ESCAPE '!' OR LOWER(COALESCE(u.lastName, '')) LIKE :needle ESCAPE '!'")
+                ->setParameter('needle', '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $needle).'%');
+        }
+
+        match ($sort) {
+            // an account without a name is filed under its address, so no NULL reaches the sort
+            'name' => $query->addSelect('LOWER(COALESCE(u.lastName, u.firstName, u.email)) AS HIDDEN nameSort')->orderBy('nameSort')->addOrderBy('u.email'),
+            'email' => $query->orderBy('u.email'),
+            default => $query->orderBy('u.createdAt', \SortDirection::Descending)->addOrderBy('u.id', \SortDirection::Descending),
+        };
+
+        return $query->getQuery()->getResult();
     }
 
     /**

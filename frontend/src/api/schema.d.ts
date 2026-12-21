@@ -2122,6 +2122,8 @@ export interface components {
             web_access: boolean;
             /** @default true */
             conversation_search: boolean;
+            /** @default false */
+            is_admin: boolean;
         };
         LoginResultResource: {
             user?: components["schemas"]["UserResource"] | (never | null);
@@ -3232,6 +3234,15 @@ export interface operations {
             };
             /** @description `reauth_required`: the last sign-in with a password or a passkey is too old */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+            /** @description `last_admin`: the instance would be left without an administrator */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

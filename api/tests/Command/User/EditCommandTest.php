@@ -106,6 +106,34 @@ final class EditCommandTest extends KernelTestCase
         self::assertStringContainsString('zero or positive', $this->printed());
     }
 
+    public function testItGivesAndTakesTheAdministratorRole(): void
+    {
+        UserFactory::createOne(['email' => 'first@example.com', 'roles' => ['ROLE_ADMIN']]);
+        UserFactory::createOne(['email' => 'user@example.com']);
+
+        self::assertSame(Command::SUCCESS, $this->command()($this->io(), 'user@example.com', admin: true));
+        self::assertTrue($this->users()->findOneByEmail('user@example.com')->isAdmin());
+
+        self::assertSame(Command::SUCCESS, $this->command()($this->io(), 'user@example.com', noAdmin: true));
+        self::assertFalse($this->users()->findOneByEmail('user@example.com')->isAdmin());
+
+        self::assertSame(Command::FAILURE, $this->command()($this->io(), 'user@example.com', admin: true, noAdmin: true));
+        self::assertStringContainsString('mutually exclusive', $this->printed());
+    }
+
+    public function testTheLastAdministratorKeepsTheRoleAndStaysUnblocked(): void
+    {
+        UserFactory::createOne(['email' => 'boss@example.com', 'roles' => ['ROLE_ADMIN']]);
+
+        self::assertSame(Command::FAILURE, $this->command()($this->io(), 'boss@example.com', noAdmin: true));
+        self::assertStringContainsString('last administrator', $this->printed());
+        self::assertSame(Command::FAILURE, $this->command()($this->io(), 'boss@example.com', block: true));
+
+        $boss = $this->users()->findOneByEmail('boss@example.com');
+        self::assertTrue($boss->isAdmin());
+        self::assertFalse($boss->isBlocked());
+    }
+
     private function command(): EditCommand
     {
         return self::getContainer()->get(EditCommand::class);

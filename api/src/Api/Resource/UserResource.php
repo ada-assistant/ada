@@ -43,6 +43,8 @@ final readonly class UserResource
         public bool $webAccess = true,
         #[SerializedName('conversation_search')]
         public bool $conversationSearch = true,
+        #[SerializedName('is_admin')]
+        public bool $isAdmin = false,
     ) {
     }
 }

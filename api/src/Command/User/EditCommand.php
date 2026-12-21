@@ -14,23 +14,21 @@ declare(strict_types=1);
 namespace App\Command\User;
 
 use App\Repository\UserRepository;
-use App\Security\Totp\TotpManager;
-use App\Security\WebSessionRegistry;
-use Doctrine\ORM\EntityManagerInterface;
+use App\User\UserAdministration;
+use App\User\UserAdministrationException;
+use App\User\UserChanges;
 use Symfony\Component\Console\Attribute\Argument;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Attribute\Option;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
-#[AsCommand(name: 'ada:user:edit', description: 'Edit a user: name, email, blocked state, token quotas, authenticator app')]
+#[AsCommand(name: 'ada:user:edit', description: 'Edit a user: name, email, blocked state, role, token quotas, authenticator app')]
 final readonly class EditCommand
 {
     public function __construct(
-        private EntityManagerInterface $em,
         private UserRepository $users,
-        private TotpManager $totp,
-        private WebSessionRegistry $sessions,
+        private UserAdministration $administration,
     ) {
     }
 
@@ -45,6 +43,8 @@ final readonly class EditCommand
         #[Option(description: 'Monthly input token quota')] ?int $inputQuota = null,
         #[Option(description: 'Monthly output token quota')] ?int $outputQuota = null,
         #[Option(description: 'Remove the authenticator app (a lost phone and no recovery code left)')] bool $disableTotp = false,
+        #[Option(description: 'Make the user an administrator')] bool $admin = false,
+        #[Option(description: 'Take the administrator role away')] bool $noAdmin = false,
     ): int {
         $user = $this->users->findOneByEmail(trim($email));
         if (null === $user) {
@@ -57,58 +57,41 @@ final readonly class EditCommand
 
             return Command::FAILURE;
         }
-        if ((null !== $inputQuota && $inputQuota < 0) || (null !== $outputQuota && $outputQuota < 0)) {
-            $io->error('Quotas must be zero or positive.');
+        if ($admin && $noAdmin) {
+            $io->error('--admin and --no-admin are mutually exclusive.');
 
             return Command::FAILURE;
         }
-        if (null === $newEmail && null === $first && null === $last && !$block && !$unblock && null === $inputQuota && null === $outputQuota && !$disableTotp) {
+
+        $changes = new UserChanges($newEmail, $first, $last, $inputQuota, $outputQuota);
+        if ($changes->isEmpty() && !$block && !$unblock && !$disableTotp && !$admin && !$noAdmin) {
             $io->error('Nothing to change: pass at least one option.');
 
             return Command::FAILURE;
         }
 
-        if (null !== $newEmail) {
-            $newEmail = trim($newEmail);
-            if (false === filter_var($newEmail, \FILTER_VALIDATE_EMAIL)) {
-                $io->error(\sprintf('"%s" is not a valid email address.', $newEmail));
-
-                return Command::FAILURE;
+        try {
+            if (!$changes->isEmpty()) {
+                $this->administration->update($user, $changes);
             }
-            $holder = $this->users->findOneByEmail($newEmail);
-            if (null !== $holder && $holder->getId() !== $user->getId()) {
-                $io->error(\sprintf('A user with the email "%s" already exists.', $newEmail));
-
-                return Command::FAILURE;
+            if ($admin || $noAdmin) {
+                $this->administration->setAdmin($user, $admin);
             }
-            $user->setEmail($newEmail);
+            if ($block) {
+                $this->administration->block($user);
+            }
+            if ($unblock) {
+                $this->administration->unblock($user);
+            }
+            if ($disableTotp) {
+                $this->administration->disableTotp($user);
+            }
+        } catch (UserAdministrationException $e) {
+            $io->error($e->getMessage());
+
+            return Command::FAILURE;
         }
 
-        if (null !== $first) {
-            $user->setFirstName('' === trim($first) ? null : trim($first));
-        }
-        if (null !== $last) {
-            $user->setLastName('' === trim($last) ? null : trim($last));
-        }
-        if (null !== $inputQuota) {
-            $user->setInputTokenQuota($inputQuota);
-        }
-        if (null !== $outputQuota) {
-            $user->setOutputTokenQuota($outputQuota);
-        }
-        if ($block || $unblock) {
-            $user->setIsBlocked($block);
-        }
-
-        if ($disableTotp) {
-            $this->totp->disable($user);
-        }
-
-        $this->em->flush();
-        // an open browser is not asked for its credentials again: blocking has to close it
-        if ($block) {
-            $this->sessions->closeEvery($user);
-        }
         $io->success(\sprintf('User updated: %s', $user->getEmail()));
 
         return Command::SUCCESS;
