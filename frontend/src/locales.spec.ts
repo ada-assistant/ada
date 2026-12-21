@@ -29,6 +29,7 @@ const DYNAMIC = [
   /^library\.(view|sort|type)\./,
   /^editor\./,
   /^slides\.theme\./,
+  /^admin\.users\.status\./,
 ]
 
 function files(dir: string, pattern: RegExp, keep: (file: string) => boolean = () => true): string[] {

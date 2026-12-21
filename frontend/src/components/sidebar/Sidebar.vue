@@ -139,6 +139,7 @@ const skeletonWidths = ['w-3/4', 'w-3/5', 'w-5/6', 'w-1/2', 'w-2/3', 'w-4/5', 'w
         <MenuSeparator />
         <MenuItem :as="RouterLink" :to="{ name: 'profile' }"><Icon name="lucide:user" class="h-4 w-4 shrink-0" />{{ t('sidebar.menu.my_profile') }}</MenuItem>
         <MenuItem :as="RouterLink" :to="{ name: 'memory' }"><Icon name="lucide:brain" class="h-4 w-4 shrink-0" />{{ t('sidebar.menu.memory') }}</MenuItem>
+        <MenuItem v-if="user?.is_admin" :as="RouterLink" :to="{ name: 'admin' }"><Icon name="lucide:shield" class="h-4 w-4 shrink-0" />{{ t('sidebar.menu.administration') }}</MenuItem>
         <MenuItem class="pointer-coarse:hidden" @click="shell.openShortcuts"><Icon name="lucide:keyboard" class="h-4 w-4 shrink-0" />{{ t('shortcuts.title') }}</MenuItem>
         <MenuSeparator />
         <MenuItem destructive @click="logout"><Icon name="lucide:log-out" class="h-4 w-4 shrink-0" />{{ t('sidebar.menu.sign_out') }}</MenuItem>

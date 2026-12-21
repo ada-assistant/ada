@@ -4918,6 +4918,226 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
                 <source>artifact.version_short</source>
                 <target>v{number}</target>
             </trans-unit>
+            <trans-unit id="sidebar.menu.administration">
+                <source>sidebar.menu.administration</source>
+                <target>Administration</target>
+            </trans-unit>
+            <trans-unit id="admin.heading">
+                <source>admin.heading</source>
+                <target>Administration</target>
+            </trans-unit>
+            <trans-unit id="admin.help">
+                <source>admin.help</source>
+                <target>Gérez les comptes et la configuration de cette instance. Un administrateur ne voit jamais le contenu d’un compte.</target>
+            </trans-unit>
+            <trans-unit id="admin.tab.users">
+                <source>admin.tab.users</source>
+                <target>Utilisateurs</target>
+            </trans-unit>
+            <trans-unit id="admin.users.status_label">
+                <source>admin.users.status_label</source>
+                <target>Comptes affichés</target>
+            </trans-unit>
+            <trans-unit id="admin.users.status.all">
+                <source>admin.users.status.all</source>
+                <target>Tous</target>
+            </trans-unit>
+            <trans-unit id="admin.users.status.active">
+                <source>admin.users.status.active</source>
+                <target>Actifs</target>
+            </trans-unit>
+            <trans-unit id="admin.users.status.blocked">
+                <source>admin.users.status.blocked</source>
+                <target>Bloqués</target>
+            </trans-unit>
+            <trans-unit id="admin.users.status.admin">
+                <source>admin.users.status.admin</source>
+                <target>Administrateurs</target>
+            </trans-unit>
+            <trans-unit id="admin.users.search">
+                <source>admin.users.search</source>
+                <target>Rechercher un utilisateur…</target>
+            </trans-unit>
+            <trans-unit id="admin.users.new">
+                <source>admin.users.new</source>
+                <target>Nouvel utilisateur</target>
+            </trans-unit>
+            <trans-unit id="admin.users.new_help">
+                <source>admin.users.new_help</source>
+                <target>La personne reçoit un e-mail avec un lien pour choisir son mot de passe.</target>
+            </trans-unit>
+            <trans-unit id="admin.users.create">
+                <source>admin.users.create</source>
+                <target>Créer le compte</target>
+            </trans-unit>
+            <trans-unit id="admin.users.badge.admin">
+                <source>admin.users.badge.admin</source>
+                <target>Administrateur</target>
+            </trans-unit>
+            <trans-unit id="admin.users.badge.blocked">
+                <source>admin.users.badge.blocked</source>
+                <target>Bloqué</target>
+            </trans-unit>
+            <trans-unit id="admin.users.last_seen">
+                <source>admin.users.last_seen</source>
+                <target>Vu {when}</target>
+            </trans-unit>
+            <trans-unit id="admin.users.never_seen">
+                <source>admin.users.never_seen</source>
+                <target>Jamais connecté</target>
+            </trans-unit>
+            <trans-unit id="admin.users.usage">
+                <source>admin.users.usage</source>
+                <target>{used} / {quota} tokens en entrée</target>
+            </trans-unit>
+            <trans-unit id="admin.users.identity">
+                <source>admin.users.identity</source>
+                <target>Identité</target>
+            </trans-unit>
+            <trans-unit id="admin.users.email_help">
+                <source>admin.users.email_help</source>
+                <target>La réinitialisation du mot de passe part à cette adresse : la modifier déconnecte le compte partout.</target>
+            </trans-unit>
+            <trans-unit id="admin.users.is_admin">
+                <source>admin.users.is_admin</source>
+                <target>Administrateur</target>
+            </trans-unit>
+            <trans-unit id="admin.users.is_admin_help">
+                <source>admin.users.is_admin_help</source>
+                <target>Gère les comptes et la configuration. Changer le rôle déconnecte le compte partout.</target>
+            </trans-unit>
+            <trans-unit id="admin.users.is_admin_self">
+                <source>admin.users.is_admin_self</source>
+                <target>Vous ne pouvez pas vous retirer ce rôle.</target>
+            </trans-unit>
+            <trans-unit id="admin.users.quotas">
+                <source>admin.users.quotas</source>
+                <target>Quotas mensuels</target>
+            </trans-unit>
+            <trans-unit id="admin.users.quotas_help">
+                <source>admin.users.quotas_help</source>
+                <target>En tokens, comptés séparément pour ce qui est envoyé au modèle et ce qu’il répond.</target>
+            </trans-unit>
+            <trans-unit id="admin.users.quota_default">
+                <source>admin.users.quota_default</source>
+                <target>Par défaut</target>
+            </trans-unit>
+            <trans-unit id="admin.users.reset_quota">
+                <source>admin.users.reset_quota</source>
+                <target>Remettre le mois à zéro</target>
+            </trans-unit>
+            <trans-unit id="admin.users.reset_quota_confirm">
+                <source>admin.users.reset_quota_confirm</source>
+                <target>Remettre à zéro la consommation du mois pour ce compte ?</target>
+            </trans-unit>
+            <trans-unit id="admin.users.access">
+                <source>admin.users.access</source>
+                <target>Accès</target>
+            </trans-unit>
+            <trans-unit id="admin.users.created_at">
+                <source>admin.users.created_at</source>
+                <target>Compte créé le {date}</target>
+            </trans-unit>
+            <trans-unit id="admin.users.sign_in.password">
+                <source>admin.users.sign_in.password</source>
+                <target>Mot de passe</target>
+            </trans-unit>
+            <trans-unit id="admin.users.sign_in.passkeys">
+                <source>admin.users.sign_in.passkeys</source>
+                <target>{count, plural, one {# clé d’accès} other {# clés d’accès}}</target>
+            </trans-unit>
+            <trans-unit id="admin.users.sign_in.totp">
+                <source>admin.users.sign_in.totp</source>
+                <target>Application d’authentification</target>
+            </trans-unit>
+            <trans-unit id="admin.users.sign_in.sso">
+                <source>admin.users.sign_in.sso</source>
+                <target>SSO ({provider})</target>
+            </trans-unit>
+            <trans-unit id="admin.users.sign_in.none">
+                <source>admin.users.sign_in.none</source>
+                <target>Aucun moyen de connexion pour l’instant : le lien de bienvenue n’a pas été utilisé.</target>
+            </trans-unit>
+            <trans-unit id="admin.users.totp">
+                <source>admin.users.totp</source>
+                <target>Application d’authentification</target>
+            </trans-unit>
+            <trans-unit id="admin.users.totp_help">
+                <source>admin.users.totp_help</source>
+                <target>Pour une personne qui a perdu son téléphone et ses codes de récupération. Le compte en est informé.</target>
+            </trans-unit>
+            <trans-unit id="admin.users.totp_remove">
+                <source>admin.users.totp_remove</source>
+                <target>Retirer</target>
+            </trans-unit>
+            <trans-unit id="admin.users.totp_confirm">
+                <source>admin.users.totp_confirm</source>
+                <target>Retirer l’application d’authentification de ce compte ? Il se connectera avec son seul mot de passe.</target>
+            </trans-unit>
+            <trans-unit id="admin.users.block">
+                <source>admin.users.block</source>
+                <target>Bloquer</target>
+            </trans-unit>
+            <trans-unit id="admin.users.block_help">
+                <source>admin.users.block_help</source>
+                <target>Le compte ne peut plus se connecter et ses sessions sont fermées. Rien n’est supprimé.</target>
+            </trans-unit>
+            <trans-unit id="admin.users.block_confirm">
+                <source>admin.users.block_confirm</source>
+                <target>Bloquer ce compte ? Ses sessions sont fermées immédiatement.</target>
+            </trans-unit>
+            <trans-unit id="admin.users.unblock">
+                <source>admin.users.unblock</source>
+                <target>Débloquer</target>
+            </trans-unit>
+            <trans-unit id="admin.users.unblock_help">
+                <source>admin.users.unblock_help</source>
+                <target>Le compte est bloqué : il ne peut pas se connecter.</target>
+            </trans-unit>
+            <trans-unit id="admin.users.delete">
+                <source>admin.users.delete</source>
+                <target>Supprimer le compte</target>
+            </trans-unit>
+            <trans-unit id="admin.users.delete_help">
+                <source>admin.users.delete_help</source>
+                <target>Supprime le compte avec ses conversations, sa mémoire, ses tâches, ses appareils et ses fichiers. C’est irréversible : dans le doute, bloquez-le.</target>
+            </trans-unit>
+            <trans-unit id="admin.users.not_found">
+                <source>admin.users.not_found</source>
+                <target>Ce compte n’existe plus.</target>
+            </trans-unit>
+            <trans-unit id="admin.users.flash.created">
+                <source>admin.users.flash.created</source>
+                <target>Compte créé : l’e-mail de bienvenue est parti.</target>
+            </trans-unit>
+            <trans-unit id="admin.users.flash.created_without_email">
+                <source>admin.users.flash.created_without_email</source>
+                <target>Compte créé, mais l’e-mail de bienvenue n’a pas pu être envoyé.</target>
+            </trans-unit>
+            <trans-unit id="admin.users.flash.saved">
+                <source>admin.users.flash.saved</source>
+                <target>Compte enregistré.</target>
+            </trans-unit>
+            <trans-unit id="admin.users.flash.blocked">
+                <source>admin.users.flash.blocked</source>
+                <target>Compte bloqué.</target>
+            </trans-unit>
+            <trans-unit id="admin.users.flash.unblocked">
+                <source>admin.users.flash.unblocked</source>
+                <target>Compte débloqué.</target>
+            </trans-unit>
+            <trans-unit id="admin.users.flash.quota_reset">
+                <source>admin.users.flash.quota_reset</source>
+                <target>Consommation du mois remise à zéro.</target>
+            </trans-unit>
+            <trans-unit id="admin.users.flash.totp_removed">
+                <source>admin.users.flash.totp_removed</source>
+                <target>Application d’authentification retirée.</target>
+            </trans-unit>
+            <trans-unit id="admin.users.flash.deleted">
+                <source>admin.users.flash.deleted</source>
+                <target>Compte supprimé.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>
