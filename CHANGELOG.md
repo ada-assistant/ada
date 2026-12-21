@@ -9,6 +9,25 @@ The server, the web interface and the `ada` command-line client are released tog
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-21
+
+### Changed
+
+- The details of a tool approval request are folded, and "always allow" is a button.
+- The "Ada" signature above answers is gone, and the duration of a turn moves into the summary of its steps.
+
+### Fixed
+
+- Mobile layout: the actions of a scheduled task stay on one row and the task edit, retry and thread sit in a
+  labelled menu, the runs have a previous / next pager below the result, option pickers no longer overflow a phone,
+  a narrow artifact panel keeps its reload button, the slide presenter brings its controls back on a touch, and a
+  long banner message wraps instead of crushing the text.
+- Drafting a task from a message now shows its progress, and form skeletons are visible in dark mode.
+
+### Security
+
+- Twig is updated to 3.32.1, which carries a security fix.
+
 ## [0.5.0] - 2026-12-20
 
 ### Added
@@ -209,7 +228,8 @@ First public release.
 - A production image and `compose.prod.yaml`, database migrations, and the guides to install, update
   and back up an installation.
 
-[Unreleased]: https://github.com/ada-assistant/ada/compare/0.5.0...HEAD
+[Unreleased]: https://github.com/ada-assistant/ada/compare/0.5.1...HEAD
+[0.5.1]: https://github.com/ada-assistant/ada/compare/0.5.0...0.5.1
 [0.5.0]: https://github.com/ada-assistant/ada/compare/0.4.0...0.5.0
 [0.4.0]: https://github.com/ada-assistant/ada/compare/0.3.0...0.4.0
 [0.3.0]: https://github.com/ada-assistant/ada/compare/0.2.0...0.3.0

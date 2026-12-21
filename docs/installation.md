@@ -16,10 +16,10 @@ In the directory you want Ada to live in, download the compose file and a starti
 and write a `.env` next to them:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/ada-assistant/ada/0.5.0/compose.prod.yaml -o compose.yaml
-curl -fsSL https://raw.githubusercontent.com/ada-assistant/ada/0.5.0/config.example.json -o config.json
+curl -fsSL https://raw.githubusercontent.com/ada-assistant/ada/0.5.1/compose.prod.yaml -o compose.yaml
+curl -fsSL https://raw.githubusercontent.com/ada-assistant/ada/0.5.1/config.example.json -o config.json
 cat > .env <<EOF
-ADA_VERSION=0.5.0
+ADA_VERSION=0.5.1
 ADA_DOMAIN=ada.example.com
 APP_LOCALE=en
 APP_SECRET=$(openssl rand -hex 32)
