@@ -15,6 +15,7 @@ namespace App\Command;
 
 use App\Channel\ChannelRegistry;
 use App\Channel\InboundEvent;
+use App\Health\HeartbeatRepository;
 use App\Message\ChannelInbound;
 use Symfony\Component\Console\Attribute\Argument;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -32,6 +33,7 @@ final readonly class ChannelsListenCommand
     public function __construct(
         private ChannelRegistry $registry,
         private MessageBusInterface $bus,
+        private HeartbeatRepository $heartbeats,
     ) {
     }
 
@@ -59,17 +61,45 @@ final readonly class ChannelsListenCommand
             }
         }
         $deadline = time() + max(1, $timeLimit);
+        $beat = $this->heartbeat(\sprintf('gateway:%s:%s', (string) gethostname(), $channel));
 
         // returning from the dispatch means the event is in the queue's table: only then may the gateway acknowledge it
         $gateway->listen(
             function (InboundEvent $event): void {
                 $this->bus->dispatch(new ChannelInbound($event));
             },
-            static function () use (&$stop, $deadline): bool {
+            static function () use (&$stop, $deadline, $beat): bool {
+                $beat();
+
                 return $stop || time() >= $deadline;
             },
         );
 
+        $beat(false);
+
         return Command::SUCCESS;
+    }
+
+    /**
+     * What the stop check calls on every turn of the gateway's loop: a beat at most every 20 seconds, and with false
+     * the removal of the row. A heartbeat that cannot be written never stops the listener.
+     *
+     * @return \Closure(bool=): void
+     */
+    private function heartbeat(string $name): \Closure
+    {
+        $last = 0;
+
+        return function (bool $alive = true) use ($name, &$last): void {
+            if ($alive && time() - $last < 20) {
+                return;
+            }
+            $last = time();
+
+            try {
+                $alive ? $this->heartbeats->beat($name, new \DateTimeImmutable()) : $this->heartbeats->delete($name);
+            } catch (\Throwable) {
+            }
+        };
     }
 }

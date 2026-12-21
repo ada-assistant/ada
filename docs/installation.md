@@ -169,7 +169,8 @@ docker compose exec php php bin/console ada:config:validate
 ```
 
 `config.json` is read when a container starts: restart after editing it. `ada:config:validate` checks
-the file and prints what Ada understood.
+the file and prints what Ada understood. `ada:status` says whether everything runs; see
+[Operations](operations.md) for it, the health endpoints and the logs.
 
 ## Backup
 

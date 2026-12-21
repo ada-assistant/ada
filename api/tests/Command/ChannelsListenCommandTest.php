@@ -15,6 +15,7 @@ namespace App\Tests\Command;
 
 use App\Channel\ExternalUser;
 use App\Channel\InboundEvent;
+use App\Health\HeartbeatRepository;
 use App\Message\ChannelInbound;
 use App\Tests\Double\FakeChannel;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
@@ -45,6 +46,17 @@ final class ChannelsListenCommandTest extends KernelTestCase
         self::assertContainsOnlyInstancesOf(ChannelInbound::class, $queued);
         self::assertSame(['e1', 'e2'], array_map(static fn (ChannelInbound $m): string => $m->event->dedupeKey, $queued));
         self::assertSame(['e1', 'e2'], FakeChannel::$acknowledged);
+    }
+
+    public function testTheGatewayLeavesNoHeartbeatBehindWhenItEnds(): void
+    {
+        $tester = $this->tester();
+        $tester->execute(['channel' => FakeChannel::NAME]);
+
+        self::assertSame([], array_filter(
+            self::getContainer()->get(HeartbeatRepository::class)->all(),
+            static fn ($row): bool => str_starts_with($row->name, 'gateway:'),
+        ));
     }
 
     public function testAPlatformThatIsNotSetUpIsRefused(): void
