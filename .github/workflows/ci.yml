@@ -159,11 +159,86 @@ jobs:
       - name: The migrated schema is the mapped one
         run: php bin/console doctrine:schema:validate
 
+      # the backup tests run pg_dump and pg_restore: the client of the server's major version, as in the image of Ada
+      - name: PostgreSQL 18 client
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y --no-install-recommends postgresql-client-18
+
       # claims, locks and unique constraints behave differently on SQLite
       - name: Concurrency tests on PostgreSQL
         run: vendor/bin/phpunit --group postgres
         env:
           APP_ENV: test
+
+  # what the unit tests cannot reach: the production image, its PostgreSQL client, and a restoration on a machine that
+  # starts from nothing (no volume, no database)
+  backup-image:
+    name: Image — backup and restore
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.api == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Prepare an installation
+        run: |
+          cp config.example.json config.json
+          chmod 644 config.json
+          {
+            echo "ADA_DOMAIN=ada.example.com"
+            echo "ADA_VERSION=ci"
+            echo "APP_SECRET=$(openssl rand -hex 32)"
+            echo "ADA_ENCRYPTION_KEY=$(openssl rand -hex 32)"
+            echo "ADA_BACKUP_PASSPHRASE=$(openssl rand -hex 16)"
+            echo "MERCURE_JWT_SECRET=$(openssl rand -hex 32)"
+            echo "DB_PASSWORD=$(openssl rand -hex 24)"
+            echo "APP_URL_FROM=ci@example.com"
+          } > .env
+
+      - name: Build the production image
+        run: docker compose -f compose.prod.yaml build php
+
+      - name: Start Ada, then give it an account and a file
+        run: |
+          docker compose -f compose.prod.yaml up -d --wait --wait-timeout 300 php
+          docker compose -f compose.prod.yaml exec -T php php bin/console ada:user:create ci@example.com --password=ci-password-12345 --no-email
+          docker compose -f compose.prod.yaml exec -T php sh -c 'mkdir -p /srv/app/media/uploads/ab && echo kept > /srv/app/media/uploads/ab/proof.txt'
+
+      - name: Back up and verify
+        run: |
+          docker compose -f compose.prod.yaml exec -T php php bin/console ada:backup:create
+          docker compose -f compose.prod.yaml exec -T php php bin/console ada:backup:list
+          archive=$(docker compose -f compose.prod.yaml exec -T php sh -c 'ls /srv/app/backups | grep "^ada-backup-" | tail -1' | tr -d '\r')
+          test -n "$archive"
+          echo "ARCHIVE=$archive" >> "$GITHUB_ENV"
+          docker compose -f compose.prod.yaml exec -T php php bin/console ada:backup:verify "$archive"
+          docker compose -f compose.prod.yaml cp "php:/srv/app/backups/$archive" "$RUNNER_TEMP/$archive"
+          # the web server user of the container reads it back: the archive is private to whoever made it
+          chmod 644 "$RUNNER_TEMP/$archive"
+
+      - name: Lose everything
+        run: docker compose -f compose.prod.yaml down --volumes
+
+      - name: Restore on a machine that starts from nothing
+        run: |
+          docker compose -f compose.prod.yaml up -d --wait database
+          docker compose -f compose.prod.yaml run --rm --no-deps -T -v "${RUNNER_TEMP}/${ARCHIVE}:/restore/${ARCHIVE}:ro" php php bin/console ada:backup:restore "/restore/${ARCHIVE}"
+
+      - name: The account and the file are back
+        run: |
+          docker compose -f compose.prod.yaml up -d --wait --wait-timeout 300
+          docker compose -f compose.prod.yaml exec -T php php bin/console ada:user:list | grep ci@example.com
+          docker compose -f compose.prod.yaml exec -T php cat /srv/app/media/uploads/ab/proof.txt | grep kept
+
+      - name: Logs
+        if: failure()
+        run: docker compose -f compose.prod.yaml logs --no-color --tail 200
+
+      - name: Clean up
+        if: always()
+        run: docker compose -f compose.prod.yaml down --volumes
 
   # ──────────────────────────────────────────────────────────────────────────
   # cli/ — a separate Composer project (Ada\Cli\), its own quality gate
@@ -295,7 +370,7 @@ jobs:
   ci-ok:
     name: CI OK
     if: always()
-    needs: [ changes, api-security, api-cs, api-stan, api-tests, api-app, api-migrations, cli-security, cli-cs, cli-stan, cli-tests, cli-install, cli-sandbox, frontend ]
+    needs: [ changes, api-security, api-cs, api-stan, api-tests, api-app, api-migrations, backup-image, cli-security, cli-cs, cli-stan, cli-tests, cli-install, cli-sandbox, frontend ]
     runs-on: ubuntu-latest
     steps:
       - name: Fail when a job failed or was cancelled
