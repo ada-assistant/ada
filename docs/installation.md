@@ -16,13 +16,13 @@ In the directory you want Ada to live in, download the compose file and a starti
 and write a `.env` next to them:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/ada-assistant/ada/0.5.1/compose.prod.yaml -o compose.yaml
-curl -fsSL https://raw.githubusercontent.com/ada-assistant/ada/0.5.1/config.example.json -o config.json
+curl -fsSL https://github.com/ada-assistant/ada/releases/latest/download/compose.yaml -o compose.yaml
+curl -fsSL https://github.com/ada-assistant/ada/releases/latest/download/config.example.json -o config.json
 cat > .env <<EOF
-ADA_VERSION=0.5.1
 ADA_DOMAIN=ada.example.com
 APP_LOCALE=en
 APP_SECRET=$(openssl rand -hex 32)
+ADA_ENCRYPTION_KEY=$(openssl rand -hex 32)
 MERCURE_JWT_SECRET=$(openssl rand -hex 32)
 DB_PASSWORD=$(openssl rand -hex 24)
 APP_URL_FROM=ada@example.com
@@ -53,8 +53,9 @@ The image generates the web push key pair; paste the two lines it prints into `.
 docker compose run --rm --no-deps php php bin/console ada:generate-vapid-keys
 ```
 
-Keep `.env` with your backups: `APP_SECRET` also derives the key that encrypts the secrets Ada stores
-(calendar addresses, connector tokens), and a database restored without it cannot be read. Ada
+Keep `.env` with your backups: `ADA_ENCRYPTION_KEY` is the key that encrypts the secrets Ada stores
+(calendar addresses, connector tokens), and a database restored without it cannot be read. It can be
+[rotated](administration.md#rotate-the-encryption-key). Ada
 listens on port 8080 of the host itself (`127.0.0.1`); `ADA_PORT` changes it, and the
 [environment reference](configuration/environment.md) lists the other optional variables.
 
@@ -168,7 +169,8 @@ docker compose exec php php bin/console ada:config:validate
 ```
 
 `config.json` is read when a container starts: restart after editing it. `ada:config:validate` checks
-the file and prints what Ada understood.
+the file and prints what Ada understood. `ada:status` says whether everything runs; see
+[Operations](operations.md) for it, the health endpoints and the logs.
 
 ## Backup
 

@@ -368,10 +368,24 @@ jobs:
       - run: npm run size
 
   # the single check to require on main: a skipped job is not a green one for a branch protection
+  # the docs install what the release publishes: a version number written by hand there goes stale
+  docs:
+    name: Docs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: No pinned version in the install instructions
+        run: |
+          if grep -rnE 'raw\.githubusercontent\.com/ada-assistant/ada/[0-9]|ADA_VERSION=[0-9]' README.md docs; then
+            echo "::error::Install instructions must use releases/latest/download and no pinned ADA_VERSION."
+            exit 1
+          fi
+
   ci-ok:
     name: CI OK
     if: always()
-    needs: [ changes, api-security, api-cs, api-stan, api-tests, api-app, api-migrations, backup-image, cli-security, cli-cs, cli-stan, cli-tests, cli-install, cli-sandbox, frontend ]
+    needs: [ changes, docs, api-security, api-cs, api-stan, api-tests, api-app, api-migrations, backup-image, cli-security, cli-cs, cli-stan, cli-tests, cli-install, cli-sandbox, frontend ]
     runs-on: ubuntu-latest
     steps:
       - name: Fail when a job failed or was cancelled

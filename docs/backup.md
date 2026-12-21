@@ -59,7 +59,7 @@ In `config.json`:
 bound to the host would fill the disk it protects). After each successful backup only the `keep` newest archives are
 kept (7 by default, `--keep=` on the command line does the same by hand); a failed one deletes nothing. The backup
 runs in `worker-scheduler`, like the memory maintenance: 02:00 leaves it room before the one at 03:00. A failure is
-an `error` line in the logs (and Sentry, if you use it).
+an `error` line in the logs (and Sentry, if you use it), and `ada:status` shows the date of the last run and of the last failure of `RunBackup`.
 
 ## Verify
 

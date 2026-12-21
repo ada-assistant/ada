@@ -18,6 +18,7 @@ use App\Message\RunBackup;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
+use Symfony\Component\Messenger\Exception\UnrecoverableMessageHandlingException;
 
 #[AsMessageHandler]
 final readonly class RunBackupHandler
@@ -32,11 +33,14 @@ final readonly class RunBackupHandler
 
     public function __invoke(RunBackup $message): void
     {
-        // an error is logged, never thrown: the message would be retried, and a retry dumps the database again
         try {
             $this->creator->create($this->keep);
         } catch (\Throwable $e) {
             $this->logger->error('The scheduled backup failed.', ['exception' => $e]);
+
+            // unrecoverable: no retry (it would dump the database again), but the failure reaches the worker, which
+            // records it on job:RunBackup for ada:status, and the message waits in the failed queue
+            throw new UnrecoverableMessageHandlingException('The scheduled backup failed.', 0, $e);
         }
     }
 }

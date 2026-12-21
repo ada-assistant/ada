@@ -8,14 +8,49 @@ The changes themselves are in the [changelog](CHANGELOG.md).
 
 ## Upgrade to 0.6
 
-From 0.5.x. The database migrations run by themselves.
+From 0.5.x. The steps are about your `compose.yaml`: the release's one already has them, so the simplest is to
+download it again (see [Updating](docs/updating.md)) and re-apply what you changed in it. The database migrations run
+by themselves.
 
-### 1. Add the `backups` volume (to use the backup commands)
+### 1. Healthchecks
+
+The `php` service now asks the application whether it can serve, and the three workers are checked by their heartbeat.
+In your `compose.yaml`:
+
+- `php`: the test of its `healthcheck` becomes `curl -fsS http://localhost/api/health/ready > /dev/null || exit 1`
+  (it asked `localhost:2019/metrics`);
+- `worker-chat`, `worker-scheduler`, `worker-channels`: replace `healthcheck: { disable: true }` with
+
+  ```yaml
+  healthcheck:
+      test: ["CMD", "php", "bin/console", "ada:health:worker"]
+      interval: 60s
+      timeout: 30s
+      retries: 3
+      start_period: 60s
+  ```
+
+### 2. Logs
+
+The production logs are JSON lines on stderr: `docker compose logs php worker-chat` shows them, and
+`var/log/prod.log` is no longer written (you can delete it). Docker rotates them: add
+
+```yaml
+logging:
+    driver: json-file
+    options:
+        max-size: 50m
+        max-file: "5"
+```
+
+to the `x-ada` block of your `compose.yaml`, or use the logging driver you already have. `ADA_LOG_LEVEL` in `.env`
+sets the lowest level kept (default `info`).
+
+### 3. Add the `backups` volume (to use the backup commands)
 
 `ada:backup:create` writes to `/srv/app/backups`. In your `compose.yaml`, add `- backups:/srv/app/backups` to the
-volumes of the `x-ada` block **and** of `php`, and `backups:` to the top-level `volumes`; the compose file of the
-release already has them. Bind the volume to a directory of the host that you copy elsewhere, and read
-[Backup and restore](docs/backup.md).
+volumes of the `x-ada` block **and** of `php`, and `backups:` to the top-level `volumes`. Bind the volume to a directory
+of the host that you copy elsewhere, and read [Backup and restore](docs/backup.md).
 
 ## Upgrade to 0.5
 

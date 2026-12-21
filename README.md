@@ -51,13 +51,13 @@ Scaleway, OVHcloud, a local Ollama, …), give it the tools you need, and extend
 On a server with Docker, behind your reverse proxy:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/ada-assistant/ada/0.5.1/compose.prod.yaml -o compose.yaml
-curl -fsSL https://raw.githubusercontent.com/ada-assistant/ada/0.5.1/config.example.json -o config.json
+curl -fsSL https://github.com/ada-assistant/ada/releases/latest/download/compose.yaml -o compose.yaml
+curl -fsSL https://github.com/ada-assistant/ada/releases/latest/download/config.example.json -o config.json
 cat > .env <<EOF
-ADA_VERSION=0.5.1
 ADA_DOMAIN=ada.example.com
 APP_LOCALE=en
 APP_SECRET=$(openssl rand -hex 32)
+ADA_ENCRYPTION_KEY=$(openssl rand -hex 32)
 MERCURE_JWT_SECRET=$(openssl rand -hex 32)
 DB_PASSWORD=$(openssl rand -hex 24)
 APP_URL_FROM=ada@example.com

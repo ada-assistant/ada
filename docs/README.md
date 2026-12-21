@@ -8,6 +8,7 @@
   - [Environment variables](configuration/environment.md): the `.env` next to the compose file.
 - [Administration](administration.md): accounts and token quotas.
 - [Backup and restore](backup.md): archive the database and the files, schedule it, restore on a new server.
+- [Operations](operations.md): health checks, `ada:status`, logs, failed messages.
 - [Ada CLI](cli.md): install the `ada` command-line client and connect a machine.
 
 To work on Ada itself, see [CONTRIBUTING.md](../CONTRIBUTING.md).

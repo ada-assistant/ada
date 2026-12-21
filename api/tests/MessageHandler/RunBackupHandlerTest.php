@@ -19,6 +19,7 @@ use App\Message\RunBackup;
 use App\MessageHandler\RunBackupHandler;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\Messenger\Exception\UnrecoverableMessageHandlingException;
 
 final class RunBackupHandlerTest extends TestCase
 {
@@ -30,14 +31,16 @@ final class RunBackupHandlerTest extends TestCase
         (new RunBackupHandler($creator, $this->createStub(LoggerInterface::class), 14))(new RunBackup());
     }
 
-    public function testAFailureIsLoggedAsAnErrorAndNeverThrown(): void
+    public function testAFailureIsLoggedAsAnErrorAndIsNotRetried(): void
     {
         $creator = $this->createStub(BackupCreator::class);
         $creator->method('create')->willThrowException(new BackupException('pg_dump failed'));
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects($this->once())->method('error')->with($this->stringContains('backup failed'), $this->callback(static fn (array $c): bool => $c['exception'] instanceof BackupException));
 
-        // thrown, the message would be retried and the database dumped again
+        // unrecoverable: a retry would dump the database again; the worker still sees the failure
+        $this->expectException(UnrecoverableMessageHandlingException::class);
+
         (new RunBackupHandler($creator, $logger, 7))(new RunBackup());
     }
 
