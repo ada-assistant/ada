@@ -6,7 +6,8 @@ Read the [release notes](https://github.com/ada-assistant/ada/releases) and the
 [upgrade notes](#upgrade-notes) of every version you skip, and [back up](installation.md#backup) first.
 
 ```bash
-# set ADA_VERSION in .env to the release you want, then
+# set ADA_VERSION in .env to the release you want (or download the compose.yaml
+# of that release again, see the installation guide), then
 docker compose pull
 docker compose up -d
 ```
