@@ -28,8 +28,8 @@ hold the data until they expire.
 
 ## Token quotas
 
-Each account has a monthly quota, counted separately for input and output tokens: 1,000,000 each by
-default. It resets on the 1st of each month.
+Each account has a monthly quota, counted separately for input and output tokens: 5,000,000 in and
+1,000,000 out by default. It resets on the 1st of each month.
 
 ```bash
 ada-console ada:user:edit someone@example.com --input-quota=5000000 --output-quota=2000000

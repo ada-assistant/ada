@@ -15,6 +15,7 @@ The server, the web interface and the `ada` command-line client are released tog
 
 ### Fixed
 
+- The administration guide gave 1,000,000 tokens each as the default monthly quota; it is 5,000,000 in and 1,000,000 out.
 - The address of a feed is encrypted in the database, like those of calendars and connectors. The migration encrypts the existing ones.
 
 ## [0.5.1] - 2026-12-21
