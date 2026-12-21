@@ -58,6 +58,7 @@ ADA_VERSION=0.5.1
 ADA_DOMAIN=ada.example.com
 APP_LOCALE=en
 APP_SECRET=$(openssl rand -hex 32)
+ADA_ENCRYPTION_KEY=$(openssl rand -hex 32)
 MERCURE_JWT_SECRET=$(openssl rand -hex 32)
 DB_PASSWORD=$(openssl rand -hex 24)
 APP_URL_FROM=ada@example.com

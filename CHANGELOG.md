@@ -9,6 +9,10 @@ The server, the web interface and the `ada` command-line client are released tog
 
 ## [Unreleased]
 
+### Added
+
+- The encryption key of the stored secrets can be rotated: `ADA_ENCRYPTION_KEY_PREVIOUS` keeps the former keys readable, `ada:secrets:rotate` re-encrypts every value with the current one and `ada:secrets:status` shows which key each is written with. See [Administration](docs/administration.md#rotate-the-encryption-key).
+
 ### Fixed
 
 - The address of a feed is encrypted in the database, like those of calendars and connectors. The migration encrypts the existing ones.
