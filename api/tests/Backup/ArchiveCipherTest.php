@@ -87,7 +87,7 @@ final class ArchiveCipherTest extends BackupTestCase
     public function testAnAlteredBlockIsRefused(): void
     {
         $encrypted = $this->encrypt(random_bytes(ArchiveCipher::BLOCK * 2));
-        $encrypted[200] ^= "\x01";
+        $encrypted = substr($encrypted, 0, 200).\chr(\ord($encrypted[200]) ^ 1).substr($encrypted, 201);
 
         $this->expectException(BackupException::class);
 

@@ -56,30 +56,7 @@ final readonly class ArchiveCipher
 
         $inner->write(self::MAGIC.$salt.pack('NN', $this->opsLimit, $this->memLimit).$header);
 
-        return new class($inner, $state) implements ByteSink {
-            private string $buffer = '';
-
-            public function __construct(private readonly ByteSink $inner, private string $state)
-            {
-            }
-
-            public function write(string $bytes): void
-            {
-                $this->buffer .= $bytes;
-                // a block is only sent when more data follows it: the last one, however small or large, takes the final tag
-                while (\strlen($this->buffer) > ArchiveCipher::BLOCK) {
-                    $this->inner->write(sodium_crypto_secretstream_xchacha20poly1305_push($this->state, substr($this->buffer, 0, ArchiveCipher::BLOCK)));
-                    $this->buffer = substr($this->buffer, ArchiveCipher::BLOCK);
-                }
-            }
-
-            public function close(): void
-            {
-                $this->inner->write(sodium_crypto_secretstream_xchacha20poly1305_push($this->state, $this->buffer, '', \SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_TAG_FINAL));
-                $this->buffer = '';
-                $this->inner->close();
-            }
-        };
+        return new EncryptingSink($inner, $state);
     }
 
     public function decrypting(ByteSource $inner, string $passphrase): ByteSource
@@ -104,52 +81,7 @@ final readonly class ArchiveCipher
         $state = sodium_crypto_secretstream_xchacha20poly1305_init_pull($streamHeader, $key);
         sodium_memzero($key);
 
-        return new class($inner, $state) implements ByteSource {
-            private string $plain = '';
-            private bool $final = false;
-
-            public function __construct(private readonly ByteSource $inner, private string $state)
-            {
-            }
-
-            public function read(int $length): string
-            {
-                while (\strlen($this->plain) < $length && !$this->final) {
-                    $this->nextBlock();
-                }
-
-                $out = substr($this->plain, 0, $length);
-                $this->plain = substr($this->plain, \strlen($out));
-
-                return $out;
-            }
-
-            public function close(): void
-            {
-                $this->inner->close();
-            }
-
-            private function nextBlock(): void
-            {
-                $block = ArchiveCipher::readAll($this->inner, ArchiveCipher::BLOCK + \SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_ABYTES, true);
-                if ('' === $block) {
-                    throw new BackupException('The encrypted archive ends abruptly: it is incomplete.');
-                }
-
-                $opened = sodium_crypto_secretstream_xchacha20poly1305_pull($this->state, $block);
-                if (false === $opened) {
-                    throw new BackupException('The archive cannot be decrypted: wrong passphrase, or the archive is corrupted.');
-                }
-
-                $this->plain .= $opened[0];
-                if (\SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_TAG_FINAL === $opened[1]) {
-                    $this->final = true;
-                    if ('' !== $this->inner->read(1)) {
-                        throw new BackupException('The encrypted archive carries data after its end: it is not trusted.');
-                    }
-                }
-            }
-        };
+        return new DecryptingSource($inner, $state);
     }
 
     /** @internal reads exactly $length bytes, or what is left when $partialAtEnd */
