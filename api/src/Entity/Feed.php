@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
+use App\Doctrine\Type\EncryptedStringType;
 use App\Entity\Trait\SyncStateTrait;
 use App\Entity\Trait\TimestampableTrait;
 use App\Repository\FeedRepository;
@@ -38,7 +39,7 @@ class Feed
     #[ORM\Column(length: 100)]
     private ?string $label = null;
 
-    #[ORM\Column(length: 2048)]
+    #[ORM\Column(type: EncryptedStringType::NAME)]
     private ?string $url = null;
 
     public function getId(): ?int

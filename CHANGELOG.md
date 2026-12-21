@@ -9,6 +9,10 @@ The server, the web interface and the `ada` command-line client are released tog
 
 ## [Unreleased]
 
+### Fixed
+
+- The address of a feed is encrypted in the database, like those of calendars and connectors. The migration encrypts the existing ones.
+
 ## [0.5.1] - 2026-12-21
 
 ### Changed
