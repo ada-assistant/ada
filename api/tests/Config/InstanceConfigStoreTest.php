@@ -19,6 +19,7 @@ use App\Config\InvalidConfigException;
 use App\Factory\UserFactory;
 use App\Security\SecretCipher;
 use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\Attributes\Group;
 use Psr\Log\NullLogger;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
@@ -26,6 +27,8 @@ use Symfony\Component\Messenger\EventListener\StopWorkerOnRestartSignalListener;
 use Symfony\Component\Messenger\WorkerRestarter;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
+// the revision check and the first insert are the database's: also run on PostgreSQL
+#[Group('postgres')]
 #[ResetDatabase]
 final class InstanceConfigStoreTest extends KernelTestCase
 {

@@ -18,7 +18,6 @@ use App\Entity\User;
 use App\Security\SecretCipher;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\TableNotFoundException;
-use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Types\Types;
 use Psr\Log\LoggerInterface;
@@ -82,16 +81,17 @@ class InstanceConfigStore implements ResetInterface
 
         // the revision in the WHERE is the whole concurrency control: one of two administrators saving at once loses
         $written = $this->connection->update('instance_config', $values, ['id' => InstanceConfig::ID, 'revision' => $expectedRevision], $types);
+        if (0 === $written && 0 === $expectedRevision) {
+            // the very first save. ON CONFLICT and not a caught violation: on PostgreSQL a failed statement
+            // would abort whatever transaction the caller is in
+            $written = $this->connection->executeStatement(
+                'INSERT INTO instance_config (id, document, revision, updated_at, updated_by_id) VALUES (:id, :document, :revision, :updated_at, :updated_by_id) ON CONFLICT (id) DO NOTHING',
+                ['id' => InstanceConfig::ID] + $values,
+                $types,
+            );
+        }
         if (0 === $written) {
-            if (0 !== $expectedRevision) {
-                throw new ConfigConflictException('The configuration was changed by someone else in the meantime.');
-            }
-
-            try {
-                $this->connection->insert('instance_config', ['id' => InstanceConfig::ID] + $values, $types);
-            } catch (UniqueConstraintViolationException $e) {
-                throw new ConfigConflictException('The configuration was changed by someone else in the meantime.', 0, $e);
-            }
+            throw new ConfigConflictException('The configuration was changed by someone else in the meantime.');
         }
 
         $this->reset();
