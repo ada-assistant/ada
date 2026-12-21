@@ -43,6 +43,7 @@ final class ApiCsrfListenerTest extends TestCase
         yield 'malformed origin' => ['POST', '/api/web/conversations', ['HTTP_ORIGIN' => 'https://'], true];
         yield 'suffix lookalike host' => ['POST', '/api/web/conversations', ['HTTP_ORIGIN' => 'https://ada.test.evil.example'], true];
         yield 'safe method never blocked' => ['GET', '/api/web/me', [], false];
+        yield 'percent-encoded path' => ['POST', '/api/%77eb/conversations', [], true];
         yield 'outside the web api' => ['POST', '/api/cli/conversations', [], false];
     }
 

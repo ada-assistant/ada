@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\EventListener;
 
+use App\Http\RequestPath;
 use App\Security\FreshAuthentication;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
@@ -35,7 +36,7 @@ final readonly class PasskeyRegistrationListener
     #[AsEventListener(event: KernelEvents::REQUEST, priority: 0)]
     public function onKernelRequest(RequestEvent $event): void
     {
-        if ($event->isMainRequest() && str_starts_with($event->getRequest()->getPathInfo(), self::PATH)) {
+        if ($event->isMainRequest() && RequestPath::isUnder($event->getRequest(), self::PATH)) {
             $this->freshAuthentication->require();
         }
     }

@@ -127,6 +127,12 @@ final class PasskeyApiTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(403);
         self::assertSame('reauth_required', $problem['code']);
+
+        // the router decodes a path before matching it: an escaped letter reaches the same route
+        $problem = $this->api($client, 'POST', '/api/web/profile/p%61sskeys/register/options', []);
+
+        self::assertResponseStatusCodeSame(403);
+        self::assertSame('reauth_required', $problem['code']);
     }
 
     #[DataProvider('foreignAccessCases')]

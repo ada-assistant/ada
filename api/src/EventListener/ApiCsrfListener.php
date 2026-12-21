@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace App\EventListener;
 
 use App\Api\Problem\ApiProblemResponse;
+use App\Http\RequestPath;
 use Symfony\Bundle\SecurityBundle\Debug\TraceableFirewallListener;
 use Symfony\Bundle\SecurityBundle\EventListener\FirewallListener;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
@@ -34,7 +35,7 @@ final class ApiCsrfListener
     {
         $request = $event->getRequest();
 
-        if (!$event->isMainRequest() || !str_starts_with($request->getPathInfo(), '/api/web') || $request->isMethodSafe()) {
+        if (!$event->isMainRequest() || !RequestPath::isUnder($request, '/api/web') || $request->isMethodSafe()) {
             return;
         }
 

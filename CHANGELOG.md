@@ -29,6 +29,10 @@ The server, the web interface and the `ada` command-line client are released tog
 - The administration guide gave 1,000,000 tokens each as the default monthly quota; it is 5,000,000 in and 1,000,000 out.
 - The address of a feed is encrypted in the database, like those of calendars and connectors. The migration encrypts the existing ones.
 
+### Security
+
+- A percent-encoded path (`/api/%77eb/…`) no longer walks around the same-origin check of the web API, nor around the recent sign-in a new passkey asks for.
+
 ## [0.5.1] - 2026-12-21
 
 ### Changed
