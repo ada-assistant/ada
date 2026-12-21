@@ -11,14 +11,21 @@ The server, the web interface and the `ada` command-line client are released tog
 
 ### Added
 
+- The encryption key of the stored secrets can be rotated: `ADA_ENCRYPTION_KEY_PREVIOUS` keeps the former keys readable, `ada:secrets:rotate` re-encrypts every value with the current one and `ada:secrets:status` shows which key each is written with. See [Administration](docs/administration.md#rotate-the-encryption-key).
 - `ada:status` shows whether the instance is healthy: the checks, the workers, the queues, the failed messages by class and the recurring jobs.
 - Every worker and messaging listener writes a heartbeat, and three public endpoints (`/api/health/live`, `/api/health/ready`, `/api/health`) answer for a monitor. See [Operations](docs/operations.md).
 - `ADA_LOG_LEVEL` sets the level of the production logs.
 
 ### Changed
 
+- The installation instructions download `compose.yaml` and `config.example.json` from the latest release, where the compose file is already pinned to that release: no version number to write by hand.
 - The healthcheck of the `php` service asks the application, not only the web server, and the three workers have a healthcheck of their own. The compose file of an installation has to be updated: see [UPGRADE.md](UPGRADE.md).
 - In production the logs are JSON lines on stderr (`docker compose logs`), not `var/log/prod.log`.
+
+### Fixed
+
+- The administration guide gave 1,000,000 tokens each as the default monthly quota; it is 5,000,000 in and 1,000,000 out.
+- The address of a feed is encrypted in the database, like those of calendars and connectors. The migration encrypts the existing ones.
 
 ## [0.5.1] - 2026-12-21
 

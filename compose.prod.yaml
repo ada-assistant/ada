@@ -24,6 +24,7 @@ x-ada: &ada
     environment: &ada-env
         APP_SECRET: ${APP_SECRET:?set APP_SECRET in .env}
         ADA_ENCRYPTION_KEY: ${ADA_ENCRYPTION_KEY:-}
+        ADA_ENCRYPTION_KEY_PREVIOUS: ${ADA_ENCRYPTION_KEY_PREVIOUS:-}
         APP_LOCALE: ${APP_LOCALE:-en}
         APP_URL_FROM: ${APP_URL_FROM:?set APP_URL_FROM in .env}
         DEFAULT_URI: https://${ADA_DOMAIN:?set ADA_DOMAIN in .env}

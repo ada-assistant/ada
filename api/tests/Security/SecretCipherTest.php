@@ -71,4 +71,92 @@ final class SecretCipherTest extends TestCase
 
         new SecretCipher('', '');
     }
+
+    public function testNewValuesCarryTheIdOfTheirKey(): void
+    {
+        $cipher = new SecretCipher('app-secret', 'key-a');
+
+        $encrypted = $cipher->encrypt('secret');
+
+        self::assertMatchesRegularExpression('/^v1:[0-9a-f]{8}:/', $encrypted);
+        self::assertSame($cipher->currentKeyId(), $cipher->keyIdOf($encrypted));
+        self::assertFalse($cipher->needsRotation($encrypted));
+    }
+
+    public function testAValueWrittenBeforeTheKeyRingStillReads(): void
+    {
+        // the format of 0.5: base64(nonce.cipher), no prefix
+        $key = sodium_crypto_generichash('app-secret', '', \SODIUM_CRYPTO_SECRETBOX_KEYBYTES);
+        $nonce = random_bytes(\SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
+        $legacy = base64_encode($nonce.sodium_crypto_secretbox('old-secret', $nonce, $key));
+        $cipher = new SecretCipher('app-secret');
+
+        self::assertNull($cipher->keyIdOf($legacy));
+        self::assertSame('old-secret', $cipher->decrypt($legacy));
+        self::assertTrue($cipher->needsRotation($legacy));
+    }
+
+    public function testAPreviousKeyReadsWhatTheCurrentOneCannot(): void
+    {
+        $old = new SecretCipher('app-secret', 'key-a');
+        $new = new SecretCipher('app-secret', 'key-b', 'key-a');
+        $encrypted = $old->encrypt('secret');
+
+        self::assertSame('secret', $new->decrypt($encrypted));
+        self::assertTrue($new->needsRotation($encrypted));
+        self::assertSame([$old->currentKeyId()], $new->previousKeyIds());
+        self::assertFalse($new->needsRotation($new->encrypt($new->decrypt($encrypted))));
+    }
+
+    public function testAPreviousKeyAlsoReadsALegacyValue(): void
+    {
+        $key = sodium_crypto_generichash('app-secret', '', \SODIUM_CRYPTO_SECRETBOX_KEYBYTES);
+        $nonce = random_bytes(\SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
+        $legacy = base64_encode($nonce.sodium_crypto_secretbox('old-secret', $nonce, $key));
+
+        // the first rotation of an installation that ran on APP_SECRET
+        $cipher = new SecretCipher('app-secret', 'dedicated', ' ,app-secret');
+
+        self::assertSame('old-secret', $cipher->decrypt($legacy));
+    }
+
+    public function testAnIdThatIsNotInTheRingIsNamedWithoutTheValue(): void
+    {
+        $encrypted = (new SecretCipher('app-secret', 'key-a'))->encrypt('very-secret-value');
+        $ring = new SecretCipher('app-secret', 'key-b');
+
+        try {
+            $ring->decrypt($encrypted);
+            self::fail('The value must not be readable.');
+        } catch (\UnexpectedValueException $e) {
+            self::assertStringContainsString((new SecretCipher('app-secret', 'key-a'))->currentKeyId(), $e->getMessage());
+            self::assertStringNotContainsString('very-secret-value', $e->getMessage());
+        }
+    }
+
+    public function testATamperedValueIsRefused(): void
+    {
+        $cipher = new SecretCipher('app-secret');
+        $encrypted = $cipher->encrypt('secret');
+        $tampered = substr($encrypted, 0, -6).('AAAAA=' === substr($encrypted, -6) ? 'BBBBB=' : 'AAAAA=');
+
+        $this->expectException(\UnexpectedValueException::class);
+
+        $cipher->decrypt($tampered);
+    }
+
+    public function testTheSameKeyTwiceInTheRingIsRefused(): void
+    {
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessageMatches('/twice/');
+
+        new SecretCipher('app-secret', 'key-a', 'key-b,key-a');
+    }
+
+    public function testTheFallbackOnAppSecretIsReported(): void
+    {
+        self::assertTrue((new SecretCipher('app-secret'))->usesAppSecretFallback());
+        self::assertTrue((new SecretCipher('app-secret', ''))->usesAppSecretFallback());
+        self::assertFalse((new SecretCipher('app-secret', 'dedicated'))->usesAppSecretFallback());
+    }
 }
