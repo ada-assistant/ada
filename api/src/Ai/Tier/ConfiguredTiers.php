@@ -105,7 +105,7 @@ final readonly class ConfiguredTiers
             }
         }
 
-        throw new \RuntimeException('Ada config: no agent tier is configured. Add one in the administration, under Tiers.');
+        throw new NoTierConfiguredException('Ada config: no agent tier is configured. Add one in the administration, under Tiers.');
     }
 
     public function resolveFor(Conversation $conversation): Tier
@@ -123,6 +123,6 @@ final readonly class ConfiguredTiers
             }
         }
 
-        return $offered[0] ?? throw new \RuntimeException(\sprintf('Ada config: no agent tier is available on "%s". Add one in the administration, under Tiers.', $surface->value));
+        return $offered[0] ?? throw new NoTierConfiguredException(\sprintf('Ada config: no agent tier is available on "%s". Add one in the administration, under Tiers.', $surface->value));
     }
 }

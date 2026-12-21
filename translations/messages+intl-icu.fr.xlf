@@ -5642,6 +5642,14 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
                 <source>admin.advanced.more_help</source>
                 <target>Toutes les autres clés de la section « advanced », telles que la documentation les décrit : mémoire, sous-tâches, appareils, pièces jointes, artifacts.</target>
             </trans-unit>
+            <trans-unit id="chat.unconfigured.banner">
+                <source>chat.unconfigured.banner</source>
+                <target>L’assistant n’est pas encore configuré : un administrateur doit ajouter un modèle avant qu’il puisse répondre.</target>
+            </trans-unit>
+            <trans-unit id="chat.unconfigured.action">
+                <source>chat.unconfigured.action</source>
+                <target>Configurer</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

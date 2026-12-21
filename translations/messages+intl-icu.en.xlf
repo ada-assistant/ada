@@ -5644,6 +5644,14 @@ The link works once, for {minutes} minutes.</target>
                 <source>admin.advanced.more_help</source>
                 <target>Every other key of the “advanced” section, as the documentation describes them: memory, sub-tasks, devices, attachments, artifacts.</target>
             </trans-unit>
+            <trans-unit id="chat.unconfigured.banner">
+                <source>chat.unconfigured.banner</source>
+                <target>The assistant is not configured yet: an administrator has to add a model before it can answer.</target>
+            </trans-unit>
+            <trans-unit id="chat.unconfigured.action">
+                <source>chat.unconfigured.action</source>
+                <target>Configure</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

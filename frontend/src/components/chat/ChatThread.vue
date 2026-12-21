@@ -42,6 +42,8 @@ const temporary = computed(() => route.name === 'temporary')
 const detail = computed(() => store.detail)
 const { tier, reasoning } = useModelChoice(() => ({ key: detail.value?.uuid ?? null, model: detail.value?.model, reasoning: detail.value?.reasoning }))
 // before a conversation exists the count is the selected tier's own
+// an instance nobody configured yet: there is no model to send a message to
+const unconfigured = computed(() => tiers.loaded && tiers.tiers.length === 0)
 const withheld = computed(() => detail.value?.withheld_private_fact_count ?? tiers.byName(tier.value)?.withheld_private_fact_count ?? 0)
 const state = computed(() => store.state)
 const readOnly = computed(() => detail.value?.read_only ?? false)
@@ -180,6 +182,12 @@ defineExpose({ focus: () => composer.value?.focus() })
             <p v-else key="greeting" class="text-2xl font-semibold tracking-[-0.02em] text-ink">{{ greeting }}</p>
           </Transition>
         </div>
+        <Banner v-if="unconfigured" tone="warning" icon="lucide:circle-alert" class="mx-auto mb-2 max-w-3xl text-meta leading-[1.45]">
+          {{ t('chat.unconfigured.banner') }}
+          <template v-if="auth.session?.user.is_admin" #action>
+            <Button :as="RouterLink" :to="{ name: 'admin-section', params: { section: 'platforms' } }" variant="ghost" size="sm">{{ t('chat.unconfigured.action') }}</Button>
+          </template>
+        </Banner>
         <Composer
           ref="composer"
           v-model:tier="tier"
@@ -223,6 +231,12 @@ defineExpose({ focus: () => composer.value?.focus() })
               {{ t('chat.temporary.banner') }}
               <template #action>
                 <Button variant="ghost" size="sm" @click="removeNow">{{ t('chat.temporary.delete_now') }}</Button>
+              </template>
+            </Banner>
+            <Banner v-if="unconfigured" tone="warning" icon="lucide:circle-alert" class="mx-auto mb-2 max-w-3xl text-meta leading-[1.45]">
+              {{ t('chat.unconfigured.banner') }}
+              <template v-if="auth.session?.user.is_admin" #action>
+                <Button :as="RouterLink" :to="{ name: 'admin-section', params: { section: 'platforms' } }" variant="ghost" size="sm">{{ t('chat.unconfigured.action') }}</Button>
               </template>
             </Banner>
             <Composer

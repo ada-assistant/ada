@@ -44,8 +44,10 @@ final class CliTierController extends AbstractController
     #[OA\Response(response: 200, description: 'The configured tiers, in declaration order', content: new OA\JsonContent(ref: new Model(type: TierListResource::class)))]
     public function __invoke(#[CurrentUser] User $user): JsonResponse
     {
-        $default = $this->configuredTiers->default(TierSurface::CLI);
+        $tiers = $this->configuredTiers->all(TierSurface::CLI);
+        // an instance not configured yet has none: the list is empty, and that is what the client shows
+        $default = [] === $tiers ? null : $this->configuredTiers->default(TierSurface::CLI);
 
-        return $this->json(new TierListResource(array_map(fn (Tier $tier): TierResource => $this->tierPresenter->present($tier, $user, $tier === $default), $this->configuredTiers->all(TierSurface::CLI))));
+        return $this->json(new TierListResource(array_map(fn (Tier $tier): TierResource => $this->tierPresenter->present($tier, $user, $tier === $default), $tiers)));
     }
 }

@@ -180,6 +180,21 @@ final class AdminConfigApiTest extends WebTestCase
         self::assertArrayHasKey('agents', $saved['document']);
     }
 
+    public function testAnInstanceWithoutATierSaysSoInsteadOfFailing(): void
+    {
+        $this->signInAsAdmin();
+        // what a fresh instance looks like: the three tiers of the suite are taken away
+        $this->api($this->client, 'PUT', '/api/web/admin/config/advanced', ['revision' => 0, 'value' => []]);
+        $this->api($this->client, 'PUT', '/api/web/admin/config/agents', ['revision' => 1, 'value' => []]);
+        self::assertResponseIsSuccessful();
+
+        self::assertSame([], $this->api($this->client, 'GET', '/api/web/tiers')['tiers']);
+
+        $problem = $this->api($this->client, 'POST', '/api/web/conversations', ['message' => 'Hello']);
+        self::assertResponseStatusCodeSame(409);
+        self::assertSame('not_configured', $problem['code']);
+    }
+
     public function testAProviderIsTestedByNameAndNothingOfItsAnswerComesBack(): void
     {
         $this->signInAsAdmin();
