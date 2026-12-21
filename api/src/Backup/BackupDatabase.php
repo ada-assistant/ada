@@ -112,7 +112,14 @@ class BackupDatabase
         $process = new Process(['pg_dump', '--version']);
         $process->run();
 
-        return 1 === preg_match('/(\d+)(?:\.\d+)*\s*$/m', trim($process->getOutput()), $m) ? (int) $m[1] : 0;
+        return self::majorOf($process->getOutput());
+    }
+
+    /** the major version in the output of `pg_dump --version`, 0 when there is none */
+    public static function majorOf(string $output): int
+    {
+        // "pg_dump (PostgreSQL) 18.7", or "pg_dump (PostgreSQL) 18.1 (Ubuntu 18.1-1.pgdg24.04+2)"
+        return 1 === preg_match('/\(PostgreSQL\)\s+(\d+)/', $output, $m) ? (int) $m[1] : 0;
     }
 
     /** @param list<string> $command */
