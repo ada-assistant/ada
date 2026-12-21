@@ -99,7 +99,7 @@ final class RunScheduledTaskHandlerTest extends TestCase
             $this->userEventPublisher,
             $this->conversationRepository,
             $this->runRepository,
-            new SecretCipher(str_repeat('k', 32)),
+            new SecretCipher(str_repeat('k', 32), null, 'previous-key'),
             $this->chatMessages,
             $this->scope,
             new TaskPromptComposer($this->runRepository, $this->tiers),
@@ -562,6 +562,22 @@ final class RunScheduledTaskHandlerTest extends TestCase
         self::assertInstanceOf(ScheduledTaskRun::class, $run);
         self::assertSame(TaskTrigger::WEBHOOK, $run->getTriggerType());
         self::assertSame('{"build":"ok"}', $run->getTriggerPayload());
+    }
+
+    public function testAPayloadEncryptedWithAPreviousKeyIsStillRead(): void
+    {
+        $channel = $this->makeConversation();
+        $task = $this->makeTask(1, $channel);
+        $this->taskRepository->method('find')->willReturn($task);
+
+        $this->runner->expects($this->once())
+            ->method('runScheduledTask')
+            ->with($channel, 'My task', "Do the thing\n\n<trigger_data source=\"webhook\">\n{\"build\":\"ok\"}\n</trigger_data>", $task->getOwner())
+            ->willReturn(new ScheduledTaskRunResult(true, null));
+
+        // a job queued before a rotation carries the key of its time
+        $queued = (new SecretCipher('previous-key'))->encrypt('{"build":"ok"}');
+        ($this->buildHandler())(new RunScheduledTask(1, new \DateTimeImmutable('2026-12-10T09:00:00'), TaskTrigger::WEBHOOK, $queued));
     }
 
     public function testAPayloadThatCannotBeReadDoesNotStopTheRun(): void
