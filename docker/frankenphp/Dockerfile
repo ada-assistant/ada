@@ -1,7 +1,8 @@
 FROM dunglas/frankenphp:1.14.2-php8.6-alpine AS base
 
 # persistent / runtime deps
-RUN apk add --no-cache file
+# postgresql18-client: ada:backup:* runs pg_dump and pg_restore, the same major version as the postgres image
+RUN apk add --no-cache file postgresql18-client
 
 RUN set -eux; \
 	install-php-extensions \
@@ -91,7 +92,8 @@ ARG ADA_VERSION=dev
 ENV APP_ENV=prod \
     APP_DEBUG=0 \
     ADA_VERSION=${ADA_VERSION} \
-    ADA_MEDIA_DIR=/srv/app/media
+    ADA_MEDIA_DIR=/srv/app/media \
+    ADA_BACKUP_DIR=/srv/app/backups
 
 RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
 COPY --link docker/frankenphp/conf.d/prod.ini $PHP_INI_DIR/conf.d/
@@ -103,10 +105,11 @@ RUN apk upgrade --no-cache
 
 COPY --from=builder /srv/app /srv/app
 
-# the only paths the server writes to: var/, the media and Caddy's own state
+# the only paths the server writes to: var/, the media, the backups and Caddy's own state
 RUN set -eux; \
-	mkdir -p var /srv/app/media; \
-	chown -R www-data:www-data var /srv/app/media /data/caddy /config/caddy
+	mkdir -p var /srv/app/media /srv/app/backups; \
+	chmod 700 /srv/app/backups; \
+	chown -R www-data:www-data var /srv/app/media /srv/app/backups /data/caddy /config/caddy
 
 COPY --chmod=755 docker/frankenphp/docker-entrypoint.sh /usr/local/bin/ada-entrypoint
 
@@ -114,6 +117,7 @@ USER www-data
 
 VOLUME /srv/app/api/var
 VOLUME /srv/app/media
+VOLUME /srv/app/backups
 
 ENTRYPOINT ["ada-entrypoint"]
 CMD ["--config", "/etc/frankenphp/Caddyfile", "--adapter", "caddyfile"]

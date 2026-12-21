@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace App\Config;
 
 use App\Enum\PrivacyLevel;
+use Cron\CronExpression;
 use Symfony\Component\Filesystem\Path;
 
 /**
@@ -64,6 +65,8 @@ final class AdaConfig
         'ADA_DEVICE_TURN_BUDGET' => '300',
         'ADA_DEVICE_ONLINE_GRACE' => '45',
         'ADA_TRIGGERS_MAX_RUNS_PER_DAY' => '24',
+        'ADA_BACKUP_SCHEDULE' => '',
+        'ADA_BACKUP_KEEP' => '7',
         'ADA_ATTACHMENT_MAX_FILE_MB' => '10',
         'ADA_ATTACHMENT_MAX_PER_MESSAGE' => '5',
         'ADA_ATTACHMENT_MAX_TOTAL_MB' => '30',
@@ -98,7 +101,7 @@ final class AdaConfig
     private const TIER_SURFACES = ['web', 'cli'];
     private const ROOT_KEYS = ['platforms', 'models', 'agents', 'sso', 'channels', 'web_search', 'advanced'];
 
-    private const ADVANCED_KEYS = ['max_tool_calls', 'max_output_tokens', 'http_timeout', 'streaming_flush_interval', 'context_budget_tokens', 'context_keep_tool_results', 'memory', 'subagent', 'device', 'attachments', 'artifacts', 'triggers'];
+    private const ADVANCED_KEYS = ['max_tool_calls', 'max_output_tokens', 'http_timeout', 'streaming_flush_interval', 'context_budget_tokens', 'context_keep_tool_results', 'memory', 'subagent', 'device', 'attachments', 'artifacts', 'triggers', 'backup'];
 
     private const DEFAULT_MAX_TOOL_CALLS = 10;
 
@@ -1018,6 +1021,30 @@ final class AdaConfig
     }
 
     /**
+     * @return array{schedule: string, keep: int}
+     */
+    private function backup(): array
+    {
+        $backup = (\is_array($this->data['advanced'] ?? null) ? $this->data['advanced'] : [])['backup'] ?? [];
+        if (!\is_array($backup) || ($backup && array_is_list($backup))) {
+            throw new \RuntimeException('Ada config: "advanced.backup" must be a JSON object such as {"schedule": "0 2 * * *", "keep": 7}.');
+        }
+        self::assertKnownKeys($backup, ['schedule', 'keep'], 'advanced.backup.');
+
+        $schedule = $backup['schedule'] ?? '';
+        if (!\is_string($schedule) || ('' !== $schedule && !CronExpression::isValidExpression($schedule))) {
+            throw new \RuntimeException('Ada config: "advanced.backup.schedule" must be a cron expression such as "0 2 * * *" (empty or absent: no automatic backup).');
+        }
+
+        $keep = $backup['keep'] ?? 7;
+        if (!\is_int($keep) || $keep < 1 || $keep > 365) {
+            throw new \RuntimeException('Ada config: "advanced.backup.keep" must be a whole number of archives between 1 and 365.');
+        }
+
+        return ['schedule' => $schedule, 'keep' => $keep];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function triggers(): array
@@ -1081,6 +1108,8 @@ final class AdaConfig
             'ADA_DEVICE_CALL_TIMEOUT' => $this->str($device['call_timeout'] ?? null),
             'ADA_DEVICE_TURN_BUDGET' => $this->str($device['turn_budget'] ?? null),
             'ADA_DEVICE_ONLINE_GRACE' => $this->str($device['online_grace'] ?? null),
+            'ADA_BACKUP_SCHEDULE' => $this->backup()['schedule'],
+            'ADA_BACKUP_KEEP' => (string) $this->backup()['keep'],
             'ADA_TRIGGERS_MAX_RUNS_PER_DAY' => $this->str($this->triggers()['max_runs_per_day'] ?? null),
             'ADA_ATTACHMENT_MAX_FILE_MB' => $this->str($attachments['max_file_size_mb'] ?? null),
             'ADA_ATTACHMENT_MAX_PER_MESSAGE' => $this->str($attachments['max_per_message'] ?? null),
