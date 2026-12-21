@@ -13,20 +13,12 @@ declare(strict_types=1);
 
 namespace App;
 
-use App\Config\AdaConfig;
 use App\DependencyInjection\AdaExtension;
-use App\DependencyInjection\Compiler\AdaMediaModelPass;
-use App\DependencyInjection\Compiler\AdaMemoryModelPass;
-use App\DependencyInjection\Compiler\AdaTierPlatformPass;
 use App\DependencyInjection\Compiler\ToolMetadataPass;
 use App\Doctrine\Type\EncryptedStringType;
 use App\Security\SecretCipher;
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
-use Symfony\Component\Config\Loader\LoaderInterface;
-use Symfony\Component\Config\Resource\FileResource;
-use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
-use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\HttpKernel\Kernel as BaseKernel;
 
 class Kernel extends BaseKernel
@@ -45,31 +37,10 @@ class Kernel extends BaseKernel
     {
         $container->registerExtension(new AdaExtension());
 
-        // must run before the TYPE_OPTIMIZE alias/decorator passes (see AdaMemoryModelPass)
-        $container->addCompilerPass(new AdaMemoryModelPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION);
-        $container->addCompilerPass(new AdaMediaModelPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION);
-        $container->addCompilerPass(new AdaTierPlatformPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION);
-
         $container->addCompilerPass(new ToolMetadataPass());
     }
 
-    private function configureContainer(ContainerConfigurator $container, LoaderInterface $loader, ContainerBuilder $builder): void
-    {
-        // Default MicroKernelTrait behavior (KernelTrait::configureContainer).
-        $configDir = preg_replace('{/config$}', '/{config}', $this->getConfigDir());
-
-        $container->import($configDir.'/{packages}/*.{php,yaml}');
-        $container->import($configDir.'/{packages}/'.$this->environment.'/*.{php,yaml}');
-        $container->import($configDir.'/services.yaml');
-        $container->import($configDir.'/{services}_'.$this->environment.'.yaml');
-
-        // rebuild the container (dev) when config.json changes
-        if (is_file($configFile = $this->resolveConfigFile())) {
-            $builder->addResource(new FileResource($configFile));
-        }
-    }
-
-    // the repository root: config.json, skills/ and translations/ live next to api/, not inside it
+    // the repository root: skills/ and translations/ live next to api/, not inside it
     public function getRootDir(): string
     {
         return \dirname($this->getProjectDir());
@@ -81,10 +52,5 @@ class Kernel extends BaseKernel
     protected function getKernelParameters(): array
     {
         return parent::getKernelParameters() + ['ada.root_dir' => $this->getRootDir()];
-    }
-
-    private function resolveConfigFile(): string
-    {
-        return AdaConfig::resolvePath($this->getRootDir(), $this->environment, AdaConfig::readEnvOverride('ADA_CONFIG_PATH'));
     }
 }

@@ -29,7 +29,7 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
 /**
- * Feeds the TUI's model/reasoning picker — the same data the web composer gets, in config.json declaration order (= UI order).
+ * Feeds the TUI's model/reasoning picker — the same data the web composer gets, in the configuration's declaration order (= UI order).
  */
 #[Route('/api/cli/tiers', name: 'api_cli_tiers', methods: ['GET'])]
 final class CliTierController extends AbstractController

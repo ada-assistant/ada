@@ -24,7 +24,7 @@ use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 #[AutoconfigureTag('app.channel_adapter')]
 interface ChannelAdapterInterface
 {
-    // the key of the platform in the "channels" section of config.json
+    // the key of the platform in the "channels" section of the configuration
     public function name(): string;
 
     public function capabilities(): ChannelCapabilities;

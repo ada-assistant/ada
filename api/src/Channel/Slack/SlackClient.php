@@ -124,6 +124,6 @@ class SlackClient
 
     public function configured(): ChannelSettings
     {
-        return $this->settings->for(self::NAME) ?? throw new \RuntimeException('Slack is not set up under "channels" in config.json.');
+        return $this->settings->for(self::NAME) ?? throw new \RuntimeException('Slack is not set up under "channels" in the configuration.');
     }
 }

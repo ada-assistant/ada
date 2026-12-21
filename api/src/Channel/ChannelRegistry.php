@@ -17,7 +17,7 @@ use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 
 /**
  * The platforms an operator set up. Every platform's services exist in the container; only the
- * ones named in the "channels" section of config.json are ever handed out.
+ * ones named in the "channels" section of the configuration are ever handed out.
  */
 final readonly class ChannelRegistry
 {

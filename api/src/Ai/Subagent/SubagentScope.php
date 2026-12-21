@@ -50,9 +50,9 @@ class SubagentScope implements ResetInterface
     public function __construct(
         private readonly ClockInterface $clock = new NativeClock(),
         // 0 or less disables the deadline — same escape hatch as advanced.context_budget_tokens
-        #[Autowire('%env(float:ADA_SUBAGENT_MAX_DURATION)%')]
+        #[Autowire('%env(float:ada:ADA_SUBAGENT_MAX_DURATION)%')]
         private readonly float $maxDuration = 600.0,
-        #[Autowire('%env(int:ADA_SUBAGENT_MAX_DELEGATIONS)%')]
+        #[Autowire('%env(int:ada:ADA_SUBAGENT_MAX_DELEGATIONS)%')]
         private readonly int $maxDelegations = 3,
     ) {
     }

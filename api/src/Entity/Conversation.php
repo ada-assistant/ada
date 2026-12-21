@@ -73,11 +73,11 @@ class Conversation
     #[ORM\Column(options: ['default' => false])]
     private bool $interview = false;
 
-    // the agent tier name (config.json "agents.<name>"); null resolves to the default tier at read time
+    // the agent tier name (the configuration "agents.<name>"); null resolves to the default tier at read time
     #[ORM\Column(nullable: true)]
     private ?string $model = null;
 
-    // the selected reasoning mode (config.json "models.<name>.reasoning.<mode>"); null resolves
+    // the selected reasoning mode (the configuration "models.<name>.reasoning.<mode>"); null resolves
     // to the model's default (first declared) mode at read time. Kept even while a tier whose
     // model declares no mode is selected — it is simply ignored then.
     #[ORM\Column(nullable: true)]

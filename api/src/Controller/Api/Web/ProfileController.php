@@ -150,7 +150,7 @@ final class ProfileController extends AbstractController
         }
 
         if (null !== $payload->defaultTier) {
-            // a tier removed from config.json clamps to "no preference"
+            // a tier removed from the configuration clamps to "no preference"
             $user->setDefaultTier(null !== $this->configuredTiers->get($payload->defaultTier, TierSurface::WEB) ? $payload->defaultTier : null);
         }
 

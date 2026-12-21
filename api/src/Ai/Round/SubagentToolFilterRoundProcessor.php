@@ -49,7 +49,7 @@ final readonly class SubagentToolFilterRoundProcessor implements RoundProcessorI
         private ConversationContext $conversationContext,
         private ChatCancellation $cancellation,
         private LoggerInterface $logger,
-        #[Autowire('%env(int:ADA_SUBAGENT_MAX_TOOL_CALLS)%')]
+        #[Autowire('%env(int:ada:ADA_SUBAGENT_MAX_TOOL_CALLS)%')]
         private int $maxToolCalls = 5,
     ) {
     }

@@ -30,7 +30,7 @@ final readonly class PurgeMemoryArchiveHandler
         private MemoryFactArchiveRepository $archive,
         private EntityManagerInterface $entityManager,
         private LoggerInterface $logger,
-        #[Autowire('%env(int:ADA_MEMORY_ARCHIVE_DAYS)%')]
+        #[Autowire('%env(int:ada:ADA_MEMORY_ARCHIVE_DAYS)%')]
         private int $days = 30,
     ) {
     }

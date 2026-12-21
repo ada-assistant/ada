@@ -186,7 +186,7 @@ final readonly class ScheduledTaskFormMapper
         // resolves: covers a single-tier deployment (field absent) or a tier removed since creation
         $tier = $this->configuredTiers->resolve($model->model, TierSurface::WEB);
         $task->setModel($tier->name);
-        // an explicit mode name once the tier declares any, so reordering config.json later never
+        // an explicit mode name once the tier declares any, so reordering the configuration later never
         // silently changes how an existing task reasons
         $task->setReasoning($tier->reasoning?->resolve($model->reasoning)->name);
 

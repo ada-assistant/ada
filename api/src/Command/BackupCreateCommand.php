@@ -59,7 +59,7 @@ final readonly class BackupCreateCommand
         $io->success(\sprintf('%s (%s, %d file(s) of media, %.1f s%s)', $result->archive->name, Helper::formatMemory($result->archive->size), $result->files, $result->seconds, $result->pruned > 0 ? ', '.$result->pruned.' old archive(s) deleted' : ''));
 
         if (!$result->archive->encrypted) {
-            $io->note('The archive is not encrypted: set ADA_BACKUP_PASSPHRASE before it leaves this host. It holds every conversation and file. Neither the encryption key of the secrets nor .env nor config.json is in it: keep them apart.');
+            $io->note('The archive is not encrypted: set ADA_BACKUP_PASSPHRASE before it leaves this host. It holds every conversation and file. Neither the encryption key of the secrets nor .env is in it: keep them apart. The configuration of the instance is in it, encrypted with that key.');
         }
 
         return Command::SUCCESS;

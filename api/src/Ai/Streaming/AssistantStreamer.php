@@ -71,11 +71,11 @@ final readonly class AssistantStreamer
         private EmptyAnswerRescuer $rescuer,
         private ChatTurnLock $turnLock,
         private LoggerInterface $logger,
-        #[Autowire('%env(float:ADA_STREAMING_FLUSH_INTERVAL)%')]
+        #[Autowire('%env(float:ada:ADA_STREAMING_FLUSH_INTERVAL)%')]
         private float $flushInterval,
         // caps a single completion so a reasoning model that never emits a stop token can't run forever
         // and keep a chat worker, and the conversation's lock, for itself.
-        #[Autowire('%env(int:ADA_MAX_OUTPUT_TOKENS)%')]
+        #[Autowire('%env(int:ada:ADA_MAX_OUTPUT_TOKENS)%')]
         private int $maxOutputTokens = 4096,
         // not env-configurable on purpose: an internal throttle for the cancellation poll,
         // not a user-facing tuning knob (unlike flushInterval); 0.0 makes tests deterministic
@@ -363,7 +363,7 @@ final readonly class AssistantStreamer
                     }
                 } catch (IncompleteStreamException|MaxIterationsExceededException|\JsonException $e) {
                     // the provider dropped the connection before its terminal event, or
-                    // Execution\Runner hit its tool-call ceiling mid-turn (config.json's
+                    // Execution\Runner hit its tool-call ceiling mid-turn (the configuration's
                     // advanced.max_tool_calls, enforced in streaming too since ai-agent 0.13).
                     // With nothing usable accumulated, let the outer catch replay or report it;
                     // otherwise keep what was streamed rather than throwing a complete-enough

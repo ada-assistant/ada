@@ -35,9 +35,9 @@ final readonly class ArtifactWriter
         private StorageQuota $storage,
         private ArtifactVersionRepository $versions,
         private EntityManagerInterface $entityManager,
-        #[Autowire('%env(int:ADA_ARTIFACT_MAX_CONTENT_KB)%')]
+        #[Autowire('%env(int:ada:ADA_ARTIFACT_MAX_CONTENT_KB)%')]
         private int $maxContentKb = 512,
-        #[Autowire('%env(int:ADA_ARTIFACT_MAX_VERSIONS)%')]
+        #[Autowire('%env(int:ada:ADA_ARTIFACT_MAX_VERSIONS)%')]
         private int $maxVersions = 50,
     ) {
     }

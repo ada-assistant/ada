@@ -39,14 +39,14 @@ final readonly class ChannelsListenCommand
 
     public function __invoke(
         SymfonyStyle $io,
-        #[Argument(description: 'The platform, as named in the "channels" section of config.json')]
+        #[Argument(description: 'The platform, as named in the "channels" section of the configuration')]
         string $channel,
         #[Option(description: 'Seconds after which the process ends for its supervisor to start a fresh one')]
         int $timeLimit = 3600,
     ): int {
         $gateway = $this->registry->gateway($channel);
         if (null === $gateway) {
-            $io->error(\sprintf('"%s" is not set up under "channels" in config.json, or it keeps no connection open.', $channel));
+            $io->error(\sprintf('"%s" is not set up under "channels" in the configuration, or it keeps no connection open.', $channel));
 
             return Command::FAILURE;
         }

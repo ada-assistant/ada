@@ -76,7 +76,7 @@ final class DelegationKernelSmokeTest extends KernelTestCase
         $container = self::getContainer();
 
         // resolving these also proves the ADA_SUBAGENT_* env defaults exist (the filter takes
-        // %env(int:ADA_SUBAGENT_MAX_TOOL_CALLS)% as a constructor argument)
+        // %env(int:ada:ADA_SUBAGENT_MAX_TOOL_CALLS)% as a constructor argument)
         self::assertInstanceOf(SubagentToolFilterRoundProcessor::class, $container->get(SubagentToolFilterRoundProcessor::class));
         self::assertInstanceOf(SubagentContextInputProcessor::class, $container->get(SubagentContextInputProcessor::class));
     }

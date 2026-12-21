@@ -47,7 +47,7 @@ class MemoryFact
     private ?string $content = null;
 
     // fail-closed: an unclassified fact defaults to private — see PrivacyLevel's docblock for why
-    // this default is the opposite of a model's own (config.json models.<x>.privacy: PUBLIC)
+    // this default is the opposite of a model's own (the configuration models.<x>.privacy: PUBLIC)
     #[ORM\Column(length: 10, enumType: PrivacyLevel::class, options: ['default' => 'private'])]
     private PrivacyLevel $privacy = PrivacyLevel::PRIVATE;
 

@@ -16,7 +16,7 @@ namespace App\Enum;
 use App\Entity\Conversation;
 
 /**
- * Where an agent tier can be offered (config.json "agents.<name>.surfaces"). Coarser than
+ * Where an agent tier can be offered (the configuration "agents.<name>.surfaces"). Coarser than
  * ConversationSurface: WEB is everything that is not the terminal app.
  */
 enum TierSurface: string

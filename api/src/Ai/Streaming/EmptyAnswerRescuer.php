@@ -13,14 +13,13 @@ declare(strict_types=1);
 
 namespace App\Ai\Streaming;
 
+use App\Ai\Platform\ConfiguredPlatforms;
 use App\Ai\Reasoning\ThinkTagFilter;
 use App\Ai\Round\FinalRoundRoundProcessor;
 use App\Ai\Round\Round;
 use App\Ai\Tier\Tier;
-use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\AI\Platform\Message\MessageBag;
-use Symfony\Component\DependencyInjection\Attribute\AutowireLocator;
 
 /**
  * A turn that ran tools and then ended with no text at all has still gathered everything it needs:
@@ -31,8 +30,7 @@ use Symfony\Component\DependencyInjection\Attribute\AutowireLocator;
 class EmptyAnswerRescuer
 {
     public function __construct(
-        #[AutowireLocator('ai.platform', indexAttribute: 'name')]
-        private readonly ContainerInterface $platforms,
+        private readonly ConfiguredPlatforms $platforms,
         private readonly LoggerInterface $logger,
     ) {
     }
@@ -51,7 +49,7 @@ class EmptyAnswerRescuer
         FinalRoundRoundProcessor::askForFinalAnswer($round);
 
         try {
-            $text = $this->platforms->get('generic.'.$tier->platform)
+            $text = $this->platforms->get($tier->platform)
                 ->invoke($tier->model, $transcript, $round->getOptions())
                 ->asText();
         } catch (\Throwable $e) {

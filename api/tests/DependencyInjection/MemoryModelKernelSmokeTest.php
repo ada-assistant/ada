@@ -13,43 +13,45 @@ declare(strict_types=1);
 
 namespace App\Tests\DependencyInjection;
 
-use App\Ai\Streaming\EmptyAnswerRescuer;
+use App\Ai\AgentFactory;
+use App\Ai\Platform\ConfiguredPlatforms;
+use App\Ai\Tier\ConfiguredTiers;
 use App\Ai\Tier\OneShotLlm;
 use App\Memory\MemoryLlm;
-use Psr\Container\ContainerInterface;
+use Symfony\AI\Agent\AgentInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 /**
- * config.test.json puts the memory model on the "tiny" platform, which no agent tier references.
- * AdaMemoryModelPass references it all the same, and a dangling Reference only surfaces at
- * compile time — which the unit tests of the pass never reach.
+ * What the real container builds from the stored configuration (config.test.json while nothing was
+ * saved): the memory model sits on the "tiny" provider, which no agent tier references.
  */
 final class MemoryModelKernelSmokeTest extends KernelTestCase
 {
-    public function testTheMemoryPlatformIsDeclaredEvenThoughNoTierReferencesIt(): void
+    public function testEveryConfiguredProviderIsBuiltOnDemand(): void
     {
         self::bootKernel();
+        $platforms = self::getContainer()->get(ConfiguredPlatforms::class);
 
-        self::assertTrue(self::getContainer()->has('ai.platform.generic.tiny'));
+        self::assertTrue($platforms->has('tiny'));
+        self::assertTrue($platforms->has('mistral'));
+        self::assertFalse($platforms->has('nope'));
+        self::assertSame($platforms->get('tiny'), $platforms->get('tiny'));
     }
 
-    public function testTheMemoryPipelineResolvesItsOwnLlmOnADeclaredPlatform(): void
+    public function testTheMemoryPipelineResolvesItsOwnLlm(): void
     {
         self::bootKernel();
 
-        // instantiating them is the assertion: the platform Reference has to resolve
+        // instantiating them is the assertion: the factory has to find the model and its provider
         self::assertInstanceOf(OneShotLlm::class, self::getContainer()->get('app.memory_llm'));
         self::assertInstanceOf(MemoryLlm::class, self::getContainer()->get(MemoryLlm::class));
     }
 
-    public function testTheRescuerFindsATierPlatformUnderTheKeyItLooksUp(): void
+    public function testTheContainerKnowsOneAgentAndTheTiersOfTheConfiguration(): void
     {
         self::bootKernel();
 
-        $rescuer = self::getContainer()->get(EmptyAnswerRescuer::class);
-        $platforms = (new \ReflectionProperty($rescuer, 'platforms'))->getValue($rescuer);
-
-        self::assertInstanceOf(ContainerInterface::class, $platforms);
-        self::assertTrue($platforms->has('generic.mistral'));
+        self::assertInstanceOf(AgentInterface::class, self::getContainer()->get('ai.agent.'.AgentFactory::AGENT));
+        self::assertSame(['fast', 'medium', 'private'], array_map(static fn ($tier): string => $tier->name, self::getContainer()->get(ConfiguredTiers::class)->all()));
     }
 }

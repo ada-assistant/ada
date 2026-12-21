@@ -17,7 +17,7 @@ use App\Enum\PrivacyLevel;
 use App\Enum\TierSurface;
 
 /**
- * One configured agent tier (config.json "agents.<name>"). Built only by ConfiguredTiers
+ * One configured agent tier (the configuration "agents.<name>"). Built only by ConfiguredTiers
  * from %ada.chat_tiers%.
  */
 final readonly class Tier

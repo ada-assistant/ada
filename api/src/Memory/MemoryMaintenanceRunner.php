@@ -54,7 +54,7 @@ final readonly class MemoryMaintenanceRunner
         private MemoryFiler $filer,
         private EntityManagerInterface $entityManager,
         private ?LoggerInterface $logger = null,
-        #[Autowire('%env(int:ADA_MEMORY_EXTRACTIONS_PER_NIGHT)%')]
+        #[Autowire('%env(int:ada:ADA_MEMORY_EXTRACTIONS_PER_NIGHT)%')]
         private int $extractionsPerNight = 5,
         private ?MemoryMaintenanceGuard $guard = null,
         private ?MemoryThemeRepository $themeRepository = null,

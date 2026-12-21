@@ -16,7 +16,7 @@ namespace App\Ai\Tier;
 use App\Config\AdaConfig;
 
 /**
- * The reasoning modes a model declares, in config.json declaration order (= UI order).
+ * The reasoning modes a model declares, in the configuration's declaration order (= UI order).
  *
  * Never empty: AdaConfig rejects an empty declaration, and a model that declares nothing has no
  * ReasoningModes at all (Tier::$reasoning is null).
@@ -49,7 +49,7 @@ final readonly class ReasoningModes
     }
 
     /**
-     * @return list<ReasoningMode> in config.json declaration order (= UI order)
+     * @return list<ReasoningMode> in the configuration's declaration order (= UI order)
      */
     public function all(): array
     {

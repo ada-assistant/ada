@@ -67,7 +67,7 @@ class McpCatalog implements ResetInterface
         private readonly McpConnectorRepository $connectors,
         private readonly SubagentScope $subagentScope,
         private readonly ClockInterface $clock = new NativeClock(),
-        #[Autowire('%env(int:ADA_DEVICE_ONLINE_GRACE)%')]
+        #[Autowire('%env(int:ada:ADA_DEVICE_ONLINE_GRACE)%')]
         private readonly int $onlineGrace = 45,
     ) {
     }

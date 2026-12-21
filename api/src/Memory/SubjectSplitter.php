@@ -29,9 +29,9 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 final readonly class SubjectSplitter
 {
     public function __construct(
-        #[Autowire('%env(int:ADA_MEMORY_MIN_FACTS_PER_SUBJECT)%')]
+        #[Autowire('%env(int:ada:ADA_MEMORY_MIN_FACTS_PER_SUBJECT)%')]
         private int $minFacts = 3,
-        #[Autowire('%env(int:ADA_MEMORY_MIN_DAYS_PER_SUBJECT)%')]
+        #[Autowire('%env(int:ada:ADA_MEMORY_MIN_DAYS_PER_SUBJECT)%')]
         private int $minDays = 2,
     ) {
     }

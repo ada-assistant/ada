@@ -13,15 +13,16 @@ declare(strict_types=1);
 
 namespace App\Ai\Debug;
 
+use App\Ai\AgentFactory;
 use App\Ai\Context\TokenEstimator;
 use App\Ai\ConversationContext;
+use App\Ai\Platform\RoutingPlatform;
 use App\Ai\Round\Round;
 use App\Ai\Round\RoundProcessorInterface;
 use App\Ai\Tier\ConfiguredTiers;
 use App\Ai\Tier\Tier;
 use App\Config\AdaConfig;
 use App\Entity\Conversation;
-use Psr\Container\ContainerInterface;
 use Symfony\AI\Agent\Input;
 use Symfony\AI\Agent\InputProcessorInterface;
 use Symfony\AI\Agent\Toolbox\ToolboxInterface;
@@ -31,7 +32,6 @@ use Symfony\AI\Platform\Message\MessageBag;
 use Symfony\AI\Platform\Tool\Tool;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
-use Symfony\Component\DependencyInjection\Attribute\AutowireLocator;
 
 /**
  * Measures the fixed per-turn overhead: what every completion re-sends before the conversation
@@ -59,8 +59,9 @@ final readonly class PromptBudgetReporter
      * @param iterable<RoundProcessorInterface> $roundProcessors priority-sorted by the tagged iterator
      */
     public function __construct(
-        #[AutowireLocator('ai.toolbox', indexAttribute: 'name')]
-        private ContainerInterface $toolboxes,
+        // the one agent's toolbox, the same for every tier before any gating
+        #[Autowire(service: 'ai.toolbox.'.AgentFactory::AGENT)]
+        private ToolboxInterface $toolbox,
         #[AutowireIterator('ai.agent.input_processor')]
         private iterable $processors,
         #[AutowireIterator('app.ai.round_processor')]
@@ -102,7 +103,9 @@ final readonly class PromptBudgetReporter
      */
     public function allTools(?string $tierName = null): array
     {
-        return $this->tools($this->configuredTiers->resolveAny($tierName)->name);
+        $this->configuredTiers->resolveAny($tierName);
+
+        return $this->tools();
     }
 
     /**
@@ -159,7 +162,9 @@ final readonly class PromptBudgetReporter
     {
         $model = $tier->model;
         $input = new Input($model, new MessageBag(Message::forSystem($this->basePrompt($tier->compactPrompt))), [
-            'tools' => $this->tools($tier->name),
+            'tools' => $this->tools(),
+            // what App\Ai\TierAgent adds to a real call: the tier's own processors read it
+            RoutingPlatform::TIER_OPTION => $tier->name,
         ]);
 
         foreach ($this->processors as $processor) {
@@ -184,21 +189,14 @@ final readonly class PromptBudgetReporter
     /**
      * @return list<Tool>
      */
-    private function tools(string $tier): array
+    private function tools(): array
     {
-        if (!$this->toolboxes->has($tier)) {
-            throw new \RuntimeException(\sprintf('No toolbox registered for tier "%s". Run "bin/console cache:clear".', $tier));
-        }
-
-        $toolbox = $this->toolboxes->get($tier);
-        \assert($toolbox instanceof ToolboxInterface);
-
-        return array_values($toolbox->getTools());
+        return array_values($this->toolbox->getTools());
     }
 
     private function basePrompt(bool $compact): string
     {
-        // the very file AdaExtension::agentConfig() feeds the vendor SystemPromptInputProcessor
+        // the very file TierSystemPromptInputProcessor feeds the vendor SystemPromptInputProcessor
         $path = $this->projectDir.'/resources/prompt/'.AdaConfig::promptFile($compact);
         $content = file_get_contents($path);
 

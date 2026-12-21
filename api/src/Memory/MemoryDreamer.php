@@ -57,7 +57,7 @@ readonly class MemoryDreamer
         private UserRepository $userRepository,
         private FactArchiver $archiver,
         private EntityManagerInterface $entityManager,
-        #[Autowire('%env(int:ADA_MEMORY_DREAM_CONVERSATIONS)%')]
+        #[Autowire('%env(int:ada:ADA_MEMORY_DREAM_CONVERSATIONS)%')]
         private int $maxConversations = 15,
         private ?LoggerInterface $logger = null,
     ) {

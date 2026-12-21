@@ -14,50 +14,39 @@ declare(strict_types=1);
 namespace App\Tests\Ai;
 
 use App\Ai\AgentFactory;
+use App\Ai\Platform\RoutingPlatform;
 use App\Ai\Tier\Tier;
 use PHPUnit\Framework\TestCase;
-use Psr\Container\ContainerInterface;
 use Symfony\AI\Agent\AgentInterface;
+use Symfony\AI\Agent\Execution\Execution;
 
 final class AgentFactoryTest extends TestCase
 {
-    private static function tier(string $name): Tier
+    public function testTheOneAgentIsCalledWithTheTierInItsOptions(): void
     {
-        return new Tier(
-            name: $name,
-            label: ucfirst($name),
-            description: '',
-            platform: 'p',
-            model: 'm',
-            options: [],
-            quotaMultiplier: 1.0,
-            isDefault: true,
-        );
-    }
+        $agent = new class implements AgentInterface {
+            /** @var array<string, mixed> */
+            public array $options = [];
 
-    public function testAgentForReturnsTheAgentRegisteredUnderTheTierName(): void
-    {
-        $agent = $this->createStub(AgentInterface::class);
+            public function call(mixed $input, array $options = []): Execution
+            {
+                $this->options = $options;
 
-        $locator = $this->createStub(ContainerInterface::class);
-        $locator->method('has')->willReturnCallback(static fn (string $id): bool => 'raisonnement' === $id);
-        $locator->method('get')->willReturnCallback(static fn (string $id) => 'raisonnement' === $id ? $agent : throw new \LogicException());
+                return new Execution(static fn (): \Generator => yield from []);
+            }
 
-        $factory = new AgentFactory($locator);
+            public function getName(): string
+            {
+                return 'ada';
+            }
+        };
+        $tier = new Tier(name: 'raisonnement', label: 'Raisonnement', description: '', platform: 'p', model: 'm', options: [], quotaMultiplier: 1.0, isDefault: true);
 
-        self::assertSame($agent, $factory->agentFor(self::tier('raisonnement')));
-    }
+        $tierAgent = (new AgentFactory($agent))->agentFor($tier);
+        $tierAgent->call('Hello', ['max_tokens' => 10, RoutingPlatform::TIER_OPTION => 'forged']);
 
-    public function testAgentForThrowsWhenTheTierIsNotWiredIntoTheContainer(): void
-    {
-        $locator = $this->createStub(ContainerInterface::class);
-        $locator->method('has')->willReturn(false);
-
-        $factory = new AgentFactory($locator);
-
-        $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('cache:clear');
-
-        $factory->agentFor(self::tier('gone'));
+        self::assertSame('raisonnement', $tierAgent->getName());
+        // the tier of the factory wins over whatever the caller passed
+        self::assertSame([RoutingPlatform::TIER_OPTION => 'raisonnement', 'max_tokens' => 10], $agent->options);
     }
 }

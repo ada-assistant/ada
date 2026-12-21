@@ -31,10 +31,10 @@ final readonly class ScheduledTaskInputProcessor extends AbstractSystemSectionIn
         private DelegationPolicy $policy,
         private ScheduledTaskRepository $tasks,
         // the same ceiling DelegateTaskTool enforces, so the instruction never asks for a refused call
-        #[Autowire('%env(int:ADA_SUBAGENT_MAX_DELEGATIONS)%')]
+        #[Autowire('%env(int:ada:ADA_SUBAGENT_MAX_DELEGATIONS)%')]
         private int $maxDelegations = 3,
         // what DelegationRoundProcessor allows the turn itself before withholding the reading tools
-        #[Autowire('%env(int:ADA_SUBAGENT_DIRECT_READS)%')]
+        #[Autowire('%env(int:ada:ADA_SUBAGENT_DIRECT_READS)%')]
         private int $directReads = 3,
     ) {
     }

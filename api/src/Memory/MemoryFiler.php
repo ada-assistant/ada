@@ -77,11 +77,11 @@ readonly class MemoryFiler
         private ThemeIntegrator $integrator,
         private MemoryFactArchiveRepository $archive,
         private ThemeSynthesizer $synthesizer,
-        #[Autowire('%env(int:ADA_MEMORY_MAX_THEMES)%')]
+        #[Autowire('%env(int:ada:ADA_MEMORY_MAX_THEMES)%')]
         private int $maxThemes = 30,
-        #[Autowire('%env(int:ADA_MEMORY_MIN_FACTS_PER_THEME)%')]
+        #[Autowire('%env(int:ada:ADA_MEMORY_MIN_FACTS_PER_THEME)%')]
         private int $minFactsPerTheme = 2,
-        #[Autowire('%env(int:ADA_MEMORY_SUBJECT_LABELS_PER_PASS)%')]
+        #[Autowire('%env(int:ada:ADA_MEMORY_SUBJECT_LABELS_PER_PASS)%')]
         private int $subjectLabelsPerPass = 60,
         // nullable for the tests that wire the filer by hand; the container always injects it
         private ?SubjectSplitter $splitter = null,

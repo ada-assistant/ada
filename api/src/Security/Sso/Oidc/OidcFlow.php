@@ -38,7 +38,7 @@ use Symfony\Contracts\Cache\CacheInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
- * The authorization code flow with PKCE, for the OIDC providers of config.json. Everything that decides
+ * The authorization code flow with PKCE, for the OIDC providers of the configuration. Everything that decides
  * whether a callback is genuine — state, nonce, PKCE, issuer, audience, signature, expiry — is Symfony's own
  * `OidcLoginAuthenticator`, driven here by hand because every provider shares the one `SsoAuthenticator` of the firewall.
  * It stays in front of the session: the attempt it opens lives there until the callback consumes it.

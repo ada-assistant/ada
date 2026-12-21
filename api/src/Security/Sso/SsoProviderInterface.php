@@ -19,7 +19,7 @@ use Symfony\Component\HttpFoundation\Request;
 
 /**
  * A way to sign in through an external identity provider. The core only knows the resulting SsoIdentity:
- * the protocol is the provider's business, and `Oidc\OidcSsoProvider` covers the OIDC ones of config.json.
+ * the protocol is the provider's business, and `Oidc\OidcSsoProvider` covers the OIDC ones of the configuration.
  */
 #[AutoconfigureTag('app.sso_provider')]
 interface SsoProviderInterface

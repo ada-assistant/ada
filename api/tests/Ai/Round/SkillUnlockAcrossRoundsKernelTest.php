@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace App\Tests\Ai\Round;
 
 use App\Ai\Debug\PromptBudgetReporter;
+use App\Ai\Platform\RoutingPlatform;
 use App\Ai\Round\Round;
 use App\Ai\Round\RoundAwarePlatform;
 use App\Ai\Round\SkillScopedToolRoundProcessor;
@@ -51,7 +52,8 @@ final class SkillUnlockAcrossRoundsKernelTest extends KernelTestCase
     {
         self::bootKernel();
 
-        $platform = self::getContainer()->get('ai.platform.generic.mistral');
+        // the one platform the container knows: it routes to the provider of the tier at call time
+        $platform = self::getContainer()->get(RoutingPlatform::class);
         self::assertInstanceOf(TraceablePlatform::class, $platform);
 
         $inner = (new \ReflectionProperty(TraceablePlatform::class, 'platform'))->getValue($platform);

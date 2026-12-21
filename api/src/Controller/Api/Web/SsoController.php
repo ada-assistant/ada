@@ -45,7 +45,7 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 /**
- * Sign-in through the SSO providers of config.json. `start` and `callback` are browser navigations, not API
+ * Sign-in through the SSO providers of the configuration. `start` and `callback` are browser navigations, not API
  * calls: they answer with a redirect, to the provider or back to the login page with an `sso_error` code.
  * The callback is really handled by `SsoAuthenticator`, in the firewall, before it gets here.
  */

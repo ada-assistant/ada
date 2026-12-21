@@ -27,7 +27,7 @@ final readonly class StorageQuota
 {
     public function __construct(
         private EntityManagerInterface $entityManager,
-        #[Autowire('%env(int:ADA_STORAGE_MAX_MB)%')]
+        #[Autowire('%env(int:ada:ADA_STORAGE_MAX_MB)%')]
         private int $maxMb = 500,
     ) {
     }

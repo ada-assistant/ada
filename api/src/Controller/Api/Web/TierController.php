@@ -28,7 +28,7 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
 /**
- * Feeds the composer's model and reasoning pickers, in config.json declaration order.
+ * Feeds the composer's model and reasoning pickers, in the configuration's declaration order.
  */
 #[Route('/api/web/tiers', name: 'api_web_tiers', defaults: ['_format' => 'json'], methods: ['GET'])]
 final class TierController extends AbstractController

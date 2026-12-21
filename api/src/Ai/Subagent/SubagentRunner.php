@@ -45,7 +45,7 @@ final readonly class SubagentRunner
         private ConversationContext $conversationContext,
         private TokenQuotaManager $tokenQuotaManager,
         private LoggerInterface $logger,
-        #[Autowire('%env(int:ADA_SUBAGENT_MAX_OUTPUT_TOKENS)%')]
+        #[Autowire('%env(int:ada:ADA_SUBAGENT_MAX_OUTPUT_TOKENS)%')]
         private int $maxOutputTokens = 2048,
         #[Autowire('%kernel.secret%')]
         private string $cacheKeySecret = '',

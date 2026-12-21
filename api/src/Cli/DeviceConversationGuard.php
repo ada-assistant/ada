@@ -28,7 +28,7 @@ final readonly class DeviceConversationGuard
         private AuthorizationCheckerInterface $authorizationChecker,
         private ConversationRepository $conversations,
         private ClockInterface $clock,
-        #[Autowire('%env(int:ADA_DEVICE_ONLINE_GRACE)%')]
+        #[Autowire('%env(int:ada:ADA_DEVICE_ONLINE_GRACE)%')]
         private int $onlineGrace = 45,
     ) {
     }

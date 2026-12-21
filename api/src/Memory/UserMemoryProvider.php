@@ -55,16 +55,16 @@ final readonly class UserMemoryProvider implements MemoryProviderInterface
         private MemoryRepository $memoryRepository,
         private MemoryThemeRepository $themeRepository,
         private MemoryFactRepository $factRepository,
-        #[Autowire('%env(int:ADA_MEMORY_MAX_SOUVENIRS)%')]
+        #[Autowire('%env(int:ada:ADA_MEMORY_MAX_SOUVENIRS)%')]
         private int $maxSouvenirs = 40,
         // the budget of what stays *inline* in the `# Memory` section — not a ceiling on memory
         // itself. Room for every theme's gist in the common case; everything past it is a name,
         // and the facts behind any theme are reachable through memory_read.
-        #[Autowire('%env(int:ADA_MEMORY_MAX_CHARS)%')]
+        #[Autowire('%env(int:ada:ADA_MEMORY_MAX_CHARS)%')]
         private int $maxChars = 4_000,
         // what one theme may take of that budget: the block is an index the model scans to decide
         // which theme to memory_read, so a short gist per theme beats one theme in full
-        #[Autowire('%env(int:ADA_MEMORY_INLINE_SUMMARY_CHARS)%')]
+        #[Autowire('%env(int:ada:ADA_MEMORY_INLINE_SUMMARY_CHARS)%')]
         private int $inlineSummaryChars = 300,
         private ?LoggerInterface $logger = null,
     ) {

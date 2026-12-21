@@ -59,11 +59,11 @@ class ScheduledTask
     #[ORM\Column(length: 64)]
     private string $timezone = 'UTC';
 
-    // the agent tier name (config.json "agents.<name>"); null resolves to the default tier at read time
+    // the agent tier name (the configuration "agents.<name>"); null resolves to the default tier at read time
     #[ORM\Column(nullable: true)]
     private ?string $model = null;
 
-    // the selected reasoning mode (config.json "models.<name>.reasoning.<mode>"); null both for a
+    // the selected reasoning mode (the configuration "models.<name>.reasoning.<mode>"); null both for a
     // tier whose model declares none and as "use the default (first) mode"
     #[ORM\Column(nullable: true)]
     private ?string $reasoning = null;

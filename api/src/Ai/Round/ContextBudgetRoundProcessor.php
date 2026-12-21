@@ -71,11 +71,11 @@ final readonly class ContextBudgetRoundProcessor implements RoundProcessorInterf
         private TokenEstimator $estimator,
         private ConversationContext $conversationContext,
         private LoggerInterface $logger,
-        #[Autowire('%env(int:ADA_CONTEXT_BUDGET_TOKENS)%')]
+        #[Autowire('%env(int:ada:ADA_CONTEXT_BUDGET_TOKENS)%')]
         private int $budgetTokens,
-        #[Autowire('%env(int:ADA_CONTEXT_KEEP_TOOL_RESULTS)%')]
+        #[Autowire('%env(int:ada:ADA_CONTEXT_KEEP_TOOL_RESULTS)%')]
         private int $keepRecentToolResults,
-        #[Autowire('%env(int:ADA_MAX_OUTPUT_TOKENS)%')]
+        #[Autowire('%env(int:ada:ADA_MAX_OUTPUT_TOKENS)%')]
         private int $maxOutputTokens,
         private ?ActiveTierResolver $activeTier = null,
     ) {

@@ -27,7 +27,7 @@ use Symfony\AI\Platform\PlatformInterface;
 readonly class OneShotLlm
 {
     /**
-     * @param array<string, mixed> $options per-model call options from config.json
+     * @param array<string, mixed> $options per-model call options from the configuration
      */
     public function __construct(
         private ?PlatformInterface $platform,
@@ -45,7 +45,7 @@ readonly class OneShotLlm
     public function invoke(string $prompt, ?int $maxTokens = null, ?string $system = null, array $options = []): string
     {
         if (null === $this->platform || null === $this->model) {
-            throw new \RuntimeException('No model is configured for internal tasks. Add at least one entry to "agents" in config.json, or set "advanced.memory.model", then run "bin/console cache:clear".');
+            throw new \RuntimeException('No model is configured for internal tasks. Add a tier in the administration, or name a memory model there ("advanced.memory.model").');
         }
 
         // system first: the vendor normalizer serializes the bag in insertion order
@@ -85,14 +85,14 @@ readonly class OneShotLlm
         // the two ways to get here: 0 means the endpoint itself returned an empty completion (a
         // reasoning model whose trace went to reasoning_content, which the non-streaming converter
         // does not read, and whose answer never came), anything else means the think-tag split ate
-        // the whole body. Both are fixed in config.json, on the model's own options.
+        // the whole body. Both are fixed in the configuration, on the model's own options.
         if ('' === $answer) {
             $reasoning = trim($split['reasoning']);
 
             $this->logger?->warning(
                 '' !== $reasoning
-                    ? 'The model spent its whole budget reasoning and produced no answer; switch reasoning off for this model in config.json.'
-                    : 'The model returned an empty completion; if it is a reasoning model, switch reasoning off for it in config.json.',
+                    ? 'The model spent its whole budget reasoning and produced no answer; switch reasoning off for this model in the configuration.'
+                    : 'The model returned an empty completion; if it is a reasoning model, switch reasoning off for it in the configuration.',
                 [
                     'model' => $this->model,
                     'max_tokens' => $callOptions['max_tokens'] ?? null,

@@ -13,13 +13,12 @@ declare(strict_types=1);
 
 namespace App\Channel;
 
-use App\Config\AdaConfig;
+use App\Config\InstanceConfigStore;
 use App\Enum\PrivacyLevel;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Contracts\Service\ResetInterface;
 
 /**
- * Reads the "channels" section of config.json at runtime (like OidcSsoProviderFactory), so a bot
+ * The "channels" section of the configuration, read at runtime (like OidcSsoProviderFactory), so a bot
  * token never lands in var/cache.
  */
 class ChannelSettingsProvider implements ResetInterface
@@ -28,8 +27,7 @@ class ChannelSettingsProvider implements ResetInterface
     private ?array $settings = null;
 
     public function __construct(
-        #[Autowire('%ada.config_file%')]
-        private readonly string $configFile,
+        private readonly InstanceConfigStore $config,
     ) {
     }
 
@@ -48,7 +46,7 @@ class ChannelSettingsProvider implements ResetInterface
         }
 
         $this->settings = [];
-        foreach (AdaConfig::fromFile($this->configFile)->channels() as $name => $entry) {
+        foreach ($this->config->current()->channels() as $name => $entry) {
             $this->settings[$name] = new ChannelSettings($name, PrivacyLevel::fromConfig($entry['privacy']), $entry['options']);
         }
 

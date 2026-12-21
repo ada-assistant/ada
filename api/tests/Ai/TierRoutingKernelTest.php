@@ -1,0 +1,72 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * This file is part of the Ada application.
+ *
+ * (c) Loïc Sapone <loic@sapone.fr>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+namespace App\Tests\Ai;
+
+use App\Ai\AgentFactory;
+use App\Ai\ConversationContext;
+use App\Ai\Platform\RoutingPlatform;
+use App\Ai\Tier\ConfiguredTiers;
+use App\Entity\Conversation;
+use Symfony\AI\Platform\Message\Message;
+use Symfony\AI\Platform\Message\MessageBag;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\MockResponse;
+
+/**
+ * The real agent of the container, down to the HTTP request: the one compiled agent must reach the
+ * provider and the model of whichever tier it is called for. The suite otherwise runs on
+ * FakeAgentFactory, which would hide a broken wiring.
+ */
+final class TierRoutingKernelTest extends KernelTestCase
+{
+    public function testATurnGoesToTheProviderAndTheModelOfItsTier(): void
+    {
+        self::bootKernel();
+        /** @var list<array{url: string, body: array<string, mixed>}> $requests */
+        $requests = [];
+        self::getContainer()->set('app.ai.http_client', new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests): MockResponse {
+            $requests[] = ['url' => $url, 'body' => json_decode((string) $options['body'], true, flags: \JSON_THROW_ON_ERROR)];
+
+            return new MockResponse(json_encode([
+                'choices' => [['index' => 0, 'message' => ['role' => 'assistant', 'content' => 'Hello there.'], 'finish_reason' => 'stop']],
+                'usage' => ['prompt_tokens' => 3, 'completion_tokens' => 2, 'total_tokens' => 5],
+            ], \JSON_THROW_ON_ERROR), ['response_headers' => ['content-type' => 'application/json']]);
+        }));
+
+        $tiers = self::getContainer()->get(ConfiguredTiers::class);
+        // the service is FakeAgentFactory in this suite: the real one, on the real compiled agent
+        $factory = new AgentFactory(self::getContainer()->get('ai.agent.'.AgentFactory::AGENT));
+
+        foreach (['fast', 'private'] as $name) {
+            $tier = $tiers->get($name);
+            self::assertNotNull($tier);
+            // the processors read the tier of the conversation
+            self::getContainer()->get(ConversationContext::class)->set((new Conversation())->setModel($name));
+
+            $result = $factory->agentFor($tier)->call(new MessageBag(Message::ofUser('Hello')))->getResult();
+
+            self::assertSame('Hello there.', $result->getContent());
+            $request = array_pop($requests);
+            self::assertSame($tier->model, $request['body']['model']);
+            self::assertArrayNotHasKey(RoutingPlatform::TIER_OPTION, $request['body']);
+            self::assertSame('system', $request['body']['messages'][0]['role']);
+            self::assertNotSame('', trim((string) $request['body']['messages'][0]['content']));
+            $hosts[$name] = parse_url($request['url'], \PHP_URL_HOST);
+        }
+
+        // two tiers, two providers of config.test.json
+        self::assertSame(['fast' => 'api.mistral.ai', 'private' => '127.0.0.1'], $hosts);
+    }
+}

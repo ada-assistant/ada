@@ -41,7 +41,7 @@ final readonly class DelegateTaskTool
         private DelegationPolicy $policy,
         private LoggerInterface $logger,
         // each delegation blocks the turn: this and the scope's deadline bound it against the chat transport's redelivery timeout
-        #[Autowire('%env(int:ADA_SUBAGENT_MAX_DELEGATIONS)%')]
+        #[Autowire('%env(int:ada:ADA_SUBAGENT_MAX_DELEGATIONS)%')]
         private int $maxDelegations = 3,
     ) {
     }

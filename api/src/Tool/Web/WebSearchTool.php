@@ -37,7 +37,7 @@ final class WebSearchTool implements HasSourcesInterface, SetupAwareToolInterfac
     public function __construct(
         private HttpClientInterface $httpClient,
         #[\SensitiveParameter]
-        #[Autowire(env: 'ADA_WEB_SEARCH_API_KEY')]
+        #[Autowire('%env(ada:ADA_WEB_SEARCH_API_KEY)%')]
         private string $apiKey,
         private CitationRegistry $citations,
     ) {
@@ -59,7 +59,7 @@ final class WebSearchTool implements HasSourcesInterface, SetupAwareToolInterfac
         int $limit = 5,
     ): string {
         if ('' === $this->apiKey) {
-            throw new \RuntimeException('Tavily API key not configured. Set web_search.api_key in config.json.');
+            throw new \RuntimeException('Tavily API key not configured. Set it in the administration, under Web search.');
         }
 
         $response = $this->httpClient->request('POST', 'https://api.tavily.com/search', [

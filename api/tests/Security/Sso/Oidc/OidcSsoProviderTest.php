@@ -18,6 +18,7 @@ use App\Security\Sso\Oidc\OidcFlow;
 use App\Security\Sso\Oidc\OidcSsoProvider;
 use App\Security\Sso\Oidc\OidcSsoProviderFactory;
 use App\Security\Sso\SsoProviderRegistry;
+use App\Tests\Double\StaticConfigStore;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -34,16 +35,10 @@ use Symfony\Component\Routing\RouterInterface;
 final class OidcSsoProviderTest extends TestCase
 {
     /** @var list<string> */
-    private array $tmpFiles = [];
-    /** @var list<string> */
     private array $requestedUrls = [];
 
     protected function tearDown(): void
     {
-        foreach ($this->tmpFiles as $file) {
-            @unlink($file);
-        }
-        $this->tmpFiles = [];
         $this->requestedUrls = [];
     }
 
@@ -144,10 +139,6 @@ final class OidcSsoProviderTest extends TestCase
      */
     private function factory(array $sso): OidcSsoProviderFactory
     {
-        $path = tempnam(sys_get_temp_dir(), 'ada_sso_cfg_').'.json';
-        file_put_contents($path, json_encode(['sso' => array_map(static fn (array $settings): object => (object) $settings, $sso)], \JSON_THROW_ON_ERROR));
-        $this->tmpFiles[] = $path;
-
         $client = new MockHttpClient(function (string $method, string $url): MockResponse {
             $this->requestedUrls[] = $url;
 
@@ -162,6 +153,6 @@ final class OidcSsoProviderTest extends TestCase
         $router = $this->createStub(RouterInterface::class);
         $router->method('getContext')->willReturn(new RequestContext('', 'GET', 'ada.example.test', 'https'));
 
-        return new OidcSsoProviderFactory($path, new OidcFlow($client, $client, new ArrayAdapter(), new MockClock(), new AppUrl($router), new NullLogger()));
+        return new OidcSsoProviderFactory(new StaticConfigStore(['sso' => $sso]), new OidcFlow($client, $client, new ArrayAdapter(), new MockClock(), new AppUrl($router), new NullLogger()));
     }
 }

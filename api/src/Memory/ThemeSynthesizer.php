@@ -36,7 +36,7 @@ final readonly class ThemeSynthesizer
         private MemoryThemeRepository $themeRepository,
         private MemoryLlm $memoryLlm,
         private EntityManagerInterface $entityManager,
-        #[Autowire('%env(int:ADA_MEMORY_SYNTHESIS_CHARS)%')]
+        #[Autowire('%env(int:ada:ADA_MEMORY_SYNTHESIS_CHARS)%')]
         private int $maxChars = 1500,
         private ?LoggerInterface $logger = null,
     ) {
