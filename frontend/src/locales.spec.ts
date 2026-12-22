@@ -32,6 +32,7 @@ const DYNAMIC = [
   /^admin\.users\.status\./,
   /^admin\.channels\.(field|app)\./,
   /^admin\.models\.output_kind\./,
+  /^admin\.advanced\.(group|group_help|field|help)\./,
 ]
 
 function files(dir: string, pattern: RegExp, keep: (file: string) => boolean = () => true): string[] {

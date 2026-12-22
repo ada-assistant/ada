@@ -15,8 +15,9 @@ are set in the web interface: account menu → **Administration**, by an
 | Advanced | [`advanced`](#advanced) | Limits, the memory, sub-tasks, backups. |
 
 Behind the pages is one JSON document, kept encrypted in the database. Its sections and keys are the
-ones described below: a page shows them as fields, and the Advanced page takes the keys it has no
-field for in an **Other settings (JSON)** field, written as in the examples here.
+ones described below, and every one of them is a field of its page. The few values a provider
+defines (a model's call options, the options of a reasoning level, the sampling of the memory) are
+written as JSON, as in the examples here.
 
 A conversation needs one provider, one model and one tier, added in that order. Until then the chat
 says the assistant is not configured yet.
@@ -361,9 +362,8 @@ A token set here never reaches the application cache. A name no platform answers
 
 ## `advanced`
 
-The **Advanced** page. All optional: an empty field keeps the default. The most common limits, the
-memory model, the sub-task tier and the backup are fields; every other key below goes in
-**Other settings (JSON)**, for example `{"memory": {"keep_recent": 8}, "device": {"call_timeout": 120}}`.
+The **Advanced** page. All optional: an empty field keeps the default, which the page shows under
+each one.
 
 | Key | Default | |
 |---|---|---|

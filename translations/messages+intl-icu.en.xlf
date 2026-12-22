@@ -5700,45 +5700,281 @@ The link works once, for {minutes} minutes.</target>
                 <source>admin.channels.field.allowed_channels</source>
                 <target>Channels where a mention is answered</target>
             </trans-unit>
-            <trans-unit id="admin.advanced.limits">
-                <source>admin.advanced.limits</source>
+            <trans-unit id="admin.advanced.group.limits">
+                <source>admin.advanced.group.limits</source>
                 <target>Limits</target>
             </trans-unit>
-            <trans-unit id="admin.advanced.limits_help">
-                <source>admin.advanced.limits_help</source>
-                <target>Left empty, a limit keeps its default. A change restarts the workers after their current message.</target>
+            <trans-unit id="admin.advanced.group_help.limits">
+                <source>admin.advanced.group_help.limits</source>
+                <target>Left empty, a setting keeps its default. A change restarts the workers after their current message.</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.group.subagent">
+                <source>admin.advanced.group.subagent</source>
+                <target>Sub-tasks</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.group_help.subagent">
+                <source>admin.advanced.group_help.subagent</source>
+                <target>The assistant can hand a research that needs many reads to a sub-task, which returns one report.</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.group.working_memory">
+                <source>admin.advanced.group.working_memory</source>
+                <target>Conversation summary</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.group_help.working_memory">
+                <source>admin.advanced.group_help.working_memory</source>
+                <target>A long conversation keeps its last messages as they are and folds the older ones into a summary.</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.group.memory">
+                <source>admin.advanced.group.memory</source>
+                <target>Long-term memory</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.group_help.memory">
+                <source>admin.advanced.group_help.memory</source>
+                <target>What the assistant remembers of each person: the nightly pass files it into themes.</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.group.dream">
+                <source>admin.advanced.group.dream</source>
+                <target>Weekly reflection</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.group_help.dream">
+                <source>admin.advanced.group_help.dream</source>
+                <target>The memory reads each person’s recent conversations again and notices a missed fact, one that changed, or a habit.</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.group.attachments">
+                <source>admin.advanced.group.attachments</source>
+                <target>Attachments</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.group_help.attachments">
+                <source>admin.advanced.group_help.attachments</source>
+                <target>What people may attach to a message.</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.group.artifacts">
+                <source>admin.advanced.group.artifacts</source>
+                <target>Artifacts and storage</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.group_help.artifacts">
+                <source>admin.advanced.group_help.artifacts</source>
+                <target>What an artifact may weigh, and the space each person gets.</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.group.device">
+                <source>admin.advanced.group.device</source>
+                <target>Terminal app</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.group_help.device">
+                <source>admin.advanced.group_help.device</source>
+                <target>The machines connected with the ada command.</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.group.backup">
+                <source>admin.advanced.group.backup</source>
+                <target>Backup</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.group_help.backup">
+                <source>admin.advanced.group_help.backup</source>
+                <target>An automatic backup of the database and the files, kept on the server.</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.dream_enabled">
+                <source>admin.advanced.dream_enabled</source>
+                <target>Run the weekly reflection</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.dream_enabled_help">
+                <source>admin.advanced.dream_enabled_help</source>
+                <target>What it infers is marked as such and stays private. Judge it on a real account first, with ada:memory:dream --dry-run.</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.memory_options">
+                <source>admin.advanced.memory_options</source>
+                <target>Sampling options (JSON)</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.memory_options_help">
+                <source>admin.advanced.memory_options_help</source>
+                <target>Sent with every memory call, as the provider names them. Default: temperature 0.1.</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.max_tool_calls">
+                <source>admin.advanced.field.max_tool_calls</source>
+                <target>Tool rounds per turn</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.max_output_tokens">
+                <source>admin.advanced.field.max_output_tokens</source>
+                <target>Output tokens per answer</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.context_budget_tokens">
+                <source>admin.advanced.field.context_budget_tokens</source>
+                <target>Context budget (tokens)</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.help.context_budget_tokens">
+                <source>admin.advanced.help.context_budget_tokens</source>
+                <target>About two thirds of the window of your smallest model. 0 turns the guard off.</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.context_keep_tool_results">
+                <source>admin.advanced.field.context_keep_tool_results</source>
+                <target>Recent tool results never shortened</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.http_timeout">
+                <source>admin.advanced.field.http_timeout</source>
+                <target>Provider timeout (seconds)</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.streaming_flush_interval">
+                <source>admin.advanced.field.streaming_flush_interval</source>
+                <target>Delay between two updates of an answer (seconds)</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.triggers.max_runs_per_day">
+                <source>admin.advanced.field.triggers.max_runs_per_day</source>
+                <target>Triggered runs per task and per day</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.help.triggers.max_runs_per_day">
+                <source>admin.advanced.help.triggers.max_runs_per_day</source>
+                <target>Past it the task is switched off and its owner notified.</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.subagent.max_delegations">
+                <source>admin.advanced.field.subagent.max_delegations</source>
+                <target>Sub-tasks per turn</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.subagent.max_tool_calls">
+                <source>admin.advanced.field.subagent.max_tool_calls</source>
+                <target>Tool rounds per sub-task</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.subagent.max_output_tokens">
+                <source>admin.advanced.field.subagent.max_output_tokens</source>
+                <target>Output tokens per report</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.subagent.direct_reads">
+                <source>admin.advanced.field.subagent.direct_reads</source>
+                <target>Direct reads of a scheduled task</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.help.subagent.direct_reads">
+                <source>admin.advanced.help.subagent.direct_reads</source>
+                <target>Web pages and feeds it may read itself before it has to delegate.</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.subagent.max_duration">
+                <source>admin.advanced.field.subagent.max_duration</source>
+                <target>Time a turn may spend delegating (seconds)</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.memory.keep_recent">
+                <source>admin.advanced.field.memory.keep_recent</source>
+                <target>Messages kept as they are</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.memory.buffer_threshold">
+                <source>admin.advanced.field.memory.buffer_threshold</source>
+                <target>Messages before a summary</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.memory.buffer_tokens">
+                <source>admin.advanced.field.memory.buffer_tokens</source>
+                <target>Size before a summary (tokens)</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.help.memory.buffer_tokens">
+                <source>admin.advanced.help.memory.buffer_tokens</source>
+                <target>0 leaves the number of messages decide.</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.memory.max_chars">
+                <source>admin.advanced.field.memory.max_chars</source>
+                <target>Memory in the prompt (characters)</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.memory.inline_summary_chars">
+                <source>admin.advanced.field.memory.inline_summary_chars</source>
+                <target>Summary of a theme in the prompt (characters)</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.help.memory.inline_summary_chars">
+                <source>admin.advanced.help.memory.inline_summary_chars</source>
+                <target>0 puts it whole.</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.memory.max_souvenirs">
+                <source>admin.advanced.field.memory.max_souvenirs</source>
+                <target>Facts in the prompt before any theme</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.memory.max_themes">
+                <source>admin.advanced.field.memory.max_themes</source>
+                <target>Themes per person</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.help.memory.max_themes">
+                <source>admin.advanced.help.memory.max_themes</source>
+                <target>0 turns the nightly pass off.</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.memory.min_facts_per_theme">
+                <source>admin.advanced.field.memory.min_facts_per_theme</source>
+                <target>Facts before a topic becomes a theme</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.memory.min_facts_per_subject">
+                <source>admin.advanced.field.memory.min_facts_per_subject</source>
+                <target>Facts before a precise thing gets its theme</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.memory.min_days_per_subject">
+                <source>admin.advanced.field.memory.min_days_per_subject</source>
+                <target>Distinct days those facts come from</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.memory.subject_labels_per_pass">
+                <source>admin.advanced.field.memory.subject_labels_per_pass</source>
+                <target>Facts examined per pass</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.memory.extractions_per_night">
+                <source>admin.advanced.field.memory.extractions_per_night</source>
+                <target>Conversations read per person each night</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.help.memory.extractions_per_night">
+                <source>admin.advanced.help.memory.extractions_per_night</source>
+                <target>Each one is a model call.</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.memory.archive_days">
+                <source>admin.advanced.field.memory.archive_days</source>
+                <target>Days a merged fact stays restorable</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.memory.synthesis_chars">
+                <source>admin.advanced.field.memory.synthesis_chars</source>
+                <target>Longest note of a theme (characters)</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.memory.dream.every_days">
+                <source>admin.advanced.field.memory.dream.every_days</source>
+                <target>Days between two reflections</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.memory.dream.conversations">
+                <source>admin.advanced.field.memory.dream.conversations</source>
+                <target>Conversations read again</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.attachments.max_file_size_mb">
+                <source>admin.advanced.field.attachments.max_file_size_mb</source>
+                <target>Largest file (MB)</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.attachments.max_per_message">
+                <source>admin.advanced.field.attachments.max_per_message</source>
+                <target>Files per message</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.attachments.max_total_mb">
+                <source>admin.advanced.field.attachments.max_total_mb</source>
+                <target>All the files of a message (MB)</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.attachments.max_extracted_chars">
+                <source>admin.advanced.field.attachments.max_extracted_chars</source>
+                <target>Text kept from one document (characters)</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.artifacts.max_content_kb">
+                <source>admin.advanced.field.artifacts.max_content_kb</source>
+                <target>Largest version of an artifact (kB)</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.artifacts.max_versions">
+                <source>admin.advanced.field.artifacts.max_versions</source>
+                <target>Versions kept per artifact</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.artifacts.max_storage_mb">
+                <source>admin.advanced.field.artifacts.max_storage_mb</source>
+                <target>Storage per person (MB)</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.device.call_timeout">
+                <source>admin.advanced.field.device.call_timeout</source>
+                <target>Time to answer one tool call (seconds)</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.device.turn_budget">
+                <source>admin.advanced.field.device.turn_budget</source>
+                <target>Time a turn may wait on a machine (seconds)</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.device.online_grace">
+                <source>admin.advanced.field.device.online_grace</source>
+                <target>Silence before a machine is offline (seconds)</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.backup.keep">
+                <source>admin.advanced.field.backup.keep</source>
+                <target>Archives kept</target>
             </trans-unit>
             <trans-unit id="admin.advanced.default">
                 <source>admin.advanced.default</source>
                 <target>Default: {value}</target>
-            </trans-unit>
-            <trans-unit id="admin.advanced.max_tool_calls">
-                <source>admin.advanced.max_tool_calls</source>
-                <target>Tool rounds per turn</target>
-            </trans-unit>
-            <trans-unit id="admin.advanced.max_output_tokens">
-                <source>admin.advanced.max_output_tokens</source>
-                <target>Output tokens per answer</target>
-            </trans-unit>
-            <trans-unit id="admin.advanced.context_budget_tokens">
-                <source>admin.advanced.context_budget_tokens</source>
-                <target>Context budget (tokens)</target>
-            </trans-unit>
-            <trans-unit id="admin.advanced.context_budget_tokens_help">
-                <source>admin.advanced.context_budget_tokens_help</source>
-                <target>About two thirds of the window of your smallest model. Default: 128000.</target>
-            </trans-unit>
-            <trans-unit id="admin.advanced.http_timeout">
-                <source>admin.advanced.http_timeout</source>
-                <target>Provider timeout (seconds)</target>
-            </trans-unit>
-            <trans-unit id="admin.advanced.triggers_max_runs">
-                <source>admin.advanced.triggers_max_runs</source>
-                <target>Triggered runs per task and per day</target>
-            </trans-unit>
-            <trans-unit id="admin.advanced.models">
-                <source>admin.advanced.models</source>
-                <target>Internal models</target>
             </trans-unit>
             <trans-unit id="admin.advanced.memory_model">
                 <source>admin.advanced.memory_model</source>
@@ -5764,14 +6000,6 @@ The link works once, for {minutes} minutes.</target>
                 <source>admin.advanced.subagent_tier_default</source>
                 <target>The default tier</target>
             </trans-unit>
-            <trans-unit id="admin.advanced.backup">
-                <source>admin.advanced.backup</source>
-                <target>Backup</target>
-            </trans-unit>
-            <trans-unit id="admin.advanced.backup_help">
-                <source>admin.advanced.backup_help</source>
-                <target>An automatic backup of the database and the files, kept on the server.</target>
-            </trans-unit>
             <trans-unit id="admin.advanced.backup_schedule">
                 <source>admin.advanced.backup_schedule</source>
                 <target>Schedule (cron)</target>
@@ -5779,18 +6007,6 @@ The link works once, for {minutes} minutes.</target>
             <trans-unit id="admin.advanced.backup_schedule_help">
                 <source>admin.advanced.backup_schedule_help</source>
                 <target>Empty: no automatic backup.</target>
-            </trans-unit>
-            <trans-unit id="admin.advanced.backup_keep">
-                <source>admin.advanced.backup_keep</source>
-                <target>Archives kept</target>
-            </trans-unit>
-            <trans-unit id="admin.advanced.more">
-                <source>admin.advanced.more</source>
-                <target>Other settings (JSON)</target>
-            </trans-unit>
-            <trans-unit id="admin.advanced.more_help">
-                <source>admin.advanced.more_help</source>
-                <target>Every other key of the “advanced” section, as the documentation describes them: memory, sub-tasks, devices, attachments, artifacts.</target>
             </trans-unit>
             <trans-unit id="chat.unconfigured.banner">
                 <source>chat.unconfigured.banner</source>

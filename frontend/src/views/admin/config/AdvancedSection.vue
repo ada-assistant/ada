@@ -6,18 +6,77 @@ import Field from '@/components/ui/Field.vue'
 import FormSection from '@/components/ui/FormSection.vue'
 import Input from '@/components/ui/Input.vue'
 import Select from '@/components/ui/Select.vue'
+import SwitchField from '@/components/ui/SwitchField.vue'
 import Textarea from '@/components/ui/Textarea.vue'
 import { useForm } from '@/composables/useForm'
 import { useTrans } from '@/composables/useTrans'
 import { asObject, parseJsonObject, toJson, useAdminConfigStore, type ConfigObject } from '@/stores/adminConfig'
 import { useToastStore } from '@/stores/toasts'
 
-// the limits most installations touch, by path in "advanced"; every other key stays in the JSON field below
-const NUMBERS = ['max_tool_calls', 'max_output_tokens', 'http_timeout', 'context_budget_tokens', 'triggers.max_runs_per_day', 'backup.keep'] as const
-const TEXTS = ['memory.model', 'subagent.tier', 'backup.schedule'] as const
-const PATHS = [...NUMBERS, ...TEXTS]
-type Path = (typeof PATHS)[number]
-const EXAMPLE = '{"memory": {"keep_recent": 5}}'
+// a number of "advanced", by its path: what it defaults to, its bounds, and whether a line of help explains it
+type NumberField = { path: string; default: number; min?: number; max?: number; step?: string; help?: boolean }
+const n = (path: string, value: number, more: Omit<NumberField, 'path' | 'default'> = {}): NumberField => ({ path, default: value, ...more })
+
+const GROUPS: Array<{ id: string; fields: NumberField[] }> = [
+  {
+    id: 'limits',
+    fields: [
+      n('max_tool_calls', 10, { min: 1 }),
+      n('max_output_tokens', 4096, { min: 1 }),
+      n('context_budget_tokens', 128000, { help: true }),
+      n('context_keep_tool_results', 3),
+      n('http_timeout', 90, { min: 1 }),
+      n('streaming_flush_interval', 0.08, { step: 'any' }),
+      n('triggers.max_runs_per_day', 24, { min: 1, max: 1000, help: true }),
+    ],
+  },
+  {
+    id: 'subagent',
+    fields: [
+      n('subagent.max_delegations', 3, { min: 1, max: 10 }),
+      n('subagent.max_tool_calls', 5, { min: 1, max: 20 }),
+      n('subagent.max_output_tokens', 4096, { min: 1 }),
+      n('subagent.direct_reads', 3, { max: 20, help: true }),
+      n('subagent.max_duration', 600, { min: 1, max: 900 }),
+    ],
+  },
+  {
+    id: 'working_memory',
+    fields: [n('memory.keep_recent', 5), n('memory.buffer_threshold', 10), n('memory.buffer_tokens', 0, { help: true })],
+  },
+  {
+    id: 'memory',
+    fields: [
+      n('memory.max_chars', 4000),
+      n('memory.inline_summary_chars', 300, { help: true }),
+      n('memory.max_souvenirs', 40),
+      n('memory.max_themes', 30, { help: true }),
+      n('memory.min_facts_per_theme', 2),
+      n('memory.min_facts_per_subject', 3),
+      n('memory.min_days_per_subject', 2),
+      n('memory.subject_labels_per_pass', 60),
+      n('memory.extractions_per_night', 5, { help: true }),
+      n('memory.archive_days', 30),
+      n('memory.synthesis_chars', 1500),
+    ],
+  },
+  { id: 'dream', fields: [n('memory.dream.every_days', 7, { min: 1 }), n('memory.dream.conversations', 15, { min: 1 })] },
+  {
+    id: 'attachments',
+    fields: [
+      n('attachments.max_file_size_mb', 10, { min: 1, max: 12 }),
+      n('attachments.max_per_message', 5, { min: 1, max: 10 }),
+      n('attachments.max_total_mb', 30, { min: 1, max: 40 }),
+      n('attachments.max_extracted_chars', 24000, { min: 1 }),
+    ],
+  },
+  { id: 'artifacts', fields: [n('artifacts.max_content_kb', 512, { min: 1 }), n('artifacts.max_versions', 50, { min: 1 }), n('artifacts.max_storage_mb', 500, { min: 1 })] },
+  { id: 'device', fields: [n('device.call_timeout', 60, { min: 1 }), n('device.turn_budget', 300, { min: 1 }), n('device.online_grace', 45, { min: 1 })] },
+  { id: 'backup', fields: [n('backup.keep', 7, { min: 1, max: 365 })] },
+]
+const NUMBERS = GROUPS.flatMap((group) => group.fields.map((field) => field.path))
+const TEXTS = ['memory.model', 'subagent.tier', 'backup.schedule']
+const OTHERS = ['memory.dream.enabled', 'memory.options']
 
 const { t } = useTrans()
 const store = useAdminConfigStore()
@@ -26,42 +85,54 @@ const form = useForm()
 
 const models = computed(() => Object.keys(store.section('models')))
 const tiers = computed(() => Object.keys(store.section('agents')))
-const values = reactive({} as Record<Path, string>)
-const rest = ref('')
+// a number input hands a number back once it was typed in
+const values = reactive({} as Record<string, string | number>)
+const dream = ref(false)
+const memoryOptions = ref('')
+// the keys no field edits, written back as they came
+let rest: ConfigObject = {}
+
+const id = (path: string) => path.replaceAll('.', '_')
+const help = (field: NumberField) => [field.help ? t(`admin.advanced.help.${field.path}`) : '', t('admin.advanced.default', { value: field.default })].filter(Boolean).join(' ')
+// two fields a row: a grid of fields spreads all of its children over one
+const rows = (fields: NumberField[]) => fields.reduce<NumberField[][]>((all, field, index) => (index % 2 === 0 ? [...all, [field]] : [...all.slice(0, -1), [...all[all.length - 1], field]]), [])
 
 const read = (object: ConfigObject, path: string): unknown => path.split('.').reduce<unknown>((value, key) => asObject(value)[key], object)
 
 function write(object: ConfigObject, path: string, value: unknown): void {
   const keys = path.split('.')
   const last = keys.pop() as string
-  const parent = keys.reduce<ConfigObject>((node, key) => (node[key] = { ...asObject(node[key]) }) as ConfigObject, object)
-  if (value === undefined) delete parent[last]
-  else parent[last] = value
+  const parents = [object]
+  for (const key of keys) parents.push((parents[parents.length - 1][key] = { ...asObject(parents[parents.length - 1][key]) }) as ConfigObject)
+  if (value === undefined) delete parents[parents.length - 1][last]
+  else parents[parents.length - 1][last] = value
   // a group emptied of its last key is not written as {}
-  if (keys.length === 1 && Object.keys(parent).length === 0) delete object[keys[0]]
+  for (let depth = keys.length; depth > 0; depth--) if (Object.keys(parents[depth]).length === 0) delete parents[depth - 1][keys[depth - 1]]
 }
 
 watchEffect(() => {
   const advanced = store.section('advanced')
   // a plain copy: the store hands out a reactive proxy
   const others = JSON.parse(JSON.stringify(advanced)) as ConfigObject
-  for (const path of PATHS) {
-    values[path] = String(read(advanced, path) ?? '')
-    write(others, path, undefined)
-  }
-  rest.value = toJson(others)
+  for (const path of [...NUMBERS, ...TEXTS]) values[path] = String(read(advanced, path) ?? '')
+  dream.value = read(advanced, 'memory.dream.enabled') === true
+  memoryOptions.value = toJson(read(advanced, 'memory.options'))
+  for (const path of [...NUMBERS, ...TEXTS, ...OTHERS]) write(others, path, undefined)
+  rest = others
 })
 
 async function save(): Promise<void> {
-  let next: ConfigObject
+  const next = JSON.parse(JSON.stringify(rest)) as ConfigObject
   try {
-    next = parseJsonObject(rest.value, t('admin.config.invalid_json', { field: t('admin.advanced.more') }))
+    const options = parseJsonObject(memoryOptions.value, t('admin.config.invalid_json', { field: t('admin.advanced.memory_options') }))
+    if (Object.keys(options).length > 0) write(next, 'memory.options', options)
   } catch (e) {
     form.formError = (e as Error).message
     return
   }
-  for (const path of NUMBERS) if (values[path].trim() !== '') write(next, path, Number(values[path]))
-  for (const path of TEXTS) if (values[path].trim() !== '') write(next, path, values[path].trim())
+  for (const path of NUMBERS) if (String(values[path]).trim() !== '') write(next, path, Number(values[path]))
+  for (const path of TEXTS) if (String(values[path]).trim() !== '') write(next, path, String(values[path]).trim())
+  if (dream.value) write(next, 'memory.dream.enabled', true)
   if (await form.submit(() => store.save('advanced', next))) toasts.success(t('admin.config.flash.saved'))
 }
 </script>
@@ -70,56 +141,35 @@ async function save(): Promise<void> {
   <form class="contents" @submit.prevent="save">
     <Banner v-if="form.formError" tone="danger" icon="lucide:triangle-alert">{{ form.formError }}</Banner>
 
-    <FormSection :title="t('admin.advanced.limits')" :description="t('admin.advanced.limits_help')">
-      <div class="field-grid">
-        <Field :label="t('admin.advanced.max_tool_calls')" for="max_tool_calls" :help="t('admin.advanced.default', { value: 10 })">
-          <Input id="max_tool_calls" v-model="values.max_tool_calls" type="number" min="1" step="1" inputmode="numeric" />
-        </Field>
-        <Field :label="t('admin.advanced.max_output_tokens')" for="max_output_tokens" :help="t('admin.advanced.default', { value: 4096 })">
-          <Input id="max_output_tokens" v-model="values.max_output_tokens" type="number" min="1" step="1" inputmode="numeric" />
-        </Field>
-      </div>
-      <div class="field-grid">
-        <Field :label="t('admin.advanced.context_budget_tokens')" for="context_budget_tokens" :help="t('admin.advanced.context_budget_tokens_help')">
-          <Input id="context_budget_tokens" v-model="values.context_budget_tokens" type="number" min="0" step="1" inputmode="numeric" />
-        </Field>
-        <Field :label="t('admin.advanced.http_timeout')" for="http_timeout" :help="t('admin.advanced.default', { value: 90 })">
-          <Input id="http_timeout" v-model="values.http_timeout" type="number" min="1" step="1" inputmode="numeric" />
-        </Field>
-      </div>
-      <Field :label="t('admin.advanced.triggers_max_runs')" for="triggers_max_runs" :help="t('admin.advanced.default', { value: 24 })">
-        <Input id="triggers_max_runs" v-model="values['triggers.max_runs_per_day']" type="number" min="1" max="1000" step="1" inputmode="numeric" />
-      </Field>
-    </FormSection>
-
-    <FormSection :title="t('admin.advanced.models')">
-      <Field :label="t('admin.advanced.memory_model')" for="memory_model" :help="t('admin.advanced.memory_model_help')">
-        <Select id="memory_model" v-model="values['memory.model']">
-          <option value="">{{ t('admin.advanced.memory_model_default') }}</option>
-          <option v-for="model in models" :key="model" :value="model">{{ model }}</option>
-        </Select>
-      </Field>
-      <Field :label="t('admin.advanced.subagent_tier')" for="subagent_tier" :help="t('admin.advanced.subagent_tier_help')">
+    <FormSection v-for="group in GROUPS" :key="group.id" :title="t(`admin.advanced.group.${group.id}`)" :description="t(`admin.advanced.group_help.${group.id}`)">
+      <Field v-if="group.id === 'subagent'" :label="t('admin.advanced.subagent_tier')" for="subagent_tier" :help="t('admin.advanced.subagent_tier_help')">
         <Select id="subagent_tier" v-model="values['subagent.tier']">
           <option value="">{{ t('admin.advanced.subagent_tier_default') }}</option>
           <option v-for="tier in tiers" :key="tier" :value="tier">{{ tier }}</option>
         </Select>
       </Field>
-    </FormSection>
+      <Field v-if="group.id === 'memory'" :label="t('admin.advanced.memory_model')" for="memory_model" :help="t('admin.advanced.memory_model_help')">
+        <Select id="memory_model" v-model="values['memory.model']">
+          <option value="">{{ t('admin.advanced.memory_model_default') }}</option>
+          <option v-for="model in models" :key="model" :value="model">{{ model }}</option>
+        </Select>
+      </Field>
+      <Field v-if="group.id === 'dream'" :label="t('admin.advanced.dream_enabled')" for="memory_dream_enabled" inline :help="t('admin.advanced.dream_enabled_help')">
+        <SwitchField id="memory_dream_enabled" v-model="dream" />
+      </Field>
+      <Field v-if="group.id === 'backup'" :label="t('admin.advanced.backup_schedule')" for="backup_schedule" :help="t('admin.advanced.backup_schedule_help')">
+        <Input id="backup_schedule" v-model="values['backup.schedule']" placeholder="0 2 * * *" autocomplete="off" spellcheck="false" />
+      </Field>
 
-    <FormSection :title="t('admin.advanced.backup')" :description="t('admin.advanced.backup_help')">
-      <div class="field-grid">
-        <Field :label="t('admin.advanced.backup_schedule')" for="backup_schedule" :help="t('admin.advanced.backup_schedule_help')">
-          <Input id="backup_schedule" v-model="values['backup.schedule']" placeholder="0 2 * * *" autocomplete="off" spellcheck="false" />
-        </Field>
-        <Field :label="t('admin.advanced.backup_keep')" for="backup_keep" :help="t('admin.advanced.default', { value: 7 })">
-          <Input id="backup_keep" v-model="values['backup.keep']" type="number" min="1" max="365" step="1" inputmode="numeric" />
+      <div v-for="(row, index) in rows(group.fields)" :key="index" class="field-grid">
+        <Field v-for="field in row" :key="field.path" :label="t(`admin.advanced.field.${field.path}`)" :for="id(field.path)" :help="help(field)">
+          <Input :id="id(field.path)" v-model="values[field.path]" type="number" :min="field.min ?? 0" :max="field.max" :step="field.step ?? 1" :inputmode="field.step ? 'decimal' : 'numeric'" />
         </Field>
       </div>
-    </FormSection>
 
-    <FormSection :title="t('admin.advanced.more')" :description="t('admin.advanced.more_help')">
-      <Textarea id="advanced_more" v-model="rest" rows="10" class="font-mono" spellcheck="false" :aria-label="t('admin.advanced.more')" :placeholder="EXAMPLE" />
+      <Field v-if="group.id === 'memory'" :label="t('admin.advanced.memory_options')" for="memory_options" :help="t('admin.advanced.memory_options_help')">
+        <Textarea id="memory_options" v-model="memoryOptions" rows="2" class="font-mono" spellcheck="false" placeholder='{"temperature": 0.1}' />
+      </Field>
     </FormSection>
 
     <div class="flex justify-end"><Button type="submit" :disabled="form.submitting">{{ t('common.save') }}</Button></div>

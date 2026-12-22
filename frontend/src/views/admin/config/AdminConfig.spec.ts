@@ -16,7 +16,7 @@ const stored = () => ({
     models: { small: { platform: 'mistral', model: 'mistral-small-latest', privacy: 'public', reasoning: { off: { label: 'Off', options: {} } }, future_key: 1 } },
     agents: { fast: { model: 'small', label: 'Fast', default: true }, deep: { model: 'small', label: 'Deep', surfaces: ['web'] } },
     channels: { telegram: {} },
-    advanced: { max_tool_calls: 12, memory: { model: 'small', keep_recent: 8 }, device: { call_timeout: 30 } },
+    advanced: { max_tool_calls: 12, memory: { model: 'small', keep_recent: 8 }, device: { call_timeout: 30 }, future: { key: 1 } },
   },
   secrets: ['platforms.mistral.api_key', 'channels.telegram.bot_token'],
   report: report(),
@@ -204,7 +204,6 @@ describe('administration: configuration', () => {
     await wrapper.find('#quota-multiplier-small').setValue('1.5')
     await wrapper.find('[data-testid="entry-form-small"]').trigger('submit')
     await flushPromises()
-    console.log(wrapper.find('[data-testid="entry-form-small"]').exists(), wrapper.find('.form-section').text().slice(0, 400))
     expect(saves()[1].body.value.small).toEqual({ platform: 'mistral', model: 'mistral-small-latest', privacy: 'public', modalities: { output: ['image'] }, path: '/v1/images', quota_cost: 2000, quota_multiplier: 1.5, future_key: 1 })
   })
 
@@ -258,18 +257,38 @@ describe('administration: configuration', () => {
     })
   })
 
-  it('edits the common limits and leaves every other advanced key where it was', async () => {
+  it('edits every advanced setting with a field and leaves an unknown key where it was', async () => {
     const { wrapper } = await setup('advanced')
     expect(wrapper.find<HTMLInputElement>('#max_tool_calls').element.value).toBe('12')
-    const rest = JSON.parse(wrapper.find<HTMLTextAreaElement>('#advanced_more').element.value)
-    expect(rest).toEqual({ memory: { keep_recent: 8 }, device: { call_timeout: 30 } })
+    expect(wrapper.find<HTMLInputElement>('#memory_keep_recent').element.value).toBe('8')
+    expect(wrapper.find<HTMLInputElement>('#device_call_timeout').element.value).toBe('30')
+    expect(wrapper.find('textarea#advanced_more').exists()).toBe(false)
 
     await wrapper.find('#max_tool_calls').setValue('')
+    await wrapper.find('#device_call_timeout').setValue('')
     await wrapper.find('#backup_schedule').setValue('0 2 * * *')
+    await wrapper.find('#subagent_max_delegations').setValue('2')
+    await wrapper.find('#streaming_flush_interval').setValue('0.2')
+    await wrapper.find('#memory_dream_enabled').setValue(true)
+    await wrapper.find('#memory_dream_every_days').setValue('14')
+    await wrapper.find('#memory_options').setValue('{"temperature": 0.2}')
     await wrapper.find('form').trigger('submit')
     await flushPromises()
 
-    expect(saves()[0].body.value).toEqual({ memory: { keep_recent: 8, model: 'small' }, device: { call_timeout: 30 }, backup: { schedule: '0 2 * * *' } })
+    // an emptied group is not written as {}
+    expect(saves()[0].body.value).toEqual({
+      streaming_flush_interval: 0.2,
+      memory: { keep_recent: 8, model: 'small', options: { temperature: 0.2 }, dream: { enabled: true, every_days: 14 } },
+      subagent: { max_delegations: 2 },
+      backup: { schedule: '0 2 * * *' },
+      future: { key: 1 },
+    })
+
+    await wrapper.find('#memory_options').setValue('{nope')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(saves()).toHaveLength(1)
+    expect(wrapper.text()).toContain('admin.config.invalid_json')
   })
 
   it('says so when no tier is configured yet, and sends an unknown page back to the list', async () => {
