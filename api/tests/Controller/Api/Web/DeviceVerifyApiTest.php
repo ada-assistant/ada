@@ -88,6 +88,9 @@ final class DeviceVerifyApiTest extends WebTestCase
         self::assertSame('MacBook Pro', $device['name']);
         self::assertSame('macbook-pro', $device['slug']);
         self::assertArrayNotHasKey('token', $device);
+        self::assertEmailCount(1);
+        self::assertEmailAddressContains(self::getMailerMessage(), 'to', (string) $user->getEmail());
+        self::assertSame('security', $this->em()->getConnection()->fetchOne('SELECT kind FROM notification WHERE owner_id = ?', [$user->getId()]));
         $this->em()->clear();
         $stored = $this->em()->find(DeviceAuthorizationRequest::class, $id);
         self::assertSame(DeviceAuthorizationStatus::APPROVED, $stored->getStatus());

@@ -17,16 +17,13 @@ use App\Entity\DeviceAuthorizationRequest;
 use App\Entity\User;
 use App\Entity\UserDevice;
 use App\Enum\DeviceAuthorizationStatus;
-use App\Enum\NotificationImportance;
-use App\Enum\NotificationKind;
-use App\Notification\NotificationDispatcher;
 use App\Repository\UserDeviceRepository;
+use App\Security\SecurityAlerts;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\Session\SessionInterface;
 use Symfony\Component\String\Slugger\SluggerInterface;
-use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * The approving half of the RFC 8628 verification, used by the web API.
@@ -42,8 +39,7 @@ final readonly class DeviceApprover
         private EntityManagerInterface $em,
         private UserDeviceRepository $devices,
         private SluggerInterface $slugger,
-        private NotificationDispatcher $notificationDispatcher,
-        private TranslatorInterface $translator,
+        private SecurityAlerts $alerts,
         private ?LoggerInterface $logger = null,
     ) {
     }
@@ -69,7 +65,7 @@ final readonly class DeviceApprover
      */
     public function approve(DeviceAuthorizationRequest $request, User $user): ?UserDevice
     {
-        return $this->em->wrapInTransaction(function () use ($request, $user): ?UserDevice {
+        $device = $this->em->wrapInTransaction(function () use ($request, $user): ?UserDevice {
             $locked = $this->em->find(DeviceAuthorizationRequest::class, $request->getId(), LockMode::PESSIMISTIC_WRITE);
 
             $now = new \DateTimeImmutable();
@@ -105,16 +101,14 @@ final readonly class DeviceApprover
 
             $this->logger?->info('A device was approved and its token issued.', ['device_id' => $device->getId(), 'owner_id' => $user->getId(), 'platform' => $device->getPlatform(), 'cli_version' => $device->getCliVersion()]);
 
-            $this->notificationDispatcher->notify(
-                $user,
-                $this->translator->trans('notification.device.approved.subject', ['name' => $device->getName()]),
-                $this->translator->trans('notification.device.approved.content', ['name' => $device->getName(), 'platform' => $device->getPlatform()]),
-                NotificationImportance::MEDIUM,
-                kind: NotificationKind::SYSTEM,
-            );
-
             return $device;
         });
+
+        if (null !== $device) {
+            $this->alerts->deviceLinked($user, $device);
+        }
+
+        return $device;
     }
 
     private function uniqueSlug(User $user, string $name): string

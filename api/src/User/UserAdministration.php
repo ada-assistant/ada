@@ -15,17 +15,14 @@ namespace App\User;
 
 use App\Entity\ResetPasswordRequest;
 use App\Entity\User;
-use App\Enum\NotificationImportance;
-use App\Enum\NotificationKind;
-use App\Notification\NotificationDispatcher;
 use App\Quota\TokenQuotaManager;
 use App\Repository\UserRepository;
+use App\Security\SecurityAlerts;
 use App\Security\Totp\TotpManager;
 use App\Security\WebSessionRegistry;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
-use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * What an administrator does to an account, from the console and from the web alike. An actor is
@@ -40,8 +37,7 @@ class UserAdministration
         private readonly TotpManager $totp,
         private readonly WebSessionRegistry $sessions,
         private readonly TokenQuotaManager $quota,
-        private readonly NotificationDispatcher $notifications,
-        private readonly TranslatorInterface $translator,
+        private readonly SecurityAlerts $alerts,
         private readonly LoggerInterface $logger,
     ) {
     }
@@ -85,9 +81,9 @@ class UserAdministration
 
     public function update(User $user, UserChanges $changes, ?User $actor = null): void
     {
+        $before = (string) $user->getEmail();
         $emailChanged = false;
         if (null !== $changes->email) {
-            $before = $user->getEmail();
             $user->setEmail($this->freeEmail($changes->email, $user));
             $emailChanged = $before !== $user->getEmail();
         }
@@ -110,6 +106,7 @@ class UserAdministration
         if ($emailChanged) {
             $this->sessions->closeEvery($user);
             $this->em->createQuery('DELETE FROM '.ResetPasswordRequest::class.' r WHERE r.user = :user')->setParameter('user', $user)->execute();
+            $this->alerts->emailChanged($user, $before, $actor);
         }
         $this->log('updated', $user, $actor);
     }
@@ -180,15 +177,7 @@ class UserAdministration
         $this->log('totp_disabled', $user, $actor);
 
         // the account just lost a protection it chose: its owner must hear of it
-        $locale = $user->getLocale();
-        $this->notifications->notify(
-            $user,
-            $this->translator->trans('notification.totp.removed.subject', locale: $locale),
-            $this->translator->trans('notification.totp.removed.content', locale: $locale),
-            NotificationImportance::HIGH,
-            '/profile/security',
-            kind: NotificationKind::SYSTEM,
-        );
+        $this->alerts->totpRemoved($user);
     }
 
     public function delete(User $user, ?User $actor = null): void

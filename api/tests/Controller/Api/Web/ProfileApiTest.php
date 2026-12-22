@@ -74,6 +74,7 @@ final class ProfileApiTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         self::assertSame('ada@example.test', $data['user']['email']);
+        self::assertEmailCount(0);
     }
 
     public function testANewEmailSignsOutEveryOtherBrowser(): void
@@ -87,6 +88,9 @@ final class ProfileApiTest extends WebTestCase
 
         $this->api($client, 'PATCH', '/api/web/me', ['email' => 'moved@example.com']);
         self::assertResponseIsSuccessful();
+        // the previous address is told, not the new one
+        self::assertEmailCount(1);
+        self::assertEmailAddressContains(self::getMailerMessage(), 'to', 'user@example.com');
         $this->api($client, 'GET', '/api/web/me');
         self::assertResponseIsSuccessful();
 
@@ -96,6 +100,25 @@ final class ProfileApiTest extends WebTestCase
         }
         $this->api($client, 'GET', '/api/web/me');
         self::assertResponseStatusCodeSame(401);
+    }
+
+    public function testEmailChangesAreRateLimitedWhateverTheAddressBecomes(): void
+    {
+        $client = self::createClient();
+        UserFactory::createOne(['email' => 'user@example.com']);
+        $this->api($client, 'POST', '/api/web/login', ['username' => 'user@example.com', 'password' => 'password']);
+
+        for ($i = 0; $i < 5; ++$i) {
+            $this->api($client, 'PATCH', '/api/web/me', ['email' => \sprintf('user%d@example.com', $i)]);
+            self::assertResponseIsSuccessful();
+        }
+        $this->api($client, 'PATCH', '/api/web/me', ['email' => 'victim@example.com']);
+
+        self::assertResponseStatusCodeSame(429);
+        // refused before anything moved, and the rest of the profile is not held back
+        $data = $this->api($client, 'PATCH', '/api/web/me', ['first_name' => 'Ada']);
+        self::assertResponseIsSuccessful();
+        self::assertSame('user4@example.com', $data['user']['email']);
     }
 
     public function testUpdateRefusesAnEmailAlreadyTaken(): void
@@ -322,6 +345,8 @@ final class ProfileApiTest extends WebTestCase
 
         $this->api($client, 'POST', '/api/web/me/password', ['current_password' => 'old-password', 'password' => 'brand-new-password']);
         self::assertResponseStatusCodeSame(204);
+        self::assertEmailCount(1);
+        self::assertEmailAddressContains(self::getMailerMessage(), 'to', 'user@example.com');
 
         $this->api($client, 'GET', '/api/web/me');
         self::assertResponseIsSuccessful();
@@ -357,6 +382,7 @@ final class ProfileApiTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(422);
         self::assertSame('current_password', $data['violations'][0]['propertyPath']);
+        self::assertEmailCount(0);
     }
 
     public function testPasswordChangeRefusesAShortPassword(): void

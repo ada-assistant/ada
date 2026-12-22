@@ -2497,9 +2497,69 @@ Collez l’URL se terminant par .ics, ou un lien webcal://.</target>
                 <source>notification.totp.removed.content</source>
                 <target>Un administrateur a retiré l’application d’authentification de votre compte. Vous pouvez en configurer une nouvelle dans votre profil, rubrique Sécurité.</target>
             </trans-unit>
+            <trans-unit id="notification.password.changed.subject">
+                <source>notification.password.changed.subject</source>
+                <target>Votre mot de passe a été modifié</target>
+            </trans-unit>
+            <trans-unit id="notification.password.changed.content">
+                <source>notification.password.changed.content</source>
+                <target>Le mot de passe de votre compte vient d’être modifié.</target>
+            </trans-unit>
+            <trans-unit id="notification.email.changed.subject">
+                <source>notification.email.changed.subject</source>
+                <target>Votre adresse e-mail a été modifiée</target>
+            </trans-unit>
+            <trans-unit id="notification.email.changed.content">
+                <source>notification.email.changed.content</source>
+                <target>L’adresse e-mail de votre compte vient d’être modifiée.</target>
+            </trans-unit>
+            <trans-unit id="notification.email.changed.content_by_admin">
+                <source>notification.email.changed.content_by_admin</source>
+                <target>Un administrateur a modifié l’adresse e-mail de votre compte.</target>
+            </trans-unit>
+            <trans-unit id="email.security.badge">
+                <source>email.security.badge</source>
+                <target>sécurité</target>
+            </trans-unit>
+            <trans-unit id="email.security.when">
+                <source>email.security.when</source>
+                <target>Date : {date}</target>
+            </trans-unit>
+            <trans-unit id="email.security.client">
+                <source>email.security.client</source>
+                <target>Navigateur : {client}</target>
+            </trans-unit>
+            <trans-unit id="email.security.ip">
+                <source>email.security.ip</source>
+                <target>Adresse IP : {ip}</target>
+            </trans-unit>
+            <trans-unit id="email.security.advice">
+                <source>email.security.advice</source>
+                <target>Si c’était vous, il n’y a rien à faire. Sinon, changez votre mot de passe et fermez vos autres sessions.</target>
+            </trans-unit>
+            <trans-unit id="email.security.advice_previous_address">
+                <source>email.security.advice_previous_address</source>
+                <target>Vous recevez ce message à l’ancienne adresse du compte. Si vous n’attendiez pas ce changement, contactez l’administrateur de cette instance.</target>
+            </trans-unit>
+            <trans-unit id="email.security.advice_device">
+                <source>email.security.advice_device</source>
+                <target>Si c’était vous, il n’y a rien à faire. Sinon, retirez cet appareil et changez votre mot de passe.</target>
+            </trans-unit>
+            <trans-unit id="email.security.advice_admin">
+                <source>email.security.advice_admin</source>
+                <target>Si vous ne l’attendiez pas, contactez l’administrateur de cette instance.</target>
+            </trans-unit>
+            <trans-unit id="email.security.cta">
+                <source>email.security.cta</source>
+                <target>Vérifier mon compte</target>
+            </trans-unit>
+            <trans-unit id="email.security.footer">
+                <source>email.security.footer</source>
+                <target>Les alertes de sécurité sont toujours envoyées.</target>
+            </trans-unit>
             <trans-unit id="notification.device.approved.subject">
                 <source>notification.device.approved.subject</source>
-                <target>Nouvel appareil connecté : {name}</target>
+                <target>Nouvel appareil connecté</target>
             </trans-unit>
             <trans-unit id="notification.device.approved.content">
                 <source>notification.device.approved.content</source>

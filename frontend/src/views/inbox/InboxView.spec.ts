@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import Icon from '@/components/ui/Icon.vue'
 import { mercure } from '@/composables/useMercure'
 import { useInboxStore } from '@/stores/inbox'
 import { useToastStore } from '@/stores/toasts'
@@ -72,6 +73,13 @@ describe('InboxView', () => {
     mounted = []
     vi.unstubAllGlobals()
     document.body.innerHTML = ''
+  })
+
+  it('marks a security alert with its own icon', async () => {
+    pages = [{ notifications: [row(1, { kind: 'security', url: '/profile/security' })], has_more: false, unread: 1 }]
+    const { wrapper } = await setup()
+
+    expect(wrapper.findAllComponents(Icon).map((icon) => icon.props('name'))).toContain('lucide:shield-alert')
   })
 
   it('lists the notifications as text and seeds the counter', async () => {

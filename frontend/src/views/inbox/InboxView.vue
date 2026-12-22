@@ -26,6 +26,7 @@ const ICONS: Record<string, string> = {
   task_failure: 'lucide:triangle-alert',
   agent_notice: 'lucide:bell',
   system: 'lucide:shield-check',
+  security: 'lucide:shield-alert',
 }
 
 const { t } = useTrans()

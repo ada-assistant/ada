@@ -30,6 +30,7 @@ use App\Enum\TierSurface;
 use App\Quota\TokenQuotaManager;
 use App\Repository\UserRepository;
 use App\Security\FreshAuthentication;
+use App\Security\SecurityAlerts;
 use App\Security\WebSessionRegistry;
 use App\User\UserAdministration;
 use App\User\UserAdministrationException;
@@ -66,18 +67,23 @@ final class ProfileController extends AbstractController
         private readonly array $enabledLocales,
         #[Autowire(service: 'limiter.web_password_change')]
         private readonly RateLimiterFactory $passwordLimiter,
+        #[Autowire(service: 'limiter.web_email_change')]
+        private readonly RateLimiterFactory $emailLimiter,
     ) {
     }
 
     #[Route('', name: 'update', methods: ['PATCH'])]
     #[OA\Response(response: 200, description: 'The updated user; a new e-mail address closes every other session', content: new OA\JsonContent(ref: new Model(type: UserEnvelopeResource::class)))]
     #[OA\Response(response: 403, description: '`reauth_required`: changing the e-mail address needs a recent sign-in', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
-    public function update(#[MapRequestPayload] UpdateProfileRequest $payload, Request $request, UserRepository $users, FreshAuthentication $freshAuthentication, WebSessionRegistry $sessions, #[CurrentUser] User $user): JsonResponse
+    #[OA\Response(response: 429, description: 'Too many changes of address', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
+    public function update(#[MapRequestPayload] UpdateProfileRequest $payload, Request $request, UserRepository $users, FreshAuthentication $freshAuthentication, WebSessionRegistry $sessions, SecurityAlerts $alerts, #[CurrentUser] User $user): JsonResponse
     {
+        $previousEmail = (string) $user->getEmail();
         $emailChanges = null !== $payload->email && mb_strtolower($payload->email) !== $user->getEmail();
         if ($emailChanges) {
             // the address is where a password reset goes: a session left open must not be enough to move it
             $freshAuthentication->require();
+            $this->rateLimit->consume($this->emailLimiter, (string) $user->getId());
 
             $existing = $users->findOneByEmail($payload->email);
             if (null !== $existing && $existing->getId() !== $user->getId()) {
@@ -97,6 +103,7 @@ final class ProfileController extends AbstractController
         $this->em->flush();
         if ($emailChanges) {
             $sessions->closeOthers($user, $sessions->current($request));
+            $alerts->emailChanged($user, $previousEmail, $user);
         }
 
         return $this->json(new UserEnvelopeResource($this->userPresenter->present($user)));
@@ -163,7 +170,7 @@ final class ProfileController extends AbstractController
     #[OA\Response(response: 204, description: 'Password changed, or set on an account that had none; every other session is closed')]
     #[OA\Response(response: 403, description: '`reauth_required`: setting a first password needs a recent sign-in', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
     #[OA\Response(response: 429, description: 'Too many attempts', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
-    public function password(#[MapRequestPayload] ChangePasswordRequest $payload, Request $request, UserPasswordHasherInterface $hasher, FreshAuthentication $freshAuthentication, WebSessionRegistry $sessions, #[CurrentUser] User $user): void
+    public function password(#[MapRequestPayload] ChangePasswordRequest $payload, Request $request, UserPasswordHasherInterface $hasher, FreshAuthentication $freshAuthentication, WebSessionRegistry $sessions, SecurityAlerts $alerts, #[CurrentUser] User $user): void
     {
         // an account with no password has nothing to check it against: a recent sign-in stands in for it
         if (!$user->hasPassword()) {
@@ -179,6 +186,7 @@ final class ProfileController extends AbstractController
         $this->em->flush();
         // whoever knew the old password is signed out everywhere else
         $sessions->closeOthers($user, $sessions->current($request));
+        $alerts->passwordChanged($user);
     }
 
     #[Route('', name: 'delete', methods: ['DELETE'])]

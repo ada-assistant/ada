@@ -127,6 +127,14 @@ framework:
             interval: '15 minutes'
             cache_pool: cache.rate_limiter
 
+        # every change of address e-mails the previous one: unbounded, alternating two addresses would
+        # flood whoever owns one of them. Keyed by the user's id, since the identifier is what changes.
+        web_email_change:
+            policy: sliding_window
+            limit: 5
+            interval: '1 hour'
+            cache_pool: cache.rate_limiter
+
         # codes of the authenticator app tried for one user, at login and when enabling it, whatever
         # the address they come from (login_throttling counts per address). Keyed by the user.
         web_totp:

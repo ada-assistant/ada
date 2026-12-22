@@ -210,6 +210,25 @@ final class AdminUserApiTest extends WebTestCase
         self::assertFalse($after['sign_in']['totp']);
         // the account is told it lost a protection
         self::assertSame(1, (int) $em->getConnection()->fetchOne('SELECT COUNT(*) FROM notification WHERE owner_id = ?', [$user->getId()]));
+        self::assertEmailCount(1);
+        self::assertEmailAddressContains(self::getMailerMessage(), 'to', 'user@example.com');
+    }
+
+    public function testANewEmailIsAnnouncedToThePreviousAddressAndAnotherChangeIsNot(): void
+    {
+        $this->signInAsAdmin();
+        $user = UserFactory::createOne(['email' => 'user@example.com']);
+        $url = \sprintf('/api/web/admin/users/%d', $user->getId());
+
+        $this->api($this->client, 'PATCH', $url, ['first_name' => 'Ada']);
+        self::assertResponseIsSuccessful();
+        self::assertEmailCount(0);
+
+        $this->api($this->client, 'PATCH', $url, ['email' => 'moved@example.com']);
+        self::assertResponseIsSuccessful();
+        self::assertEmailCount(1);
+        self::assertEmailAddressContains(self::getMailerMessage(), 'to', 'user@example.com');
+        self::assertEmailTextBodyContains(self::getMailerMessage(), 'An administrator changed');
     }
 
     public function testAnUnknownAccountIsNotFound(): void
