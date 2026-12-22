@@ -47,6 +47,20 @@ blocked, administrators).
 A user can also delete their own account from their profile. Backups taken before a deletion still
 hold the data until they expire.
 
+## Security alerts
+
+Ada tells an account's owner, in their inbox and by e-mail, when:
+
+- their password changes, from the profile or from a reset link;
+- their e-mail address changes, by them or by an administrator: the e-mail goes to the **previous** address;
+- a terminal (the `ada` CLI) is linked to the account;
+- an administrator removes their authenticator app.
+
+Nobody can turn these off, and a blocked account receives none. E-mails need a
+[`MAILER_DSN`](configuration/environment.md): with the default `null://null`, only the inbox is written. The browser
+and truncated IP address they quote come from the request, so behind a reverse proxy check
+[`TRUSTED_PROXIES`](configuration/environment.md).
+
 ## Token quotas
 
 Each account has a monthly quota, counted separately for input and output tokens: 5,000,000 in and
