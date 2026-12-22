@@ -6,14 +6,14 @@ import { routes } from '@/router'
 import { useAuthStore } from '@/stores/auth'
 import { useTiersStore } from '@/stores/tiers'
 
-const report = (tiers: unknown[] = [{ name: 'fast' }]) => ({ error: null, tiers, memory_model: 'mistral-small-latest', warnings: [], known_channels: ['telegram', 'slack'] })
+const report = (tiers: unknown[] = [{ name: 'fast' }]) => ({ error: null, tiers, memory_model: 'mistral-small-latest', warnings: [], known_channels: ['telegram', 'slack'], known_tools: ['image_generate', 'notify_user', 'web_fetch'] })
 
 // what the API hands out: no secret, and the paths of those that are stored
 const stored = () => ({
   revision: 4,
   document: {
     platforms: { mistral: { base_url: 'https://api.mistral.ai' }, local: { base_url: 'http://ollama:11434' } },
-    models: { small: { platform: 'mistral', model: 'mistral-small-latest', privacy: 'public', reasoning: { off: { label: 'Off', options: {} } } } },
+    models: { small: { platform: 'mistral', model: 'mistral-small-latest', privacy: 'public', reasoning: { off: { label: 'Off', options: {} } }, future_key: 1 } },
     agents: { fast: { model: 'small', label: 'Fast', default: true }, deep: { model: 'small', label: 'Deep', surfaces: ['web'] } },
     channels: { telegram: {} },
     advanced: { max_tool_calls: 12, memory: { model: 'small', keep_recent: 8 }, device: { call_timeout: 30 } },
@@ -144,16 +144,80 @@ describe('administration: configuration', () => {
     expect(calls.some((c) => c.method === 'POST' && c.path === '/api/web/admin/config/platforms/mistral/test')).toBe(true)
   })
 
+  it('edits the reasoning levels of a model in its own form', async () => {
+    const { wrapper } = await setup('models')
+    await press(wrapper, 'common.edit')
+    await wrapper.findAll('button').find((b) => b.text() === 'admin.models.reasoning.add')!.trigger('click')
+    await wrapper.find('#reasoning-small-mode-1-name').setValue('deep')
+    await wrapper.find('#reasoning-small-mode-1-label').setValue('Deep')
+    await wrapper.find('#reasoning-small-mode-1-options').setValue('{"reasoning_effort": "high"}')
+    await wrapper.find('#reasoning-small-mode-0-default').setValue(true)
+    // one default at most: choosing another takes it from the first
+    await wrapper.find('#reasoning-small-mode-1-default').setValue(true)
+    await wrapper.find('[data-testid="reasoning-reasoning-small"]').findAll('button').find((b) => b.attributes('aria-label') === 'admin.config.move_up' && !b.element.disabled)!.trigger('click')
+    await wrapper.find('[data-testid="entry-form-small"]').trigger('submit')
+    await flushPromises()
+
+    const { reasoning } = saves()[0].body.value.small as { reasoning: Record<string, unknown> }
+    expect(Object.keys(reasoning)).toEqual(['deep', 'off'])
+    expect(reasoning).toEqual({ deep: { label: 'Deep', default: true, options: { reasoning_effort: 'high' } }, off: { label: 'Off', options: {} } })
+
+    await press(wrapper, 'common.edit')
+    await wrapper.find('#reasoning-small-mode-1-name').setValue('deep')
+    await wrapper.find('[data-testid="entry-form-small"]').trigger('submit')
+    await flushPromises()
+    expect(saves()).toHaveLength(1)
+    expect(wrapper.text()).toContain('admin.models.reasoning.duplicate')
+
+    // a model that generates media has no level left
+    await wrapper.find('#output-small').setValue('image')
+    expect(wrapper.find('[data-testid="reasoning-reasoning-small"]').exists()).toBe(false)
+    await wrapper.find('[data-testid="entry-form-small"]').trigger('submit')
+    await flushPromises()
+    expect(saves()[1].body.value.small).not.toHaveProperty('reasoning')
+  })
+
+  it('edits every setting of a model with a field', async () => {
+    const { wrapper } = await setup('models')
+    await press(wrapper, 'common.edit')
+    // nothing chosen: the profile decides, and no key is written
+    expect(wrapper.find('[data-testid="exclude-tools-small"]').exists()).toBe(false)
+
+    await wrapper.find('#profile-small').setValue('small')
+    await wrapper.find('#context-budget-small').setValue('0')
+    await wrapper.find('#inline-memory-small').setValue('no')
+    await wrapper.find('#compact-prompt-small').setValue('yes')
+    await wrapper.find('#tool-disclosure-small').setValue('static')
+    await wrapper.find('#own-exclusions-small').setValue(true)
+    const boxes = wrapper.find('[data-testid="exclude-tools-small"]').findAll<HTMLInputElement>('input')
+    expect(boxes.map((box) => box.element.value)).toEqual(['image_generate', 'notify_user', 'web_fetch'])
+    await boxes[1].setValue(true)
+    await wrapper.find('[data-testid="entry-form-small"]').trigger('submit')
+    await flushPromises()
+    expect(saves()[0].body.value.small).toMatchObject({ profile: 'small', context_budget_tokens: 0, inline_memory: false, compact_prompt: true, tool_disclosure: 'static', exclude_tools: ['notify_user'] })
+
+    // a model that generates media has its own fields, and none of a chat model's
+    await press(wrapper, 'common.edit')
+    await wrapper.find('#output-small').setValue('image')
+    await wrapper.find('#path-small').setValue('/v1/images')
+    await wrapper.find('#quota-cost-small').setValue('2000')
+    await wrapper.find('#quota-multiplier-small').setValue('1.5')
+    await wrapper.find('[data-testid="entry-form-small"]').trigger('submit')
+    await flushPromises()
+    console.log(wrapper.find('[data-testid="entry-form-small"]').exists(), wrapper.find('.form-section').text().slice(0, 400))
+    expect(saves()[1].body.value.small).toEqual({ platform: 'mistral', model: 'mistral-small-latest', privacy: 'public', modalities: { output: ['image'] }, path: '/v1/images', quota_cost: 2000, quota_multiplier: 1.5, future_key: 1 })
+  })
+
   it('keeps the keys of a model no field edits', async () => {
     const { wrapper } = await setup('models')
     await press(wrapper, 'common.edit')
-    expect(wrapper.find<HTMLTextAreaElement>('#more-small').element.value).toContain('"reasoning"')
+    expect(wrapper.find<HTMLInputElement>('#reasoning-small-mode-0-name').element.value).toBe('off')
 
     await wrapper.find('#privacy-small').setValue('private')
     await wrapper.find('#options-small').setValue('{"temperature": 0.2}')
     await wrapper.find('[data-testid="entry-form-small"]').trigger('submit')
     await flushPromises()
-    expect(saves()[0].body.value.small).toEqual({ platform: 'mistral', model: 'mistral-small-latest', privacy: 'private', options: { temperature: 0.2 }, reasoning: { off: { label: 'Off', options: {} } } })
+    expect(saves()[0].body.value.small).toEqual({ platform: 'mistral', model: 'mistral-small-latest', privacy: 'private', options: { temperature: 0.2 }, reasoning: { off: { label: 'Off', options: {} } }, future_key: 1 })
 
     // a saved form closes: open it again
     await press(wrapper, 'common.edit')

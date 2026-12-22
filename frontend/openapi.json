@@ -6138,7 +6138,8 @@
                 "required": [
                     "tiers",
                     "warnings",
-                    "known_channels"
+                    "known_channels",
+                    "known_tools"
                 ],
                 "properties": {
                     "error": {
@@ -6162,6 +6163,12 @@
                         }
                     },
                     "known_channels": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "known_tools": {
                         "type": "array",
                         "items": {
                             "type": "string"

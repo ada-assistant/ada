@@ -5150,7 +5150,7 @@ The link works once, for {minutes} minutes.</target>
             </trans-unit>
             <trans-unit id="admin.tab.tiers">
                 <source>admin.tab.tiers</source>
-                <target>Tiers</target>
+                <target>Model picker</target>
             </trans-unit>
             <trans-unit id="admin.tab.web-search">
                 <source>admin.tab.web-search</source>
@@ -5352,13 +5352,161 @@ The link works once, for {minutes} minutes.</target>
                 <source>admin.models.options_help</source>
                 <target>Sent as they are in every request: temperature, top_p…</target>
             </trans-unit>
-            <trans-unit id="admin.models.more">
-                <source>admin.models.more</source>
-                <target>Other settings (JSON)</target>
+            <trans-unit id="admin.models.behaviour">
+                <source>admin.models.behaviour</source>
+                <target>Prompt and tools</target>
             </trans-unit>
-            <trans-unit id="admin.models.more_help">
-                <source>admin.models.more_help</source>
-                <target>Reasoning modes, excluded tools, context budget, quotas: every other key of a model, as the documentation describes them.</target>
+            <trans-unit id="admin.models.by_profile">
+                <source>admin.models.by_profile</source>
+                <target>As the profile says</target>
+            </trans-unit>
+            <trans-unit id="admin.models.context_budget">
+                <source>admin.models.context_budget</source>
+                <target>Context budget (tokens)</target>
+            </trans-unit>
+            <trans-unit id="admin.models.context_budget_help">
+                <source>admin.models.context_budget_help</source>
+                <target>Replaces the one of the Advanced page for this model. 0 turns the guard off; empty keeps the general one.</target>
+            </trans-unit>
+            <trans-unit id="admin.models.inline_memory">
+                <source>admin.models.inline_memory</source>
+                <target>Memory</target>
+            </trans-unit>
+            <trans-unit id="admin.models.inline_memory_help">
+                <source>admin.models.inline_memory_help</source>
+                <target>Read with a tool, the prompt stays identical from one conversation to the next: for a server that caches it.</target>
+            </trans-unit>
+            <trans-unit id="admin.models.inline_memory_kind.yes">
+                <source>admin.models.inline_memory_kind.yes</source>
+                <target>Written in the prompt</target>
+            </trans-unit>
+            <trans-unit id="admin.models.inline_memory_kind.no">
+                <source>admin.models.inline_memory_kind.no</source>
+                <target>Read with a tool</target>
+            </trans-unit>
+            <trans-unit id="admin.models.compact_prompt">
+                <source>admin.models.compact_prompt</source>
+                <target>System prompt</target>
+            </trans-unit>
+            <trans-unit id="admin.models.compact_prompt_help">
+                <source>admin.models.compact_prompt_help</source>
+                <target>The short one suits a model that struggles with long instructions.</target>
+            </trans-unit>
+            <trans-unit id="admin.models.compact_prompt_kind.no">
+                <source>admin.models.compact_prompt_kind.no</source>
+                <target>Full</target>
+            </trans-unit>
+            <trans-unit id="admin.models.compact_prompt_kind.yes">
+                <source>admin.models.compact_prompt_kind.yes</source>
+                <target>Short</target>
+            </trans-unit>
+            <trans-unit id="admin.models.tool_disclosure">
+                <source>admin.models.tool_disclosure</source>
+                <target>Tools sent to the model</target>
+            </trans-unit>
+            <trans-unit id="admin.models.tool_disclosure_help">
+                <source>admin.models.tool_disclosure_help</source>
+                <target>All from the start costs more tokens per request, and suits a server that loses its prompt cache when the list of tools changes.</target>
+            </trans-unit>
+            <trans-unit id="admin.models.tool_disclosure_kind.progressive">
+                <source>admin.models.tool_disclosure_kind.progressive</source>
+                <target>A skill’s tools once it was read</target>
+            </trans-unit>
+            <trans-unit id="admin.models.tool_disclosure_kind.static">
+                <source>admin.models.tool_disclosure_kind.static</source>
+                <target>All from the start</target>
+            </trans-unit>
+            <trans-unit id="admin.models.own_exclusions">
+                <source>admin.models.own_exclusions</source>
+                <target>Choose the tools this model never gets</target>
+            </trans-unit>
+            <trans-unit id="admin.models.own_exclusions_help">
+                <source>admin.models.own_exclusions_help</source>
+                <target>Replaces the list of the profile: nothing checked offers every tool.</target>
+            </trans-unit>
+            <trans-unit id="admin.models.path">
+                <source>admin.models.path</source>
+                <target>Endpoint path</target>
+            </trans-unit>
+            <trans-unit id="admin.models.path_help">
+                <source>admin.models.path_help</source>
+                <target>Added to the address of the provider. Empty keeps the usual one, shown here.</target>
+            </trans-unit>
+            <trans-unit id="admin.models.quota_cost">
+                <source>admin.models.quota_cost</source>
+                <target>Cost of one generation (tokens)</target>
+            </trans-unit>
+            <trans-unit id="admin.models.quota_cost_help">
+                <source>admin.models.quota_cost_help</source>
+                <target>Counted against the quota when the provider reports no usage. Empty or 0: free.</target>
+            </trans-unit>
+            <trans-unit id="admin.models.quota_multiplier">
+                <source>admin.models.quota_multiplier</source>
+                <target>Quota multiplier</target>
+            </trans-unit>
+            <trans-unit id="admin.models.quota_multiplier_help">
+                <source>admin.models.quota_multiplier_help</source>
+                <target>What the usage a provider reports weighs against the monthly quota. 1 when empty.</target>
+            </trans-unit>
+            <trans-unit id="admin.models.reasoning.title">
+                <source>admin.models.reasoning.title</source>
+                <target>Reasoning levels</target>
+            </trans-unit>
+            <trans-unit id="admin.models.reasoning.help">
+                <source>admin.models.reasoning.help</source>
+                <target>What people choose from next to the model, in this order. A model with no level never offers the choice.</target>
+            </trans-unit>
+            <trans-unit id="admin.models.reasoning.add">
+                <source>admin.models.reasoning.add</source>
+                <target>Add a level</target>
+            </trans-unit>
+            <trans-unit id="admin.models.reasoning.remove">
+                <source>admin.models.reasoning.remove</source>
+                <target>Remove this level</target>
+            </trans-unit>
+            <trans-unit id="admin.models.reasoning.name">
+                <source>admin.models.reasoning.name</source>
+                <target>Name</target>
+            </trans-unit>
+            <trans-unit id="admin.models.reasoning.label">
+                <source>admin.models.reasoning.label</source>
+                <target>Label</target>
+            </trans-unit>
+            <trans-unit id="admin.models.reasoning.label_help">
+                <source>admin.models.reasoning.label_help</source>
+                <target>Shown in the picker. The name, when empty.</target>
+            </trans-unit>
+            <trans-unit id="admin.models.reasoning.description">
+                <source>admin.models.reasoning.description</source>
+                <target>Description</target>
+            </trans-unit>
+            <trans-unit id="admin.models.reasoning.options">
+                <source>admin.models.reasoning.options</source>
+                <target>Call options (JSON)</target>
+            </trans-unit>
+            <trans-unit id="admin.models.reasoning.options_help">
+                <source>admin.models.reasoning.options_help</source>
+                <target>Added to the request when this level is chosen. The setting and its values depend on the provider.</target>
+            </trans-unit>
+            <trans-unit id="admin.models.reasoning.default">
+                <source>admin.models.reasoning.default</source>
+                <target>Default level</target>
+            </trans-unit>
+            <trans-unit id="admin.models.reasoning.default_help">
+                <source>admin.models.reasoning.default_help</source>
+                <target>Without one, the first level of the list.</target>
+            </trans-unit>
+            <trans-unit id="admin.models.reasoning.internal">
+                <source>admin.models.reasoning.internal</source>
+                <target>Used for internal tasks</target>
+            </trans-unit>
+            <trans-unit id="admin.models.reasoning.internal_help">
+                <source>admin.models.reasoning.internal_help</source>
+                <target>Titles, memory and summaries. Without one, the default level.</target>
+            </trans-unit>
+            <trans-unit id="admin.models.reasoning.duplicate">
+                <source>admin.models.reasoning.duplicate</source>
+                <target>Two reasoning levels are named "{name}".</target>
             </trans-unit>
             <trans-unit id="admin.tiers.help">
                 <source>admin.tiers.help</source>

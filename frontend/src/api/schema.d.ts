@@ -2268,6 +2268,7 @@ export interface components {
             memory_model?: string | null;
             warnings: string[];
             known_channels: string[];
+            known_tools: string[];
         };
         AdminConfigResource: {
             revision: number;

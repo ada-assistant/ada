@@ -75,6 +75,8 @@ final class AdminConfigApiTest extends WebTestCase
         self::assertSame(0, $config['revision']);
         self::assertSame(['fast', 'medium', 'private'], array_column($config['report']['tiers'], 'name'));
         self::assertContains('fake', $config['report']['known_channels']);
+        self::assertContains('web_fetch', $config['report']['known_tools']);
+        self::assertNotContains('reasoning', $config['report']['known_tools']);
 
         $saved = $this->api($this->client, 'PUT', '/api/web/admin/config/platforms', ['revision' => 0, 'value' => [
             'mistral' => ['base_url' => 'https://api.mistral.ai', 'api_key' => 'sk-very-secret'],

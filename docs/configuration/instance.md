@@ -8,15 +8,15 @@ are set in the web interface: account menu → **Administration**, by an
 |---|---|---|
 | Providers | [`platforms`](#platforms) | The inference servers and their keys. |
 | Models | [`models`](#models) | What a provider serves, and how to talk to it. |
-| Tiers | [`agents`](#agents) | What people choose from in the model picker. |
+| Model picker | [`agents`](#agents) | The tiers people choose from. |
 | Web search | [`web_search`](#web_search) | The Tavily key. |
 | Single sign-on | [`sso`](#sso) | OpenID Connect providers. |
 | Messaging apps | [`channels`](#channels) | Mattermost, Telegram, Slack. |
 | Advanced | [`advanced`](#advanced) | Limits, the memory, sub-tasks, backups. |
 
 Behind the pages is one JSON document, kept encrypted in the database. Its sections and keys are the
-ones described below: a page shows the common ones as fields, and the Models and Advanced pages take
-every other key in an **Other settings (JSON)** field, written as in the examples here.
+ones described below: a page shows them as fields, and the Advanced page takes the keys it has no
+field for in an **Other settings (JSON)** field, written as in the examples here.
 
 A conversation needs one provider, one model and one tier, added in that order. Until then the chat
 says the assistant is not configured yet.
@@ -87,9 +87,9 @@ The **Providers** page: named OpenAI-compatible endpoints. The name is yours; mo
 
 ## `models`
 
-The **Models** page: named models. The name is yours; tiers refer to it. Provider, model identifier,
-privacy, profile, what it produces, whether it reads images and its call options are fields; the other
-keys below go in **Other settings (JSON)**.
+The **Models** page: named models. The name is yours; tiers refer to it. Every key below is a field
+of the model's form; `options`, and the options of a reasoning level, are written as JSON since they
+are whatever the provider accepts.
 
 | Field | Required | |
 |---|---|---|
@@ -144,7 +144,8 @@ ignores that option is not counted against the quota.
 
 ### `reasoning`
 
-The reasoning modes a model offers, named as you like. Each carries the options it sends, since the
+The reasoning modes a model offers, named as you like: the **Reasoning levels** of the model's form,
+one block per level, in the order of the picker. Each carries the options it sends, since the
 parameter differs from one provider to the next:
 
 ```json
@@ -241,7 +242,7 @@ The prompt goes to the provider whatever the `privacy` of the conversation's mod
 
 ## `agents`
 
-The **Tiers** page: the tiers users choose from, as many as you want, named as you like. They are
+The **Model picker** page: the tiers users choose from, as many as you want, named as you like. They are
 offered in the order of the list, which the arrows change.
 
 ```json

@@ -116,6 +116,7 @@ final class ConfigController extends AbstractController
                 $report['memory_model'],
                 $report['warnings'],
                 $report['known_channels'],
+                $report['known_tools'],
             ),
         );
     }

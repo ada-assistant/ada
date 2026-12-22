@@ -79,7 +79,7 @@ Until it has a model, the chat says the assistant is not configured yet. In the 
    its models with the key you typed.
 2. **Models**: a name (`small`), the provider, and the model as the provider names it
    (`mistral-small-latest`).
-3. **Tiers**: a name (`fast`), a label people will read (`Fast`) and the model.
+3. **Model picker**: a name (`fast`), a label people will read (`Fast`) and the model.
 
 Send a message: it is answered at once, nothing has to be restarted. Web search, single sign-on,
 messaging apps and the limits are on the other pages; each is described in the

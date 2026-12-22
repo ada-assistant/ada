@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace App\Config;
 
 use App\Channel\ChannelAdapterInterface;
+use App\Tool\Support\ToolMetadataRegistry;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 
 /**
@@ -29,6 +30,7 @@ final readonly class ConfigReport
         private InstanceConfigStore $store,
         #[AutowireIterator('app.channel_adapter')]
         private iterable $channelAdapters = [],
+        private ?ToolMetadataRegistry $tools = null,
     ) {
     }
 
@@ -43,11 +45,12 @@ final readonly class ConfigReport
      *     web_search: bool,
      *     warnings: list<string>,
      *     known_channels: list<string>,
+     *     known_tools: list<string>,
      * }
      */
     public function build(): array
     {
-        $report = ['error' => null, 'tiers' => [], 'memory_model' => null, 'media' => ['image' => null, 'audio' => null, 'video' => null], 'sso' => [], 'channels' => [], 'web_search' => false, 'warnings' => [], 'known_channels' => []];
+        $report = ['error' => null, 'tiers' => [], 'memory_model' => null, 'media' => ['image' => null, 'audio' => null, 'video' => null], 'sso' => [], 'channels' => [], 'web_search' => false, 'warnings' => [], 'known_channels' => [], 'known_tools' => $this->tools?->names() ?? []];
 
         foreach ($this->channelAdapters as $adapter) {
             $report['known_channels'][] = $adapter->name();
