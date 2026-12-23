@@ -21,6 +21,7 @@ use App\Audit\AuditTarget;
 use App\Entity\User;
 use App\Entity\WebSession;
 use App\Enum\AuditAction;
+use App\Security\BrowserRecognition;
 use App\Security\WebSessionRegistry;
 use Nelmio\ApiDocBundle\Attribute\Model;
 use OpenApi\Attributes as OA;
@@ -73,9 +74,10 @@ final class WebSessionController extends AbstractController
     #[OA\Response(response: 204, description: 'Every session but this one is closed')]
     #[OA\Response(response: 403, description: '`reauth_required`: the last sign-in with a password or a passkey is too old', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
     #[IsGranted(AuthenticatedVoter::IS_AUTHENTICATED_VERY_RECENTLY)]
-    public function revokeOthers(Request $request, AuditLogger $audit, #[CurrentUser] User $user): void
+    public function revokeOthers(Request $request, AuditLogger $audit, BrowserRecognition $browsers, #[CurrentUser] User $user): void
     {
         $this->registry->closeOthers($user, $this->registry->current($request));
+        $browsers->forget($user, $request);
         $audit->record(AuditAction::SESSIONS_CLOSED_OTHERS, $user);
     }
 }

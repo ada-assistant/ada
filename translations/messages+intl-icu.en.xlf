@@ -831,6 +831,10 @@
                 <source>email.security.advice_previous_address</source>
                 <target>You receive this at the previous address of the account. If you did not expect this change, contact the administrator of this instance.</target>
             </trans-unit>
+            <trans-unit id="email.security.advice_browser">
+                <source>email.security.advice_browser</source>
+                <target>If this was you, there is nothing to do (a private window or cleared cookies also trigger this). If not, change your password and sign out your other sessions.</target>
+            </trans-unit>
             <trans-unit id="email.security.advice_device">
                 <source>email.security.advice_device</source>
                 <target>If this was you, there is nothing to do. If not, remove the device and change your password.</target>
@@ -846,6 +850,14 @@
             <trans-unit id="email.security.footer">
                 <source>email.security.footer</source>
                 <target>Security alerts are always sent.</target>
+            </trans-unit>
+            <trans-unit id="notification.browser.new.subject">
+                <source>notification.browser.new.subject</source>
+                <target>Sign-in from a new browser</target>
+            </trans-unit>
+            <trans-unit id="notification.browser.new.content">
+                <source>notification.browser.new.content</source>
+                <target>Your account was just signed in to from a browser it has not been used from before.</target>
             </trans-unit>
             <trans-unit id="notification.device.approved.subject">
                 <source>notification.device.approved.subject</source>
@@ -6356,6 +6368,10 @@ The link works once, for {minutes} minutes.</target>
                 <source>audit.context.method</source>
                 <target>Method</target>
             </trans-unit>
+            <trans-unit id="audit.context.new_browser">
+                <source>audit.context.new_browser</source>
+                <target>New browser</target>
+            </trans-unit>
             <trans-unit id="audit.context.provider">
                 <source>audit.context.provider</source>
                 <target>Provider</target>
@@ -6483,6 +6499,10 @@ The link works once, for {minutes} minutes.</target>
             <trans-unit id="audit.empty">
                 <source>audit.empty</source>
                 <target>No event matches.</target>
+            </trans-unit>
+            <trans-unit id="audit.new_browser">
+                <source>audit.new_browser</source>
+                <target>New browser</target>
             </trans-unit>
             <trans-unit id="audit.failure">
                 <source>audit.failure</source>

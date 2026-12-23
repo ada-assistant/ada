@@ -103,7 +103,7 @@ enum AuditAction: string
     public function contextKeys(): array
     {
         return match ($this) {
-            self::LOGIN_SUCCEEDED, self::LOGIN_FAILED, self::LOGIN_REAUTHENTICATED => ['method', 'provider', 'reason'],
+            self::LOGIN_SUCCEEDED, self::LOGIN_FAILED, self::LOGIN_REAUTHENTICATED => ['method', 'provider', 'reason', 'new_browser'],
             self::ACCOUNT_CREATED => ['method', 'provider'],
             self::IDENTITY_LINKED, self::IDENTITY_UNLINKED => ['provider'],
             self::DATA_EXPORTED => ['kind'],
