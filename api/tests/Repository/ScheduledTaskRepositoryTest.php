@@ -56,6 +56,16 @@ final class ScheduledTaskRepositoryTest extends KernelTestCase
         self::assertSame([$feed->getId(), $calendar->getId()], array_map(static fn (ScheduledTask $task) => $task->getId(), $this->repository->findPollable()));
     }
 
+    public function testABlockedAccountsTasksAreNeitherDueNorPolled(): void
+    {
+        $blocked = UserFactory::createOne(['isBlocked' => true]);
+        ScheduledTaskFactory::createOne(['owner' => $blocked, 'nextRunAt' => new \DateTimeImmutable('-1 minute')]);
+        ScheduledTaskFactory::new()->triggeredBy(TaskTrigger::FEED)->create(['owner' => $blocked]);
+
+        self::assertSame([], $this->repository->findDue(new \DateTimeImmutable()));
+        self::assertSame([], $this->repository->findPollable());
+    }
+
     public function testAnOwnersTasksListTheActiveOnesFirstThenTheOnesWithNoNextRunThenByNextRun(): void
     {
         $owner = UserFactory::createOne();

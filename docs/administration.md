@@ -43,7 +43,8 @@ blocked, administrators).
   again, blocks or unblocks it, and removes its authenticator app for someone who lost their phone and
   their recovery codes (the account is told). A new e-mail address signs the account out everywhere:
   it is where a password reset goes.
-- **Block** closes the account's sessions at once and deletes nothing. **Delete** removes the account
+- **Block** closes the account's sessions at once and deletes nothing: its tasks stop running (their
+  webhook URLs answer as if they did not exist) and no notification leaves for it. **Delete** removes the account
   with its conversations, memory, tasks, devices and files, once its e-mail address was typed.
 
 A user can also delete their own account from their profile. Backups taken before a deletion still

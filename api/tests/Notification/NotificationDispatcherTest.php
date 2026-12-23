@@ -384,6 +384,21 @@ final class NotificationDispatcherTest extends TestCase
         self::assertCount(1, $this->persisted, 'the inbox stays the source');
     }
 
+    public function testABlockedAccountKeepsItsInboxAndNothingLeavesForIt(): void
+    {
+        $this->user->setIsBlocked(true)->setNotificationEmail(NotificationEmailPreference::ALWAYS);
+        $this->subscriptions->method('findByUser')->willReturn([$this->subscription()]);
+        $this->platforms = ['chat' => PrivacyLevel::PRIVATE];
+        $this->linkedAccounts = [(new ChannelAccount($this->user, 'chat', 'u1'))->setNotifications(true)];
+
+        $this->dispatcher(new MockResponse('', ['http_code' => 201]))->notify($this->user, 'Weekly watch', 'Body', url: '/chat/abc', emailEligible: true);
+
+        self::assertCount(1, $this->persisted);
+        self::assertSame([], $this->requests);
+        self::assertSame([], $this->queued);
+        self::assertSame([], $this->sent);
+    }
+
     public function testAQueueThatRefusesDoesNotKeepThePushFromLeaving(): void
     {
         $this->subscriptions->method('findByUser')->willReturn([$this->subscription()]);

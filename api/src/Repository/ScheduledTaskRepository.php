@@ -42,6 +42,9 @@ class ScheduledTaskRepository extends ServiceEntityRepository
     public function findDue(\DateTimeImmutable $now): array
     {
         return $this->createQueryBuilder('t')
+            // a blocked account runs nothing; its tasks stay as they are for the day it is unblocked
+            ->innerJoin('t.owner', 'o')
+            ->andWhere('o.isBlocked = false')
             ->andWhere('t.active = true')
             ->andWhere('t.triggerType = :schedule')
             ->setParameter('schedule', TaskTrigger::SCHEDULE)
@@ -105,6 +108,8 @@ class ScheduledTaskRepository extends ServiceEntityRepository
     public function findPollable(): array
     {
         return $this->createQueryBuilder('t')
+            ->innerJoin('t.owner', 'o')
+            ->andWhere('o.isBlocked = false')
             ->andWhere('t.active = true')
             ->andWhere('t.triggerType IN (:types)')
             ->setParameter('types', [TaskTrigger::FEED, TaskTrigger::CALENDAR])

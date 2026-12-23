@@ -17,6 +17,7 @@ use App\Entity\ScheduledTask;
 use App\Enum\TaskTrigger;
 use App\Factory\ScheduledTaskFactory;
 use App\Factory\ScheduledTaskRunFactory;
+use App\Factory\UserFactory;
 use App\Message\RunScheduledTask;
 use App\Schedule\Trigger\WebhookToken;
 use App\Security\SecretCipher;
@@ -128,6 +129,20 @@ final class TaskWebhookControllerTest extends WebTestCase
         $client->request('GET', '/webhooks/tasks/'.self::TOKEN);
 
         self::assertResponseStatusCodeSame(405);
+    }
+
+    public function testTheUrlOfABlockedAccountAnswersLikeAnUnknownOne(): void
+    {
+        $client = self::createClient();
+        ScheduledTaskFactory::new()->triggeredBy(TaskTrigger::WEBHOOK)->create([
+            'owner' => UserFactory::createOne(['isBlocked' => true]),
+            'webhookTokenHash' => WebhookToken::hash(self::TOKEN),
+        ]);
+
+        $this->call($client);
+
+        self::assertSame(['status' => 404, 'code' => 'not_found'], array_diff_key($this->problem($client), ['detail' => true]));
+        self::assertSame([], $this->queued());
     }
 
     public function testAnInactiveTaskIsRefused(): void
