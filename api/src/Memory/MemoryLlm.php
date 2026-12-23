@@ -675,10 +675,7 @@ readonly class MemoryLlm
     {
         $language = $this->language($locale);
 
-        $numbered = [];
-        foreach ($facts as $i => $fact) {
-            $numbered[] = ($i + 1).'. '.$fact;
-        }
+        $numbered = self::numbered($facts);
 
         $known = array_map(
             static function (array $theme): string {
@@ -751,10 +748,7 @@ readonly class MemoryLlm
         $language = $this->language($locale);
         $hints = self::TOPIC_HINTS;
 
-        $numbered = [];
-        foreach ($facts as $i => $fact) {
-            $numbered[] = ($i + 1).'. '.$fact;
-        }
+        $numbered = self::numbered($facts);
 
         $system = <<<PROMPT
             You give a subject to short facts about a user.
@@ -778,24 +772,7 @@ readonly class MemoryLlm
             return null;
         }
 
-        $labels = [];
-
-        foreach (explode("\n", $response) as $line) {
-            if (1 !== preg_match('/^\s*(\d+)\s*[:.)\-]\s*(.+?)\s*$/u', $line, $m)) {
-                continue;
-            }
-
-            $index = (int) $m[1] - 1;
-            $topic = trim($m[2], " \t\"'*`[]");
-
-            if ($index < 0 || $index >= \count($facts) || '' === $topic || isset($labels[$index])) {
-                continue;
-            }
-
-            $labels[$index] = mb_substr((string) preg_replace('/\s+/u', ' ', $topic), 0, self::MAX_THEME_NAME_CHARS);
-        }
-
-        return $labels;
+        return self::numberedAnswers($response, \count($facts));
     }
 
     /**
@@ -813,10 +790,7 @@ readonly class MemoryLlm
      */
     public function subjectsOf(array $facts, array $known = []): ?array
     {
-        $numbered = [];
-        foreach ($facts as $i => $fact) {
-            $numbered[] = ($i + 1).'. '.$fact;
-        }
+        $numbered = self::numbered($facts);
 
         $system = <<<PROMPT
             Each numbered line is a fact about a user. For each one, name the specific thing it is
@@ -847,26 +821,7 @@ readonly class MemoryLlm
             return null;
         }
 
-        $subjects = [];
-
-        foreach (explode("\n", $response) as $line) {
-            if (1 !== preg_match('/^\s*(\d+)\s*[:.)\-]\s*(.+?)\s*$/u', $line, $m)) {
-                continue;
-            }
-
-            $index = (int) $m[1] - 1;
-            $subject = trim($m[2], " \t\"'*`[]");
-
-            if ($index < 0 || $index >= \count($facts) || '' === $subject || \array_key_exists($index, $subjects)) {
-                continue;
-            }
-
-            $subjects[$index] = self::isNoneSentinel($subject)
-                ? null
-                : mb_substr((string) preg_replace('/\s+/u', ' ', $subject), 0, self::MAX_THEME_NAME_CHARS);
-        }
-
-        return $subjects;
+        return array_map(static fn (string $subject): ?string => self::isNoneSentinel($subject) ? null : $subject, self::numberedAnswers($response, \count($facts)));
     }
 
     /**
@@ -939,5 +894,43 @@ readonly class MemoryLlm
             : '';
 
         return ['index' => $index, 'synthesis' => $synthesis];
+    }
+
+    /**
+     * @param array<int, string> $facts
+     *
+     * @return list<string> "1. fact", numbered from one
+     */
+    private static function numbered(array $facts): array
+    {
+        return array_map(static fn (int $i, string $fact): string => ($i + 1).'. '.$fact, array_keys($facts), $facts);
+    }
+
+    /**
+     * What the model answered for each numbered line, keyed from zero: a line it garbled, a number out of
+     * range or an answer given twice is left out, which the callers read as "no answer for that fact".
+     *
+     * @return array<int, string>
+     */
+    private static function numberedAnswers(string $response, int $count): array
+    {
+        $answers = [];
+
+        foreach (explode("\n", $response) as $line) {
+            if (1 !== preg_match('/^\s*(\d+)\s*[:.)\-]\s*(.+?)\s*$/u', $line, $m)) {
+                continue;
+            }
+
+            $index = (int) $m[1] - 1;
+            $answer = trim($m[2], " \t\"'*`[]");
+
+            if ($index < 0 || $index >= $count || '' === $answer || isset($answers[$index])) {
+                continue;
+            }
+
+            $answers[$index] = mb_substr((string) preg_replace('/\s+/u', ' ', $answer), 0, self::MAX_THEME_NAME_CHARS);
+        }
+
+        return $answers;
     }
 }
