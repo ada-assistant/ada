@@ -313,6 +313,20 @@ final class FsDeleteTest extends TestCase
         self::assertSame(['a.txt'], $entries[0]->files());
     }
 
+    public function testAPermanentBatchKeepsWhatEveryPathHeld(): void
+    {
+        $tool = $this->tool();
+        file_put_contents($this->root.'/a.txt', 'alpha');
+        file_put_contents($this->root.'/b.txt', 'beta');
+
+        $entries = $tool->snapshot(['paths' => ['a.txt', 'b.txt', 'missing.txt'], 'permanent' => true]);
+
+        self::assertCount(2, $entries);
+        self::assertSame(['a.txt'], $entries[0]->files());
+        self::assertSame(['b.txt'], $entries[1]->files());
+        self::assertSame(9, $entries[0]->bytes() + $entries[1]->bytes());
+    }
+
     public function testTheToolIsNeverReadOnly(): void
     {
         self::assertFalse($this->tool()->readOnly());

@@ -240,28 +240,33 @@ final class FsDelete implements LocalToolInterface, UndoableToolInterface
             return $this->trashSnapshot($arguments);
         }
 
-        $path = (string) ($arguments['path'] ?? '');
-        $resolved = self::locate($this->pathGuard, $path);
-        if ('' === $path || (!file_exists($resolved) && !is_link($resolved))) {
-            return [];
-        }
-
         $prefix = $this->pathGuard->root().'/';
         $budget = self::SNAPSHOT_BUDGET;
-        $tree = [];
-        foreach (self::entries($this->pathGuard, $resolved) as $entry) {
-            $node = ['path' => substr($entry['path'], \strlen($prefix)), 'kind' => $entry['kind'], 'content' => null, 'mode' => fileperms($entry['path']) & 0777, 'target' => null];
-            if ('link' === $entry['kind']) {
-                $node['target'] = (string) readlink($entry['path']);
-            } elseif ('file' === $entry['kind'] && self::fitsSnapshot($entry['path'], $budget)) {
-                $node['content'] = (string) file_get_contents($entry['path']);
-                $budget -= \strlen($node['content']);
+        $undo = [];
+
+        foreach (self::pathsFrom($arguments) as $path) {
+            $resolved = self::locate($this->pathGuard, $path);
+            if (!file_exists($resolved) && !is_link($resolved)) {
+                continue;
             }
 
-            $tree[] = $node;
+            $tree = [];
+            foreach (self::entries($this->pathGuard, $resolved) as $entry) {
+                $node = ['path' => substr($entry['path'], \strlen($prefix)), 'kind' => $entry['kind'], 'content' => null, 'mode' => fileperms($entry['path']) & 0777, 'target' => null];
+                if ('link' === $entry['kind']) {
+                    $node['target'] = (string) readlink($entry['path']);
+                } elseif ('file' === $entry['kind'] && self::fitsSnapshot($entry['path'], $budget)) {
+                    $node['content'] = (string) file_get_contents($entry['path']);
+                    $budget -= \strlen($node['content']);
+                }
+
+                $tree[] = $node;
+            }
+
+            $undo[] = new UndoEntry(UndoKind::Delete, $path, tree: $tree);
         }
 
-        return [new UndoEntry(UndoKind::Delete, $path, tree: $tree)];
+        return $undo;
     }
 
     /**
