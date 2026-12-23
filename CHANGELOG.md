@@ -52,6 +52,10 @@ The server, the web interface and the `ada` command-line client are released tog
 ### Security
 
 - A percent-encoded path (`/api/%77eb/…`) no longer walks around the same-origin check of the web API, nor around the recent sign-in a new passkey asks for.
+- A blocked account no longer runs anything: its scheduled, feed, calendar and webhook tasks stop (a webhook URL answers 404) and no push, e-mail or messaging notification leaves for it.
+- An SSO identity is bound to the issuer it was made under. After the `issuer` of a provider changes, the accounts linked to it sign in another way and link the provider again from their profile.
+- For 24 hours after an administrator changed the address of an account, no password reset link is sent to it: the owner, told at the previous address, has that long to react.
+- With Sentry enabled, the addresses of outbound requests (feeds, calendars, connectors) no longer travel as breadcrumbs of an error.
 
 ## [0.5.1] - 2026-12-21
 
