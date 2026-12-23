@@ -94,13 +94,34 @@ A line that cannot be written is logged on the `audit` channel and never blocks 
 Each account has a monthly quota, counted separately for input and output tokens: 5,000,000 in and
 1,000,000 out by default. It resets on the 1st of each month.
 
-Both are set on the account's page, which also starts the month again.
+Both are set on the account's page, which also starts the month again. The quota a new account starts
+with is set in **Administration → Advanced** ([`advanced.quota`](configuration/instance.md#advancedusage-and-advancedquota));
+existing accounts keep theirs.
 
-Conversations, scheduled tasks and generated images, audio and videos count, as does turning a
-conversation held on a `private` tier into a scheduled task (drafted on that same tier); titles and
-memory maintenance do not. A tier's [`quota_multiplier`](configuration/instance.md#agents) weights what a
-turn on that tier costs. Once a quota is spent, the user is told when it resets and no further turn
-runs until then.
+Conversations, scheduled tasks, sub-tasks and generated images, audio and videos count, as does
+turning a conversation held on a `private` tier into a scheduled task (drafted on that same tier);
+titles and memory maintenance do not. A tier's [`quota_multiplier`](configuration/instance.md#agents)
+weights what a turn on that tier costs. Once a quota is spent, the user is told when it resets and no
+further turn runs until then. An account is also warned once a month, in its inbox and by its
+notification channels, when it passes 80% of either side.
+
+## Usage and costs
+
+**Administration → Usage** shows who consumed what over a period, grouped by account, model, tier,
+origin, day or month, and exports it as CSV. An account's page shows its last six months, and each
+user finds their own previous months under **Profile → Usage**.
+
+Everything is in this history, including what the quota does not count: tiers with a
+`quota_multiplier` of `0`, and titles and memory maintenance, which are shown as the instance's own.
+Tokens are the ones the provider reports; a call that reports none is not there. The history starts
+with the version that introduced it: the month in progress is taken over from the quota counters,
+without a model.
+
+Costs are **estimates** from the [`price`](configuration/instance.md#price) written on each model:
+no volume discounts, no tiers, no provider fees. A price applies to the calls made after it is saved.
+
+The lines of a deleted account stay, without a name. The history is kept 24 months by default
+([`advanced.usage`](configuration/instance.md#advancedusage-and-advancedquota)).
 
 ## Artifacts
 

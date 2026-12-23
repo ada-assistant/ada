@@ -23,6 +23,9 @@ The server, the web interface and the `ada` command-line client are released tog
 - The chat says so when no model is configured yet, instead of failing.
 - Security alerts: the owner of an account is told, in their inbox and by e-mail, when their password or e-mail address changes, when a terminal is linked and when an administrator removes their authenticator app. See [Security alerts](docs/administration.md#security-alerts).
 - An audit journal: sign-ins, changes to how an account is reached, terminals, connectors, approved tool calls and administration are recorded, read and exported in **Administration → Audit**. Each account sees its own under **Profile → Security**. Kept one year by default (`advanced.audit`). See [Audit journal](docs/administration.md#audit-journal).
+- A usage history: who consumed what, on which model and from where, with a cost estimated from a price written on each model. **Administration → Usage** groups and exports it, and each account reads its previous months under **Profile → Usage**. Kept 24 months by default (`advanced.usage`). See [Usage and costs](docs/administration.md#usage-and-costs).
+- A warning, once a month, when an account passes 80% of its monthly quota.
+- The quota a new account starts with is a setting (`advanced.quota`).
 
 ### Changed
 

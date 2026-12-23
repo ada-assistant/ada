@@ -106,6 +106,7 @@ are whatever the provider accepts.
 | `tool_disclosure` | No | `"static"` sends every tool from the first request, in a fixed order, instead of adding a skill's tools once the model has read it. For a server whose prompt cache is lost whenever the tool list changes (a hybrid model). It costs more tokens per request, so leave a hosted, per-token model on `"progressive"` unless its provider discounts cached input. |
 | `compact_prompt` | No | `true` uses a shorter system prompt. |
 | `exclude_tools` | No | Names of tools this model is never offered, for example `["image_generate", "video_generate"]`. Written on a model, it **replaces** the list of its profile (`"small"` has one, see `profile`): repeat the ones you still want out, or use `[]` to offer every tool. Exclude a whole group, such as all the file tools: a skill whose tools are all excluded disappears from the catalogue, one that loses only some keeps instructions for tools the model cannot see. Unknown names are ignored. |
+| `price` | No | What the model costs, to estimate the [usage history](../administration.md#usage-and-costs). See [`price`](#price). |
 | `path`, `quota_cost`, `quota_multiplier` | No | For a model that generates media only. See [Image, audio and video generation](#image-audio-and-video-generation). |
 
 ### `options`
@@ -123,6 +124,18 @@ Every key is copied as it is into the body of the request, so anything your endp
 A model's `options` win over Ada's defaults, `max_tokens` included (`advanced.max_output_tokens`).
 Only `stream_options.include_usage` is always on: the token quota is counted from it. An endpoint that
 ignores that option is not counted against the quota.
+
+### `price`
+
+Per million tokens, in the currency of the instance (`advanced.usage.currency`); nothing is converted.
+
+```json
+"price": { "input": 3, "output": 15, "cached_input": 0.3 }
+```
+
+`input` and `output` go together; `cached_input` defaults to `input`. A model that generates media
+takes `{ "unit": 0.04 }` instead, the price of one generation. Without a price, the history counts the
+tokens and shows no cost. It does not change the quota.
 
 ### `privacy`
 
@@ -385,6 +398,16 @@ each one.
 | `backup.keep` | `7` | Archives kept in `ADA_BACKUP_DIR`; older ones are deleted after a successful backup (1 to 365). |
 | `audit.retention_days` | `365` | Days a line of the [audit journal](../administration.md#audit-journal) is kept (30 to 3650). |
 | `audit.store_ip` | `true` | Whether the journal keeps whole IP addresses. `false` keeps them truncated. |
+
+### `advanced.usage` and `advanced.quota`
+
+| Key | Default | |
+|---|---|---|
+| `usage.currency` | `EUR` | Three-letter code the prices of the models are written in. |
+| `usage.alert_threshold` | `80` | Percent of a monthly quota at which its owner is warned, once a month. `0`: never. |
+| `usage.retention_months` | `24` | Months of [usage history](../administration.md#usage-and-costs) kept (3 to 120). |
+| `quota.default_input` | `5000000` | Monthly input tokens a new account starts with. |
+| `quota.default_output` | `1000000` | Monthly output tokens a new account starts with. |
 
 ### `advanced.subagent`
 
