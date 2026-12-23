@@ -39,7 +39,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\HasLifecycleCallbacks]
 #[ORM\Index(columns: ['owner_id'])]
 #[ORM\UniqueConstraint(columns: ['owner_id', 'slug'])]
-class McpConnector implements RemoteToolSourceInterface
+class McpConnector implements OwnedInterface, RemoteToolSourceInterface
 {
     use SyncStateTrait;
     use TimestampableTrait;

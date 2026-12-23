@@ -24,7 +24,7 @@ use Doctrine\ORM\Mapping as ORM;
  */
 #[ORM\Entity(repositoryClass: NotificationRepository::class)]
 #[ORM\Index(name: 'idx_notification_owner_read_created', columns: ['owner_id', 'read_at', 'created_at'])]
-class Notification
+class Notification implements OwnedInterface
 {
     public const int TITLE_LENGTH = 255;
 

@@ -22,7 +22,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity(repositoryClass: CalendarRepository::class)]
 #[ORM\HasLifecycleCallbacks]
 #[ORM\Index(columns: ['owner_id'])]
-class Calendar
+class Calendar implements OwnedInterface
 {
     use SyncStateTrait;
     use TimestampableTrait;

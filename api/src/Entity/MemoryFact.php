@@ -30,7 +30,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity(repositoryClass: MemoryFactRepository::class)]
 #[ORM\HasLifecycleCallbacks]
 #[ORM\Index(columns: ['theme_id', 'created_at'])]
-class MemoryFact
+class MemoryFact implements OwnedInterface
 {
     use TimestampableTrait;
 

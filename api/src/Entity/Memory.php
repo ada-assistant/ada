@@ -27,7 +27,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity(repositoryClass: MemoryRepository::class)]
 #[ORM\HasLifecycleCallbacks]
 #[ORM\Index(columns: ['owner_id', 'created_at'])]
-class Memory
+class Memory implements OwnedInterface
 {
     use TimestampableTrait;
 

@@ -28,7 +28,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity(repositoryClass: MemoryFactArchiveRepository::class)]
 #[ORM\Index(columns: ['owner_id', 'archived_at'])]
 #[ORM\Index(columns: ['owner_id', 'theme_name'])]
-class MemoryFactArchive
+class MemoryFactArchive implements OwnedInterface
 {
     #[ORM\Id]
     #[ORM\GeneratedValue]

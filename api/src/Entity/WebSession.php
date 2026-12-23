@@ -24,7 +24,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity(repositoryClass: WebSessionRepository::class)]
 #[ORM\Index(columns: ['owner_id'])]
 #[ORM\Index(columns: ['remember_me_series'])]
-class WebSession
+class WebSession implements OwnedInterface
 {
     #[ORM\Id]
     #[ORM\GeneratedValue]

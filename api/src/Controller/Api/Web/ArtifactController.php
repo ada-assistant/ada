@@ -50,10 +50,12 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Requirement\Requirement;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Symfony\Component\String\Slugger\AsciiSlugger;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 #[Route('/api/web/artifacts/{uuid}', name: 'api_web_artifacts_', requirements: ['uuid' => Requirement::UUID])]
+#[IsGranted('OWNER', 'artifact')]
 final class ArtifactController extends AbstractController
 {
     private const array EXPORTS = ['document' => ['pdf', 'docx'], 'slides' => ['pdf', 'pptx']];
@@ -73,8 +75,6 @@ final class ArtifactController extends AbstractController
     #[OA\Response(response: 200, description: 'The artifact with the source of its current version, or of the one asked', content: new OA\JsonContent(ref: new Model(type: ArtifactResource::class)))]
     public function show(#[MapEntity(mapping: ['uuid' => 'uuid'])] Artifact $artifact, #[MapQueryParameter] ?int $version = null): JsonResponse
     {
-        $this->denyAccessUnlessGranted('OWNER', $artifact);
-
         return $this->json($this->presenter->present($artifact, $this->version($artifact, $version)));
     }
 
@@ -82,8 +82,6 @@ final class ArtifactController extends AbstractController
     #[OA\Response(response: 200, description: 'The versions kept, newest first, without their source', content: new OA\JsonContent(ref: new Model(type: ArtifactVersionListResource::class)))]
     public function versions(#[MapEntity(mapping: ['uuid' => 'uuid'])] Artifact $artifact): JsonResponse
     {
-        $this->denyAccessUnlessGranted('OWNER', $artifact);
-
         return $this->json($this->presenter->versions($artifact));
     }
 
@@ -92,8 +90,6 @@ final class ArtifactController extends AbstractController
     #[OA\Response(response: 409, description: 'The artifact has a newer version than the base_version the content was edited from')]
     public function update(#[MapEntity(mapping: ['uuid' => 'uuid'])] Artifact $artifact, #[MapRequestPayload] ArtifactRequest $payload): JsonResponse
     {
-        $this->denyAccessUnlessGranted('OWNER', $artifact);
-
         // the content first: the writer reads the artifact again, which would undo a title set before it
         if (null !== $payload->content) {
             $this->write(fn (): ArtifactVersion => $this->writer->revise($artifact, $payload->content, ArtifactAuthor::USER, $payload->baseVersion));
@@ -113,8 +109,6 @@ final class ArtifactController extends AbstractController
     #[OA\Response(response: 200, description: 'The artifact, whose new current version holds the restored source', content: new OA\JsonContent(ref: new Model(type: ArtifactResource::class)))]
     public function restore(#[MapEntity(mapping: ['uuid' => 'uuid'])] Artifact $artifact, #[MapRequestPayload] ArtifactRestoreRequest $payload): JsonResponse
     {
-        $this->denyAccessUnlessGranted('OWNER', $artifact);
-
         $version = $this->write(fn (): ArtifactVersion => $this->writer->restore($artifact, $payload->version));
 
         return $this->json($this->presenter->present($artifact, $version));
@@ -124,8 +118,6 @@ final class ArtifactController extends AbstractController
     #[OA\Response(response: 204, description: 'The artifact and every version of it are deleted')]
     public function delete(#[MapEntity(mapping: ['uuid' => 'uuid'])] Artifact $artifact): void
     {
-        $this->denyAccessUnlessGranted('OWNER', $artifact);
-
         $this->em->remove($artifact);
         $this->em->flush();
     }
@@ -138,8 +130,6 @@ final class ArtifactController extends AbstractController
     #[OA\Response(response: 200, description: 'The isolated document of an html or diagram artifact, for a sandboxed frame only', content: new OA\MediaType(mediaType: 'text/html', schema: new OA\Schema(type: 'string')))]
     public function frame(#[MapEntity(mapping: ['uuid' => 'uuid'])] Artifact $artifact, Request $request, #[MapQueryParameter] ?int $version = null, #[MapQueryParameter] string $theme = 'light'): Response
     {
-        $this->denyAccessUnlessGranted('OWNER', $artifact);
-
         $destination = $request->headers->get('Sec-Fetch-Dest');
         if (!$artifact->getType()->isFramed() || (null !== $destination && 'iframe' !== $destination)) {
             throw new NotFoundHttpException('This artifact has no frame.');
@@ -155,8 +145,6 @@ final class ArtifactController extends AbstractController
     #[OA\Response(response: 200, description: 'The source of a version, inert: an image for an svg, a download otherwise', content: new OA\MediaType(mediaType: '*/*', schema: new OA\Schema(type: 'string', format: 'binary')))]
     public function source(#[MapEntity(mapping: ['uuid' => 'uuid'])] Artifact $artifact, #[MapQueryParameter] ?int $version = null, #[MapQueryParameter] bool $download = false): Response
     {
-        $this->denyAccessUnlessGranted('OWNER', $artifact);
-
         $type = $artifact->getType();
         $image = ArtifactType::SVG === $type && !$download;
         $response = new Response($this->version($artifact, $version)->getContent());
@@ -184,8 +172,6 @@ final class ArtifactController extends AbstractController
     #[OA\Response(response: 200, description: 'A version exported as a file: pdf or docx for a document, pdf or pptx for slides', content: new OA\MediaType(mediaType: '*/*', schema: new OA\Schema(type: 'string', format: 'binary')))]
     public function export(#[MapEntity(mapping: ['uuid' => 'uuid'])] Artifact $artifact, OfficeFileBuilder $office, PresentationFileBuilder $presentations, #[Autowire(service: 'limiter.artifact_export')] RateLimiterFactory $exportLimiter, #[MapQueryParameter] string $format = 'pdf', #[MapQueryParameter] ?int $version = null): Response
     {
-        $this->denyAccessUnlessGranted('OWNER', $artifact);
-
         $type = $artifact->getType();
         if (!\in_array($format, self::EXPORTS[$type->value] ?? [], true)) {
             throw new NotFoundHttpException('This artifact does not export to this format.');
