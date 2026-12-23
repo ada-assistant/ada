@@ -40,7 +40,25 @@ final class FailedMessagePolicyTest extends TestCase
         $routed = array_keys($config['framework']['messenger']['routing']);
         self::assertNotEmpty($routed);
 
+        // a routed interface stands for every message that implements it
+        $classes = [];
         foreach ($routed as $class) {
+            if (!interface_exists($class)) {
+                $classes[] = $class;
+
+                continue;
+            }
+
+            foreach (glob(__DIR__.'/../../src/Message/*.php') ?: [] as $file) {
+                $candidate = 'App\\Message\\'.basename($file, '.php');
+                if (class_exists($candidate) && is_subclass_of($candidate, $class)) {
+                    $classes[] = $candidate;
+                }
+            }
+        }
+        self::assertGreaterThan(\count($routed), \count($classes));
+
+        foreach ($classes as $class) {
             $short = substr((string) strrchr('\\'.$class, '\\'), 1);
             $replayable = FailedMessagePolicy::isReplayable((new \ReflectionClass($class))->newInstanceWithoutConstructor());
 

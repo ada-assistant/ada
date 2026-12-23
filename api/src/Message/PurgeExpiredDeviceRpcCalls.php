@@ -13,6 +13,6 @@ declare(strict_types=1);
 
 namespace App\Message;
 
-final readonly class PurgeExpiredDeviceRpcCalls
+final readonly class PurgeExpiredDeviceRpcCalls implements ScheduledJob
 {
 }

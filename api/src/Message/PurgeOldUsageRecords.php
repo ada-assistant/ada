@@ -16,6 +16,6 @@ namespace App\Message;
 /**
  * Drops the usage history older than "advanced.usage.retention_months".
  */
-final readonly class PurgeOldUsageRecords
+final readonly class PurgeOldUsageRecords implements ScheduledJob
 {
 }

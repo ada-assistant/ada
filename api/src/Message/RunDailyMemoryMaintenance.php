@@ -13,6 +13,6 @@ declare(strict_types=1);
 
 namespace App\Message;
 
-final readonly class RunDailyMemoryMaintenance
+final readonly class RunDailyMemoryMaintenance implements ScheduledJob
 {
 }

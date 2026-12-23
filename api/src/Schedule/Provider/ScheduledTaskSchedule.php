@@ -21,7 +21,7 @@ use Symfony\Component\Scheduler\Schedule;
 use Symfony\Component\Scheduler\ScheduleProviderInterface;
 
 /**
- * Ticks every minute to scan for due scheduled tasks, every five to poll the feed and calendar triggers; consume with `messenger:consume async scheduler_tasks`.
+ * Ticks every minute to scan for due scheduled tasks, every five to poll the feed and calendar triggers; consume with `messenger:consume background scheduler_tasks`.
  */
 #[AsSchedule('tasks')]
 final readonly class ScheduledTaskSchedule implements ScheduleProviderInterface
