@@ -201,6 +201,20 @@ final class MemoryFilerTest extends KernelTestCase
         self::assertSame([], $this->factsOf($other));
     }
 
+    public function testAFactThatLeftOtherForItsNewThemeIsNoLongerComparedWithWhatIsParkedThere(): void
+    {
+        $user = UserFactory::createOne();
+        $this->inbox($user, ['Plays the cello'], topics: ['Music']);
+        $this->filer(null)->file($user);
+
+        $user = $this->em->find(User::class, $user->getId());
+        $this->inbox($user, ['Sings in a choir', 'Plays the cello'], topics: ['musics', 'Orchestra']);
+        $this->filer(null)->file($user);
+
+        self::assertSame(['Plays the cello', 'Sings in a choir'], $this->factsOf($this->theme($user, 'Music')));
+        self::assertSame(['Plays the cello'], $this->factsOf($this->theme($user, 'Other')));
+    }
+
     /** the second car must not end up alone in "Other" because the first one already has a theme */
     public function testAFactWhoseSubjectAThemeAlreadyHasGoesStraightInWithoutTheModel(): void
     {

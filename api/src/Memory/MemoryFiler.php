@@ -977,6 +977,9 @@ readonly class MemoryFiler
         $this->entityManager->persist($theme);
 
         foreach ($waiting as $fact) {
+            // out of the catch-all's own list too, or what is parked later in the pass is compared with it
+            $fact->getTheme()?->removeFact($fact);
+            $this->entityManager->getUnitOfWork()->cancelOrphanRemoval($fact);
             $theme->addFact($fact);
         }
 
