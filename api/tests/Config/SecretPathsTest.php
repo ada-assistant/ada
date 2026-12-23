@@ -70,6 +70,9 @@ final class SecretPathsTest extends TestCase
         yield 'a provider on another port' => [['platforms' => ['mistral' => ['base_url' => 'https://api.mistral.ai:8443']]], '"platforms.mistral.api_key"'];
         yield 'a host that only starts the same' => [['platforms' => ['mistral' => ['base_url' => 'https://api.mistral.ai.evil.example']]], '"platforms.mistral.api_key"'];
         yield 'the real host as a login' => [['platforms' => ['mistral' => ['base_url' => 'https://api.mistral.ai@evil.example']]], '"platforms.mistral.api_key"'];
+        // the type decides where the key goes, and how it is presented there
+        yield 'a provider turned into another type' => [['platforms' => ['mistral' => ['type' => 'anthropic']]], '"platforms.mistral.api_key" has to be typed again'];
+        yield 'a provider given a type at the same address' => [['platforms' => ['mistral' => ['type' => 'mistral', 'base_url' => 'https://api.mistral.ai']]], '"type" now names another server'];
         yield 'an SSO provider with another issuer' => [['sso' => ['authelia' => ['issuer' => 'https://evil.example', 'client_id' => 'ada']]], '"sso.authelia.client_secret"'];
         yield 'a messaging app on another server' => [['channels' => ['mattermost' => ['base_url' => 'https://evil.example']]], '"channels.mattermost.bot_token"'];
         yield 'a messaging app given an address it had not' => [['channels' => ['slack' => ['api_url' => 'https://evil.example']]], '"channels.slack.bot_token"'];
