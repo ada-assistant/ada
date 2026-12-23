@@ -6120,6 +6120,10 @@ The link works once, for {minutes} minutes.</target>
                 <source>audit.action.login.failed</source>
                 <target>Sign-in refused</target>
             </trans-unit>
+            <trans-unit id="audit.action.login.challenged">
+                <source>audit.action.login.challenged</source>
+                <target>Password accepted, code awaited</target>
+            </trans-unit>
             <trans-unit id="audit.action.login.reauthenticated">
                 <source>audit.action.login.reauthenticated</source>
                 <target>Identity confirmed</target>

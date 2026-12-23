@@ -13,7 +13,9 @@ declare(strict_types=1);
 
 namespace App\Security\Totp;
 
+use App\Audit\AuditLogger;
 use App\Entity\User;
+use App\Enum\AuditAction;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
@@ -36,6 +38,7 @@ final readonly class TotpChallengeListener
         private TotpManager $totp,
         private TotpChallenge $challenge,
         private TokenStorageInterface $tokenStorage,
+        private AuditLogger $audit,
     ) {
     }
 
@@ -53,8 +56,14 @@ final readonly class TotpChallengeListener
 
         // abandoning the code of a re-authentication must leave the session as it was (stale, but there)
         $previous = $event->getPreviousToken();
-        $this->tokenStorage->setToken($previous?->getUser() instanceof User && $previous->getUser()->getId() === $user->getId() ? $previous : null);
+        $reauthentication = $previous?->getUser() instanceof User && $previous->getUser()->getId() === $user->getId();
+        $this->tokenStorage->setToken($reauthentication ? $previous : null);
         $this->challenge->start($event->getRequest(), $user);
+        // the listeners that write a sign-in never run: without this line, a password somebody else knows and
+        // an app that stopped them would leave the owner nothing to read
+        if (!$reauthentication) {
+            $this->audit->record(AuditAction::LOGIN_CHALLENGED, $user, context: ['method' => 'password']);
+        }
         $event->setResponse(new JsonResponse(['user' => null, 'two_factor' => true]));
         $event->stopPropagation();
     }

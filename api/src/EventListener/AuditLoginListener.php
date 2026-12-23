@@ -16,6 +16,7 @@ namespace App\EventListener;
 use App\Audit\AuditLogger;
 use App\Entity\User;
 use App\Enum\AuditAction;
+use App\Http\RequestOrigin;
 use App\Http\RequestPath;
 use App\Repository\UserRepository;
 use App\Security\Sso\SsoAuthenticator;
@@ -80,13 +81,17 @@ final readonly class AuditLoginListener
     public function onFailure(LoginFailureEvent $event): void
     {
         $request = $event->getRequest();
-        if (!$this->failures->create((string) $request->getClientIp())->consume()->isAccepted()) {
+        $target = $this->target($event);
+        // by network rather than by address, which an IPv6 host changes at will; and an account has its own
+        // budget, or thirty identifiers of nobody would hide the attempts on a real one that follow
+        $bucket = RequestOrigin::anonymizedIp($request).(null === $target ? '' : '|'.$target->getId());
+        if (!$this->failures->create($bucket)->consume()->isAccepted()) {
             return;
         }
 
         $method = self::method($event->getAuthenticator());
 
-        $this->audit->record(AuditAction::LOGIN_FAILED, subject: $this->target($event), context: [
+        $this->audit->record(AuditAction::LOGIN_FAILED, subject: $target, context: [
             'method' => $method,
             'provider' => 'sso' === $method ? self::provider($request) : null,
             'reason' => self::reason($event->getException(), $method),

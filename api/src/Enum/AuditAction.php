@@ -22,6 +22,8 @@ enum AuditAction: string
     case LOGIN_SUCCEEDED = 'login.succeeded';
     case LOGIN_FAILED = 'login.failed';
     case LOGIN_REAUTHENTICATED = 'login.reauthenticated';
+    // a correct password that still owes the code of an authenticator app
+    case LOGIN_CHALLENGED = 'login.challenged';
     case LOGOUT = 'logout';
     case ACCOUNT_CREATED = 'account.created';
     case ACCOUNT_DELETED = 'account.deleted';
@@ -108,6 +110,7 @@ enum AuditAction: string
         return match ($this) {
             self::LOGIN_SUCCEEDED, self::LOGIN_FAILED, self::LOGIN_REAUTHENTICATED => ['method', 'provider', 'reason', 'new_browser'],
             self::ACCOUNT_CREATED => ['method', 'provider'],
+            self::LOGIN_CHALLENGED => ['method'],
             self::IDENTITY_LINKED, self::IDENTITY_UNLINKED => ['provider'],
             self::DATA_EXPORTED => ['kind'],
             self::CHANNEL_LINKED, self::CHANNEL_UNLINKED => ['channel'],

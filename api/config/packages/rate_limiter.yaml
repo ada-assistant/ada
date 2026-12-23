@@ -49,7 +49,7 @@ framework:
             interval: '1 minute'
             cache_pool: cache.rate_limiter
 
-        # the `login.failed` lines of the audit journal one address may write: failing a sign-in is free for anyone
+        # the `login.failed` lines of the audit journal one network may write, about nobody and about each account: failing a sign-in is free for anyone
         audit_login_failure:
             policy: sliding_window
             limit: 30

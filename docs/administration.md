@@ -79,15 +79,15 @@ to it. When somebody else acted, the page only says "An administrator", without 
 round, the journal tells an administrator that an account linked a terminal, a connector or a passkey or approved a
 tool call, never the name the account gave it, the tool or the conversation: those show on the account's own page only.
 
-Recorded: sign-ins (and refused ones), sign-outs, password, e-mail, authenticator app, passkey and single sign-on
+Recorded: sign-ins (refused ones, and a password accepted that still awaits the code of an authenticator app), sign-outs, password, e-mail, authenticator app, passkey and single sign-on
 changes, closed sessions, terminals, messaging accounts, connectors, tool calls approved or refused, memory exports,
 and what an administrator does to accounts, to the configuration, to the journal (export) and to the data (restored
 backup).
 
 Never recorded: messages, memory, files, the arguments of a tool call, the value of a setting, or an identifier typed
 at the sign-in page that matches no account. A signed-in browser coming back on its "remember me" cookie is not a new
-line. Refused sign-ins stop being written past 30 per 10 minutes from one address, so the table cannot be filled from
-outside.
+line. Refused sign-ins stop being written past 30 per 10 minutes from one network, counted apart for each account they
+aim at, so the table cannot be filled from outside and attempts on a real account cannot be drowned.
 
 - **Retention**: one year, then a nightly purge. `advanced.audit.retention_days` sets it (30 to 3650).
 - **IP addresses** are kept whole. Turn off `advanced.audit.store_ip` to keep them truncated. Behind a reverse proxy,
