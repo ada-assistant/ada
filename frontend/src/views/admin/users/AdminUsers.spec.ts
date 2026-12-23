@@ -40,7 +40,8 @@ function stubFetch(): void {
       if (path === '/api/web/admin/users' && request.method === 'POST') {
         status = 201
         payload = { user: account(9, 'new@example.com'), email_sent: true }
-      } else if (path === '/api/web/admin/users') payload = { users, quota_resets_at: '2027-01-01T00:00:00Z' }
+      } else if (path === '/api/web/admin/usage') payload = { rows: [], currency: 'EUR', total: {}, from: '2026-07-01', to: '2026-12-23' }
+      else if (path === '/api/web/admin/users') payload = { users, quota_resets_at: '2027-01-01T00:00:00Z' }
       else if (/^\/api\/web\/admin\/users\/\d+/.test(path)) payload = request.method === 'DELETE' && !path.endsWith('/totp') ? {} : account(2, 'user@example.com', { is_blocked: path.endsWith('/block') })
       const response = new Response(status === 204 ? null : JSON.stringify(payload), { status, headers: { 'Content-Type': 'application/json' } })
       Object.defineProperty(response, 'url', { value: request.url })

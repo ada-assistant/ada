@@ -73,10 +73,12 @@ const GROUPS: Array<{ id: string; fields: NumberField[] }> = [
   { id: 'artifacts', fields: [n('artifacts.max_content_kb', 512, { min: 1 }), n('artifacts.max_versions', 50, { min: 1 }), n('artifacts.max_storage_mb', 500, { min: 1 })] },
   { id: 'device', fields: [n('device.call_timeout', 60, { min: 1 }), n('device.turn_budget', 300, { min: 1 }), n('device.online_grace', 45, { min: 1 })] },
   { id: 'backup', fields: [n('backup.keep', 7, { min: 1, max: 365 })] },
+  { id: 'usage', fields: [n('usage.alert_threshold', 80, { max: 100, help: true }), n('usage.retention_months', 24, { min: 3, max: 120 })] },
+  { id: 'quota', fields: [n('quota.default_input', 5000000, { max: 2147483647 }), n('quota.default_output', 1000000, { max: 2147483647 })] },
   { id: 'audit', fields: [n('audit.retention_days', 365, { min: 30, max: 3650, help: true })] },
 ]
 const NUMBERS = GROUPS.flatMap((group) => group.fields.map((field) => field.path))
-const TEXTS = ['memory.model', 'subagent.tier', 'backup.schedule']
+const TEXTS = ['memory.model', 'subagent.tier', 'backup.schedule', 'usage.currency']
 const OTHERS = ['memory.dream.enabled', 'memory.options', 'audit.store_ip']
 
 const { t } = useTrans()
@@ -163,6 +165,10 @@ async function save(): Promise<void> {
       </Field>
       <Field v-if="group.id === 'backup'" :label="t('admin.advanced.backup_schedule')" for="backup_schedule" :help="t('admin.advanced.backup_schedule_help')">
         <Input id="backup_schedule" v-model="values['backup.schedule']" placeholder="0 2 * * *" autocomplete="off" spellcheck="false" />
+      </Field>
+
+      <Field v-if="group.id === 'usage'" :label="t('admin.advanced.usage_currency')" for="usage_currency" :help="t('admin.advanced.usage_currency_help')">
+        <Input id="usage_currency" v-model="values['usage.currency']" placeholder="EUR" maxlength="3" pattern="[A-Z]{3}" autocomplete="off" spellcheck="false" />
       </Field>
 
       <Field v-if="group.id === 'audit'" :label="t('admin.advanced.audit_store_ip')" for="audit_store_ip" inline :help="t('admin.advanced.audit_store_ip_help')">

@@ -6640,6 +6640,186 @@ The link works once, for {minutes} minutes.</target>
                 <source>notification.quota_threshold.content</source>
                 <target>Once it is used up, you cannot send new messages until the next month. Your profile shows the detail.</target>
             </trans-unit>
+            <trans-unit id="admin.tab.usage">
+                <source>admin.tab.usage</source>
+                <target>Usage</target>
+            </trans-unit>
+            <trans-unit id="admin.users.usage_months">
+                <source>admin.users.usage_months</source>
+                <target>Usage over the last 6 months</target>
+            </trans-unit>
+            <trans-unit id="admin.models.price">
+                <source>admin.models.price</source>
+                <target>Price</target>
+            </trans-unit>
+            <trans-unit id="admin.models.price_help">
+                <source>admin.models.price_help</source>
+                <target>Per million tokens, in the currency of the instance. Only used to estimate the cost of the usage history; empty: no estimate.</target>
+            </trans-unit>
+            <trans-unit id="admin.models.price_unit_help">
+                <source>admin.models.price_unit_help</source>
+                <target>In the currency of the instance. Only used to estimate the cost of the usage history; empty: no estimate.</target>
+            </trans-unit>
+            <trans-unit id="admin.models.price_input">
+                <source>admin.models.price_input</source>
+                <target>Input</target>
+            </trans-unit>
+            <trans-unit id="admin.models.price_output">
+                <source>admin.models.price_output</source>
+                <target>Output</target>
+            </trans-unit>
+            <trans-unit id="admin.models.price_cached_input">
+                <source>admin.models.price_cached_input</source>
+                <target>Cached input</target>
+            </trans-unit>
+            <trans-unit id="admin.models.price_cached_input_help">
+                <source>admin.models.price_cached_input_help</source>
+                <target>Empty: the input price.</target>
+            </trans-unit>
+            <trans-unit id="admin.models.price_per_unit">
+                <source>admin.models.price_per_unit</source>
+                <target>Per generation</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.group.usage">
+                <source>admin.advanced.group.usage</source>
+                <target>Usage history</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.group_help.usage">
+                <source>admin.advanced.group_help.usage</source>
+                <target>What is kept of who consumed what, and when an account is warned.</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.group.quota">
+                <source>admin.advanced.group.quota</source>
+                <target>Default quota</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.group_help.quota">
+                <source>admin.advanced.group_help.quota</source>
+                <target>The monthly quota a new account starts with. Existing accounts keep theirs.</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.usage.alert_threshold">
+                <source>admin.advanced.field.usage.alert_threshold</source>
+                <target>Quota alert (%)</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.usage.retention_months">
+                <source>admin.advanced.field.usage.retention_months</source>
+                <target>Months kept</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.quota.default_input">
+                <source>admin.advanced.field.quota.default_input</source>
+                <target>Input tokens</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.quota.default_output">
+                <source>admin.advanced.field.quota.default_output</source>
+                <target>Output tokens</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.help.usage.alert_threshold">
+                <source>admin.advanced.help.usage.alert_threshold</source>
+                <target>Share of the monthly quota at which its owner is told. 0: never.</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.usage_currency">
+                <source>admin.advanced.usage_currency</source>
+                <target>Currency</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.usage_currency_help">
+                <source>admin.advanced.usage_currency_help</source>
+                <target>Three-letter code, EUR by default. Prices are written in it; nothing is converted.</target>
+            </trans-unit>
+            <trans-unit id="usage.figures">
+                <source>usage.figures</source>
+                <target>{input} in · {output} out</target>
+            </trans-unit>
+            <trans-unit id="usage.estimate">
+                <source>usage.estimate</source>
+                <target>Costs are estimates from the prices entered for the models: no discounts, tiers or provider fees. Days are UTC.</target>
+            </trans-unit>
+            <trans-unit id="usage.empty">
+                <source>usage.empty</source>
+                <target>No usage yet.</target>
+            </trans-unit>
+            <trans-unit id="usage.total">
+                <source>usage.total</source>
+                <target>Total</target>
+            </trans-unit>
+            <trans-unit id="usage.export">
+                <source>usage.export</source>
+                <target>Export (CSV)</target>
+            </trans-unit>
+            <trans-unit id="usage.history">
+                <source>usage.history</source>
+                <target>Previous months</target>
+            </trans-unit>
+            <trans-unit id="usage.no_tier">
+                <source>usage.no_tier</source>
+                <target>No tier</target>
+            </trans-unit>
+            <trans-unit id="usage.no_model">
+                <source>usage.no_model</source>
+                <target>Unknown model</target>
+            </trans-unit>
+            <trans-unit id="usage.filter.from">
+                <source>usage.filter.from</source>
+                <target>From</target>
+            </trans-unit>
+            <trans-unit id="usage.filter.to">
+                <source>usage.filter.to</source>
+                <target>To</target>
+            </trans-unit>
+            <trans-unit id="usage.filter.group">
+                <source>usage.filter.group</source>
+                <target>Group by</target>
+            </trans-unit>
+            <trans-unit id="usage.account.deleted">
+                <source>usage.account.deleted</source>
+                <target>Deleted accounts</target>
+            </trans-unit>
+            <trans-unit id="usage.account.instance">
+                <source>usage.account.instance</source>
+                <target>Instance (titles, memory)</target>
+            </trans-unit>
+            <trans-unit id="usage.group.user">
+                <source>usage.group.user</source>
+                <target>Account</target>
+            </trans-unit>
+            <trans-unit id="usage.group.model">
+                <source>usage.group.model</source>
+                <target>Model</target>
+            </trans-unit>
+            <trans-unit id="usage.group.tier">
+                <source>usage.group.tier</source>
+                <target>Tier</target>
+            </trans-unit>
+            <trans-unit id="usage.group.source">
+                <source>usage.group.source</source>
+                <target>Origin</target>
+            </trans-unit>
+            <trans-unit id="usage.group.day">
+                <source>usage.group.day</source>
+                <target>Day</target>
+            </trans-unit>
+            <trans-unit id="usage.group.month">
+                <source>usage.group.month</source>
+                <target>Month</target>
+            </trans-unit>
+            <trans-unit id="usage.source.chat">
+                <source>usage.source.chat</source>
+                <target>Chat</target>
+            </trans-unit>
+            <trans-unit id="usage.source.scheduled">
+                <source>usage.source.scheduled</source>
+                <target>Scheduled tasks</target>
+            </trans-unit>
+            <trans-unit id="usage.source.subtask">
+                <source>usage.source.subtask</source>
+                <target>Sub-tasks</target>
+            </trans-unit>
+            <trans-unit id="usage.source.media">
+                <source>usage.source.media</source>
+                <target>Generated media</target>
+            </trans-unit>
+            <trans-unit id="usage.source.utility">
+                <source>usage.source.utility</source>
+                <target>Titles and memory</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

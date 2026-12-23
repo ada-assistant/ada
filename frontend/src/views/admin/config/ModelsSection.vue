@@ -32,10 +32,14 @@ type Draft = {
   path: string
   quota_cost: string
   quota_multiplier: string
+  price_input: string
+  price_output: string
+  price_cached_input: string
+  price_unit: string
   // the keys no field edits, written back as they came
   rest: ConfigObject
 }
-const FIELDS = ['platform', 'model', 'privacy', 'profile', 'modalities', 'options', 'reasoning', 'context_budget_tokens', 'inline_memory', 'tool_disclosure', 'compact_prompt', 'exclude_tools', 'path', 'quota_cost', 'quota_multiplier']
+const FIELDS = ['platform', 'model', 'privacy', 'profile', 'modalities', 'options', 'reasoning', 'context_budget_tokens', 'inline_memory', 'tool_disclosure', 'compact_prompt', 'exclude_tools', 'path', 'quota_cost', 'quota_multiplier', 'price']
 const PATHS = { image: '/v1/images/generations', audio: '/v1/audio/speech', video: '/v1/videos' } as Record<string, string>
 
 const { t } = useTrans()
@@ -73,6 +77,10 @@ function toDraft(entry: ConfigObject): Draft {
     path: String(entry.path ?? ''),
     quota_cost: number(entry.quota_cost),
     quota_multiplier: number(entry.quota_multiplier),
+    price_input: number(asObject(entry.price).input),
+    price_output: number(asObject(entry.price).output),
+    price_cached_input: number(asObject(entry.price).cached_input),
+    price_unit: number(asObject(entry.price).unit),
     rest: Object.fromEntries(Object.entries(entry).filter(([key]) => !FIELDS.includes(key))),
   }
 }
@@ -105,6 +113,13 @@ function mediaKeys(draft: Draft): ConfigObject {
   }
 }
 
+// the server says which of them a price needs
+function priceKeys(draft: Draft): ConfigObject {
+  const fields = draft.output === 'text' ? (['input', 'output', 'cached_input'] as const) : (['unit'] as const)
+  const price = Object.fromEntries(fields.flatMap((key) => (String(draft[`price_${key}`]).trim() === '' ? [] : [[key, Number(draft[`price_${key}`])]])))
+  return Object.keys(price).length > 0 ? { price } : {}
+}
+
 function toEntry(draft: Draft): ConfigObject {
   const options = parseJsonObject(draft.options, t('admin.config.invalid_json', { field: t('admin.models.options') }))
   return {
@@ -114,6 +129,7 @@ function toEntry(draft: Draft): ConfigObject {
     privacy: draft.privacy,
     ...(Object.keys(options).length > 0 ? { options } : {}),
     ...(draft.output === 'text' ? chatKeys(draft) : mediaKeys(draft)),
+    ...priceKeys(draft),
   }
 }
 
@@ -158,6 +174,25 @@ const summary = (entry: ConfigObject) => [entry.platform, entry.model, t(`enum.p
           </Select>
         </Field>
       </div>
+      <fieldset class="grid gap-4">
+        <legend class="field-row-label">{{ t('admin.models.price') }}</legend>
+        <p class="text-caption text-ink-secondary">{{ t(draft.output === 'text' ? 'admin.models.price_help' : 'admin.models.price_unit_help') }}</p>
+        <div v-if="draft.output === 'text'" class="field-grid">
+          <Field :label="t('admin.models.price_input')" :for="`price-input-${name}`">
+            <Input :id="`price-input-${name}`" v-model="draft.price_input" type="number" min="0" step="any" inputmode="decimal" />
+          </Field>
+          <Field :label="t('admin.models.price_output')" :for="`price-output-${name}`">
+            <Input :id="`price-output-${name}`" v-model="draft.price_output" type="number" min="0" step="any" inputmode="decimal" />
+          </Field>
+        </div>
+        <Field v-if="draft.output === 'text'" :label="t('admin.models.price_cached_input')" :for="`price-cached-${name}`" :help="t('admin.models.price_cached_input_help')">
+          <Input :id="`price-cached-${name}`" v-model="draft.price_cached_input" type="number" min="0" step="any" inputmode="decimal" />
+        </Field>
+        <Field v-else :label="t('admin.models.price_per_unit')" :for="`price-unit-${name}`">
+          <Input :id="`price-unit-${name}`" v-model="draft.price_unit" type="number" min="0" step="any" inputmode="decimal" />
+        </Field>
+      </fieldset>
+
       <Field :label="t('admin.models.options')" :for="`options-${name}`" :help="t('admin.models.options_help')">
         <Textarea :id="`options-${name}`" v-model="draft.options" rows="3" class="font-mono" spellcheck="false" placeholder='{"temperature": 0.3}' />
       </Field>

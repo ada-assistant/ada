@@ -10,12 +10,14 @@ import Field from '@/components/ui/Field.vue'
 import FormSection from '@/components/ui/FormSection.vue'
 import Input from '@/components/ui/Input.vue'
 import Progress from '@/components/ui/Progress.vue'
+import UsageRows from '@/components/usage/UsageRows.vue'
 import SwitchField from '@/components/ui/SwitchField.vue'
 import { confirm } from '@/composables/useConfirm'
 import { useForm } from '@/composables/useForm'
 import { guarded } from '@/composables/useRequest'
 import { useTrans } from '@/composables/useTrans'
 import { formatDate, formatNumber } from '@/lib/dates'
+import { formatUsageMonth } from '@/lib/usage'
 import { withReauth } from '@/lib/reauth'
 import { timeAgo } from '@/lib/timeAgo'
 import { useAuthStore } from '@/stores/auth'
@@ -36,6 +38,16 @@ const user = ref<AdminUser | null>(null)
 const loading = ref(true)
 const values = reactive({ email: '', first_name: '', last_name: '', is_admin: false, input_quota: '', output_quota: '' })
 const deleting = ref('')
+const months = ref<components['schemas']['AdminUsageResource'] | null>(null)
+
+// the last six months, this one included
+async function loadMonths(): Promise<void> {
+  const now = new Date()
+  const from = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 5, 1)).toISOString().slice(0, 10)
+  await guarded(async () => {
+    months.value = await call(api.GET('/api/web/admin/usage', { params: { query: { from, group_by: 'month', user: Number(id.value) } } }))
+  })
+}
 
 const isSelf = computed(() => user.value?.id === auth.session?.user.id)
 const nf = (value: number) => formatNumber(value, locale.value)
@@ -71,6 +83,7 @@ function show(loaded: AdminUser): void {
 onMounted(async () => {
   try {
     show(await call(api.GET('/api/web/admin/users/{id}', path.value)))
+    void loadMonths()
   } catch {
     toasts.error(t('admin.users.not_found'))
     await router.replace({ name: 'admin-section', params: { section: 'users' } })
@@ -168,6 +181,10 @@ async function remove(): Promise<void> {
       <template #footer>
         <Button type="button" variant="secondary" @click="resetQuota">{{ t('admin.users.reset_quota') }}</Button>
       </template>
+    </FormSection>
+
+    <FormSection v-if="months && months.rows.length > 0" :title="t('admin.users.usage_months')">
+      <UsageRows :rows="months.rows" :currency="months.currency" :name="(row) => formatUsageMonth(row.key, locale)" />
     </FormSection>
 
     <FormSection v-if="user" :title="t('admin.users.access')" :description="user.last_seen_at ? t('admin.users.last_seen', { when: timeAgo(user.last_seen_at) }) : t('admin.users.never_seen')">

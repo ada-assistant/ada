@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { api, call } from '@/api/client'
 import Banner from '@/components/ui/Banner.vue'
+import Button from '@/components/ui/Button.vue'
 import ErrorState from '@/components/ui/ErrorState.vue'
 import FormSection from '@/components/ui/FormSection.vue'
 import Progress from '@/components/ui/Progress.vue'
@@ -10,8 +11,11 @@ import SkeletonText from '@/components/ui/SkeletonText.vue'
 import { useRequest } from '@/composables/useRequest'
 import { useTrans } from '@/composables/useTrans'
 import { formatDate, formatNumber } from '@/lib/dates'
+import UsageHistory from './UsageHistory.vue'
 
 const { t, locale } = useTrans()
+// asked for only once opened
+const history = ref(false)
 const { data, loading, error, retry } = useRequest(() => call(api.GET('/api/web/me/usage')))
 const nf = (value: number) => formatNumber(value, locale.value)
 const reset = computed(() => (data.value ? formatDate(data.value.reset_date, locale.value, { dateStyle: 'long' }) : ''))
@@ -42,6 +46,10 @@ const rows = computed(() => {
       <p class="mt-1 text-xs text-ink-secondary">{{ t('profile.usage.remaining', { percent: row.percent, left: nf(row.left) }) }}</p>
     </div>
     <p class="text-meta text-ink-secondary">{{ t('profile.quota.note') }}</p>
+    <div>
+      <Button type="button" variant="secondary" :aria-expanded="history" data-history @click="history = !history">{{ t('usage.history') }}</Button>
+    </div>
+    <UsageHistory v-if="history" />
   </FormSection>
   <!-- the labels, the bars' tracks and the note are static: the figures and the reset date are what is awaited -->
   <FormSection v-else-if="loading" id="usage" :title="t('profile.tab.usage')" aria-busy="true">
