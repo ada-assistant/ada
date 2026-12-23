@@ -21,8 +21,10 @@ use App\Api\Resource\SsoProviderListResource;
 use App\Api\Resource\SsoProviderResource;
 use App\Api\Resource\UserIdentityListResource;
 use App\Api\Resource\UserIdentityResource;
+use App\Audit\AuditLogger;
 use App\Entity\User;
 use App\Entity\UserIdentity;
+use App\Enum\AuditAction;
 use App\Repository\PasskeyRepository;
 use App\Repository\UserIdentityRepository;
 use App\Security\FreshAuthentication;
@@ -160,7 +162,7 @@ final class SsoController extends AbstractController
     #[OA\Response(response: 204, description: 'The identity is detached from the account')]
     #[OA\Response(response: 403, description: '`reauth_required`: removing a way to sign in needs a recent sign-in', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
     #[OA\Response(response: 409, description: '`last_login_method`: it is the only way left to sign in', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
-    public function delete(UserIdentity $identity, #[CurrentUser] User $user): void
+    public function delete(UserIdentity $identity, AuditLogger $audit, #[CurrentUser] User $user): void
     {
         if ($identity->getUser() !== $user) {
             throw $this->createAccessDeniedException();
@@ -172,8 +174,10 @@ final class SsoController extends AbstractController
             throw new ApiProblemException(409, 'last_login_method', 'This is your only way to sign in: set a password or add a passkey first.');
         }
 
+        $provider = (string) $identity->getProvider();
         $this->em->remove($identity);
         $this->em->flush();
+        $audit->record(AuditAction::IDENTITY_UNLINKED, $user, context: ['provider' => $provider]);
     }
 
     private function present(UserIdentity $identity): UserIdentityResource

@@ -13,8 +13,10 @@ declare(strict_types=1);
 
 namespace App\Security\Sso;
 
+use App\Audit\AuditLogger;
 use App\Entity\User;
 use App\Entity\UserIdentity;
+use App\Enum\AuditAction;
 use App\Repository\PasskeyRepository;
 use App\Repository\UserIdentityRepository;
 use App\Repository\UserRepository;
@@ -37,6 +39,7 @@ final readonly class SsoAccountResolver
         private UserIdentityRepository $identities,
         private PasskeyRepository $passkeys,
         private LoggerInterface $logger,
+        private readonly AuditLogger $audit,
     ) {
     }
 
@@ -99,7 +102,10 @@ final readonly class SsoAccountResolver
         $this->em->persist($user);
         $this->logger->info('An account was created from an SSO sign-in.', ['provider' => $identity->provider]);
 
-        return $this->link($user, $identity);
+        $this->link($user, $identity);
+        $this->audit->record(AuditAction::ACCOUNT_CREATED, $user, context: ['method' => 'sso', 'provider' => $identity->provider]);
+
+        return $user;
     }
 
     /**
@@ -155,6 +161,7 @@ final readonly class SsoAccountResolver
             throw new SsoException(SsoException::FAILED, 'The identity or the account was created by a concurrent sign-in.', $e);
         }
         $this->logger->info('An SSO identity was linked to an account.', ['provider' => $identity->provider, 'owner_id' => $user->getId()]);
+        $this->audit->record(AuditAction::IDENTITY_LINKED, $user, context: ['provider' => $identity->provider]);
 
         return $user;
     }

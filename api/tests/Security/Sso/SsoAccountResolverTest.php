@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Security\Sso;
 
+use App\Audit\AuditLogger;
 use App\Entity\User;
 use App\Entity\UserIdentity;
 use App\Factory\UserFactory;
@@ -117,7 +118,7 @@ final class SsoAccountResolverTest extends KernelTestCase
         $identities->method('findOneBySubject')->willReturn($near);
         $em = $this->createMock(EntityManagerInterface::class);
         $em->expects(self::never())->method('flush');
-        $resolver = new SsoAccountResolver($em, $this->users(), $identities, self::getContainer()->get(PasskeyRepository::class), new NullLogger());
+        $resolver = new SsoAccountResolver($em, $this->users(), $identities, self::getContainer()->get(PasskeyRepository::class), new NullLogger(), self::getContainer()->get(AuditLogger::class));
 
         try {
             $resolver->resolve(new SsoIdentity('authelia', 'ANDRE', 'andre@example.test', true), new SsoAccountPolicy(autoCreate: true));

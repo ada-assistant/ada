@@ -16,9 +16,11 @@ namespace App\Controller\Api\Web;
 use App\Api\RateLimitGuard;
 use App\Api\Resource\ProblemResource;
 use App\Api\ViolationFactory;
+use App\Audit\AuditLogger;
 use App\Dto\Web\ResetPasswordConfirmation;
 use App\Dto\Web\ResetPasswordRequest;
 use App\Entity\User;
+use App\Enum\AuditAction;
 use App\Mailer\Mailer;
 use App\Repository\UserRepository;
 use App\Security\SecurityAlerts;
@@ -77,7 +79,7 @@ final class ResetPasswordController extends AbstractController
     #[Route('/reset', name: 'reset', methods: ['POST'])]
     #[OA\Response(response: 204, description: 'Password reset; every session of the account is closed')]
     #[OA\Response(response: 429, description: 'Too many attempts from this address', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
-    public function reset(Request $request, #[MapRequestPayload] ResetPasswordConfirmation $payload, UserPasswordHasherInterface $hasher, WebSessionRegistry $sessions, SecurityAlerts $alerts): void
+    public function reset(Request $request, #[MapRequestPayload] ResetPasswordConfirmation $payload, UserPasswordHasherInterface $hasher, WebSessionRegistry $sessions, SecurityAlerts $alerts, AuditLogger $audit): void
     {
         $this->rateLimit->consume($this->resetLimiter, (string) $request->getClientIp());
 
@@ -93,6 +95,7 @@ final class ResetPasswordController extends AbstractController
         $user->setPassword($hasher->hashPassword($user, $payload->password))->setPasswordChangedAt(new \DateTimeImmutable());
         $this->em->flush();
         $sessions->closeEvery($user);
+        $audit->record(AuditAction::PASSWORD_RESET, $user);
         $alerts->passwordChanged($user);
     }
 }

@@ -49,6 +49,13 @@ framework:
             interval: '1 minute'
             cache_pool: cache.rate_limiter
 
+        # the `login.failed` lines of the audit journal one address may write: failing a sign-in is free for anyone
+        audit_login_failure:
+            policy: sliding_window
+            limit: 30
+            interval: '10 minutes'
+            cache_pool: cache.rate_limiter
+
         # RFC 8628 §5.2 asks for it explicitly: the user_code alphabet (20 letters, 8 chars,
         # UserCodeGenerator) is ~34.6 bits, and nothing else stands between a signed-in attacker
         # and guessing a stranger's pending code before it expires (600s) other than this. Keyed

@@ -20,8 +20,10 @@ use App\Api\Resource\TotpRecoveryCodesResource;
 use App\Api\Resource\TotpSetupResource;
 use App\Api\Resource\TotpStatusResource;
 use App\Api\ViolationFactory;
+use App\Audit\AuditLogger;
 use App\Dto\Web\TotpCodeRequest;
 use App\Entity\User;
+use App\Enum\AuditAction;
 use App\Security\Totp\TotpManager;
 use App\Security\WebSessionRegistry;
 use Nelmio\ApiDocBundle\Attribute\Model;
@@ -51,6 +53,7 @@ final class TotpController extends AbstractController
         private readonly ViolationFactory $violations,
         #[Autowire(service: 'limiter.web_totp')]
         private readonly RateLimiterFactory $limiter,
+        private readonly AuditLogger $audit,
     ) {
     }
 
@@ -92,6 +95,7 @@ final class TotpController extends AbstractController
         }
         // a session or a remember-me cookie from before would keep signing in without a code
         $sessions->closeOthers($user, $sessions->current($request));
+        $this->audit->record(AuditAction::TOTP_ENABLED, $user);
 
         return $this->json(new TotpRecoveryCodesResource($codes));
     }
@@ -107,6 +111,7 @@ final class TotpController extends AbstractController
         if (null === $codes) {
             throw new ApiProblemException(Response::HTTP_CONFLICT, 'totp_disabled');
         }
+        $this->audit->record(AuditAction::TOTP_RECOVERY_REGENERATED, $user);
 
         return $this->json(new TotpRecoveryCodesResource($codes));
     }
@@ -117,7 +122,11 @@ final class TotpController extends AbstractController
     #[IsGranted(AuthenticatedVoter::IS_AUTHENTICATED_VERY_RECENTLY)]
     public function disable(#[CurrentUser] User $user): void
     {
+        if (!$this->totp->isEnabled($user)) {
+            return;
+        }
         $this->totp->disable($user);
+        $this->audit->record(AuditAction::TOTP_DISABLED, $user);
     }
 
     private function present(User $user): TotpStatusResource
