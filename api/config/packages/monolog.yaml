@@ -7,6 +7,7 @@ when@dev:
         handlers:
             # info and warning lines become breadcrumbs of the next Sentry event (no quota spent);
             # declared first so an error finds the lines that led to it already in the scope
+            # "http_client" stays out of both Sentry handlers for the reason it stays out of "main"
             # "http_client" logs the whole URL of every outbound request, and a feed, calendar or
             # connector URL is a secret: it reaches neither Sentry nor the log file
             sentry_breadcrumbs:
@@ -48,10 +49,11 @@ when@prod:
         handlers:
             # info and warning lines become breadcrumbs of the next Sentry event (no quota spent);
             # declared first so an error finds the lines that led to it already in the scope
+            # "http_client" stays out of both Sentry handlers for the reason it stays out of "main"
             sentry_breadcrumbs:
                 type: service
                 id: Sentry\Monolog\BreadcrumbHandler
-                channels: ["!event", "!request", "!messenger", "!deprecation"]
+                channels: ["!event", "!request", "!messenger", "!deprecation", "!http_client"]
             # "request" and "messenger" are excluded because Sentry's own ErrorListener and
             # messenger integration already report those, with better context; "console" is kept
             # because nothing in sentry-symfony captures a console exception (the Console
@@ -60,7 +62,7 @@ when@prod:
             sentry:
                 type: service
                 id: Sentry\Monolog\Handler
-                channels: ["!event", "!request", "!messenger", "!deprecation"]
+                channels: ["!event", "!request", "!messenger", "!deprecation", "!http_client"]
             # one JSON line per record on stderr, for `docker compose logs` and whatever collects the logs of the
             # containers; rotation is the log driver's. "http_client" logs the whole URL of every outbound request
             # (a feed, calendar or connector URL is a secret), "doctrine" the queries.
