@@ -37,7 +37,7 @@
         "j0k3r/php-readability": "~2.0.11",
         "league/commonmark": "^2.11.1",
         "mcp/sdk": "~0.10.0",
-        "openspout/openspout": "^5.16.0",
+        "openspout/openspout": "^5.16.2",
         "phpoffice/phppresentation": "^1.2",
         "phpoffice/phpword": "^1.4",
         "phrity/websocket": "^4.1",
