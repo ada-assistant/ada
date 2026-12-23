@@ -88,6 +88,22 @@ final readonly class SecurityAlerts
         );
     }
 
+    public function newBrowser(User $user): void
+    {
+        $locale = $user->getLocale();
+
+        $this->alert(
+            $user,
+            'new_browser',
+            $this->translator->trans('notification.browser.new.subject', locale: $locale),
+            $this->translator->trans('notification.browser.new.content', locale: $locale),
+            $this->translator->trans('email.security.advice_browser', locale: $locale),
+            self::SECURITY_PAGE,
+            $user->getEmail(),
+            byOwner: true,
+        );
+    }
+
     public function deviceLinked(User $user, UserDevice $device): void
     {
         $locale = $user->getLocale();

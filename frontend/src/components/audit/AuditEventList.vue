@@ -22,6 +22,8 @@ function meta(event: AuditEvent): string {
   return [...new Set(parts.filter(Boolean))].join(' · ')
 }
 
+const isNewBrowser = (event: AuditEvent): boolean => event.details.some((detail) => detail.key === 'new_browser')
+
 function fields(event: AuditEvent): { key: string; label: string; value: string }[] {
   return [
     { key: 'actor', label: t('audit.field.actor'), value: event.actor },
@@ -50,6 +52,7 @@ function fields(event: AuditEvent): { key: string; label: string; value: string 
       >
         <template #actions>
           <Badge v-if="!event.success" variant="danger">{{ t('audit.failure') }}</Badge>
+          <Badge v-else-if="isNewBrowser(event)" variant="warning" data-new-browser>{{ t('audit.new_browser') }}</Badge>
           <Icon :name="open === event.id ? 'lucide:chevron-up' : 'lucide:chevron-down'" class="mx-1 h-4 w-4 text-ink-tertiary" />
         </template>
       </ItemRow>

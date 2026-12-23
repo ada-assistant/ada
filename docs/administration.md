@@ -53,6 +53,10 @@ Ada tells an account's owner, in their inbox and by e-mail, when:
 
 - their password changes, from the profile or from a reset link;
 - their e-mail address changes, by them or by an administrator: the e-mail goes to the **previous** address;
+- someone signs in from a browser the account has never used (a private window or cleared cookies count; the account's
+  first sign-in, a remember-me return and a confirmation of one's identity do not). Browsers are told apart by an
+  `ada_browser` cookie, forgotten after a password reset and after "sign out other sessions", and at most one such alert
+  is sent every five minutes per account;
 - a terminal (the `ada` CLI) is linked to the account;
 - an administrator removes their authenticator app.
 

@@ -2541,6 +2541,10 @@ Collez l’URL se terminant par .ics, ou un lien webcal://.</target>
                 <source>email.security.advice_previous_address</source>
                 <target>Vous recevez ce message à l’ancienne adresse du compte. Si vous n’attendiez pas ce changement, contactez l’administrateur de cette instance.</target>
             </trans-unit>
+            <trans-unit id="email.security.advice_browser">
+                <source>email.security.advice_browser</source>
+                <target>Si c’était vous, il n’y a rien à faire (une fenêtre privée ou des cookies effacés déclenchent aussi cette alerte). Sinon, changez votre mot de passe et fermez vos autres sessions.</target>
+            </trans-unit>
             <trans-unit id="email.security.advice_device">
                 <source>email.security.advice_device</source>
                 <target>Si c’était vous, il n’y a rien à faire. Sinon, retirez cet appareil et changez votre mot de passe.</target>
@@ -2556,6 +2560,14 @@ Collez l’URL se terminant par .ics, ou un lien webcal://.</target>
             <trans-unit id="email.security.footer">
                 <source>email.security.footer</source>
                 <target>Les alertes de sécurité sont toujours envoyées.</target>
+            </trans-unit>
+            <trans-unit id="notification.browser.new.subject">
+                <source>notification.browser.new.subject</source>
+                <target>Connexion depuis un nouveau navigateur</target>
+            </trans-unit>
+            <trans-unit id="notification.browser.new.content">
+                <source>notification.browser.new.content</source>
+                <target>Votre compte vient de se connecter depuis un navigateur qui ne l’avait jamais utilisé.</target>
             </trans-unit>
             <trans-unit id="notification.device.approved.subject">
                 <source>notification.device.approved.subject</source>
@@ -6354,6 +6366,10 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
                 <source>audit.context.method</source>
                 <target>Méthode</target>
             </trans-unit>
+            <trans-unit id="audit.context.new_browser">
+                <source>audit.context.new_browser</source>
+                <target>Nouveau navigateur</target>
+            </trans-unit>
             <trans-unit id="audit.context.provider">
                 <source>audit.context.provider</source>
                 <target>Fournisseur</target>
@@ -6481,6 +6497,10 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
             <trans-unit id="audit.empty">
                 <source>audit.empty</source>
                 <target>Aucun événement ne correspond.</target>
+            </trans-unit>
+            <trans-unit id="audit.new_browser">
+                <source>audit.new_browser</source>
+                <target>Nouveau navigateur</target>
             </trans-unit>
             <trans-unit id="audit.failure">
                 <source>audit.failure</source>

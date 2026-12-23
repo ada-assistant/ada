@@ -42,6 +42,15 @@ final readonly class ReauthenticationListener
     ) {
     }
 
+    public static function isReauthentication(LoginSuccessEvent $event): bool
+    {
+        $previous = $event->getPreviousToken()?->getUser();
+        $user = $event->getUser();
+
+        return true === $event->getPassport()->getAttribute('sso_reauth')
+            || ('1' === $event->getRequest()->headers->get(self::HEADER) && $previous instanceof User && $user instanceof User && $previous->getId() === $user->getId());
+    }
+
     #[AsEventListener(dispatcher: 'security.event_dispatcher.main')]
     public function onCheckPassport(CheckPassportEvent $event): void
     {

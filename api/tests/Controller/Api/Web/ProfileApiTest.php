@@ -17,6 +17,7 @@ use App\Entity\User;
 use App\Factory\UserFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\BrowserKit\Cookie;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
 #[ResetDatabase]
@@ -84,6 +85,8 @@ final class ProfileApiTest extends WebTestCase
         $this->api($client, 'POST', '/api/web/login', ['username' => 'user@example.com', 'password' => 'password']);
         $elsewhere = $client->getCookieJar()->all();
         $client->getCookieJar()->clear();
+        // the same browser, so that signing in again is not an alert of its own
+        $client->getCookieJar()->set($this->browserCookie($elsewhere));
         $this->api($client, 'POST', '/api/web/login', ['username' => 'user@example.com', 'password' => 'password']);
 
         $this->api($client, 'PATCH', '/api/web/me', ['email' => 'moved@example.com']);
@@ -341,6 +344,8 @@ final class ProfileApiTest extends WebTestCase
         $this->api($client, 'POST', '/api/web/login', ['username' => 'user@example.com', 'password' => 'old-password', '_remember_me' => true]);
         $elsewhere = $client->getCookieJar()->all();
         $client->getCookieJar()->clear();
+        // the same browser, so that signing in again is not an alert of its own
+        $client->getCookieJar()->set($this->browserCookie($elsewhere));
         $this->api($client, 'POST', '/api/web/login', ['username' => 'user@example.com', 'password' => 'old-password']);
 
         $this->api($client, 'POST', '/api/web/me/password', ['current_password' => 'old-password', 'password' => 'brand-new-password']);
@@ -424,5 +429,19 @@ final class ProfileApiTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(429);
         self::assertSame('too_many_requests', $data['code']);
+    }
+
+    /**
+     * @param list<Cookie> $cookies
+     */
+    private function browserCookie(array $cookies): Cookie
+    {
+        foreach ($cookies as $cookie) {
+            if ('ada_browser' === $cookie->getName()) {
+                return $cookie;
+            }
+        }
+
+        throw new \LogicException('The sign-in set no browser cookie.');
     }
 }

@@ -101,6 +101,20 @@ final class SecurityAlertsTest extends KernelTestCase
         self::assertStringContainsString('198.51.100.0', $text);
     }
 
+    public function testASignInFromANewBrowserQuotesItsBrowserAndTruncatedAddress(): void
+    {
+        $user = UserFactory::createOne(['email' => 'ada@example.test']);
+        $this->browse('203.0.113.42');
+
+        $this->alerts()->newBrowser($user);
+
+        self::assertSame('/profile/security', $this->inbox($user)[0]->getUrl());
+        $text = (string) $this->sentEmail()->getTextBody();
+        self::assertStringContainsString('Firefox · Linux', $text);
+        self::assertStringContainsString('203.0.113.0', $text);
+        self::assertStringNotContainsString('203.0.113.42', $text);
+    }
+
     public function testADeviceNameCannotAddLinesToTheAlert(): void
     {
         $user = UserFactory::createOne();

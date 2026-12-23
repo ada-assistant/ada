@@ -22,7 +22,7 @@ final class TableClassificationTest extends KernelTestCase
     // a table that is data is kept by a backup: it is data unless it says otherwise here, and a new table is read here
     private const array DATA = [
         'artifact', 'artifact_version', 'audit_event', 'calendar', 'channel_account', 'channel_message_ref', 'channel_thread', 'chat_message',
-        'conversation', 'device_session', 'doctrine_migration_versions', 'feed', 'generated_media', 'instance_config', 'mcp_connector', 'memory',
+        'conversation', 'device_session', 'doctrine_migration_versions', 'feed', 'generated_media', 'instance_config', 'known_browser', 'mcp_connector', 'memory',
         'memory_fact', 'memory_fact_archive', 'memory_theme', 'message_attachment', 'notification', 'passkey', 'project',
         'scheduled_task', 'scheduled_task_run', 'tool_approval_request', 'totp_credential', 'user', 'user_device',
         'user_identity', 'user_push_subscription', 'user_token_usage',

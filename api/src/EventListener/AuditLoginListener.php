@@ -67,13 +67,12 @@ final readonly class AuditLoginListener
 
         $passport = $event->getPassport();
         $identity = $passport->getAttribute('sso_identity');
-        $previous = $event->getPreviousToken()?->getUser();
-        $reauth = true === $passport->getAttribute('sso_reauth')
-            || ('1' === $event->getRequest()->headers->get(ReauthenticationListener::HEADER) && $previous instanceof User && $previous->getId() === $user->getId());
+        $reauth = ReauthenticationListener::isReauthentication($event);
 
         $this->audit->record($reauth ? AuditAction::LOGIN_REAUTHENTICATED : AuditAction::LOGIN_SUCCEEDED, $user, context: [
             'method' => self::method($event->getAuthenticator()),
             'provider' => $identity instanceof SsoIdentity ? $identity->provider : null,
+            'new_browser' => true === $event->getRequest()->attributes->get(BrowserAlertListener::NEW_BROWSER_ATTRIBUTE) ?: null,
         ]);
     }
 
