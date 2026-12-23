@@ -814,7 +814,12 @@ final class ScheduledTaskApiTest extends WebTestCase
         self::assertNotContains($paused->getId(), $ids);
         self::assertLessThanOrEqual(2, \count(array_filter($ids, static fn ($id) => $id === $ended->getId())));
         self::assertSame([$feed->getId()], array_column($data['event_tasks'], 'task_id'));
-        self::assertSame('Europe/Paris', $data['occurrences'][0]['timezone']);
+        $dailyOccurrence = current(array_filter(
+            $data['occurrences'],
+            static fn (array $occurrence): bool => $occurrence['task_id'] === $daily->getId(),
+        ));
+        self::assertIsArray($dailyOccurrence);
+        self::assertSame('Europe/Paris', $dailyOccurrence['timezone']);
         $times = array_column($data['occurrences'], 'at');
         $sorted = $times;
         sort($sorted);
