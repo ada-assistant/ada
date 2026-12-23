@@ -84,7 +84,7 @@ final class ToolCallApprovalListenerTest extends TestCase
         });
         $listener = new ToolCallApprovalListener($context, new SubagentScope(), new ToolPolicy(), $repository, $entityManager, $publisher, $this->createStub(McpCatalog::class), new NullLogger(), $dispatcher);
 
-        $arguments = ['to' => 'a@example.com', 'body' => 'hi'];
+        $arguments = ['to' => 'a@example.com', 'body' => 'a'.str_repeat('é', 300)];
         $event = $this->event('schedule_delete', $arguments);
         $listener($event);
 
@@ -94,7 +94,8 @@ final class ToolCallApprovalListenerTest extends TestCase
         self::assertTrue($event->isDenied());
         self::assertInstanceOf(ToolApprovalRequest::class, $captured);
         self::assertSame($arguments, $captured->getArguments());
-        self::assertNotNull($captured->getArgumentsSummary());
+        // cut on a character, never inside one: PostgreSQL refuses a broken UTF-8 sequence
+        self::assertSame("to: a@example.com\nbody: a".str_repeat('é', 199).'…', $captured->getArgumentsSummary());
     }
 
     public function testAnApprovalNeedingCallIsDeniedInsideADelegatedSubTask(): void

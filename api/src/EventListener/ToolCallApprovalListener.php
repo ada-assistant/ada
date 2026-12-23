@@ -257,8 +257,8 @@ final readonly class ToolCallApprovalListener
                 $str = (string) $value;
             }
 
-            if (\strlen($str) > 200) {
-                $str = substr($str, 0, 200).'…';
+            if (mb_strlen($str) > 200) {
+                $str = mb_substr($str, 0, 200).'…';
             }
 
             $parts[] = $key.': '.($str ?: '—');
