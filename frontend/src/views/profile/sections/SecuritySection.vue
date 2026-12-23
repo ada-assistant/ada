@@ -26,6 +26,7 @@ import { timeAgo } from '@/lib/timeAgo'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toasts'
 import DeleteAccount from './DeleteAccount.vue'
+import SecurityActivity from './SecurityActivity.vue'
 import SessionsSection from './SessionsSection.vue'
 import TotpSection from './TotpSection.vue'
 
@@ -252,6 +253,8 @@ function meta(passkey: { created_at?: string | null; last_used_at?: string | nul
     </template>
 
     <SessionsSection />
+
+    <SecurityActivity />
 
     <DeleteAccount />
   </FormSection>

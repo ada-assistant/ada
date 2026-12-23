@@ -4,6 +4,38 @@
  */
 
 export interface paths {
+    "/api/web/admin/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_api_web_admin_audit_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/admin/audit/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_api_web_admin_audit_export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/web/admin/config": {
         parameters: {
             query?: never;
@@ -1627,6 +1659,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/web/me/security-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_api_web_security_events_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/web/login/sso": {
         parameters: {
             query?: never;
@@ -2254,6 +2302,42 @@ export interface components {
             /** @default  */
             code: string;
         };
+        AuditDetailResource: {
+            key: string;
+            label: string;
+            value: string;
+        };
+        AuditEventResource: {
+            id: number;
+            occurred_at: string;
+            action: string;
+            label: string;
+            success: boolean;
+            actor?: string | null;
+            subject?: string | null;
+            target?: string | null;
+            origin: string;
+            ip?: string | null;
+            browser?: string | null;
+            details: components["schemas"]["AuditDetailResource"][];
+        };
+        AuditEventPageResource: {
+            events: components["schemas"]["AuditEventResource"][];
+            has_more: boolean;
+        };
+        ProblemResource: {
+            type: string;
+            title: string;
+            status: number;
+            detail: string;
+            code: string;
+            /** @default null */
+            violations: {
+                [key: string]: {
+                    [key: string]: string;
+                } | string;
+            }[] | null;
+        };
         AdminConfigTierResource: {
             name: string;
             label: string;
@@ -2277,19 +2361,6 @@ export interface components {
             };
             secrets: string[];
             report: components["schemas"]["AdminConfigReportResource"];
-        };
-        ProblemResource: {
-            type: string;
-            title: string;
-            status: number;
-            detail: string;
-            code: string;
-            /** @default null */
-            violations: {
-                [key: string]: {
-                    [key: string]: string;
-                } | string;
-            }[] | null;
         };
         AdminPlatformTestResource: {
             ok: boolean;
@@ -3121,6 +3192,88 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    get_api_web_admin_audit_list: {
+        parameters: {
+            query?: {
+                /** @description the id of the last line already shown */
+                before?: number;
+                action?: string;
+                /** @description the prefix of the actions, e.g. `login` or `admin` */
+                family?: string;
+                outcome?: "success" | "failure";
+                /** @description a part of the e-mail of who acted or was acted on */
+                user?: string;
+                /** @description first day, in the reader's timezone */
+                from?: string;
+                /** @description last day, included */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of the journal, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEventPageResource"];
+                };
+            };
+            /** @description `forbidden`: not an administrator */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+        };
+    };
+    get_api_web_admin_audit_export: {
+        parameters: {
+            query?: {
+                action?: string;
+                /** @description the prefix of the actions, e.g. `login` or `admin` */
+                family?: string;
+                outcome?: "success" | "failure";
+                /** @description a part of the e-mail of who acted or was acted on */
+                user?: string;
+                /** @description first day, in the reader's timezone */
+                from?: string;
+                /** @description last day, included */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The filtered journal as CSV, 100 000 lines at most */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description `forbidden`: not an administrator */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+        };
+    };
     get_api_web_admin_config_show: {
         parameters: {
             query?: never;
@@ -6785,6 +6938,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaletteResource"];
+                };
+            };
+        };
+    };
+    get_api_web_security_events_list: {
+        parameters: {
+            query?: {
+                before?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What happened to the account, newest first; `before` is the id of the last line already shown */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEventPageResource"];
                 };
             };
         };

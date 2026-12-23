@@ -23,12 +23,15 @@ use App\Api\Resource\McpConnectorResource;
 use App\Api\Resource\McpProbeResource;
 use App\Api\Resource\ProblemResource;
 use App\Api\ViolationFactory;
+use App\Audit\AuditLogger;
+use App\Audit\AuditTarget;
 use App\Dto\Web\McpAuthorizeRequest;
 use App\Dto\Web\McpConnectorRequest;
 use App\Dto\Web\McpPermissionsRequest;
 use App\Dto\Web\McpProbeRequest;
 use App\Entity\McpConnector;
 use App\Entity\User;
+use App\Enum\AuditAction;
 use App\Enum\McpAuthMode;
 use App\Enum\McpOAuthClientMode;
 use App\Enum\PolicyDecision;
@@ -78,6 +81,7 @@ final class McpConnectorController extends AbstractController
         private readonly EntityManagerInterface $em,
         private readonly RateLimitGuard $rateLimit,
         private readonly FreshAuthentication $freshAuthentication,
+        private readonly AuditLogger $audit,
         #[Autowire(service: 'limiter.web_source_check')]
         private readonly RateLimiterFactory $sourceCheckLimiter,
     ) {
@@ -124,6 +128,7 @@ final class McpConnectorController extends AbstractController
 
         $this->em->persist($connector);
         $this->em->flush();
+        $this->record(AuditAction::CONNECTOR_CREATED, $connector);
 
         return $this->json($this->presenter->mcpConnector($connector), Response::HTTP_CREATED);
     }
@@ -161,6 +166,7 @@ final class McpConnectorController extends AbstractController
             $connector->recordSync($probe->getLastCheckedAt() ?? new \DateTimeImmutable(), $probe->getLastError(), $probe->getItemCount());
         }
         $this->em->flush();
+        $this->record(AuditAction::CONNECTOR_UPDATED, $connector);
 
         return $this->json($this->presenter->mcpConnector($connector));
     }
@@ -210,6 +216,7 @@ final class McpConnectorController extends AbstractController
 
         $connector->setToolPermissions($permissions)->setReadOnlyDefault($readOnlyDefault)->setWriteDefault($writeDefault);
         $this->em->flush();
+        $this->record(AuditAction::CONNECTOR_PERMISSIONS_CHANGED, $connector);
 
         return $this->json($this->presenter->mcpConnectorDetail($connector));
     }
@@ -277,6 +284,7 @@ final class McpConnectorController extends AbstractController
             // the sign-in itself worked: the failed read is recorded on the connector and shown there
         }
         $this->em->flush();
+        $this->record(AuditAction::CONNECTOR_AUTHORIZED, $connector);
 
         return $this->back($connector, $done['return_to'], 'connected', '1');
     }
@@ -293,6 +301,7 @@ final class McpConnectorController extends AbstractController
             $connector->setOauthClientId(null)->setOauthClientSecret(null);
         }
         $this->em->flush();
+        $this->record(AuditAction::CONNECTOR_DISCONNECTED, $connector);
 
         return $this->json($this->presenter->mcpConnector($connector));
     }
@@ -302,8 +311,16 @@ final class McpConnectorController extends AbstractController
     #[OA\Response(response: 204, description: 'The connector is deleted')]
     public function delete(McpConnector $connector): void
     {
+        $target = new AuditTarget('connector', $connector->getId(), $connector->getLabel());
         $this->em->remove($connector);
         $this->em->flush();
+        $this->audit->record(AuditAction::CONNECTOR_DELETED, $connector->getOwner(), target: $target);
+    }
+
+    // the routes are all the owner's (OWNER voter, or the pending sign-in of the session's user)
+    private function record(AuditAction $action, McpConnector $connector): void
+    {
+        $this->audit->record($action, $connector->getOwner(), target: new AuditTarget('connector', $connector->getId(), $connector->getLabel()));
     }
 
     private function apply(McpConnector $connector, McpConnectorRequest $payload): void

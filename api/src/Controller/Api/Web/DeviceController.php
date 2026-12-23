@@ -17,10 +17,13 @@ use App\Api\Presenter\SecurityPresenter;
 use App\Api\Resource\DeviceListResource;
 use App\Api\Resource\DeviceResource;
 use App\Api\Resource\ProblemResource;
+use App\Audit\AuditLogger;
+use App\Audit\AuditTarget;
 use App\Dto\Web\DeviceRenameRequest;
 use App\Dto\Web\DeviceSettingsRequest;
 use App\Entity\User;
 use App\Entity\UserDevice;
+use App\Enum\AuditAction;
 use App\Enum\McpTrustLevel;
 use App\Repository\UserDeviceRepository;
 use App\Security\FreshAuthentication;
@@ -69,7 +72,7 @@ final class DeviceController extends AbstractController
     #[IsGranted('OWNER', 'device')]
     #[OA\Response(response: 200, description: 'The device with its new settings', content: new OA\JsonContent(ref: new Model(type: DeviceResource::class)))]
     #[OA\Response(response: 403, description: '`reauth_required`: widening what a device may do needs a login less than 15 minutes old', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
-    public function settings(UserDevice $device, #[MapRequestPayload] DeviceSettingsRequest $payload): JsonResponse
+    public function settings(UserDevice $device, #[MapRequestPayload] DeviceSettingsRequest $payload, AuditLogger $audit, #[CurrentUser] User $user): JsonResponse
     {
         $trust = null === $payload->trust ? $device->getTrust() : McpTrustLevel::from($payload->trust);
         $allowPublicTiers = $payload->allowPublicTiers ?? $device->isAllowPublicTiers();
@@ -81,8 +84,12 @@ final class DeviceController extends AbstractController
             $this->freshAuthentication->require();
         }
 
+        $changed = $trust !== $device->getTrust() || $allowPublicTiers !== $device->isAllowPublicTiers();
         $device->setTrust($trust)->setAllowPublicTiers($allowPublicTiers);
         $this->em->flush();
+        if ($changed) {
+            $audit->record(AuditAction::DEVICE_TRUST_CHANGED, $user, target: new AuditTarget('device', $device->getId(), $device->getName()), context: ['trust' => $trust->value, 'allow_public_tiers' => $allowPublicTiers]);
+        }
 
         return $this->json($this->presenter->device($device));
     }
@@ -90,11 +97,12 @@ final class DeviceController extends AbstractController
     #[Route('/{id}/revoke', name: 'revoke', requirements: ['id' => '\d+'], methods: ['POST'])]
     #[IsGranted('OWNER', 'device')]
     #[OA\Response(response: 200, description: 'The device, revoked: its token stops working', content: new OA\JsonContent(ref: new Model(type: DeviceResource::class)))]
-    public function revoke(UserDevice $device): JsonResponse
+    public function revoke(UserDevice $device, AuditLogger $audit, #[CurrentUser] User $user): JsonResponse
     {
         if (!$device->isRevoked()) {
             $device->setRevokedAt(new \DateTimeImmutable());
             $this->em->flush();
+            $audit->record(AuditAction::DEVICE_REVOKED, $user, target: new AuditTarget('device', $device->getId(), $device->getName()));
         }
 
         return $this->json($this->presenter->device($device));
@@ -103,9 +111,11 @@ final class DeviceController extends AbstractController
     #[Route('/{id}', name: 'delete', requirements: ['id' => '\d+'], methods: ['DELETE'])]
     #[IsGranted('OWNER', 'device')]
     #[OA\Response(response: 204, description: 'The device is deleted')]
-    public function delete(UserDevice $device): void
+    public function delete(UserDevice $device, AuditLogger $audit, #[CurrentUser] User $user): void
     {
+        $target = new AuditTarget('device', $device->getId(), $device->getName());
         $this->em->remove($device);
         $this->em->flush();
+        $audit->record(AuditAction::DEVICE_DELETED, $user, target: $target);
     }
 }

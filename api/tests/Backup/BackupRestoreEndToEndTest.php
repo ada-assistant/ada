@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Backup;
 
+use App\Audit\AuditLogger;
 use App\Backup\ArchiveCipher;
 use App\Backup\BackupArchives;
 use App\Backup\BackupCreator;
@@ -105,7 +106,7 @@ final class BackupRestoreEndToEndTest extends KernelTestCase
 
     private function restorer(string $mediaDir): BackupRestorer
     {
-        return new BackupRestorer($this->database(), new BackupArchives($this->tmp.'/backups'), new ArchiveCipher(1, 8 << 20), self::getContainer()->get(SecretCipher::class), $mediaDir, self::PASSPHRASE);
+        return new BackupRestorer($this->database(), new BackupArchives($this->tmp.'/backups'), new ArchiveCipher(1, 8 << 20), self::getContainer()->get(SecretCipher::class), $mediaDir, self::PASSPHRASE, self::getContainer()->get(AuditLogger::class));
     }
 
     /** @return array<string, int> rows of every table that is data */
@@ -180,7 +181,7 @@ final class BackupRestoreEndToEndTest extends KernelTestCase
     public function testTheInstanceOfAnotherSecretKeyCannotRestoreIt(): void
     {
         $archive = $this->creator()->create()->archive;
-        $stranger = new BackupRestorer($this->database(), new BackupArchives($this->tmp.'/backups'), new ArchiveCipher(1, 8 << 20), new SecretCipher('a-different-secret-key'), $this->tmp.'/media', self::PASSPHRASE);
+        $stranger = new BackupRestorer($this->database(), new BackupArchives($this->tmp.'/backups'), new ArchiveCipher(1, 8 << 20), new SecretCipher('a-different-secret-key'), $this->tmp.'/media', self::PASSPHRASE, self::getContainer()->get(AuditLogger::class));
         $this->scratch->executeStatement('DROP SCHEMA public CASCADE');
         $this->scratch->executeStatement('CREATE SCHEMA public');
 

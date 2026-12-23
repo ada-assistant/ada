@@ -6076,6 +6076,538 @@ The link works once, for {minutes} minutes.</target>
                 <source>chat.unconfigured.action</source>
                 <target>Configure</target>
             </trans-unit>
+            <trans-unit id="admin.advanced.group.audit">
+                <source>admin.advanced.group.audit</source>
+                <target>Audit journal</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.group_help.audit">
+                <source>admin.advanced.group_help.audit</source>
+                <target>Who signed in and who changed what: kept in the database, read from the Journal page.</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.audit.retention_days">
+                <source>admin.advanced.field.audit.retention_days</source>
+                <target>Retention (days)</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.help.audit.retention_days">
+                <source>admin.advanced.help.audit.retention_days</source>
+                <target>Older events are deleted every night.</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.audit_store_ip">
+                <source>admin.advanced.audit_store_ip</source>
+                <target>Keep full IP addresses</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.audit_store_ip_help">
+                <source>admin.advanced.audit_store_ip_help</source>
+                <target>Off: the end of the address is erased before it is written.</target>
+            </trans-unit>
+            <trans-unit id="audit.action.login.succeeded">
+                <source>audit.action.login.succeeded</source>
+                <target>Signed in</target>
+            </trans-unit>
+            <trans-unit id="audit.action.login.failed">
+                <source>audit.action.login.failed</source>
+                <target>Sign-in refused</target>
+            </trans-unit>
+            <trans-unit id="audit.action.login.reauthenticated">
+                <source>audit.action.login.reauthenticated</source>
+                <target>Identity confirmed</target>
+            </trans-unit>
+            <trans-unit id="audit.action.logout">
+                <source>audit.action.logout</source>
+                <target>Signed out</target>
+            </trans-unit>
+            <trans-unit id="audit.action.account.created">
+                <source>audit.action.account.created</source>
+                <target>Account created</target>
+            </trans-unit>
+            <trans-unit id="audit.action.account.deleted">
+                <source>audit.action.account.deleted</source>
+                <target>Account deleted by its owner</target>
+            </trans-unit>
+            <trans-unit id="audit.action.password.changed">
+                <source>audit.action.password.changed</source>
+                <target>Password changed</target>
+            </trans-unit>
+            <trans-unit id="audit.action.password.reset">
+                <source>audit.action.password.reset</source>
+                <target>Password reset</target>
+            </trans-unit>
+            <trans-unit id="audit.action.email.changed">
+                <source>audit.action.email.changed</source>
+                <target>E-mail address changed</target>
+            </trans-unit>
+            <trans-unit id="audit.action.totp.enabled">
+                <source>audit.action.totp.enabled</source>
+                <target>Authenticator app enabled</target>
+            </trans-unit>
+            <trans-unit id="audit.action.totp.disabled">
+                <source>audit.action.totp.disabled</source>
+                <target>Authenticator app removed</target>
+            </trans-unit>
+            <trans-unit id="audit.action.totp.recovery_regenerated">
+                <source>audit.action.totp.recovery_regenerated</source>
+                <target>Recovery codes renewed</target>
+            </trans-unit>
+            <trans-unit id="audit.action.passkey.added">
+                <source>audit.action.passkey.added</source>
+                <target>Passkey added</target>
+            </trans-unit>
+            <trans-unit id="audit.action.passkey.removed">
+                <source>audit.action.passkey.removed</source>
+                <target>Passkey removed</target>
+            </trans-unit>
+            <trans-unit id="audit.action.identity.linked">
+                <source>audit.action.identity.linked</source>
+                <target>Single sign-on identity linked</target>
+            </trans-unit>
+            <trans-unit id="audit.action.identity.unlinked">
+                <source>audit.action.identity.unlinked</source>
+                <target>Single sign-on identity detached</target>
+            </trans-unit>
+            <trans-unit id="audit.action.session.closed">
+                <source>audit.action.session.closed</source>
+                <target>Session closed</target>
+            </trans-unit>
+            <trans-unit id="audit.action.sessions.closed_others">
+                <source>audit.action.sessions.closed_others</source>
+                <target>Other sessions closed</target>
+            </trans-unit>
+            <trans-unit id="audit.action.data.exported">
+                <source>audit.action.data.exported</source>
+                <target>Data exported</target>
+            </trans-unit>
+            <trans-unit id="audit.action.channel.linked">
+                <source>audit.action.channel.linked</source>
+                <target>Messaging account linked</target>
+            </trans-unit>
+            <trans-unit id="audit.action.channel.unlinked">
+                <source>audit.action.channel.unlinked</source>
+                <target>Messaging account unlinked</target>
+            </trans-unit>
+            <trans-unit id="audit.action.device.linked">
+                <source>audit.action.device.linked</source>
+                <target>Terminal linked</target>
+            </trans-unit>
+            <trans-unit id="audit.action.device.denied">
+                <source>audit.action.device.denied</source>
+                <target>Terminal refused</target>
+            </trans-unit>
+            <trans-unit id="audit.action.device.revoked">
+                <source>audit.action.device.revoked</source>
+                <target>Terminal revoked</target>
+            </trans-unit>
+            <trans-unit id="audit.action.device.deleted">
+                <source>audit.action.device.deleted</source>
+                <target>Terminal deleted</target>
+            </trans-unit>
+            <trans-unit id="audit.action.device.trust_changed">
+                <source>audit.action.device.trust_changed</source>
+                <target>Terminal permissions changed</target>
+            </trans-unit>
+            <trans-unit id="audit.action.connector.created">
+                <source>audit.action.connector.created</source>
+                <target>Connector added</target>
+            </trans-unit>
+            <trans-unit id="audit.action.connector.updated">
+                <source>audit.action.connector.updated</source>
+                <target>Connector changed</target>
+            </trans-unit>
+            <trans-unit id="audit.action.connector.permissions_changed">
+                <source>audit.action.connector.permissions_changed</source>
+                <target>Connector permissions changed</target>
+            </trans-unit>
+            <trans-unit id="audit.action.connector.authorized">
+                <source>audit.action.connector.authorized</source>
+                <target>Connector signed in</target>
+            </trans-unit>
+            <trans-unit id="audit.action.connector.disconnected">
+                <source>audit.action.connector.disconnected</source>
+                <target>Connector signed out</target>
+            </trans-unit>
+            <trans-unit id="audit.action.connector.deleted">
+                <source>audit.action.connector.deleted</source>
+                <target>Connector deleted</target>
+            </trans-unit>
+            <trans-unit id="audit.action.tool.approved">
+                <source>audit.action.tool.approved</source>
+                <target>Tool call approved</target>
+            </trans-unit>
+            <trans-unit id="audit.action.tool.denied">
+                <source>audit.action.tool.denied</source>
+                <target>Tool call refused</target>
+            </trans-unit>
+            <trans-unit id="audit.action.admin.user_created">
+                <source>audit.action.admin.user_created</source>
+                <target>Account created by an administrator</target>
+            </trans-unit>
+            <trans-unit id="audit.action.admin.user_updated">
+                <source>audit.action.admin.user_updated</source>
+                <target>Account changed by an administrator</target>
+            </trans-unit>
+            <trans-unit id="audit.action.admin.user_blocked">
+                <source>audit.action.admin.user_blocked</source>
+                <target>Account blocked</target>
+            </trans-unit>
+            <trans-unit id="audit.action.admin.user_unblocked">
+                <source>audit.action.admin.user_unblocked</source>
+                <target>Account unblocked</target>
+            </trans-unit>
+            <trans-unit id="audit.action.admin.role_changed">
+                <source>audit.action.admin.role_changed</source>
+                <target>Role changed</target>
+            </trans-unit>
+            <trans-unit id="audit.action.admin.quota_reset">
+                <source>audit.action.admin.quota_reset</source>
+                <target>Quota reset</target>
+            </trans-unit>
+            <trans-unit id="audit.action.admin.totp_removed">
+                <source>audit.action.admin.totp_removed</source>
+                <target>Authenticator app removed by an administrator</target>
+            </trans-unit>
+            <trans-unit id="audit.action.admin.user_deleted">
+                <source>audit.action.admin.user_deleted</source>
+                <target>Account deleted by an administrator</target>
+            </trans-unit>
+            <trans-unit id="audit.action.admin.config_changed">
+                <source>audit.action.admin.config_changed</source>
+                <target>Instance configuration changed</target>
+            </trans-unit>
+            <trans-unit id="audit.action.admin.audit_exported">
+                <source>audit.action.admin.audit_exported</source>
+                <target>Journal exported</target>
+            </trans-unit>
+            <trans-unit id="audit.action.admin.backup_restored">
+                <source>audit.action.admin.backup_restored</source>
+                <target>Backup restored</target>
+            </trans-unit>
+            <trans-unit id="audit.reason.bad_credentials">
+                <source>audit.reason.bad_credentials</source>
+                <target>Wrong credentials</target>
+            </trans-unit>
+            <trans-unit id="audit.reason.blocked">
+                <source>audit.reason.blocked</source>
+                <target>Blocked account</target>
+            </trans-unit>
+            <trans-unit id="audit.reason.throttled">
+                <source>audit.reason.throttled</source>
+                <target>Too many attempts</target>
+            </trans-unit>
+            <trans-unit id="audit.reason.bad_code">
+                <source>audit.reason.bad_code</source>
+                <target>Wrong code</target>
+            </trans-unit>
+            <trans-unit id="audit.reason.expired">
+                <source>audit.reason.expired</source>
+                <target>Attempt expired</target>
+            </trans-unit>
+            <trans-unit id="audit.reason.sso_denied">
+                <source>audit.reason.sso_denied</source>
+                <target>Refused at the provider</target>
+            </trans-unit>
+            <trans-unit id="audit.reason.sso_invalid_state">
+                <source>audit.reason.sso_invalid_state</source>
+                <target>Attempt expired or unknown</target>
+            </trans-unit>
+            <trans-unit id="audit.reason.sso_unknown_account">
+                <source>audit.reason.sso_unknown_account</source>
+                <target>No matching account</target>
+            </trans-unit>
+            <trans-unit id="audit.reason.sso_email_unverified">
+                <source>audit.reason.sso_email_unverified</source>
+                <target>E-mail address not verified</target>
+            </trans-unit>
+            <trans-unit id="audit.reason.sso_link_required">
+                <source>audit.reason.sso_link_required</source>
+                <target>Identity not attached to the account</target>
+            </trans-unit>
+            <trans-unit id="audit.reason.sso_identity_taken">
+                <source>audit.reason.sso_identity_taken</source>
+                <target>Identity attached to another account</target>
+            </trans-unit>
+            <trans-unit id="audit.reason.sso_blocked">
+                <source>audit.reason.sso_blocked</source>
+                <target>Blocked account</target>
+            </trans-unit>
+            <trans-unit id="audit.reason.sso_throttled">
+                <source>audit.reason.sso_throttled</source>
+                <target>Too many attempts</target>
+            </trans-unit>
+            <trans-unit id="audit.reason.sso_failed">
+                <source>audit.reason.sso_failed</source>
+                <target>The provider’s answer was refused</target>
+            </trans-unit>
+            <trans-unit id="audit.method.password">
+                <source>audit.method.password</source>
+                <target>Password</target>
+            </trans-unit>
+            <trans-unit id="audit.method.passkey">
+                <source>audit.method.passkey</source>
+                <target>Passkey</target>
+            </trans-unit>
+            <trans-unit id="audit.method.totp">
+                <source>audit.method.totp</source>
+                <target>Password and code</target>
+            </trans-unit>
+            <trans-unit id="audit.method.sso">
+                <source>audit.method.sso</source>
+                <target>Single sign-on</target>
+            </trans-unit>
+            <trans-unit id="audit.context.method">
+                <source>audit.context.method</source>
+                <target>Method</target>
+            </trans-unit>
+            <trans-unit id="audit.context.provider">
+                <source>audit.context.provider</source>
+                <target>Provider</target>
+            </trans-unit>
+            <trans-unit id="audit.context.reason">
+                <source>audit.context.reason</source>
+                <target>Reason</target>
+            </trans-unit>
+            <trans-unit id="audit.context.kind">
+                <source>audit.context.kind</source>
+                <target>Data</target>
+            </trans-unit>
+            <trans-unit id="audit.context.channel">
+                <source>audit.context.channel</source>
+                <target>App</target>
+            </trans-unit>
+            <trans-unit id="audit.context.trust">
+                <source>audit.context.trust</source>
+                <target>Trust</target>
+            </trans-unit>
+            <trans-unit id="audit.context.allow_public_tiers">
+                <source>audit.context.allow_public_tiers</source>
+                <target>Public models allowed</target>
+            </trans-unit>
+            <trans-unit id="audit.context.tool">
+                <source>audit.context.tool</source>
+                <target>Tool</target>
+            </trans-unit>
+            <trans-unit id="audit.context.conversation_id">
+                <source>audit.context.conversation_id</source>
+                <target>Conversation</target>
+            </trans-unit>
+            <trans-unit id="audit.context.remember">
+                <source>audit.context.remember</source>
+                <target>Remembered</target>
+            </trans-unit>
+            <trans-unit id="audit.context.admin">
+                <source>audit.context.admin</source>
+                <target>Administrator</target>
+            </trans-unit>
+            <trans-unit id="audit.context.fields">
+                <source>audit.context.fields</source>
+                <target>Fields</target>
+            </trans-unit>
+            <trans-unit id="audit.context.input_quota">
+                <source>audit.context.input_quota</source>
+                <target>Input quota</target>
+            </trans-unit>
+            <trans-unit id="audit.context.output_quota">
+                <source>audit.context.output_quota</source>
+                <target>Output quota</target>
+            </trans-unit>
+            <trans-unit id="audit.context.sections">
+                <source>audit.context.sections</source>
+                <target>Section</target>
+            </trans-unit>
+            <trans-unit id="audit.context.revision">
+                <source>audit.context.revision</source>
+                <target>Revision</target>
+            </trans-unit>
+            <trans-unit id="audit.context.action">
+                <source>audit.context.action</source>
+                <target>Action</target>
+            </trans-unit>
+            <trans-unit id="audit.context.family">
+                <source>audit.context.family</source>
+                <target>Family</target>
+            </trans-unit>
+            <trans-unit id="audit.context.outcome">
+                <source>audit.context.outcome</source>
+                <target>Outcome</target>
+            </trans-unit>
+            <trans-unit id="audit.context.from">
+                <source>audit.context.from</source>
+                <target>From</target>
+            </trans-unit>
+            <trans-unit id="audit.context.to">
+                <source>audit.context.to</source>
+                <target>To</target>
+            </trans-unit>
+            <trans-unit id="audit.context.version">
+                <source>audit.context.version</source>
+                <target>Version</target>
+            </trans-unit>
+            <trans-unit id="audit.yes">
+                <source>audit.yes</source>
+                <target>Yes</target>
+            </trans-unit>
+            <trans-unit id="audit.no">
+                <source>audit.no</source>
+                <target>No</target>
+            </trans-unit>
+            <trans-unit id="audit.administrator">
+                <source>audit.administrator</source>
+                <target>An administrator</target>
+            </trans-unit>
+            <trans-unit id="admin.tab.audit">
+                <source>admin.tab.audit</source>
+                <target>Audit</target>
+            </trans-unit>
+            <trans-unit id="audit.view_label">
+                <source>audit.view_label</source>
+                <target>Outcome</target>
+            </trans-unit>
+            <trans-unit id="audit.view.all">
+                <source>audit.view.all</source>
+                <target>All</target>
+            </trans-unit>
+            <trans-unit id="audit.view.failure">
+                <source>audit.view.failure</source>
+                <target>Failures</target>
+            </trans-unit>
+            <trans-unit id="audit.search">
+                <source>audit.search</source>
+                <target>Search by e-mail</target>
+            </trans-unit>
+            <trans-unit id="audit.export">
+                <source>audit.export</source>
+                <target>Export CSV</target>
+            </trans-unit>
+            <trans-unit id="audit.more">
+                <source>audit.more</source>
+                <target>Load more</target>
+            </trans-unit>
+            <trans-unit id="audit.empty">
+                <source>audit.empty</source>
+                <target>No event matches.</target>
+            </trans-unit>
+            <trans-unit id="audit.failure">
+                <source>audit.failure</source>
+                <target>Failed</target>
+            </trans-unit>
+            <trans-unit id="audit.filter.family">
+                <source>audit.filter.family</source>
+                <target>Category</target>
+            </trans-unit>
+            <trans-unit id="audit.filter.from">
+                <source>audit.filter.from</source>
+                <target>From</target>
+            </trans-unit>
+            <trans-unit id="audit.filter.to">
+                <source>audit.filter.to</source>
+                <target>To</target>
+            </trans-unit>
+            <trans-unit id="audit.field.actor">
+                <source>audit.field.actor</source>
+                <target>By</target>
+            </trans-unit>
+            <trans-unit id="audit.field.subject">
+                <source>audit.field.subject</source>
+                <target>Account</target>
+            </trans-unit>
+            <trans-unit id="audit.field.target">
+                <source>audit.field.target</source>
+                <target>Target</target>
+            </trans-unit>
+            <trans-unit id="audit.field.origin">
+                <source>audit.field.origin</source>
+                <target>Source</target>
+            </trans-unit>
+            <trans-unit id="audit.field.ip">
+                <source>audit.field.ip</source>
+                <target>IP address</target>
+            </trans-unit>
+            <trans-unit id="audit.field.browser">
+                <source>audit.field.browser</source>
+                <target>Browser</target>
+            </trans-unit>
+            <trans-unit id="audit.origin.web">
+                <source>audit.origin.web</source>
+                <target>Web</target>
+            </trans-unit>
+            <trans-unit id="audit.origin.cli">
+                <source>audit.origin.cli</source>
+                <target>Terminal</target>
+            </trans-unit>
+            <trans-unit id="audit.origin.console">
+                <source>audit.origin.console</source>
+                <target>Server console</target>
+            </trans-unit>
+            <trans-unit id="audit.origin.system">
+                <source>audit.origin.system</source>
+                <target>Automatic</target>
+            </trans-unit>
+            <trans-unit id="audit.family.all">
+                <source>audit.family.all</source>
+                <target>All categories</target>
+            </trans-unit>
+            <trans-unit id="audit.family.login">
+                <source>audit.family.login</source>
+                <target>Sign-ins</target>
+            </trans-unit>
+            <trans-unit id="audit.family.account">
+                <source>audit.family.account</source>
+                <target>Accounts</target>
+            </trans-unit>
+            <trans-unit id="audit.family.password">
+                <source>audit.family.password</source>
+                <target>Password</target>
+            </trans-unit>
+            <trans-unit id="audit.family.email">
+                <source>audit.family.email</source>
+                <target>E-mail address</target>
+            </trans-unit>
+            <trans-unit id="audit.family.totp">
+                <source>audit.family.totp</source>
+                <target>Authenticator app</target>
+            </trans-unit>
+            <trans-unit id="audit.family.passkey">
+                <source>audit.family.passkey</source>
+                <target>Passkeys</target>
+            </trans-unit>
+            <trans-unit id="audit.family.identity">
+                <source>audit.family.identity</source>
+                <target>Single sign-on</target>
+            </trans-unit>
+            <trans-unit id="audit.family.session">
+                <source>audit.family.session</source>
+                <target>Sessions</target>
+            </trans-unit>
+            <trans-unit id="audit.family.data">
+                <source>audit.family.data</source>
+                <target>Data</target>
+            </trans-unit>
+            <trans-unit id="audit.family.channel">
+                <source>audit.family.channel</source>
+                <target>Messaging apps</target>
+            </trans-unit>
+            <trans-unit id="audit.family.device">
+                <source>audit.family.device</source>
+                <target>Terminals</target>
+            </trans-unit>
+            <trans-unit id="audit.family.connector">
+                <source>audit.family.connector</source>
+                <target>Connectors</target>
+            </trans-unit>
+            <trans-unit id="audit.family.tool">
+                <source>audit.family.tool</source>
+                <target>Tool approvals</target>
+            </trans-unit>
+            <trans-unit id="audit.family.admin">
+                <source>audit.family.admin</source>
+                <target>Administration</target>
+            </trans-unit>
+            <trans-unit id="profile.activity.title">
+                <source>profile.activity.title</source>
+                <target>Security activity</target>
+            </trans-unit>
+            <trans-unit id="profile.activity.help">
+                <source>profile.activity.help</source>
+                <target>Sign-ins and changes to your account.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

@@ -16,8 +16,11 @@ namespace App\Controller\Api\Web;
 use App\Api\Presenter\SecurityPresenter;
 use App\Api\Resource\ProblemResource;
 use App\Api\Resource\WebSessionListResource;
+use App\Audit\AuditLogger;
+use App\Audit\AuditTarget;
 use App\Entity\User;
 use App\Entity\WebSession;
+use App\Enum\AuditAction;
 use App\Security\WebSessionRegistry;
 use Nelmio\ApiDocBundle\Attribute\Model;
 use OpenApi\Attributes as OA;
@@ -59,17 +62,20 @@ final class WebSessionController extends AbstractController
     #[OA\Response(response: 403, description: '`reauth_required`: the last sign-in with a password or a passkey is too old', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
     // a hijacked session must not be able to sign the owner out of their own browsers
     #[IsGranted(AuthenticatedVoter::IS_AUTHENTICATED_VERY_RECENTLY)]
-    public function delete(WebSession $webSession): void
+    public function delete(WebSession $webSession, AuditLogger $audit, #[CurrentUser] User $user): void
     {
+        $target = new AuditTarget('session', $webSession->getId());
         $this->registry->close($webSession);
+        $audit->record(AuditAction::SESSION_CLOSED, $user, target: $target);
     }
 
     #[Route('/revoke-others', name: 'revoke_others', methods: ['POST'])]
     #[OA\Response(response: 204, description: 'Every session but this one is closed')]
     #[OA\Response(response: 403, description: '`reauth_required`: the last sign-in with a password or a passkey is too old', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
     #[IsGranted(AuthenticatedVoter::IS_AUTHENTICATED_VERY_RECENTLY)]
-    public function revokeOthers(Request $request, #[CurrentUser] User $user): void
+    public function revokeOthers(Request $request, AuditLogger $audit, #[CurrentUser] User $user): void
     {
         $this->registry->closeOthers($user, $this->registry->current($request));
+        $audit->record(AuditAction::SESSIONS_CLOSED_OTHERS, $user);
     }
 }

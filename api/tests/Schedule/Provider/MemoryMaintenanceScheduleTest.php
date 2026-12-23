@@ -26,7 +26,7 @@ final class MemoryMaintenanceScheduleTest extends TestCase
 
         $triggers = array_map(static fn ($m): string => (string) $m->getTrigger(), $messages);
 
-        $this->assertCount(8, $messages);
+        $this->assertCount(9, $messages);
         $this->assertContains('17 * * * *', $triggers);
         $this->assertContains('0 3 * * *', $triggers);
         $this->assertContains('41 3 * * *', $triggers);
@@ -34,6 +34,7 @@ final class MemoryMaintenanceScheduleTest extends TestCase
         $this->assertContains('53 3 * * *', $triggers);
         $this->assertContains('59 3 * * *', $triggers);
         $this->assertContains('5 4 * * *', $triggers);
+        $this->assertContains('11 4 * * *', $triggers);
         $this->assertContains('30 4 * * 0', $triggers);
     }
 
@@ -41,12 +42,12 @@ final class MemoryMaintenanceScheduleTest extends TestCase
     {
         $messages = new MemoryMaintenanceSchedule('0 2 * * *')->getSchedule()->getRecurringMessages();
 
-        $this->assertCount(9, $messages);
+        $this->assertCount(10, $messages);
         $this->assertContains('0 2 * * *', array_map(static fn ($m): string => (string) $m->getTrigger(), $messages));
     }
 
     public function testNoBackupIsScheduledByDefault(): void
     {
-        $this->assertCount(8, new MemoryMaintenanceSchedule('')->getSchedule()->getRecurringMessages());
+        $this->assertCount(9, new MemoryMaintenanceSchedule('')->getSchedule()->getRecurringMessages());
     }
 }

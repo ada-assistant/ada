@@ -15,6 +15,7 @@ namespace App\Tests\Repository;
 
 use App\Factory\UserFactory;
 use App\Repository\PasskeyRepository;
+use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Uid\Uuid;
@@ -41,6 +42,8 @@ final class PasskeyRepositoryTest extends KernelTestCase
         self::assertCount(1, $passkeys);
         self::assertSame(1, $passkeys[0]->counter);
         self::assertNotNull($passkeys[0]->getLastUsedAt());
+        // a sign-in saves the counter again: only the registration is an event
+        self::assertSame(1, (int) self::getContainer()->get(Connection::class)->fetchOne("SELECT COUNT(*) FROM audit_event WHERE action = 'passkey.added'"));
     }
 
     public function testDeletingTheUserCascadesToItsPasskeys(): void

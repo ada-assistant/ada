@@ -19,12 +19,15 @@ use App\Api\Resource\ChannelAccountListResource;
 use App\Api\Resource\ChannelAccountResource;
 use App\Api\Resource\ChannelLinkResource;
 use App\Api\Resource\ProblemResource;
+use App\Audit\AuditLogger;
+use App\Audit\AuditTarget;
 use App\Channel\ChannelLinkTokens;
 use App\Channel\ChannelRegistry;
 use App\Dto\ChannelLinkRequest;
 use App\Dto\Web\ChannelAccountRequest;
 use App\Entity\ChannelAccount;
 use App\Entity\User;
+use App\Enum\AuditAction;
 use App\Message\ChannelInbound;
 use App\Message\ChannelPrivateNotice;
 use App\Repository\ChannelAccountRepository;
@@ -63,6 +66,7 @@ final class ChannelController extends AbstractController
         #[Autowire(service: 'limiter.web_channel_link')]
         private readonly RateLimiterFactory $linkLimiter,
         private readonly TranslatorInterface $translator,
+        private readonly AuditLogger $audit,
     ) {
     }
 
@@ -109,6 +113,7 @@ final class ChannelController extends AbstractController
                 // two confirmations of two links of the same account, at the same instant
                 throw new ApiProblemException(Response::HTTP_CONFLICT, 'already_linked');
             }
+            $this->audit->record(AuditAction::CHANNEL_LINKED, $user, target: new AuditTarget('channel', $account->getId(), $account->getDisplayName()), context: ['channel' => $account->getChannel()]);
         }
 
         // said in the app, then the message that was waiting gets its answer there
@@ -137,8 +142,10 @@ final class ChannelController extends AbstractController
             throw $this->createNotFoundException();
         }
 
+        $target = new AuditTarget('channel', $account->getId(), $account->getDisplayName());
         $this->em->remove($account);
         $this->em->flush();
+        $this->audit->record(AuditAction::CHANNEL_UNLINKED, $user, target: $target, context: ['channel' => $account->getChannel()]);
 
         return new Response(status: Response::HTTP_NO_CONTENT);
     }

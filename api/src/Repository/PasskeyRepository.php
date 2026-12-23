@@ -13,8 +13,11 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
+use App\Audit\AuditLogger;
+use App\Audit\AuditTarget;
 use App\Entity\Passkey;
 use App\Entity\User;
+use App\Enum\AuditAction;
 use App\Security\Webauthn\PasskeyLabelGuesser;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
@@ -33,6 +36,7 @@ class PasskeyRepository extends ServiceEntityRepository implements CredentialRec
         ManagerRegistry $registry,
         private readonly RequestStack $requestStack,
         private readonly PasskeyLabelGuesser $labelGuesser,
+        private readonly AuditLogger $audit,
     ) {
         parent::__construct($registry, Passkey::class);
     }
@@ -80,7 +84,9 @@ class PasskeyRepository extends ServiceEntityRepository implements CredentialRec
         }
 
         $userAgent = $this->requestStack->getCurrentRequest()?->headers->get('User-Agent');
-        $em->persist(Passkey::fromCredentialRecord($credentialRecord, $user, $this->labelGuesser->guess($userAgent)));
+        $passkey = Passkey::fromCredentialRecord($credentialRecord, $user, $this->labelGuesser->guess($userAgent));
+        $em->persist($passkey);
         $em->flush();
+        $this->audit->record(AuditAction::PASSKEY_ADDED, $user, target: new AuditTarget('passkey', $passkey->getId(), $passkey->getLabel()));
     }
 }

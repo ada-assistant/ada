@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Backup;
 
+use App\Audit\AuditLogger;
 use App\Backup\ArchiveCipher;
 use App\Backup\BackupArchives;
 use App\Backup\BackupCreator;
@@ -20,6 +21,7 @@ use App\Backup\BackupException;
 use App\Backup\BackupManifest;
 use App\Backup\BackupRestorer;
 use App\Backup\FileSink;
+use App\Enum\AuditAction;
 use App\Security\SecretCipher;
 use Psr\Log\NullLogger;
 use Symfony\Component\Clock\MockClock;
@@ -53,9 +55,19 @@ final class BackupRestorerTest extends BackupTestCase
         return $creator->create()->archive->path;
     }
 
-    private function restorer(?string $passphrase = null, ?SecretCipher $secrets = null): BackupRestorer
+    private function restorer(?string $passphrase = null, ?SecretCipher $secrets = null, ?AuditLogger $audit = null): BackupRestorer
     {
-        return new BackupRestorer($this->database, new BackupArchives($this->backups), new ArchiveCipher(1, 8 << 20), $secrets ?? $this->secrets, $this->targetMedia, $passphrase);
+        return new BackupRestorer($this->database, new BackupArchives($this->backups), new ArchiveCipher(1, 8 << 20), $secrets ?? $this->secrets, $this->targetMedia, $passphrase, $audit ?? $this->createStub(AuditLogger::class));
+    }
+
+    public function testARestorationIsRecordedAndAVerificationIsNot(): void
+    {
+        $audit = $this->createMock(AuditLogger::class);
+        $audit->expects(self::once())->method('record')->with(AuditAction::ADMIN_BACKUP_RESTORED);
+        $archive = $this->create();
+
+        $this->restorer(audit: $audit)->verify($archive);
+        $this->restorer(audit: $audit)->restore($archive);
     }
 
     public function testAnArchiveIsVerifiedWithoutWritingAnything(): void

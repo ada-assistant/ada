@@ -27,6 +27,7 @@ function stubFetch(): void {
       } else if (path === '/api/web/me') payload = { user, vapid_public_key: null }
       else if (path === '/api/web/passkeys') payload = { passkeys: [] }
       else if (path === '/api/web/me/identities') payload = { identities: [] }
+      else if (path === '/api/web/me/security-events') payload = { events: [], has_more: false }
       else if (path === '/api/web/me/totp') payload = { enabled: false, enabled_at: null, recovery_codes_left: 0 }
       else if (path === '/api/web/me/sessions') payload = { sessions: [] }
       else if (path === '/api/web/devices') payload = { devices: [{ id: 3, name: 'Laptop', platform: 'linux x86', last_seen_at: null, revoked_at: null }] }
