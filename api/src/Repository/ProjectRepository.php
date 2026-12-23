@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
+use App\Doctrine\LikePattern;
 use App\Entity\Project;
 use App\Entity\User;
 use App\Enum\ConversationType;
@@ -55,7 +56,7 @@ class ProjectRepository extends ServiceEntityRepository
             ->andWhere('p.owner = :owner')
             ->andWhere("LOWER(p.name) LIKE :q ESCAPE '!' OR LOWER(p.description) LIKE :q ESCAPE '!'")
             ->setParameter('owner', $owner)
-            ->setParameter('q', '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_strtolower(trim($query))).'%')
+            ->setParameter('q', LikePattern::contains(trim($query)))
             ->orderBy('p.updatedAt', \SortDirection::Descending)
             ->setMaxResults($limit)
             ->getQuery()
