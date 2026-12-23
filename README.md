@@ -65,10 +65,10 @@ VAPID_PUBLIC_KEY=
 VAPID_PRIVATE_KEY=
 EOF
 docker compose up -d
-docker compose exec php php bin/console ada:admin:create you@example.com --ask-password --no-email
+docker compose logs php   # ends with the address that creates the first administrator
 ```
 
-Sign in, open **Administration** in the account menu and add your model provider, a model and a tier: the assistant
+Open that address, create your account, sign in, open **Administration** in the account menu and add your model provider, a model and a tier: the assistant
 answers from the next message.
 
 Ada serves plain HTTP on port 8080 of the host (`127.0.0.1`): point the proxy that terminates TLS for your host name at it.

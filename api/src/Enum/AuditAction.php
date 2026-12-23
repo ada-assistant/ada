@@ -65,6 +65,8 @@ enum AuditAction: string
     case ADMIN_AUDIT_EXPORTED = 'admin.audit_exported';
     case ADMIN_USAGE_EXPORTED = 'admin.usage_exported';
     case ADMIN_BACKUP_RESTORED = 'admin.backup_restored';
+    case ADMIN_MESSAGE_RETRIED = 'admin.message_retried';
+    case ADMIN_MESSAGE_DELETED = 'admin.message_deleted';
 
     public function family(): string
     {
@@ -117,6 +119,7 @@ enum AuditAction: string
             self::ADMIN_AUDIT_EXPORTED => ['action', 'family', 'outcome', 'from', 'to'],
             self::ADMIN_USAGE_EXPORTED => ['from', 'to'],
             self::ADMIN_BACKUP_RESTORED => ['version'],
+            self::ADMIN_MESSAGE_RETRIED, self::ADMIN_MESSAGE_DELETED => ['message'],
             default => [],
         };
     }

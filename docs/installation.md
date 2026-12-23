@@ -59,12 +59,18 @@ listens on port 8080 of the host itself (`127.0.0.1`); `ADA_PORT` changes it, an
 
 ```bash
 docker compose up -d
-docker compose exec php php bin/console ada:admin:create you@example.com --first=Your --last=Name --ask-password --no-email
+docker compose logs php        # ends with the address that creates the first administrator
 ```
 
 The `php` service applies the database migrations before it serves anything, and the three workers start
 once it is healthy: the first start takes a minute or two. Ada now answers in plain HTTP on port 8080:
-point your reverse proxy at it, then open `https://<ADA_DOMAIN>` and sign in.
+point your reverse proxy at it, then open the address the logs gave (`https://<ADA_DOMAIN>/setup#token=…`) and create
+your account. It is valid for 24 hours and only while the instance has no account at all; restarting `php` prints a new one.
+Do it right away: whoever reads the logs of the container can use it. From the console, for a scripted installation:
+
+```bash
+docker compose exec php php bin/console ada:admin:create you@example.com --first=Your --last=Name --ask-password --no-email
+```
 
 This first account is an [administrator](administration.md#administrators): the one who sets the
 instance up and manages the others, from the web interface.

@@ -6818,6 +6818,314 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
                 <source>usage.source.utility</source>
                 <target>Titres et mémoire</target>
             </trans-unit>
+            <trans-unit id="admin.tab.status">
+                <source>admin.tab.status</source>
+                <target>État</target>
+            </trans-unit>
+            <trans-unit id="admin.status.healthy">
+                <source>admin.status.healthy</source>
+                <target>Tout fonctionne. Version {version}.</target>
+            </trans-unit>
+            <trans-unit id="admin.status.unhealthy">
+                <source>admin.status.unhealthy</source>
+                <target>Quelque chose ne fonctionne pas. Version {version}.</target>
+            </trans-unit>
+            <trans-unit id="admin.status.late_tasks">
+                <source>admin.status.late_tasks</source>
+                <target>{count, plural, one {# tâche planifiée est en retard.} other {# tâches planifiées sont en retard.}}</target>
+            </trans-unit>
+            <trans-unit id="admin.status.refresh">
+                <source>admin.status.refresh</source>
+                <target>Actualiser</target>
+            </trans-unit>
+            <trans-unit id="admin.status.checks">
+                <source>admin.status.checks</source>
+                <target>Contrôles</target>
+            </trans-unit>
+            <trans-unit id="admin.status.ok">
+                <source>admin.status.ok</source>
+                <target>OK</target>
+            </trans-unit>
+            <trans-unit id="admin.status.failing">
+                <source>admin.status.failing</source>
+                <target>En échec</target>
+            </trans-unit>
+            <trans-unit id="admin.status.check.database">
+                <source>admin.status.check.database</source>
+                <target>Base de données</target>
+            </trans-unit>
+            <trans-unit id="admin.status.check.migrations">
+                <source>admin.status.check.migrations</source>
+                <target>Migrations de la base</target>
+            </trans-unit>
+            <trans-unit id="admin.status.check.queue_table">
+                <source>admin.status.check.queue_table</source>
+                <target>File de messages</target>
+            </trans-unit>
+            <trans-unit id="admin.status.check.queue">
+                <source>admin.status.check.queue</source>
+                <target>La file « {name} » suit</target>
+            </trans-unit>
+            <trans-unit id="admin.status.check.worker">
+                <source>admin.status.check.worker</source>
+                <target>Worker de « {name} »</target>
+            </trans-unit>
+            <trans-unit id="admin.status.check.gateway">
+                <source>admin.status.check.gateway</source>
+                <target>Écoute de « {name} »</target>
+            </trans-unit>
+            <trans-unit id="admin.status.check.job">
+                <source>admin.status.check.job</source>
+                <target>Tâche récurrente « {name} »</target>
+            </trans-unit>
+            <trans-unit id="admin.status.processes">
+                <source>admin.status.processes</source>
+                <target>Workers et écoutes</target>
+            </trans-unit>
+            <trans-unit id="admin.status.no_processes">
+                <source>admin.status.no_processes</source>
+                <target>Aucun worker ne s’est encore signalé.</target>
+            </trans-unit>
+            <trans-unit id="admin.status.ago">
+                <source>admin.status.ago</source>
+                <target>il y a {duration}</target>
+            </trans-unit>
+            <trans-unit id="admin.status.busy">
+                <source>admin.status.busy</source>
+                <target>occupé depuis {duration}</target>
+            </trans-unit>
+            <trans-unit id="admin.status.alive">
+                <source>admin.status.alive</source>
+                <target>Actif</target>
+            </trans-unit>
+            <trans-unit id="admin.status.dead">
+                <source>admin.status.dead</source>
+                <target>Muet</target>
+            </trans-unit>
+            <trans-unit id="admin.status.queues">
+                <source>admin.status.queues</source>
+                <target>Files</target>
+            </trans-unit>
+            <trans-unit id="admin.status.queues_empty">
+                <source>admin.status.queues_empty</source>
+                <target>Rien n’est en attente.</target>
+            </trans-unit>
+            <trans-unit id="admin.status.messages">
+                <source>admin.status.messages</source>
+                <target>{count, plural, one {# message} other {# messages}}</target>
+            </trans-unit>
+            <trans-unit id="admin.status.jobs">
+                <source>admin.status.jobs</source>
+                <target>Tâches récurrentes</target>
+            </trans-unit>
+            <trans-unit id="admin.status.job_failed">
+                <source>admin.status.job_failed</source>
+                <target>Échec le {date}</target>
+            </trans-unit>
+            <trans-unit id="admin.status.failed.title">
+                <source>admin.status.failed.title</source>
+                <target>Messages en échec</target>
+            </trans-unit>
+            <trans-unit id="admin.status.failed.help">
+                <source>admin.status.failed.help</source>
+                <target>Leur contenu n’est jamais affiché. Seuls la maintenance et les e-mails peuvent être rejoués : un tour de conversation ou une tâche se relance par son propriétaire. Supprimés au bout de 30 jours.</target>
+            </trans-unit>
+            <trans-unit id="admin.status.failed.empty">
+                <source>admin.status.failed.empty</source>
+                <target>Aucun message en échec.</target>
+            </trans-unit>
+            <trans-unit id="admin.status.failed.retry">
+                <source>admin.status.failed.retry</source>
+                <target>Rejouer</target>
+            </trans-unit>
+            <trans-unit id="admin.status.failed.retried">
+                <source>admin.status.failed.retried</source>
+                <target>Le message a été rejoué.</target>
+            </trans-unit>
+            <trans-unit id="admin.status.failed.delete_confirm">
+                <source>admin.status.failed.delete_confirm</source>
+                <target>Supprimer ce message ? Ce qu’il devait faire ne sera pas fait.</target>
+            </trans-unit>
+            <trans-unit id="admin.status.failed.deleted">
+                <source>admin.status.failed.deleted</source>
+                <target>Le message a été supprimé.</target>
+            </trans-unit>
+            <trans-unit id="admin.status.failed.conversation">
+                <source>admin.status.failed.conversation</source>
+                <target>conversation {id}</target>
+            </trans-unit>
+            <trans-unit id="admin.status.failed.task">
+                <source>admin.status.failed.task</source>
+                <target>tâche {id}</target>
+            </trans-unit>
+            <trans-unit id="admin.status.failed.truncated">
+                <source>admin.status.failed.truncated</source>
+                <target>Les {shown} plus anciens sur {total}.</target>
+            </trans-unit>
+            <trans-unit id="audit.action.admin.message_retried">
+                <source>audit.action.admin.message_retried</source>
+                <target>Message en échec rejoué</target>
+            </trans-unit>
+            <trans-unit id="audit.action.admin.message_deleted">
+                <source>audit.action.admin.message_deleted</source>
+                <target>Message en échec supprimé</target>
+            </trans-unit>
+            <trans-unit id="audit.context.message">
+                <source>audit.context.message</source>
+                <target>Message</target>
+            </trans-unit>
+            <trans-unit id="chat.turn_failed">
+                <source>chat.turn_failed</source>
+                <target>La réponse n’a pas pu être produite. Veuillez réessayer.</target>
+            </trans-unit>
+            <trans-unit id="admin.tab.diagnostics">
+                <source>admin.tab.diagnostics</source>
+                <target>Diagnostic</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.findings">
+                <source>admin.diagnostics.findings</source>
+                <target>Installation</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.level.ok">
+                <source>admin.diagnostics.level.ok</source>
+                <target>OK</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.level.info">
+                <source>admin.diagnostics.level.info</source>
+                <target>Note</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.level.warning">
+                <source>admin.diagnostics.level.warning</source>
+                <target>Attention</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.level.error">
+                <source>admin.diagnostics.level.error</source>
+                <target>Erreur</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.mailer.set">
+                <source>admin.diagnostics.mailer.set</source>
+                <target>Les e-mails partent (MAILER_DSN est renseigné).</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.mailer.missing">
+                <source>admin.diagnostics.mailer.missing</source>
+                <target>Aucun e-mail ne part : MAILER_DSN est nul. Les réinitialisations de mot de passe et les alertes de sécurité n’arrivent à personne par e-mail.</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.push.set">
+                <source>admin.diagnostics.push.set</source>
+                <target>Les notifications push sont configurées.</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.push.missing">
+                <source>admin.diagnostics.push.missing</source>
+                <target>Aucune notification push : les clés VAPID manquent (ada:generate-vapid-keys).</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.encryption_key.set">
+                <source>admin.diagnostics.encryption_key.set</source>
+                <target>Les secrets enregistrés ont leur propre clé de chiffrement.</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.encryption_key.fallback">
+                <source>admin.diagnostics.encryption_key.fallback</source>
+                <target>Les secrets enregistrés sont chiffrés avec une clé dérivée d’APP_SECRET. Renseignez ADA_ENCRYPTION_KEY.</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.version.pinned">
+                <source>admin.diagnostics.version.pinned</source>
+                <target>Version {version}.</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.version.unpinned">
+                <source>admin.diagnostics.version.unpinned</source>
+                <target>La version en cours est « {version} » : épinglez une release pour savoir ce qui tourne.</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.web_search.set">
+                <source>admin.diagnostics.web_search.set</source>
+                <target>La recherche web est configurée.</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.web_search.missing">
+                <source>admin.diagnostics.web_search.missing</source>
+                <target>Pas de recherche web : ajoutez sa clé sous Recherche web.</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.sentry.set">
+                <source>admin.diagnostics.sentry.set</source>
+                <target>Les erreurs sont envoyées à Sentry.</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.sentry.missing">
+                <source>admin.diagnostics.sentry.missing</source>
+                <target>Les erreurs ne sont visibles que dans les journaux (pas de SENTRY_DSN).</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.tries">
+                <source>admin.diagnostics.tries</source>
+                <target>Essais</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.tries_help">
+                <source>admin.diagnostics.tries_help</source>
+                <target>Chacun envoie réellement. Un fournisseur se teste depuis la page Fournisseurs.</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.try">
+                <source>admin.diagnostics.try</source>
+                <target>Essayer</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.try_mail">
+                <source>admin.diagnostics.try_mail</source>
+                <target>E-mail à votre adresse</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.try_push">
+                <source>admin.diagnostics.try_push</source>
+                <target>Notification push sur vos navigateurs</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.try_model">
+                <source>admin.diagnostics.try_model</source>
+                <target>Modèle « {name} »</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.no_subscription">
+                <source>admin.diagnostics.no_subscription</source>
+                <target>Aucun de vos navigateurs n’est abonné : activez les notifications dans votre profil.</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.succeeded">
+                <source>admin.diagnostics.succeeded</source>
+                <target>Réussi ({ms} ms).</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.failed">
+                <source>admin.diagnostics.failed</source>
+                <target>Échec : {error}.</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.refused">
+                <source>admin.diagnostics.refused</source>
+                <target>refusé, voir les journaux</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.test_subject">
+                <source>admin.diagnostics.test_subject</source>
+                <target>Ada : essai</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.test_body">
+                <source>admin.diagnostics.test_body</source>
+                <target>Voici l’essai demandé depuis la page Diagnostic.</target>
+            </trans-unit>
+            <trans-unit id="setup.heading">
+                <source>setup.heading</source>
+                <target>Installer Ada</target>
+            </trans-unit>
+            <trans-unit id="setup.help">
+                <source>setup.help</source>
+                <target>Créez le premier administrateur de cette instance.</target>
+            </trans-unit>
+            <trans-unit id="setup.no_token">
+                <source>setup.no_token</source>
+                <target>Ouvrez l’adresse affichée par Ada à son démarrage : docker compose logs php. Redémarrer le service php en affiche une nouvelle.</target>
+            </trans-unit>
+            <trans-unit id="setup.submit">
+                <source>setup.submit</source>
+                <target>Créer l’administrateur</target>
+            </trans-unit>
+            <trans-unit id="setup.done">
+                <source>setup.done</source>
+                <target>L’administrateur est créé. Connectez-vous.</target>
+            </trans-unit>
+            <trans-unit id="setup.error.token">
+                <source>setup.error.token</source>
+                <target>Ce lien d’installation n’est plus valide. Redémarrez le service php et utilisez l’adresse qu’il affiche.</target>
+            </trans-unit>
+            <trans-unit id="setup.error.closed">
+                <source>setup.error.closed</source>
+                <target>Cette instance a déjà un compte.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

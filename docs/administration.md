@@ -10,7 +10,9 @@ An administrator manages the accounts and the [configuration of the instance](co
 an account holds: conversations, memory, files and connectors stay their owner's, and nobody can sign
 in as someone else.
 
-The first administrator is created from the console, the one account it deals with:
+The first administrator is created from the browser, at the address the `php` service prints at start while the
+instance has no account (see [Installation](installation.md#start)), or from the console, which deals with no other
+account:
 
 ```bash
 docker compose exec php php bin/console ada:admin:create you@example.com --ask-password --no-email

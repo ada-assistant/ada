@@ -11,6 +11,9 @@ The server, the web interface and the `ada` command-line client are released tog
 
 ### Added
 
+- The first administrator can be created from the browser: while the instance has no account, the `php` service prints a one-time address at start. `ada:admin:create` still works. See [Installation](docs/installation.md#start).
+- **Administration → Diagnostics** lists what is silently missing (e-mail, push, encryption key, web search, error reporting) and tries an e-mail, a push notification or a model on demand. See [Operations](docs/operations.md).
+- **Administration → Status** shows the checks, the workers, the queues and the recurring jobs, and lists the failed messages without their content: maintenance and e-mails can be sent again, anything can be deleted. Failed messages are now deleted after 30 days, and a chat turn that ends up there leaves an error line in its conversation. See [Operations](docs/operations.md).
 - The encryption key of the stored secrets can be rotated: `ADA_ENCRYPTION_KEY_PREVIOUS` keeps the former keys readable, `ada:secrets:rotate` re-encrypts every value with the current one and `ada:secrets:status` shows which key each is written with. See [Administration](docs/administration.md#rotate-the-encryption-key).
 - `ada:status` shows whether the instance is healthy: the checks, the workers, the queues, the failed messages by class and the recurring jobs.
 - Every worker and messaging listener writes a heartbeat, and three public endpoints (`/api/health/live`, `/api/health/ready`, `/api/health`) answer for a monitor. See [Operations](docs/operations.md).

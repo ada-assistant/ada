@@ -6820,6 +6820,314 @@ The link works once, for {minutes} minutes.</target>
                 <source>usage.source.utility</source>
                 <target>Titles and memory</target>
             </trans-unit>
+            <trans-unit id="admin.tab.status">
+                <source>admin.tab.status</source>
+                <target>Status</target>
+            </trans-unit>
+            <trans-unit id="admin.status.healthy">
+                <source>admin.status.healthy</source>
+                <target>Everything runs. Version {version}.</target>
+            </trans-unit>
+            <trans-unit id="admin.status.unhealthy">
+                <source>admin.status.unhealthy</source>
+                <target>Something does not run. Version {version}.</target>
+            </trans-unit>
+            <trans-unit id="admin.status.late_tasks">
+                <source>admin.status.late_tasks</source>
+                <target>{count, plural, one {# scheduled task is overdue.} other {# scheduled tasks are overdue.}}</target>
+            </trans-unit>
+            <trans-unit id="admin.status.refresh">
+                <source>admin.status.refresh</source>
+                <target>Refresh</target>
+            </trans-unit>
+            <trans-unit id="admin.status.checks">
+                <source>admin.status.checks</source>
+                <target>Checks</target>
+            </trans-unit>
+            <trans-unit id="admin.status.ok">
+                <source>admin.status.ok</source>
+                <target>OK</target>
+            </trans-unit>
+            <trans-unit id="admin.status.failing">
+                <source>admin.status.failing</source>
+                <target>Failing</target>
+            </trans-unit>
+            <trans-unit id="admin.status.check.database">
+                <source>admin.status.check.database</source>
+                <target>Database</target>
+            </trans-unit>
+            <trans-unit id="admin.status.check.migrations">
+                <source>admin.status.check.migrations</source>
+                <target>Database migrations</target>
+            </trans-unit>
+            <trans-unit id="admin.status.check.queue_table">
+                <source>admin.status.check.queue_table</source>
+                <target>Message queue</target>
+            </trans-unit>
+            <trans-unit id="admin.status.check.queue">
+                <source>admin.status.check.queue</source>
+                <target>Queue “{name}” keeps up</target>
+            </trans-unit>
+            <trans-unit id="admin.status.check.worker">
+                <source>admin.status.check.worker</source>
+                <target>Worker for “{name}”</target>
+            </trans-unit>
+            <trans-unit id="admin.status.check.gateway">
+                <source>admin.status.check.gateway</source>
+                <target>Listener of “{name}”</target>
+            </trans-unit>
+            <trans-unit id="admin.status.check.job">
+                <source>admin.status.check.job</source>
+                <target>Recurring job “{name}”</target>
+            </trans-unit>
+            <trans-unit id="admin.status.processes">
+                <source>admin.status.processes</source>
+                <target>Workers and listeners</target>
+            </trans-unit>
+            <trans-unit id="admin.status.no_processes">
+                <source>admin.status.no_processes</source>
+                <target>No worker has reported yet.</target>
+            </trans-unit>
+            <trans-unit id="admin.status.ago">
+                <source>admin.status.ago</source>
+                <target>{duration} ago</target>
+            </trans-unit>
+            <trans-unit id="admin.status.busy">
+                <source>admin.status.busy</source>
+                <target>busy for {duration}</target>
+            </trans-unit>
+            <trans-unit id="admin.status.alive">
+                <source>admin.status.alive</source>
+                <target>Alive</target>
+            </trans-unit>
+            <trans-unit id="admin.status.dead">
+                <source>admin.status.dead</source>
+                <target>Silent</target>
+            </trans-unit>
+            <trans-unit id="admin.status.queues">
+                <source>admin.status.queues</source>
+                <target>Queues</target>
+            </trans-unit>
+            <trans-unit id="admin.status.queues_empty">
+                <source>admin.status.queues_empty</source>
+                <target>Nothing is waiting.</target>
+            </trans-unit>
+            <trans-unit id="admin.status.messages">
+                <source>admin.status.messages</source>
+                <target>{count, plural, one {# message} other {# messages}}</target>
+            </trans-unit>
+            <trans-unit id="admin.status.jobs">
+                <source>admin.status.jobs</source>
+                <target>Recurring jobs</target>
+            </trans-unit>
+            <trans-unit id="admin.status.job_failed">
+                <source>admin.status.job_failed</source>
+                <target>Failed on {date}</target>
+            </trans-unit>
+            <trans-unit id="admin.status.failed.title">
+                <source>admin.status.failed.title</source>
+                <target>Failed messages</target>
+            </trans-unit>
+            <trans-unit id="admin.status.failed.help">
+                <source>admin.status.failed.help</source>
+                <target>Their content is never shown. Only maintenance and e-mails can be sent again: a chat turn or a task is for its owner to start again. Deleted after 30 days.</target>
+            </trans-unit>
+            <trans-unit id="admin.status.failed.empty">
+                <source>admin.status.failed.empty</source>
+                <target>No failed message.</target>
+            </trans-unit>
+            <trans-unit id="admin.status.failed.retry">
+                <source>admin.status.failed.retry</source>
+                <target>Send again</target>
+            </trans-unit>
+            <trans-unit id="admin.status.failed.retried">
+                <source>admin.status.failed.retried</source>
+                <target>The message was sent again.</target>
+            </trans-unit>
+            <trans-unit id="admin.status.failed.delete_confirm">
+                <source>admin.status.failed.delete_confirm</source>
+                <target>Delete this message? What it was to do will not be done.</target>
+            </trans-unit>
+            <trans-unit id="admin.status.failed.deleted">
+                <source>admin.status.failed.deleted</source>
+                <target>The message was deleted.</target>
+            </trans-unit>
+            <trans-unit id="admin.status.failed.conversation">
+                <source>admin.status.failed.conversation</source>
+                <target>conversation {id}</target>
+            </trans-unit>
+            <trans-unit id="admin.status.failed.task">
+                <source>admin.status.failed.task</source>
+                <target>task {id}</target>
+            </trans-unit>
+            <trans-unit id="admin.status.failed.truncated">
+                <source>admin.status.failed.truncated</source>
+                <target>The {shown} oldest of {total}.</target>
+            </trans-unit>
+            <trans-unit id="audit.action.admin.message_retried">
+                <source>audit.action.admin.message_retried</source>
+                <target>Failed message sent again</target>
+            </trans-unit>
+            <trans-unit id="audit.action.admin.message_deleted">
+                <source>audit.action.admin.message_deleted</source>
+                <target>Failed message deleted</target>
+            </trans-unit>
+            <trans-unit id="audit.context.message">
+                <source>audit.context.message</source>
+                <target>Message</target>
+            </trans-unit>
+            <trans-unit id="chat.turn_failed">
+                <source>chat.turn_failed</source>
+                <target>The answer could not be produced. Please try again.</target>
+            </trans-unit>
+            <trans-unit id="admin.tab.diagnostics">
+                <source>admin.tab.diagnostics</source>
+                <target>Diagnostics</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.findings">
+                <source>admin.diagnostics.findings</source>
+                <target>Installation</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.level.ok">
+                <source>admin.diagnostics.level.ok</source>
+                <target>OK</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.level.info">
+                <source>admin.diagnostics.level.info</source>
+                <target>Note</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.level.warning">
+                <source>admin.diagnostics.level.warning</source>
+                <target>Warning</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.level.error">
+                <source>admin.diagnostics.level.error</source>
+                <target>Error</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.mailer.set">
+                <source>admin.diagnostics.mailer.set</source>
+                <target>E-mails are sent (MAILER_DSN is set).</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.mailer.missing">
+                <source>admin.diagnostics.mailer.missing</source>
+                <target>No e-mail is sent: MAILER_DSN is null. Password resets and security alerts do not reach anyone by e-mail.</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.push.set">
+                <source>admin.diagnostics.push.set</source>
+                <target>Push notifications are set up.</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.push.missing">
+                <source>admin.diagnostics.push.missing</source>
+                <target>No push notification: the VAPID keys are missing (ada:generate-vapid-keys).</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.encryption_key.set">
+                <source>admin.diagnostics.encryption_key.set</source>
+                <target>The stored secrets have their own encryption key.</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.encryption_key.fallback">
+                <source>admin.diagnostics.encryption_key.fallback</source>
+                <target>The stored secrets are encrypted with a key derived from APP_SECRET. Set ADA_ENCRYPTION_KEY.</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.version.pinned">
+                <source>admin.diagnostics.version.pinned</source>
+                <target>Version {version}.</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.version.unpinned">
+                <source>admin.diagnostics.version.unpinned</source>
+                <target>The running version is “{version}”: pin a release to know what you run.</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.web_search.set">
+                <source>admin.diagnostics.web_search.set</source>
+                <target>Web search is set up.</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.web_search.missing">
+                <source>admin.diagnostics.web_search.missing</source>
+                <target>No web search: add its key under Web search.</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.sentry.set">
+                <source>admin.diagnostics.sentry.set</source>
+                <target>Errors are reported to Sentry.</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.sentry.missing">
+                <source>admin.diagnostics.sentry.missing</source>
+                <target>Errors are not reported anywhere but in the logs (no SENTRY_DSN).</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.tries">
+                <source>admin.diagnostics.tries</source>
+                <target>Tries</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.tries_help">
+                <source>admin.diagnostics.tries_help</source>
+                <target>Each one really sends. A provider is tried from the Providers page.</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.try">
+                <source>admin.diagnostics.try</source>
+                <target>Try</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.try_mail">
+                <source>admin.diagnostics.try_mail</source>
+                <target>E-mail to your address</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.try_push">
+                <source>admin.diagnostics.try_push</source>
+                <target>Push notification to your browsers</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.try_model">
+                <source>admin.diagnostics.try_model</source>
+                <target>Model “{name}”</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.no_subscription">
+                <source>admin.diagnostics.no_subscription</source>
+                <target>No browser of yours is subscribed: turn notifications on in your profile.</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.succeeded">
+                <source>admin.diagnostics.succeeded</source>
+                <target>It worked ({ms} ms).</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.failed">
+                <source>admin.diagnostics.failed</source>
+                <target>It failed: {error}.</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.refused">
+                <source>admin.diagnostics.refused</source>
+                <target>refused, see the logs</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.test_subject">
+                <source>admin.diagnostics.test_subject</source>
+                <target>Ada: test</target>
+            </trans-unit>
+            <trans-unit id="admin.diagnostics.test_body">
+                <source>admin.diagnostics.test_body</source>
+                <target>This is the test you asked for from the Diagnostics page.</target>
+            </trans-unit>
+            <trans-unit id="setup.heading">
+                <source>setup.heading</source>
+                <target>Set up Ada</target>
+            </trans-unit>
+            <trans-unit id="setup.help">
+                <source>setup.help</source>
+                <target>Create the first administrator of this instance.</target>
+            </trans-unit>
+            <trans-unit id="setup.no_token">
+                <source>setup.no_token</source>
+                <target>Open the address Ada printed when it started: docker compose logs php. Restarting the php service prints a new one.</target>
+            </trans-unit>
+            <trans-unit id="setup.submit">
+                <source>setup.submit</source>
+                <target>Create the administrator</target>
+            </trans-unit>
+            <trans-unit id="setup.done">
+                <source>setup.done</source>
+                <target>The administrator was created. Sign in.</target>
+            </trans-unit>
+            <trans-unit id="setup.error.token">
+                <source>setup.error.token</source>
+                <target>This setup link is no longer valid. Restart the php service and use the address it prints.</target>
+            </trans-unit>
+            <trans-unit id="setup.error.closed">
+                <source>setup.error.closed</source>
+                <target>This instance already has an account.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>
