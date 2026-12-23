@@ -20,10 +20,13 @@ use App\Api\Resource\DeviceResource;
 use App\Api\Resource\DeviceVerificationResource;
 use App\Api\Resource\ProblemResource;
 use App\Api\ViolationFactory;
+use App\Audit\AuditLogger;
+use App\Audit\AuditTarget;
 use App\Cli\DeviceApprover;
 use App\Dto\Web\DeviceVerifyRequest;
 use App\Entity\DeviceAuthorizationRequest;
 use App\Entity\User;
+use App\Enum\AuditAction;
 use App\Enum\DeviceAuthorizationStatus;
 use App\Repository\DeviceAuthorizationRequestRepository;
 use App\Service\UserCodeGenerator;
@@ -118,7 +121,7 @@ final class DeviceVerificationController extends AbstractController
     #[OA\Response(response: 403, description: '`reauth_required`: the login is older than 15 minutes', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
     #[OA\Response(response: 409, description: '`unverified`: the code was not typed in this session', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
     #[IsGranted(AuthenticatedVoter::IS_AUTHENTICATED_VERY_RECENTLY)]
-    public function deny(Request $request, DeviceAuthorizationRequest $authorization): void
+    public function deny(Request $request, DeviceAuthorizationRequest $authorization, AuditLogger $audit, #[CurrentUser] User $user): void
     {
         if (!$this->approver->wasSubmittedIn($request->getSession(), $authorization)) {
             throw new ApiProblemException(Response::HTTP_CONFLICT, 'unverified');
@@ -127,6 +130,7 @@ final class DeviceVerificationController extends AbstractController
         if (DeviceAuthorizationStatus::PENDING === $authorization->getStatus()) {
             $authorization->setStatus(DeviceAuthorizationStatus::DENIED);
             $this->em->flush();
+            $audit->record(AuditAction::DEVICE_DENIED, $user, target: new AuditTarget('device', label: $authorization->getDeviceName()));
         }
 
         $request->getSession()->remove(DeviceApprover::PENDING_ID_SESSION_KEY);

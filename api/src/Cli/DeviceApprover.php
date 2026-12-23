@@ -13,9 +13,12 @@ declare(strict_types=1);
 
 namespace App\Cli;
 
+use App\Audit\AuditLogger;
+use App\Audit\AuditTarget;
 use App\Entity\DeviceAuthorizationRequest;
 use App\Entity\User;
 use App\Entity\UserDevice;
+use App\Enum\AuditAction;
 use App\Enum\DeviceAuthorizationStatus;
 use App\Repository\UserDeviceRepository;
 use App\Security\SecurityAlerts;
@@ -40,6 +43,7 @@ final readonly class DeviceApprover
         private UserDeviceRepository $devices,
         private SluggerInterface $slugger,
         private SecurityAlerts $alerts,
+        private AuditLogger $audit,
         private ?LoggerInterface $logger = null,
     ) {
     }
@@ -105,6 +109,7 @@ final readonly class DeviceApprover
         });
 
         if (null !== $device) {
+            $this->audit->record(AuditAction::DEVICE_LINKED, $user, target: new AuditTarget('device', $device->getId(), $device->getName()));
             $this->alerts->deviceLinked($user, $device);
         }
 

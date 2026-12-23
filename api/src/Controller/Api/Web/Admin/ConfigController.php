@@ -19,6 +19,8 @@ use App\Api\Resource\AdminConfigResource;
 use App\Api\Resource\AdminConfigTierResource;
 use App\Api\Resource\AdminPlatformTestResource;
 use App\Api\Resource\ProblemResource;
+use App\Audit\AuditLogger;
+use App\Audit\AuditTarget;
 use App\Config\AdaConfig;
 use App\Config\ConfigConflictException;
 use App\Config\ConfigReport;
@@ -28,6 +30,7 @@ use App\Config\PlatformProbe;
 use App\Config\SecretPaths;
 use App\Dto\Web\AdminConfigSectionRequest;
 use App\Entity\User;
+use App\Enum\AuditAction;
 use Nelmio\ApiDocBundle\Attribute\Model;
 use OpenApi\Attributes as OA;
 use Psr\Log\LoggerInterface;
@@ -64,7 +67,7 @@ final class ConfigController extends AbstractController
     #[OA\Response(response: 200, description: 'The section is replaced and the whole configuration validated; the workers restart after their current message', content: new OA\JsonContent(ref: new Model(type: AdminConfigResource::class)))]
     #[OA\Response(response: 409, description: '`config_conflict`: someone else saved the configuration since `revision` was read', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
     #[OA\Response(response: 422, description: '`invalid_config`: the detail names the key and what is wrong with it', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
-    public function save(string $section, #[MapRequestPayload] AdminConfigSectionRequest $payload, LoggerInterface $logger, #[CurrentUser] User $actor): JsonResponse
+    public function save(string $section, #[MapRequestPayload] AdminConfigSectionRequest $payload, LoggerInterface $logger, AuditLogger $audit, #[CurrentUser] User $actor): JsonResponse
     {
         \assert(\in_array($section, AdaConfig::SECTIONS, true));
 
@@ -86,6 +89,8 @@ final class ConfigController extends AbstractController
 
         // which section and who, never a value
         $logger->info('A section of the instance configuration was changed.', ['section' => $section, 'actor_id' => $actor->getId(), 'revision' => $this->store->revision()]);
+
+        $audit->record(AuditAction::ADMIN_CONFIG_CHANGED, $actor, target: new AuditTarget('config', label: $section), context: ['sections' => $section, 'revision' => $this->store->revision()]);
 
         return $this->json($this->present());
     }

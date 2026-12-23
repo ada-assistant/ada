@@ -116,7 +116,7 @@ final class UserController extends AbstractController
         $this->guarded(function () use ($user, $payload, $actor): void {
             // the role first: a refusal must leave the rest untouched
             if (null !== $payload->isAdmin) {
-                $this->administration->setAdmin($user, $payload->isAdmin, $actor);
+                $this->administration->setAdmin($user, $payload->isAdmin, $actor); // @igor-ignore changes the account, the service keeps nothing
             }
             $changes = new UserChanges($payload->email, $payload->firstName, $payload->lastName, $payload->inputQuota, $payload->outputQuota);
             if (!$changes->isEmpty()) {
@@ -159,7 +159,7 @@ final class UserController extends AbstractController
     #[OA\Response(response: 200, description: 'The authenticator app is removed; the account is told', content: new OA\JsonContent(ref: new Model(type: AdminUserResource::class)))]
     public function disableTotp(User $user, #[CurrentUser] User $actor): JsonResponse
     {
-        $this->administration->disableTotp($user, $actor);
+        $this->administration->disableTotp($user, $actor); // @igor-ignore changes the account, the service keeps nothing
 
         return $this->json($this->directory->detail($user));
     }

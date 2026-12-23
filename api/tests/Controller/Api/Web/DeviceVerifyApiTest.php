@@ -17,6 +17,7 @@ use App\Entity\DeviceAuthorizationRequest;
 use App\Entity\UserDevice;
 use App\Enum\DeviceAuthorizationStatus;
 use App\Factory\UserFactory;
+use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -101,6 +102,7 @@ final class DeviceVerifyApiTest extends WebTestCase
         $this->api($client, 'POST', '/api/web/devices/verify/'.$id.'/approve');
         self::assertResponseStatusCodeSame(409);
         self::assertSame(1, $this->em()->getRepository(UserDevice::class)->count([]));
+        self::assertSame(1, (int) self::getContainer()->get(Connection::class)->fetchOne("SELECT COUNT(*) FROM audit_event WHERE action = 'device.linked'"));
     }
 
     public function testApprovingAnIdNeverSubmittedInThisSessionIsRefused(): void
@@ -152,6 +154,7 @@ final class DeviceVerifyApiTest extends WebTestCase
         $this->em()->clear();
         self::assertSame(DeviceAuthorizationStatus::DENIED, $this->em()->find(DeviceAuthorizationRequest::class, $id)->getStatus());
         self::assertSame(0, $this->em()->getRepository(UserDevice::class)->count([]));
+        self::assertSame(1, (int) self::getContainer()->get(Connection::class)->fetchOne("SELECT COUNT(*) FROM audit_event WHERE action = 'device.denied'"));
     }
 
     public function testEveryStepNeedsAFreshLogin(): void

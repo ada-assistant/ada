@@ -13,8 +13,12 @@ declare(strict_types=1);
 
 namespace App\User;
 
+use App\Audit\AuditLogger;
+use App\Audit\AuditTarget;
 use App\Entity\ResetPasswordRequest;
 use App\Entity\User;
+use App\Enum\AuditAction;
+use App\Enum\AuditOrigin;
 use App\Quota\TokenQuotaManager;
 use App\Repository\UserRepository;
 use App\Security\SecurityAlerts;
@@ -38,6 +42,7 @@ class UserAdministration
         private readonly WebSessionRegistry $sessions,
         private readonly TokenQuotaManager $quota,
         private readonly SecurityAlerts $alerts,
+        private readonly AuditLogger $audit,
         private readonly LoggerInterface $logger,
     ) {
     }
@@ -75,6 +80,7 @@ class UserAdministration
         $this->em->persist($user);
         $this->em->flush();
         $this->log('created', $user, $actor);
+        $this->journal(AuditAction::ADMIN_USER_CREATED, $user, $actor, ['admin' => $admin]);
 
         return $user;
     }
@@ -82,6 +88,7 @@ class UserAdministration
     public function update(User $user, UserChanges $changes, ?User $actor = null): void
     {
         $before = (string) $user->getEmail();
+        $previous = self::editable($user);
         $emailChanged = false;
         if (null !== $changes->email) {
             $user->setEmail($this->freeEmail($changes->email, $user));
@@ -109,6 +116,17 @@ class UserAdministration
             $this->alerts->emailChanged($user, $before, $actor);
         }
         $this->log('updated', $user, $actor);
+
+        // the names of what changed, never the values, quotas apart
+        $current = self::editable($user);
+        $fields = array_keys(array_diff_assoc($current, $previous));
+        if ([] !== $fields) {
+            $this->journal(AuditAction::ADMIN_USER_UPDATED, $user, $actor, [
+                'fields' => implode(',', $fields),
+                'input_quota' => \in_array('input_quota', $fields, true) ? $current['input_quota'] : null,
+                'output_quota' => \in_array('output_quota', $fields, true) ? $current['output_quota'] : null,
+            ]);
+        }
     }
 
     public function block(User $user, ?User $actor = null): void
@@ -125,6 +143,7 @@ class UserAdministration
         // an open browser is not asked for its credentials again: blocking has to close it
         $this->sessions->closeEvery($user);
         $this->log('blocked', $user, $actor);
+        $this->journal(AuditAction::ADMIN_USER_BLOCKED, $user, $actor);
     }
 
     public function unblock(User $user, ?User $actor = null): void
@@ -136,6 +155,7 @@ class UserAdministration
         $user->setIsBlocked(false);
         $this->em->flush();
         $this->log('unblocked', $user, $actor);
+        $this->journal(AuditAction::ADMIN_USER_UNBLOCKED, $user, $actor);
     }
 
     public function setAdmin(User $user, bool $admin, ?User $actor = null): void
@@ -159,12 +179,14 @@ class UserAdministration
         // the session token keeps the roles it was opened with (User::isEqualTo() compares the id only)
         $this->sessions->closeEvery($user);
         $this->log($admin ? 'promoted' : 'demoted', $user, $actor);
+        $this->journal(AuditAction::ADMIN_ROLE_CHANGED, $user, $actor, ['admin' => $admin]);
     }
 
     public function resetQuota(User $user, ?User $actor = null): void
     {
         $this->quota->resetUsage($user);
         $this->log('quota_reset', $user, $actor);
+        $this->journal(AuditAction::ADMIN_QUOTA_RESET, $user, $actor);
     }
 
     public function disableTotp(User $user, ?User $actor = null): void
@@ -175,6 +197,7 @@ class UserAdministration
 
         $this->totp->disable($user);
         $this->log('totp_disabled', $user, $actor);
+        $this->journal(AuditAction::ADMIN_TOTP_REMOVED, $user, $actor);
 
         // the account just lost a protection it chose: its owner must hear of it
         $this->alerts->totpRemoved($user);
@@ -182,7 +205,11 @@ class UserAdministration
 
     public function delete(User $user, ?User $actor = null): void
     {
+        // read before the removal: the entity loses its id, and the line cannot point at an account that is gone
+        $target = new AuditTarget('user', $user->getId(), $user->getEmail());
         $id = $user->getId();
+        $self = null !== $actor && $actor->getId() === $id;
+        $actorLabel = $actor?->getEmail();
 
         // through the ORM: its cascades reach the conversations, and through them the files on disk
         $this->keepingAnAdmin($user, function () use ($user): void {
@@ -190,6 +217,13 @@ class UserAdministration
             $this->em->flush();
         });
         $this->logger->info('Account deleted.', ['owner_id' => $id, 'actor_id' => $actor?->getId()]);
+        $this->audit->record(
+            $self ? AuditAction::ACCOUNT_DELETED : AuditAction::ADMIN_USER_DELETED,
+            $self ? null : $actor,
+            target: $target,
+            origin: null === $actorLabel ? AuditOrigin::CONSOLE : null,
+            actorLabel: $actorLabel,
+        );
     }
 
     /**
@@ -248,6 +282,30 @@ class UserAdministration
         }
 
         return $quota;
+    }
+
+    /**
+     * No actor: only the console acts that way.
+     *
+     * @param array<string, mixed> $context
+     */
+    private function journal(AuditAction $action, User $user, ?User $actor, array $context = []): void
+    {
+        $this->audit->record($action, $actor, $user, new AuditTarget('user', $user->getId(), $user->getEmail()), $context, origin: null === $actor ? AuditOrigin::CONSOLE : null);
+    }
+
+    /**
+     * @return array{email: string, first_name: string, last_name: string, input_quota: int, output_quota: int}
+     */
+    private static function editable(User $user): array
+    {
+        return [
+            'email' => (string) $user->getEmail(),
+            'first_name' => (string) $user->getFirstName(),
+            'last_name' => (string) $user->getLastName(),
+            'input_quota' => $user->getInputTokenQuota(),
+            'output_quota' => $user->getOutputTokenQuota(),
+        ];
     }
 
     private function log(string $action, User $user, ?User $actor): void

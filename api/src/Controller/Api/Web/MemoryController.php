@@ -25,6 +25,7 @@ use App\Api\Resource\MemoryResource;
 use App\Api\Resource\MemoryThemeResource;
 use App\Api\Resource\ProblemResource;
 use App\Api\ViolationFactory;
+use App\Audit\AuditLogger;
 use App\Dto\Web\FactPrivacyRequest;
 use App\Dto\Web\MemoryFactCreateRequest;
 use App\Dto\Web\MemoryFactRequest;
@@ -34,6 +35,7 @@ use App\Entity\MemoryFact;
 use App\Entity\MemoryFactArchive;
 use App\Entity\MemoryTheme;
 use App\Entity\User;
+use App\Enum\AuditAction;
 use App\Enum\PrivacyLevel;
 use App\Media\InertFile;
 use App\Memory\ArchiveRestorer;
@@ -271,13 +273,14 @@ final class MemoryController extends AbstractController
 
     #[Route('/export', name: 'export', methods: ['GET'])]
     #[OA\Response(response: 200, description: 'The whole memory as a JSON file: themes with their facts, and the inbox', content: new OA\JsonContent(type: 'object'))]
-    public function export(MemoryPortability $portability, #[CurrentUser] User $user): Response
+    public function export(MemoryPortability $portability, AuditLogger $audit, #[CurrentUser] User $user): Response
     {
         $response = new JsonResponse($portability->export($user), headers: [
             'Content-Disposition' => HeaderUtils::makeDisposition(HeaderUtils::DISPOSITION_ATTACHMENT, \sprintf('ada-memory-%s.json', date('Y-m-d'))),
             'Cache-Control' => 'private, no-store',
         ]);
         $response->setEncodingOptions(\JSON_PRETTY_PRINT | \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES);
+        $audit->record(AuditAction::DATA_EXPORTED, $user, context: ['kind' => 'memory']);
 
         return InertFile::neutralize($response);
     }

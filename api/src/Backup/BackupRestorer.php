@@ -13,6 +13,9 @@ declare(strict_types=1);
 
 namespace App\Backup;
 
+use App\Audit\AuditLogger;
+use App\Enum\AuditAction;
+use App\Enum\AuditOrigin;
 use App\Security\SecretCipher;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
@@ -34,6 +37,7 @@ class BackupRestorer
         private readonly string $mediaDir,
         #[Autowire('%env(default::ADA_BACKUP_PASSPHRASE)%')]
         private readonly ?string $passphrase,
+        private readonly AuditLogger $audit,
     ) {
     }
 
@@ -72,6 +76,8 @@ class BackupRestorer
 
             $this->database->restore($work.'/'.BackupManifest::DUMP);
             $this->copyMedia($work, $backup);
+            // into the restored database: a line written before the restoration would be replaced with it
+            $this->audit->record(AuditAction::ADMIN_BACKUP_RESTORED, context: ['version' => $backup->manifest->adaVersion], origin: AuditOrigin::CONSOLE);
 
             return new RestoreReport($backup, $this->database->count('user'), $this->database->count('conversation'));
         } finally {

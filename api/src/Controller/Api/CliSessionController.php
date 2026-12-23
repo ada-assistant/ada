@@ -27,11 +27,14 @@ use App\Api\Resource\Cli\CliSessionServerResource;
 use App\Api\Resource\ProblemResource;
 use App\Api\Resource\UsageResource;
 use App\Attachment\UploadValidator;
+use App\Audit\AuditLogger;
+use App\Audit\AuditTarget;
 use App\Cli\CurrentDevice;
 use App\Dto\CliSessionAnnounceRequest;
 use App\Entity\DeviceSession;
 use App\Entity\User;
 use App\Entity\UserDevice;
+use App\Enum\AuditAction;
 use App\Mcp\McpSnapshotBuilder;
 use App\Mercure\DeviceMercureTokenFactory;
 use App\Quota\TokenQuotaManager;
@@ -200,10 +203,11 @@ final class CliSessionController extends AbstractController
     #[Route('/session', name: 'session_delete', methods: ['DELETE'])]
     #[OA\Response(response: 426, description: '`upgrade_required`: the CLI is older than ADA_CLI_MIN_VERSION', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
     #[OA\Response(response: 204, description: 'The device session is revoked')]
-    public function deleteSession(): void
+    public function deleteSession(AuditLogger $audit): void
     {
         $device = $this->currentDevice->requireDevice();
         $device->setRevokedAt(new \DateTimeImmutable());
         $this->em->flush();
+        $audit->record(AuditAction::DEVICE_REVOKED, $device->getUser(), target: new AuditTarget('device', $device->getId(), $device->getName()));
     }
 }
