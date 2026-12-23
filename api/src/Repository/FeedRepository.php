@@ -36,21 +36,11 @@ class FeedRepository extends ServiceEntityRepository
      */
     public function findByOwner(User $owner): array
     {
-        return $this->createQueryBuilder('f')
-            ->andWhere('f.owner = :owner')
-            ->setParameter('owner', $owner)
-            ->orderBy('f.createdAt', \SortDirection::Ascending)
-            ->getQuery()
-            ->getResult();
+        return $this->findBy(['owner' => $owner], ['createdAt' => 'ASC']);
     }
 
     public function countByOwner(User $owner): int
     {
-        return (int) $this->createQueryBuilder('f')
-            ->select('COUNT(f.id)')
-            ->andWhere('f.owner = :owner')
-            ->setParameter('owner', $owner)
-            ->getQuery()
-            ->getSingleScalarResult();
+        return $this->count(['owner' => $owner]);
     }
 }

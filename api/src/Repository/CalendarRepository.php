@@ -36,21 +36,11 @@ class CalendarRepository extends ServiceEntityRepository
      */
     public function findByOwner(User $owner): array
     {
-        return $this->createQueryBuilder('c')
-            ->andWhere('c.owner = :owner')
-            ->setParameter('owner', $owner)
-            ->orderBy('c.createdAt', \SortDirection::Ascending)
-            ->getQuery()
-            ->getResult();
+        return $this->findBy(['owner' => $owner], ['createdAt' => 'ASC']);
     }
 
     public function countByOwner(User $owner): int
     {
-        return (int) $this->createQueryBuilder('c')
-            ->select('COUNT(c.id)')
-            ->andWhere('c.owner = :owner')
-            ->setParameter('owner', $owner)
-            ->getQuery()
-            ->getSingleScalarResult();
+        return $this->count(['owner' => $owner]);
     }
 }
