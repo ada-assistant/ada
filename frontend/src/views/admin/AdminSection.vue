@@ -19,6 +19,7 @@ const pages: Record<AdminSectionId, Component> = {
   'web-search': defineAsyncComponent(() => import('./config/WebSearchSection.vue')),
   sso: defineAsyncComponent(() => import('./config/SsoSection.vue')),
   channels: defineAsyncComponent(() => import('./config/ChannelsSection.vue')),
+  audit: defineAsyncComponent(() => import('./audit/AuditSection.vue')),
   advanced: defineAsyncComponent(() => import('./config/AdvancedSection.vue')),
 }
 
@@ -29,7 +30,7 @@ const store = useAdminConfigStore()
 
 const id = computed(() => String(route.params.section))
 const page = computed(() => pages[id.value as AdminSectionId])
-const needsConfig = computed(() => id.value !== 'users')
+const needsConfig = computed(() => !['users', 'audit'].includes(id.value))
 
 watchEffect(() => {
   if (!page.value) void router.replace({ name: 'admin' })

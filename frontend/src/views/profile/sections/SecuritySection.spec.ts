@@ -72,7 +72,9 @@ describe('SecuritySection', () => {
               ? { identities }
               : url.endsWith('/api/web/login/sso')
                 ? { providers }
-                : { passkeys }
+                : url.endsWith('/api/web/me/security-events')
+                  ? { events: [], has_more: false }
+                  : { passkeys }
           response = new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
         } else if (request.url.endsWith('/link')) {
           linked.push(new URL(request.url).pathname)

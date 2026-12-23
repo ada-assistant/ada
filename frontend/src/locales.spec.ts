@@ -22,6 +22,7 @@ const DYNAMIC = [
   /^memory\.archive\.reason\./,
   /^shortcuts\.(palette|new|help|focus|stop|model|copy|edit_last)$/,
   /^common\.day\./,
+  /^audit\.(action|reason|method|context|family|origin|view)\./,
   /^connector\.(auth\.|oauth\.error\.)/,
   /^(calendar|feed)\.(delete_confirm|flash\.deleted)$/,
   /^profile\.sessions\.method\./,
