@@ -49,6 +49,9 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  *    reasoning trace of an earlier round: the normalizer replays it as `reasoning_content`, a
  *    reasoning model piles up thousands of tokens of it per round, and nothing later needs it. It
  *    goes first, before any tool result — those are the data the turn is reading.
+ *  - never edit a turn that carries signed reasoning (a native Anthropic, Gemini or OpenAI tier): the
+ *    signature binds the reasoning to the history it was produced on, and the provider answers an
+ *    edited one with a 400. Such a model has a window far above this budget.
  *  - mutate the bag in place via MessageBag::replace(), never rebuild it with `new MessageBag(...)`.
  *    Execution\Runner holds its own reference to this exact bag instance and keeps appending to it
  *    across rounds — a rebuilt bag would silently discard the elision the moment the next round's
@@ -106,6 +109,21 @@ final readonly class ContextBudgetRoundProcessor implements RoundProcessorInterf
             return;
         }
 
+        // signed reasoning stands for the exact history it was produced on: a provider that signs it
+        // (Anthropic, Gemini, OpenAI's Responses) refuses a request whose earlier rounds were edited
+        // or lost theirs, so this turn is left to the model's own window
+        if ($this->holdsSignedReasoning($bag->getMessages())) {
+            $conversation = $this->conversationContext->get();
+            $this->logger->warning('Context budget exceeded; the turn carries signed reasoning and is sent whole.', [
+                'conversation_id' => $conversation?->getId(),
+                'owner_id' => $conversation?->getOwner()?->getId(),
+                'budget' => $budget,
+                'estimated_tokens' => $total,
+            ]);
+
+            return;
+        }
+
         $reasoningDropped = 0;
         foreach ($this->messagesWithOlderReasoning($bag->getMessages()) as $message) {
             $bare = new AssistantMessage(...array_values(array_filter(
@@ -146,6 +164,22 @@ final readonly class ContextBudgetRoundProcessor implements RoundProcessorInterf
         }
 
         $this->report($total, $elided, $total <= $budget, $reasoningDropped, $budget);
+    }
+
+    /**
+     * @param list<MessageInterface> $messages
+     */
+    private function holdsSignedReasoning(array $messages): bool
+    {
+        foreach ($messages as $message) {
+            foreach ($message instanceof AssistantMessage ? $message->getContent() : [] as $part) {
+                if ($part instanceof Thinking && null !== $part->getSignature()) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**

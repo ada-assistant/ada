@@ -21,6 +21,7 @@ use App\Ai\Subagent\SubagentScope;
 use App\Ai\Tier\ActiveTierResolver;
 use App\Ai\Tier\ConfiguredTiers;
 use App\Entity\Conversation;
+use App\Tests\Double\RecordingLogger;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
@@ -329,6 +330,26 @@ final class ContextBudgetRoundProcessorTest extends TestCase
         self::assertTrue($latest->hasThinking(), 'the latest round keeps its reasoning');
         self::assertSame($first, $firstResult);
         self::assertSame($second, $secondResult);
+    }
+
+    public function testATurnCarryingSignedReasoningIsSentWhole(): void
+    {
+        $result = $this->toolCallMessage('1', 'web_fetch', str_repeat('r', 30_000));
+        $bag = new MessageBag(
+            Message::forSystem('Base.'),
+            new AssistantMessage(new Thinking(str_repeat('t', 30_000), 'signature'), new ToolCall('1', 'web_fetch', [])),
+            $result,
+            new AssistantMessage(new Thinking('Next.', 'signature'), new ToolCall('2', 'web_fetch', [])),
+            $this->toolCallMessage('2', 'web_fetch', 'short'),
+        );
+        $before = $bag->getMessages();
+        $logger = new RecordingLogger();
+
+        $this->makeProcessor(1_000, keepRecent: 0, logger: $logger, maxOutputTokens: 0)->process(new Round('claude', $bag));
+
+        // the provider would refuse a history whose signed reasoning no longer matches it
+        self::assertSame($before, $bag->getMessages());
+        self::assertStringContainsString('signed reasoning', $logger->dump());
     }
 
     public function testAnAssistantMessageMadeOfReasoningAloneIsLeftWhole(): void

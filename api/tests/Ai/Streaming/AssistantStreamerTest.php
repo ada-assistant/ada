@@ -33,6 +33,7 @@ use App\Messenger\ChatTurnLock;
 use App\Repository\ConversationRepository;
 use App\Tests\Double\RecordingLogger;
 use Doctrine\ORM\EntityManagerInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
@@ -45,7 +46,9 @@ use Symfony\AI\Agent\Execution\Update\Progress;
 use Symfony\AI\Agent\Execution\Update\Result as UpdateResult;
 use Symfony\AI\Agent\Toolbox\Source\Source;
 use Symfony\AI\Agent\Toolbox\Source\SourceCollection;
+use Symfony\AI\Platform\Exception\ExceedContextSizeException;
 use Symfony\AI\Platform\Exception\IncompleteStreamException;
+use Symfony\AI\Platform\Exception\MaxOutputTokensException;
 use Symfony\AI\Platform\FinishReason\FinishReason;
 use Symfony\AI\Platform\FinishReason\FinishReasonCase;
 use Symfony\AI\Platform\Message\Message;
@@ -757,6 +760,50 @@ final class AssistantStreamerTest extends TestCase
         self::assertNotNull($result);
         self::assertSame('A complete enough answer.', $result->text);
         self::assertNull($result->finishReason);
+    }
+
+    public function testAnAnswerCutAtItsOutputCapKeepsTheTextItAlreadyProduced(): void
+    {
+        // a native bridge raises the cap as an exception, where the generic one finishes on "length"
+        [$streamer] = $this->buildStreamer(self::agentYieldingThenThrowing(
+            new MaxOutputTokensException('Anthropic truncated the response after reaching the output token limit.'),
+            new TextDelta('The first half of a long answer'),
+        ));
+
+        $result = $streamer->stream(self::makeConversation(1), 1, new MessageBag(Message::ofUser('Hi')), '1-0');
+
+        self::assertNotNull($result);
+        self::assertSame('The first half of a long answer', $result->text);
+    }
+
+    /**
+     * @param class-string<\Throwable> $exception
+     */
+    #[DataProvider('provideLimitsNoRetryGetsPast')]
+    public function testALimitOfTheModelIsSaidAsWhatItIs(string $exception, string $expected): void
+    {
+        $errors = [];
+        $agent = self::agentFailingOnce(new $exception('refused'), [], [new TextDelta('never asked')]);
+        [$streamer, $streamPublisher] = $this->buildStreamer($agent);
+        $streamPublisher->method('publishError')->willReturnCallback(
+            static function (int $userId, int $conversationId, string $message) use (&$errors): void {
+                $errors[] = $message;
+            },
+        );
+
+        self::assertNull($streamer->stream(self::makeConversation(1), 1, new MessageBag(Message::ofUser('Hi')), '1-0'));
+        // told once, and not replayed: the same request would end the same way
+        self::assertCount(1, $errors);
+        self::assertStringContainsString($expected, $errors[0]);
+    }
+
+    /**
+     * @return iterable<string, array{class-string<\Throwable>, string}>
+     */
+    public static function provideLimitsNoRetryGetsPast(): iterable
+    {
+        yield 'output cap spent on reasoning' => [MaxOutputTokensException::class, 'length limit'];
+        yield 'context window exceeded' => [ExceedContextSizeException::class, 'too long for the model'];
     }
 
     public function testAnIncompleteStreamWithNothingToKeepIsReplayed(): void

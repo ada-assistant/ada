@@ -13,8 +13,9 @@ declare(strict_types=1);
 
 namespace App\Ai\Platform;
 
+use App\Ai\Platform\Dialect\Dialects;
 use App\Config\InstanceConfigStore;
-use Symfony\AI\Platform\Bridge\Generic\Factory;
+use App\Enum\ProviderType;
 use Symfony\AI\Platform\PlatformInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
@@ -22,9 +23,9 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\Service\ResetInterface;
 
 /**
- * The providers of the configuration ("platforms"), each as a generic OpenAI-compatible platform
- * built on first use: a key never reaches the compiled container. Forgotten between two worker
- * messages, like the configuration they are read from.
+ * The providers of the configuration ("platforms"), each built on first use by the bridge of its type
+ * (the generic OpenAI-compatible one unless it names another): a key never reaches the compiled
+ * container. Forgotten between two worker messages, like the configuration they are read from.
  */
 class ConfiguredPlatforms implements ResetInterface
 {
@@ -35,6 +36,9 @@ class ConfiguredPlatforms implements ResetInterface
         private readonly InstanceConfigStore $config,
         #[Autowire(service: 'app.ai.http_client')]
         private readonly HttpClientInterface $httpClient,
+        // without the rewriting of typed content parts, which a native bridge reads by itself
+        #[Autowire(service: 'app.ai.http_client.configured')]
+        private readonly HttpClientInterface $nativeHttpClient,
         private readonly EventDispatcherInterface $eventDispatcher,
     ) {
     }
@@ -53,7 +57,10 @@ class ConfiguredPlatforms implements ResetInterface
         $platform = $this->config->current()->platforms()[$name]
             ?? throw new \RuntimeException(\sprintf('No provider "%s" is configured. Add it in the administration, under Providers.', $name));
 
-        return $this->platforms[$name] = Factory::createPlatform($platform['base_url'], $platform['api_key'], $this->httpClient, eventDispatcher: $this->eventDispatcher);
+        $dialect = Dialects::of($platform['type']);
+        $httpClient = ProviderType::GENERIC === $platform['type'] ? $this->httpClient : $this->nativeHttpClient;
+
+        return $this->platforms[$name] = new DialectPlatform($dialect->platform($platform['base_url'], $platform['api_key'], $httpClient, $this->eventDispatcher), $dialect);
     }
 
     public function reset(): void
