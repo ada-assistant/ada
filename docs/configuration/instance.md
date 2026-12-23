@@ -383,6 +383,8 @@ each one.
 | `triggers.max_runs_per_day` | `24` | Runs a feed, calendar or webhook may start for one scheduled task over 24 hours (1 to 1000). Past it the task is switched off and its owner notified. |
 | `backup.schedule` | none | A cron expression (server time) that makes Ada create a [backup](../backup.md) by itself, e.g. `0 2 * * *`. Without it, nothing is backed up automatically. |
 | `backup.keep` | `7` | Archives kept in `ADA_BACKUP_DIR`; older ones are deleted after a successful backup (1 to 365). |
+| `audit.retention_days` | `365` | Days a line of the [audit journal](../administration.md#audit-journal) is kept (30 to 3650). |
+| `audit.store_ip` | `true` | Whether the journal keeps whole IP addresses. `false` keeps them truncated. |
 
 ### `advanced.subagent`
 

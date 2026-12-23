@@ -61,6 +61,30 @@ Nobody can turn these off, and a blocked account receives none. E-mails need a
 and truncated IP address they quote come from the request, so behind a reverse proxy check
 [`TRUSTED_PROXIES`](configuration/environment.md).
 
+## Audit journal
+
+**Administration → Audit** says who did what: it lists the events newest first, filtered by outcome, category, e-mail
+and dates, and **Export CSV** downloads what the filters select (100,000 lines at most). Exporting is itself recorded.
+Each account also reads its own lines under **Profile → Security → Security activity**: what it did and what was done
+to it. When somebody else acted, the page only says "An administrator", without their address or IP.
+
+Recorded: sign-ins (and refused ones), sign-outs, password, e-mail, authenticator app, passkey and single sign-on
+changes, closed sessions, terminals, messaging accounts, connectors, tool calls approved or refused, memory exports,
+and what an administrator does to accounts, to the configuration, to the journal (export) and to the data (restored
+backup).
+
+Never recorded: messages, memory, files, the arguments of a tool call, the value of a setting, or an identifier typed
+at the sign-in page that matches no account. A signed-in browser coming back on its "remember me" cookie is not a new
+line. Refused sign-ins stop being written past 30 per 10 minutes from one address, so the table cannot be filled from
+outside.
+
+- **Retention**: one year, then a nightly purge. `advanced.audit.retention_days` sets it (30 to 3650).
+- **IP addresses** are kept whole. Turn off `advanced.audit.store_ip` to keep them truncated. Behind a reverse proxy,
+  check [`TRUSTED_PROXIES`](configuration/environment.md), or every line shows the proxy.
+- **Deleted accounts**: their lines stay, with the e-mail address they had, until the retention removes them.
+
+A line that cannot be written is logged on the `audit` channel and never blocks the act itself.
+
 ## Token quotas
 
 Each account has a monthly quota, counted separately for input and output tokens: 5,000,000 in and

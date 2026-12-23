@@ -22,6 +22,7 @@ The server, the web interface and the `ada` command-line client are released tog
 - `ada:config:show` prints what the instance is configured with, without any secret.
 - The chat says so when no model is configured yet, instead of failing.
 - Security alerts: the owner of an account is told, in their inbox and by e-mail, when their password or e-mail address changes, when a terminal is linked and when an administrator removes their authenticator app. See [Security alerts](docs/administration.md#security-alerts).
+- An audit journal: sign-ins, changes to how an account is reached, terminals, connectors, approved tool calls and administration are recorded, read and exported in **Administration → Audit**. Each account sees its own under **Profile → Security**. Kept one year by default (`advanced.audit`). See [Audit journal](docs/administration.md#audit-journal).
 
 ### Changed
 
