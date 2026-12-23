@@ -1,0 +1,78 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * This file is part of the Ada application.
+ *
+ * (c) Loïc Sapone <loic@sapone.fr>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+namespace App\Repository;
+
+use App\Entity\KnownBrowser;
+use App\Entity\User;
+use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\DBAL\Types\Types;
+use Doctrine\Persistence\ManagerRegistry;
+
+/**
+ * Only targeted queries: they run in the middle of a sign-in, which must not flush what else the unit of work holds.
+ *
+ * @extends ServiceEntityRepository<KnownBrowser>
+ */
+class KnownBrowserRepository extends ServiceEntityRepository
+{
+    public function __construct(ManagerRegistry $registry)
+    {
+        parent::__construct($registry, KnownBrowser::class);
+    }
+
+    public function hasAny(User $owner): bool
+    {
+        return false !== $this->getEntityManager()->getConnection()->fetchOne('SELECT 1 FROM known_browser WHERE owner_id = ? LIMIT 1', [$owner->getId()]);
+    }
+
+    // false when this browser was never seen by the account
+    public function touch(User $owner, string $tokenHash, \DateTimeImmutable $now, ?string $userAgent): bool
+    {
+        $updated = $this->getEntityManager()->getConnection()->executeStatement(
+            'UPDATE known_browser SET last_seen_at = ?, user_agent = ? WHERE owner_id = ? AND token_hash = ?',
+            [$now, $userAgent, $owner->getId(), $tokenHash],
+            [Types::DATETIME_IMMUTABLE, Types::STRING, Types::INTEGER, Types::STRING],
+        );
+
+        return $updated > 0;
+    }
+
+    public function add(User $owner, string $tokenHash, \DateTimeImmutable $now, ?string $userAgent): void
+    {
+        // two sign-ins of one browser may race
+        $this->getEntityManager()->getConnection()->executeStatement(
+            'INSERT INTO known_browser (owner_id, token_hash, first_seen_at, last_seen_at, user_agent) VALUES (?, ?, ?, ?, ?) ON CONFLICT (owner_id, token_hash) DO NOTHING',
+            [$owner->getId(), $tokenHash, $now, $now, $userAgent],
+            [Types::INTEGER, Types::STRING, Types::DATETIME_IMMUTABLE, Types::DATETIME_IMMUTABLE, Types::STRING],
+        );
+    }
+
+    public function forget(User $owner, ?string $exceptTokenHash): void
+    {
+        $this->getEntityManager()->getConnection()->executeStatement(
+            'DELETE FROM known_browser WHERE owner_id = ? AND (? IS NULL OR token_hash <> ?)',
+            [$owner->getId(), $exceptTokenHash, $exceptTokenHash],
+            [Types::INTEGER, Types::STRING, Types::STRING],
+        );
+    }
+
+    public function deleteNotSeenSince(\DateTimeImmutable $threshold): int
+    {
+        return (int) $this->getEntityManager()->getConnection()->executeStatement(
+            'DELETE FROM known_browser WHERE last_seen_at < ?',
+            [$threshold],
+            [Types::DATETIME_IMMUTABLE],
+        );
+    }
+}
