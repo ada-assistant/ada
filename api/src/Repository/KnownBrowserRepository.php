@@ -31,9 +31,22 @@ class KnownBrowserRepository extends ServiceEntityRepository
         parent::__construct($registry, KnownBrowser::class);
     }
 
-    public function hasAny(User $owner): bool
+    // true for the one sign-in that is the account's first, whatever happens to its rows afterwards
+    public function claimFirstSignIn(User $owner, \DateTimeImmutable $now): bool
     {
-        return false !== $this->getEntityManager()->getConnection()->fetchOne('SELECT 1 FROM known_browser WHERE owner_id = ? LIMIT 1', [$owner->getId()]);
+        $updated = $this->getEntityManager()->getConnection()->executeStatement(
+            'UPDATE "user" SET first_signed_in_at = ? WHERE id = ? AND first_signed_in_at IS NULL',
+            [$now, $owner->getId()],
+            [Types::DATETIME_IMMUTABLE, Types::INTEGER],
+        );
+
+        return $updated > 0;
+    }
+
+    // a token this instance handed out, to whatever account
+    public function isIssued(string $tokenHash): bool
+    {
+        return false !== $this->getEntityManager()->getConnection()->fetchOne('SELECT 1 FROM known_browser WHERE token_hash = ? LIMIT 1', [$tokenHash]);
     }
 
     // false when this browser was never seen by the account
@@ -56,6 +69,11 @@ class KnownBrowserRepository extends ServiceEntityRepository
             [$owner->getId(), $tokenHash, $now, $now, $userAgent],
             [Types::INTEGER, Types::STRING, Types::DATETIME_IMMUTABLE, Types::DATETIME_IMMUTABLE, Types::STRING],
         );
+    }
+
+    public function remove(User $owner, string $tokenHash): void
+    {
+        $this->getEntityManager()->getConnection()->executeStatement('DELETE FROM known_browser WHERE owner_id = ? AND token_hash = ?', [$owner->getId(), $tokenHash]);
     }
 
     public function forget(User $owner, ?string $exceptTokenHash): void

@@ -98,6 +98,7 @@ final class ResetPasswordController extends AbstractController
         $sessions->closeEvery($user);
         // whoever got in with the old password has a known browser too
         $browsers->forget($user);
+        $browsers->remember($request, $user);
         $audit->record(AuditAction::PASSWORD_RESET, $user);
         $alerts->passwordChanged($user);
     }

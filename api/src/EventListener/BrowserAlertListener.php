@@ -63,6 +63,8 @@ final readonly class BrowserAlertListener
         $request->attributes->set(self::NEW_BROWSER_ATTRIBUTE, true);
         if ($this->limiter->create((string) $user->getId())->consume()->isAccepted()) {
             $this->alerts->newBrowser($user);
+        } else {
+            $this->recognition->unlearn($request, $user);
         }
     }
 

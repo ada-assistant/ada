@@ -27,6 +27,7 @@ use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\BrowserKit\Cookie;
 use Symfony\Component\Clock\Test\ClockSensitiveTrait;
+use SymfonyCasts\Bundle\ResetPassword\ResetPasswordHelperInterface;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
 #[ResetDatabase]
@@ -103,7 +104,7 @@ final class BrowserAlertTest extends WebTestCase
         self::assertSame(1, $this->alerts());
     }
 
-    public function testTwoNewBrowsersInAFewMinutesGiveOneAlert(): void
+    public function testTwoNewBrowsersInAFewMinutesGiveOneAlertAndTheUnannouncedOneStaysNew(): void
     {
         $this->login();
         $this->otherBrowser();
@@ -112,7 +113,39 @@ final class BrowserAlertTest extends WebTestCase
         $this->login();
 
         self::assertSame(1, $this->alerts());
+        self::assertSame(2, $this->knownBrowsers());
+
+        $this->resetLimiters();
+        $this->sameBrowserNewSession();
+        $this->login();
+        self::assertSame(2, $this->alerts());
         self::assertSame(3, $this->knownBrowsers());
+    }
+
+    public function testACookieThisInstanceNeverHandedOutIsNotAdopted(): void
+    {
+        $this->login();
+        $this->otherBrowser();
+        $planted = str_repeat('ab', 32);
+        $this->client->getCookieJar()->set(new Cookie(BrowserRecognition::COOKIE, $planted, null, '/api/web'));
+        $this->login();
+
+        self::assertNotSame($planted, $this->client->getCookieJar()->get(BrowserRecognition::COOKIE, '/api/web')?->getValue());
+        self::assertSame(0, (int) self::getContainer()->get(Connection::class)->fetchOne('SELECT COUNT(*) FROM known_browser WHERE token_hash = ?', [hash('sha256', $planted)]));
+    }
+
+    public function testABrowserSharedByTwoAccountsKeepsOneCookie(): void
+    {
+        UserFactory::createOne(['email' => 'grace@example.test']);
+        $this->login();
+        $cookie = $this->client->getCookieJar()->get(BrowserRecognition::COOKIE, '/api/web')?->getValue();
+        $this->sameBrowserNewSession();
+        $this->api($this->client, 'POST', '/api/web/login', ['username' => 'grace@example.test', 'password' => 'password']);
+
+        self::assertSame($cookie, $this->client->getCookieJar()->get(BrowserRecognition::COOKIE, '/api/web')?->getValue());
+        $this->sameBrowserNewSession();
+        $this->login();
+        self::assertSame(0, $this->alerts());
     }
 
     public function testAPasswordStillOwingACodeWarnsOnlyOnceTheCodeIsGiven(): void
@@ -175,14 +208,43 @@ final class BrowserAlertTest extends WebTestCase
         self::assertSame([], $this->journal('login.reauthenticated'));
     }
 
-    public function testResettingThePasswordMakesEveryBrowserNewAgain(): void
+    public function testAnAccountWithNoKnownBrowserLeftIsNotANewOne(): void
     {
         $this->login();
         $this->forgetBrowsers();
 
         $this->otherBrowser();
         $this->login();
-        self::assertSame(0, $this->alerts());
+        self::assertSame(1, $this->alerts());
+        self::assertSame(1, $this->knownBrowsers());
+    }
+
+    public function testResettingThePasswordKeepsOnlyTheBrowserThatDidIt(): void
+    {
+        $this->login();
+        $this->otherBrowser();
+        $token = self::getContainer()->get(ResetPasswordHelperInterface::class)->generateResetToken($this->user)->getToken();
+        $this->api($this->client, 'POST', '/api/web/reset-password/reset', ['token' => $token, 'password' => 'brand-new-password']);
+        self::assertResponseStatusCodeSame(204);
+        self::assertSame(1, $this->knownBrowsers());
+
+        $this->api($this->client, 'POST', '/api/web/login', ['username' => 'ada@example.test', 'password' => 'brand-new-password']);
+        self::assertSame(0, $this->newBrowserAlerts());
+
+        $this->otherBrowser();
+        $this->api($this->client, 'POST', '/api/web/login', ['username' => 'ada@example.test', 'password' => 'brand-new-password']);
+        self::assertSame(1, $this->newBrowserAlerts());
+    }
+
+    public function testChangingThePasswordMakesTheOtherBrowsersNewAgain(): void
+    {
+        $this->login();
+        $this->otherBrowser();
+        $this->login();
+        self::assertSame(2, $this->knownBrowsers());
+
+        $this->api($this->client, 'POST', '/api/web/me/password', ['current_password' => 'password', 'password' => 'brand-new-password']);
+        self::assertResponseStatusCodeSame(204);
         self::assertSame(1, $this->knownBrowsers());
     }
 
@@ -220,6 +282,11 @@ final class BrowserAlertTest extends WebTestCase
     private function alerts(): int
     {
         return (int) self::getContainer()->get(Connection::class)->fetchOne("SELECT COUNT(*) FROM notification WHERE kind = 'security'");
+    }
+
+    private function newBrowserAlerts(): int
+    {
+        return \count(array_filter($this->journal('login.succeeded'), static fn (array $line): bool => true === ($line['context']['new_browser'] ?? null)));
     }
 
     private function knownBrowsers(): int
