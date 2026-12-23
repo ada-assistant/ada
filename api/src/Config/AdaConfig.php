@@ -30,46 +30,59 @@ use Cron\CronExpression;
  */
 final class AdaConfig
 {
+    // the plain numbers of "advanced": section ("" is advanced itself) => key => [variable, default, kind, minimum]
+    private const NUMBERS = [
+        '' => [
+            'max_tool_calls' => ['ADA_MAX_TOOL_CALLS', '10', 'whole', 1],
+            'max_output_tokens' => ['ADA_MAX_OUTPUT_TOKENS', '4096', 'whole', 1],
+            'http_timeout' => ['ADA_HTTP_TIMEOUT', '90', 'number', 1],
+            'streaming_flush_interval' => ['ADA_STREAMING_FLUSH_INTERVAL', '0.08', 'number', 0],
+            'context_budget_tokens' => ['ADA_CONTEXT_BUDGET_TOKENS', '128000', 'whole', 0],
+            'context_keep_tool_results' => ['ADA_CONTEXT_KEEP_TOOL_RESULTS', '3', 'whole', 0],
+        ],
+        'memory' => [
+            'keep_recent' => ['ADA_MEMORY_KEEP_RECENT', '5', 'whole', 0],
+            'buffer_threshold' => ['ADA_MEMORY_BUFFER_THRESHOLD', '10', 'whole', 0],
+            'buffer_tokens' => ['ADA_MEMORY_BUFFER_TOKENS', '0', 'whole', 0],
+            'max_souvenirs' => ['ADA_MEMORY_MAX_SOUVENIRS', '40', 'whole', 0],
+            'max_chars' => ['ADA_MEMORY_MAX_CHARS', '4000', 'whole', 0],
+            'max_themes' => ['ADA_MEMORY_MAX_THEMES', '30', 'whole', 0],
+            'min_facts_per_theme' => ['ADA_MEMORY_MIN_FACTS_PER_THEME', '2', 'whole', 0],
+            'min_facts_per_subject' => ['ADA_MEMORY_MIN_FACTS_PER_SUBJECT', '3', 'whole', 0],
+            'min_days_per_subject' => ['ADA_MEMORY_MIN_DAYS_PER_SUBJECT', '2', 'whole', 0],
+            'subject_labels_per_pass' => ['ADA_MEMORY_SUBJECT_LABELS_PER_PASS', '60', 'whole', 0],
+            'inline_summary_chars' => ['ADA_MEMORY_INLINE_SUMMARY_CHARS', '300', 'whole', 0],
+            'extractions_per_night' => ['ADA_MEMORY_EXTRACTIONS_PER_NIGHT', '5', 'whole', 0],
+            'archive_days' => ['ADA_MEMORY_ARCHIVE_DAYS', '30', 'whole', 0],
+            'synthesis_chars' => ['ADA_MEMORY_SYNTHESIS_CHARS', '1500', 'whole', 0],
+        ],
+        'device' => [
+            'call_timeout' => ['ADA_DEVICE_CALL_TIMEOUT', '60', 'whole', 1],
+            'turn_budget' => ['ADA_DEVICE_TURN_BUDGET', '300', 'whole', 1],
+            'online_grace' => ['ADA_DEVICE_ONLINE_GRACE', '45', 'whole', 1],
+        ],
+        'attachments' => [
+            'max_file_size_mb' => ['ADA_ATTACHMENT_MAX_FILE_MB', '10', 'whole', 1],
+            'max_per_message' => ['ADA_ATTACHMENT_MAX_PER_MESSAGE', '5', 'whole', 1],
+            'max_total_mb' => ['ADA_ATTACHMENT_MAX_TOTAL_MB', '30', 'whole', 1],
+            'max_extracted_chars' => ['ADA_ATTACHMENT_MAX_TEXT_CHARS', '24000', 'whole', 1],
+        ],
+    ];
+
+    // everything else an env variable carries
     private const ENV_DEFAULTS = [
-        'ADA_MEMORY_KEEP_RECENT' => '5',
-        'ADA_MEMORY_BUFFER_THRESHOLD' => '10',
-        'ADA_MEMORY_BUFFER_TOKENS' => '0',
-        'ADA_MEMORY_MAX_SOUVENIRS' => '40',
-        'ADA_MEMORY_MAX_CHARS' => '4000',
-        'ADA_MEMORY_MAX_THEMES' => '30',
-        'ADA_MEMORY_MIN_FACTS_PER_THEME' => '2',
-        'ADA_MEMORY_MIN_FACTS_PER_SUBJECT' => '3',
-        'ADA_MEMORY_MIN_DAYS_PER_SUBJECT' => '2',
-        'ADA_MEMORY_SUBJECT_LABELS_PER_PASS' => '60',
-        'ADA_MEMORY_INLINE_SUMMARY_CHARS' => '300',
-        'ADA_MEMORY_EXTRACTIONS_PER_NIGHT' => '5',
-        'ADA_MEMORY_ARCHIVE_DAYS' => '30',
-        'ADA_MEMORY_SYNTHESIS_CHARS' => '1500',
         'ADA_MEMORY_DREAM_ENABLED' => '0',
         'ADA_MEMORY_DREAM_EVERY_DAYS' => '7',
         'ADA_MEMORY_DREAM_CONVERSATIONS' => '15',
         'ADA_MEMORY_OPTIONS' => '{"temperature":0.1}',
-        'ADA_STREAMING_FLUSH_INTERVAL' => '0.08',
-        'ADA_MAX_OUTPUT_TOKENS' => '4096',
-        'ADA_MAX_TOOL_CALLS' => '10',
-        'ADA_HTTP_TIMEOUT' => '90',
-        'ADA_CONTEXT_BUDGET_TOKENS' => '128000',
-        'ADA_CONTEXT_KEEP_TOOL_RESULTS' => '3',
         'ADA_SUBAGENT_MAX_DELEGATIONS' => '3',
         'ADA_SUBAGENT_MAX_TOOL_CALLS' => '5',
         'ADA_SUBAGENT_MAX_OUTPUT_TOKENS' => '4096',
         'ADA_SUBAGENT_MAX_DURATION' => '600',
         'ADA_SUBAGENT_DIRECT_READS' => '3',
-        'ADA_DEVICE_CALL_TIMEOUT' => '60',
-        'ADA_DEVICE_TURN_BUDGET' => '300',
-        'ADA_DEVICE_ONLINE_GRACE' => '45',
         'ADA_TRIGGERS_MAX_RUNS_PER_DAY' => '24',
         'ADA_BACKUP_SCHEDULE' => '',
         'ADA_BACKUP_KEEP' => '7',
-        'ADA_ATTACHMENT_MAX_FILE_MB' => '10',
-        'ADA_ATTACHMENT_MAX_PER_MESSAGE' => '5',
-        'ADA_ATTACHMENT_MAX_TOTAL_MB' => '30',
-        'ADA_ATTACHMENT_MAX_TEXT_CHARS' => '24000',
         'ADA_ARTIFACT_MAX_CONTENT_KB' => '512',
         'ADA_ARTIFACT_MAX_VERSIONS' => '50',
         'ADA_STORAGE_MAX_MB' => '500',
@@ -108,8 +121,6 @@ final class AdaConfig
     public const array SECTIONS = ['platforms', 'models', 'agents', 'sso', 'channels', 'web_search', 'advanced'];
 
     private const ADVANCED_KEYS = ['max_tool_calls', 'max_output_tokens', 'http_timeout', 'streaming_flush_interval', 'context_budget_tokens', 'context_keep_tool_results', 'memory', 'subagent', 'device', 'attachments', 'artifacts', 'triggers', 'backup', 'audit', 'usage', 'quota'];
-
-    private const DEFAULT_MAX_TOOL_CALLS = 10;
 
     // the chat transport's redelivery timeout is 1200s and the whole turn has to fit in it, not only the delegations
     private const SUBAGENT_MAX_DURATION_CEILING = 900;
@@ -593,10 +604,7 @@ final class AdaConfig
      */
     public function usage(): array
     {
-        $usage = (\is_array($this->data['advanced'] ?? null) ? $this->data['advanced'] : [])['usage'] ?? [];
-        if (!\is_array($usage) || ($usage && array_is_list($usage))) {
-            throw new \RuntimeException('Ada config: "advanced.usage" must be a JSON object such as {"currency": "EUR", "alert_threshold": 80}.');
-        }
+        $usage = $this->advancedSection('usage', '{"currency": "EUR", "alert_threshold": 80}');
         self::assertKnownKeys($usage, ['currency', 'alert_threshold', 'retention_months'], 'advanced.usage.');
 
         $currency = $usage['currency'] ?? 'EUR';
@@ -622,10 +630,7 @@ final class AdaConfig
      */
     public function defaultQuota(): array
     {
-        $quota = (\is_array($this->data['advanced'] ?? null) ? $this->data['advanced'] : [])['quota'] ?? [];
-        if (!\is_array($quota) || ($quota && array_is_list($quota))) {
-            throw new \RuntimeException('Ada config: "advanced.quota" must be a JSON object such as {"default_input": 5000000, "default_output": 1000000}.');
-        }
+        $quota = $this->advancedSection('quota', '{"default_input": 5000000, "default_output": 1000000}');
         self::assertKnownKeys($quota, ['default_input', 'default_output'], 'advanced.quota.');
 
         foreach (['default_input', 'default_output'] as $key) {
@@ -646,7 +651,7 @@ final class AdaConfig
      */
     private function memoryDream(): array
     {
-        $advanced = \is_array($this->data['advanced'] ?? null) ? $this->data['advanced'] : [];
+        $advanced = $this->advanced();
         $memory = \is_array($advanced['memory'] ?? null) ? $advanced['memory'] : [];
 
         if (!\array_key_exists('dream', $memory)) {
@@ -673,7 +678,7 @@ final class AdaConfig
 
     private function memoryModelName(): ?string
     {
-        $advanced = \is_array($this->data['advanced'] ?? null) ? $this->data['advanced'] : [];
+        $advanced = $this->advanced();
         $memory = $advanced['memory'] ?? null;
 
         if (!\is_array($memory) || !\array_key_exists('model', $memory)) {
@@ -1038,14 +1043,6 @@ final class AdaConfig
         return trim($apiKey);
     }
 
-    public function maxToolCalls(): int
-    {
-        $advanced = \is_array($this->data['advanced'] ?? null) ? $this->data['advanced'] : [];
-        $value = $advanced['max_tool_calls'] ?? null;
-
-        return \is_int($value) && $value > 0 ? $value : self::DEFAULT_MAX_TOOL_CALLS;
-    }
-
     /**
      * The tier delegated sub-tasks run on ("advanced.subagent.tier"), null for the default tier.
      */
@@ -1072,10 +1069,7 @@ final class AdaConfig
      */
     private function artifacts(): array
     {
-        $artifacts = \is_array($this->data['advanced'] ?? null) ? $this->data['advanced']['artifacts'] ?? [] : [];
-        if (!\is_array($artifacts) || ($artifacts && array_is_list($artifacts))) {
-            throw new \RuntimeException('Ada config: "advanced.artifacts" must be a JSON object such as {"max_storage_mb": 500}.');
-        }
+        $artifacts = $this->advancedSection('artifacts', '{"max_storage_mb": 500}');
 
         // zero would refuse every write; the ceilings keep the bytes of one artifact (versions x content) inside a 32-bit column
         foreach (['max_content_kb' => [1, 4096], 'max_versions' => [1, 500], 'max_storage_mb' => [1, 1_000_000]] as $key => [$min, $max]) {
@@ -1092,15 +1086,7 @@ final class AdaConfig
      */
     private function subagent(): array
     {
-        $advanced = \is_array($this->data['advanced'] ?? null) ? $this->data['advanced'] : [];
-        if (!\array_key_exists('subagent', $advanced)) {
-            return [];
-        }
-
-        $subagent = $advanced['subagent'];
-        if (!\is_array($subagent) || ($subagent && array_is_list($subagent))) {
-            throw new \RuntimeException('Ada config: "advanced.subagent" must be a JSON object such as {"tier": "fast"}.');
-        }
+        $subagent = $this->advancedSection('subagent', '{"tier": "fast"}');
 
         // direct_reads may be 0: the main turn then never reads for itself
         foreach (['max_delegations' => [1, 10], 'max_tool_calls' => [1, 20], 'max_output_tokens' => [1, 32_768], 'max_duration' => [1, self::SUBAGENT_MAX_DURATION_CEILING], 'direct_reads' => [0, 20]] as $key => [$min, $max]) {
@@ -1121,10 +1107,7 @@ final class AdaConfig
      */
     public function audit(): array
     {
-        $audit = (\is_array($this->data['advanced'] ?? null) ? $this->data['advanced'] : [])['audit'] ?? [];
-        if (!\is_array($audit) || ($audit && array_is_list($audit))) {
-            throw new \RuntimeException('Ada config: "advanced.audit" must be a JSON object such as {"retention_days": 365, "store_ip": true}.');
-        }
+        $audit = $this->advancedSection('audit', '{"retention_days": 365, "store_ip": true}');
         self::assertKnownKeys($audit, ['retention_days', 'store_ip'], 'advanced.audit.');
 
         $days = $audit['retention_days'] ?? 365;
@@ -1144,10 +1127,7 @@ final class AdaConfig
      */
     private function backup(): array
     {
-        $backup = (\is_array($this->data['advanced'] ?? null) ? $this->data['advanced'] : [])['backup'] ?? [];
-        if (!\is_array($backup) || ($backup && array_is_list($backup))) {
-            throw new \RuntimeException('Ada config: "advanced.backup" must be a JSON object such as {"schedule": "0 2 * * *", "keep": 7}.');
-        }
+        $backup = $this->advancedSection('backup', '{"schedule": "0 2 * * *", "keep": 7}');
         self::assertKnownKeys($backup, ['schedule', 'keep'], 'advanced.backup.');
 
         $schedule = $backup['schedule'] ?? '';
@@ -1168,10 +1148,7 @@ final class AdaConfig
      */
     private function triggers(): array
     {
-        $triggers = (\is_array($this->data['advanced'] ?? null) ? $this->data['advanced'] : [])['triggers'] ?? [];
-        if (!\is_array($triggers) || ($triggers && array_is_list($triggers))) {
-            throw new \RuntimeException('Ada config: "advanced.triggers" must be a JSON object such as {"max_runs_per_day": 24}.');
-        }
+        $triggers = $this->advancedSection('triggers', '{"max_runs_per_day": 24}');
 
         $max = $triggers['max_runs_per_day'] ?? 24;
         if (!\is_int($max) || $max < 1 || $max > 1000) {
@@ -1186,54 +1163,25 @@ final class AdaConfig
      */
     public function toEnvVars(): array
     {
-        $advanced = \is_array($this->data['advanced'] ?? null) ? $this->data['advanced'] : [];
+        $advanced = $this->advanced();
         $memory = \is_array($advanced['memory'] ?? null) ? $advanced['memory'] : [];
         $dream = $this->memoryDream();
         $subagent = $this->subagent();
-        $device = \is_array($advanced['device'] ?? null) ? $advanced['device'] : [];
-        $attachments = \is_array($advanced['attachments'] ?? null) ? $advanced['attachments'] : [];
         $artifacts = $this->artifacts();
 
         $values = [
-            'ADA_MEMORY_KEEP_RECENT' => $this->str($memory['keep_recent'] ?? null),
-            'ADA_MEMORY_BUFFER_THRESHOLD' => $this->str($memory['buffer_threshold'] ?? null),
-            'ADA_MEMORY_BUFFER_TOKENS' => $this->str($memory['buffer_tokens'] ?? null),
-            'ADA_MEMORY_MAX_SOUVENIRS' => $this->str($memory['max_souvenirs'] ?? null),
-            'ADA_MEMORY_MAX_CHARS' => $this->str($memory['max_chars'] ?? null),
-            'ADA_MEMORY_MAX_THEMES' => $this->str($memory['max_themes'] ?? null),
-            'ADA_MEMORY_MIN_FACTS_PER_THEME' => $this->str($memory['min_facts_per_theme'] ?? null),
-            'ADA_MEMORY_MIN_FACTS_PER_SUBJECT' => $this->str($memory['min_facts_per_subject'] ?? null),
-            'ADA_MEMORY_MIN_DAYS_PER_SUBJECT' => $this->str($memory['min_days_per_subject'] ?? null),
-            'ADA_MEMORY_SUBJECT_LABELS_PER_PASS' => $this->str($memory['subject_labels_per_pass'] ?? null),
-            'ADA_MEMORY_INLINE_SUMMARY_CHARS' => $this->str($memory['inline_summary_chars'] ?? null),
-            'ADA_MEMORY_EXTRACTIONS_PER_NIGHT' => $this->str($memory['extractions_per_night'] ?? null),
-            'ADA_MEMORY_ARCHIVE_DAYS' => $this->str($memory['archive_days'] ?? null),
-            'ADA_MEMORY_SYNTHESIS_CHARS' => $this->str($memory['synthesis_chars'] ?? null),
             'ADA_MEMORY_DREAM_ENABLED' => true === ($dream['enabled'] ?? null) ? '1' : '',
             'ADA_MEMORY_DREAM_EVERY_DAYS' => $this->str($dream['every_days'] ?? null),
             'ADA_MEMORY_DREAM_CONVERSATIONS' => $this->str($dream['conversations'] ?? null),
             'ADA_MEMORY_OPTIONS' => $this->json($memory['options'] ?? null),
-            'ADA_STREAMING_FLUSH_INTERVAL' => $this->str($advanced['streaming_flush_interval'] ?? null),
-            'ADA_MAX_OUTPUT_TOKENS' => $this->str($advanced['max_output_tokens'] ?? null),
-            'ADA_MAX_TOOL_CALLS' => $this->str($advanced['max_tool_calls'] ?? null),
-            'ADA_HTTP_TIMEOUT' => $this->str($advanced['http_timeout'] ?? null),
-            'ADA_CONTEXT_BUDGET_TOKENS' => $this->str($advanced['context_budget_tokens'] ?? null),
-            'ADA_CONTEXT_KEEP_TOOL_RESULTS' => $this->str($advanced['context_keep_tool_results'] ?? null),
             'ADA_SUBAGENT_MAX_DELEGATIONS' => $this->str($subagent['max_delegations'] ?? null),
             'ADA_SUBAGENT_MAX_TOOL_CALLS' => $this->str($subagent['max_tool_calls'] ?? null),
             'ADA_SUBAGENT_MAX_OUTPUT_TOKENS' => $this->str($subagent['max_output_tokens'] ?? null),
             'ADA_SUBAGENT_MAX_DURATION' => $this->str($subagent['max_duration'] ?? null),
             'ADA_SUBAGENT_DIRECT_READS' => $this->str($subagent['direct_reads'] ?? null),
-            'ADA_DEVICE_CALL_TIMEOUT' => $this->str($device['call_timeout'] ?? null),
-            'ADA_DEVICE_TURN_BUDGET' => $this->str($device['turn_budget'] ?? null),
-            'ADA_DEVICE_ONLINE_GRACE' => $this->str($device['online_grace'] ?? null),
             'ADA_BACKUP_SCHEDULE' => $this->backup()['schedule'],
             'ADA_BACKUP_KEEP' => (string) $this->backup()['keep'],
             'ADA_TRIGGERS_MAX_RUNS_PER_DAY' => $this->str($this->triggers()['max_runs_per_day'] ?? null),
-            'ADA_ATTACHMENT_MAX_FILE_MB' => $this->str($attachments['max_file_size_mb'] ?? null),
-            'ADA_ATTACHMENT_MAX_PER_MESSAGE' => $this->str($attachments['max_per_message'] ?? null),
-            'ADA_ATTACHMENT_MAX_TOTAL_MB' => $this->str($attachments['max_total_mb'] ?? null),
-            'ADA_ATTACHMENT_MAX_TEXT_CHARS' => $this->str($attachments['max_extracted_chars'] ?? null),
             'ADA_ARTIFACT_MAX_CONTENT_KB' => $this->str($artifacts['max_content_kb'] ?? null),
             'ADA_ARTIFACT_MAX_VERSIONS' => $this->str($artifacts['max_versions'] ?? null),
             'ADA_STORAGE_MAX_MB' => $this->str($artifacts['max_storage_mb'] ?? null),
@@ -1247,6 +1195,13 @@ final class AdaConfig
         ];
 
         $result = [];
+        foreach (self::NUMBERS as $section => $keys) {
+            $given = '' === $section ? $advanced : $advanced[$section] ?? null;
+            foreach ($keys as $key => [$name, $default]) {
+                $value = $this->str(\is_array($given) ? $given[$key] ?? null : null);
+                $result[$name] = '' !== $value ? $value : $default;
+            }
+        }
         foreach (self::ENV_DEFAULTS as $name => $default) {
             $result[$name] = '' !== $values[$name] ? $values[$name] : $default;
         }
@@ -1260,22 +1215,15 @@ final class AdaConfig
      */
     private function assertNumbers(): void
     {
-        $advanced = \is_array($this->data['advanced'] ?? null) ? $this->data['advanced'] : [];
-        $whole = static fn (int $min): array => ['whole', $min];
-        $rules = [
-            '' => ['max_tool_calls' => $whole(1), 'max_output_tokens' => $whole(1), 'http_timeout' => ['number', 1], 'streaming_flush_interval' => ['number', 0], 'context_budget_tokens' => $whole(0), 'context_keep_tool_results' => $whole(0)],
-            'memory' => array_fill_keys(['keep_recent', 'buffer_threshold', 'buffer_tokens', 'max_souvenirs', 'max_chars', 'max_themes', 'min_facts_per_theme', 'min_facts_per_subject', 'min_days_per_subject', 'subject_labels_per_pass', 'inline_summary_chars', 'extractions_per_night', 'archive_days', 'synthesis_chars'], $whole(0)),
-            'device' => array_fill_keys(['call_timeout', 'turn_budget', 'online_grace'], $whole(1)),
-            'attachments' => array_fill_keys(['max_file_size_mb', 'max_per_message', 'max_total_mb', 'max_extracted_chars'], $whole(1)),
-        ];
+        $advanced = $this->advanced();
 
-        foreach ($rules as $section => $keys) {
+        foreach (self::NUMBERS as $section => $keys) {
             $values = '' === $section ? $advanced : $advanced[$section] ?? [];
             if (!\is_array($values) || ($values && array_is_list($values))) {
                 throw new \RuntimeException(\sprintf('Ada config: "advanced.%s" must be a JSON object.', $section));
             }
 
-            foreach ($keys as $key => [$kind, $min]) {
+            foreach ($keys as $key => [, , $kind, $min]) {
                 if (!\array_key_exists($key, $values)) {
                     continue;
                 }
@@ -1290,6 +1238,27 @@ final class AdaConfig
                 }
             }
         }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function advanced(): array
+    {
+        return \is_array($this->data['advanced'] ?? null) ? $this->data['advanced'] : [];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function advancedSection(string $key, string $example): array
+    {
+        $section = $this->advanced()[$key] ?? [];
+        if (!\is_array($section) || ($section && array_is_list($section))) {
+            throw new \RuntimeException(\sprintf('Ada config: "advanced.%s" must be a JSON object such as %s.', $key, $example));
+        }
+
+        return $section;
     }
 
     private function json(mixed $value): string

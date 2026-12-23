@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
+use App\Doctrine\LikePattern;
 use App\Entity\AuditEvent;
 use App\Entity\User;
 use App\Enum\AuditAction;
@@ -60,7 +61,7 @@ class AuditEventRepository extends ServiceEntityRepository
         }
         if (null !== $filter->user) {
             // "!" rather than a backslash: its meaning inside a literal differs between databases
-            $like = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_strtolower($filter->user)).'%';
+            $like = LikePattern::contains($filter->user);
             // the label of anything but an account is a name its owner chose, which the journal does not show either
             $qb->andWhere("LOWER(e.actorLabel) LIKE :user ESCAPE '!' OR LOWER(s.email) LIKE :user ESCAPE '!' OR (e.targetType = 'user' AND LOWER(e.targetLabel) LIKE :user ESCAPE '!')")
                 ->setParameter('user', $like);

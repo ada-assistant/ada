@@ -26,7 +26,7 @@ use Symfony\Component\Uid\Uuid;
  */
 #[ORM\Entity(repositoryClass: GeneratedMediaRepository::class)]
 #[ORM\Index(columns: ['conversation_id'])]
-class GeneratedMedia
+class GeneratedMedia implements OwnedInterface
 {
     #[ORM\Id]
     #[ORM\GeneratedValue]

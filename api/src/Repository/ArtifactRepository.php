@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
+use App\Doctrine\LikePattern;
 use App\Entity\Artifact;
 use App\Entity\ArtifactVersion;
 use App\Entity\Conversation;
@@ -63,7 +64,7 @@ class ArtifactRepository extends ServiceEntityRepository
             ->setMaxResults($limit);
 
         if ('' !== $query) {
-            $qb->andWhere("LOWER(a.title) LIKE :query ESCAPE '!'")->setParameter('query', '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_strtolower($query)).'%');
+            $qb->andWhere("LOWER(a.title) LIKE :query ESCAPE '!'")->setParameter('query', LikePattern::contains($query));
         }
 
         return $qb->getQuery()->getResult();

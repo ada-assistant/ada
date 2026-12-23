@@ -26,7 +26,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\HasLifecycleCallbacks]
 #[ORM\Index(columns: ['active', 'next_run_at'])]
 #[ORM\Index(columns: ['owner_id'])]
-class ScheduledTask
+class ScheduledTask implements OwnedInterface
 {
     use TimestampableTrait;
 

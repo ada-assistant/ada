@@ -98,19 +98,11 @@ final readonly class AssistantStreamer
      */
     private function callOptions(Tier $tier, ?string $reasoningMode, int $conversationId): array
     {
-        $options = [
+        $options = $tier->callOptions([
             'stream' => true,
             'max_tokens' => $this->maxOutputTokens,
             'prompt_cache_key' => PromptCacheKey::for($this->cacheKeySecret, $conversationId),
-            // an explicit per-model setting outranks the global default
-            ...$tier->options,
-        ];
-
-        // the selected mode's payload wins over the base options: a model that still carries the
-        // knob in its own "options" must not fight the picker
-        if (null !== $tier->reasoning) {
-            $options = [...$options, ...$tier->reasoning->resolve($reasoningMode)->options];
-        }
+        ], $reasoningMode);
 
         // forced last: quota metering depends on usage being reported in the stream,
         // and the generic OpenAI-compatible bridge omits it unless asked

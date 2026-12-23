@@ -62,6 +62,6 @@ class EmptyAnswerRescuer
             return '';
         }
 
-        return trim(ThinkTagFilter::splitCompleteText(trim($text))['text']);
+        return ThinkTagFilter::answerOf($text);
     }
 }

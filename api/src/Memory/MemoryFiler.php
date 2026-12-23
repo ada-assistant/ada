@@ -291,9 +291,7 @@ readonly class MemoryFiler
             $home = $older->getTheme();
 
             if (null !== $from && null !== $home && $from !== $home && !$home->isCatchAll()) {
-                $from->removeFact($fact);
-                $this->entityManager->getUnitOfWork()->cancelOrphanRemoval($fact);
-                $home->addFact($fact);
+                $this->moveFact($fact, $home, dedupe: false);
                 $fact->setTopic(mb_substr((string) $home->getName(), 0, self::TOPIC_MAX_CHARS));
                 $from->factsChanged();
                 $home->factsChanged();
@@ -420,21 +418,8 @@ readonly class MemoryFiler
 
                 $from = $factById[$id]->getTheme();
                 $touched[spl_object_id($from)] = $from;
-                $from->removeFact($factById[$id]);
-
                 // two broad themes may each have kept the same fact about the subject
-                $twin = self::absorbedBy($born, $factById[$id]);
-
-                if (null !== $twin) {
-                    $this->archiver->archive($factById[$id], ArchiveReason::DUPLICATE, $twin->getContent());
-
-                    continue;
-                }
-
-                // $facts carries orphanRemoval, and the new theme's collection is not persistent yet,
-                // so its add() cannot cancel the removal the way a managed collection's would
-                $this->entityManager->getUnitOfWork()->cancelOrphanRemoval($factById[$id]);
-                $born->addFact($factById[$id]);
+                $this->moveFact($factById[$id], $born);
             }
 
             $born->factsChanged();
@@ -721,6 +706,31 @@ readonly class MemoryFiler
     }
 
     /**
+     * Takes a fact out of its theme and into another, or archives it as a duplicate when that theme already
+     * says it. A theme's facts carry orphanRemoval, and a new theme's collection is not persistent yet, so the
+     * removal is cancelled here: without it, leaving a theme deletes the fact. Marking the themes changed
+     * stays the caller's, once per batch.
+     *
+     * @return bool false when the fact was absorbed instead of moved
+     */
+    private function moveFact(MemoryFact $fact, MemoryTheme $to, bool $dedupe = true): bool
+    {
+        $fact->getTheme()?->removeFact($fact);
+
+        $twin = $dedupe ? self::absorbedBy($to, $fact) : null;
+        if (null !== $twin) {
+            $this->archiver->archive($fact, ArchiveReason::DUPLICATE, $twin->getContent());
+
+            return false;
+        }
+
+        $this->entityManager->getUnitOfWork()->cancelOrphanRemoval($fact);
+        $to->addFact($fact);
+
+        return true;
+    }
+
+    /**
      * The fact of the theme that already says this one at the same privacy level: a public fact is never
      * absorbed by a private one, which would lose the publication its owner chose.
      */
@@ -814,18 +824,10 @@ readonly class MemoryFiler
             }
 
             foreach ($group['facts'] as $fact) {
-                $catchAll->removeFact($fact);
-                $twin = self::absorbedBy($theme, $fact);
-
-                if (null !== $twin) {
-                    $this->archiver->archive($fact, ArchiveReason::DUPLICATE, $twin->getContent());
-                } else {
-                    // $facts carries orphanRemoval: without this, removing it from the catch-all deletes it
-                    $this->entityManager->getUnitOfWork()->cancelOrphanRemoval($fact);
+                if ($this->moveFact($fact, $theme)) {
                     // a theme is routed by the topics of its facts: a "Voiture" fact left under "Équipement"
                     // would send every later car fact there too
                     $fact->setTopic(mb_substr((string) $theme->getName(), 0, self::TOPIC_MAX_CHARS));
-                    $theme->addFact($fact);
                 }
 
                 $moved = true;
@@ -923,18 +925,7 @@ readonly class MemoryFiler
                 }
 
                 foreach ($facts as $fact) {
-                    $theme->removeFact($fact);
-
-                    $twin = self::absorbedBy($target, $fact);
-
-                    if (null !== $twin) {
-                        $this->archiver->archive($fact, ArchiveReason::DUPLICATE, $twin->getContent());
-
-                        continue;
-                    }
-
-                    $this->entityManager->getUnitOfWork()->cancelOrphanRemoval($fact);
-                    $target->addFact($fact);
+                    $this->moveFact($fact, $target);
                 }
 
                 $target->factsChanged();
@@ -978,9 +969,7 @@ readonly class MemoryFiler
 
         foreach ($waiting as $fact) {
             // out of the catch-all's own list too, or what is parked later in the pass is compared with it
-            $fact->getTheme()?->removeFact($fact);
-            $this->entityManager->getUnitOfWork()->cancelOrphanRemoval($fact);
-            $theme->addFact($fact);
+            $this->moveFact($fact, $theme, dedupe: false);
         }
 
         if ([] !== $waiting) {

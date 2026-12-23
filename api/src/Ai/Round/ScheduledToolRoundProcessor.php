@@ -33,15 +33,9 @@ final readonly class ScheduledToolRoundProcessor implements RoundProcessorInterf
 
     public function process(Round $round): void
     {
-        $options = $round->getOptions();
-        if (!isset($options['tools']) || [] === $options['tools']) {
-            return;
-        }
-
         // staying silent ends the run: with nothing left to call, a model that cannot stop calling tools has to stop
         if (null !== $this->scope->silentReason()) {
-            unset($options['tools'], $options['tool_choice']);
-            $round->setOptions($options);
+            $round->withoutTools();
 
             return;
         }
@@ -51,11 +45,6 @@ final readonly class ScheduledToolRoundProcessor implements RoundProcessorInterf
             'task_note_save' => !$this->scope->allowsNote(),
         ];
 
-        $options['tools'] = array_values(array_filter(
-            $options['tools'],
-            static fn (Tool $tool): bool => !($withheld[$tool->getName()] ?? false),
-        ));
-
-        $round->setOptions($options);
+        $round->filterTools(static fn (Tool $tool): bool => !($withheld[$tool->getName()] ?? false));
     }
 }

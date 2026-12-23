@@ -60,7 +60,7 @@ final class AdaConfigTest extends TestCase
     {
         $config = $this->config('{"advanced": {"max_tool_calls": 4, "max_output_tokens": 1, "http_timeout": 1, "streaming_flush_interval": 0.1, "context_budget_tokens": 1, "context_keep_tool_results": 1, "memory": {}, "subagent": {}, "device": {}, "attachments": {}, "artifacts": {}}}');
 
-        self::assertSame(4, $config->maxToolCalls());
+        self::assertSame('4', $config->toEnvVars()['ADA_MAX_TOOL_CALLS']);
     }
 
     public function testAgentTiersResolvesModelReferences(): void
@@ -1161,22 +1161,6 @@ final class AdaConfigTest extends TestCase
     }
 
     // ──────────────────────────────────────────────────────────────
-    //  maxToolCalls
-    // ──────────────────────────────────────────────────────────────
-
-    public function testMaxToolCallsReadsAdvancedValue(): void
-    {
-        self::assertSame(25, $this->config('{"advanced": {"max_tool_calls": 25}}')->maxToolCalls());
-    }
-
-    public function testMaxToolCallsDefaultsToTenWhenAbsentOrInvalid(): void
-    {
-        self::assertSame(10, $this->config('{}')->maxToolCalls());
-        self::assertSame(10, $this->config('{"advanced": {"max_tool_calls": 0}}')->maxToolCalls());
-        self::assertSame(10, $this->config('{"advanced": {"max_tool_calls": "nope"}}')->maxToolCalls());
-    }
-
-    // ──────────────────────────────────────────────────────────────
     //  advanced.subagent
     // ──────────────────────────────────────────────────────────────
 
@@ -1480,7 +1464,7 @@ final class AdaConfigTest extends TestCase
 
         self::assertSame([], $config->agentTiers());
         self::assertSame([], $config->platforms());
-        self::assertSame(10, $config->maxToolCalls());
+        self::assertSame('10', $config->toEnvVars()['ADA_MAX_TOOL_CALLS']);
         self::assertSame('5', $config->toEnvVars()['ADA_MEMORY_KEEP_RECENT']);
         $config->validate();
     }

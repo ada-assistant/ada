@@ -30,7 +30,7 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\HasLifecycleCallbacks]
 #[ORM\Index(columns: ['owner_id', 'type', 'last_activity_at'], name: 'idx_conversation_owner_type_activity')]
 #[ORM\Index(columns: ['owner_id', 'archived_at'], name: 'idx_conversation_owner_archived')]
-class Conversation
+class Conversation implements OwnedInterface
 {
     use TimestampableTrait;
 

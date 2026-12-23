@@ -24,22 +24,4 @@ final readonly class TokenQuotaStatus
         public \DateTimeImmutable $resetDate,
     ) {
     }
-
-    public function getInputPercent(): int
-    {
-        if (0 === $this->inputQuota) {
-            return 0;
-        }
-
-        return min(100, (int) round($this->inputUsed / $this->inputQuota * 100));
-    }
-
-    public function getOutputPercent(): int
-    {
-        if (0 === $this->outputQuota) {
-            return 0;
-        }
-
-        return min(100, (int) round($this->outputUsed / $this->outputQuota * 100));
-    }
 }

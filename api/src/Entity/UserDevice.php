@@ -31,7 +31,7 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\HasLifecycleCallbacks]
 #[ORM\Index(columns: ['user_id'])]
 #[ORM\UniqueConstraint(columns: ['user_id', 'slug'])]
-class UserDevice implements RemoteToolSourceInterface
+class UserDevice implements OwnedInterface, RemoteToolSourceInterface
 {
     use TimestampableTrait;
     /**

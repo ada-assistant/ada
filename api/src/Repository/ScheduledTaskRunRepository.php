@@ -32,20 +32,6 @@ class ScheduledTaskRunRepository extends ServiceEntityRepository
     }
 
     /**
-     * @return list<ScheduledTaskRun>
-     */
-    public function findRecentByTask(ScheduledTask $task, int $limit = 5): array
-    {
-        return $this->createQueryBuilder('r')
-            ->andWhere('r.task = :task')
-            ->setParameter('task', $task)
-            ->orderBy('r.startedAt', \SortDirection::Descending)
-            ->setMaxResults($limit)
-            ->getQuery()
-            ->getResult();
-    }
-
-    /**
      * A page of a task's runs, newest first, older than a cursor.
      *
      * @param 'all'|'success'|'failure'|'silent' $status
@@ -251,21 +237,6 @@ class ScheduledTaskRunRepository extends ServiceEntityRepository
         }
 
         return $latest;
-    }
-
-    /**
-     * @return list<ScheduledTaskRun>
-     */
-    public function findRecentByOwner(User $owner, int $limit = 20): array
-    {
-        return $this->createQueryBuilder('r')
-            ->join('r.task', 't')
-            ->andWhere('t.owner = :owner')
-            ->setParameter('owner', $owner)
-            ->orderBy('r.startedAt', \SortDirection::Descending)
-            ->setMaxResults($limit)
-            ->getQuery()
-            ->getResult();
     }
 
     /**

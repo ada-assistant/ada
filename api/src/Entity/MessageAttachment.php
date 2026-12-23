@@ -26,7 +26,7 @@ use Symfony\Component\Uid\Uuid;
  * turn never parses the file again.
  */
 #[ORM\Entity(repositoryClass: MessageAttachmentRepository::class)]
-class MessageAttachment
+class MessageAttachment implements OwnedInterface
 {
     #[ORM\Id]
     #[ORM\GeneratedValue]

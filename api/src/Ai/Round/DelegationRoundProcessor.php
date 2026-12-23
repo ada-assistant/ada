@@ -69,7 +69,7 @@ final class DelegationRoundProcessor implements RoundProcessorInterface, ResetIn
 
         // a chat, or a sub-task that would run on the conversation's own tier, saves nothing by delegating
         if (!$this->policy->isAvailable()) {
-            $this->withhold($round, $tools, ['delegate_task' => true]);
+            $this->withhold($round, ['delegate_task' => true]);
 
             return;
         }
@@ -85,7 +85,7 @@ final class DelegationRoundProcessor implements RoundProcessorInterface, ResetIn
 
         if ([] === $bulk) {
             if ($delegationSpent) {
-                $this->withhold($round, $tools, ['delegate_task' => true]);
+                $this->withhold($round, ['delegate_task' => true]);
             }
 
             return;
@@ -100,7 +100,7 @@ final class DelegationRoundProcessor implements RoundProcessorInterface, ResetIn
 
         if ($reads < $this->directReads) {
             if ($delegationSpent) {
-                $this->withhold($round, $tools, ['delegate_task' => true]);
+                $this->withhold($round, ['delegate_task' => true]);
             }
 
             return;
@@ -121,17 +121,14 @@ final class DelegationRoundProcessor implements RoundProcessorInterface, ResetIn
             return;
         }
 
-        $this->withhold($round, $tools, $bulk);
+        $this->withhold($round, $bulk);
     }
 
     /**
-     * @param list<Tool>          $tools
      * @param array<string, true> $names
      */
-    private function withhold(Round $round, array $tools, array $names): void
+    private function withhold(Round $round, array $names): void
     {
-        $options = $round->getOptions();
-        $options['tools'] = array_values(array_filter($tools, static fn (Tool $tool): bool => !isset($names[$tool->getName()])));
-        $round->setOptions($options);
+        $round->filterTools(static fn (Tool $tool): bool => !isset($names[$tool->getName()]));
     }
 }

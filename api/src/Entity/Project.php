@@ -23,7 +23,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity(repositoryClass: ProjectRepository::class)]
 #[ORM\HasLifecycleCallbacks]
 #[ORM\Index(columns: ['owner_id'])]
-class Project
+class Project implements OwnedInterface
 {
     use TimestampableTrait;
 

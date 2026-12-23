@@ -67,8 +67,6 @@ final readonly class SubagentToolFilterRoundProcessor implements RoundProcessorI
             throw new SubagentCancelledException('The delegated sub-task was stopped by the user.');
         }
 
-        $options = $round->getOptions();
-
         // the primary tool-call limit: ai-agent 0.13's own maxToolCalls guard now bounds a
         // sub-agent too (each Agent::call() gets its own Runner and its own counter), but Ada's own
         // budget stays authoritative since it is lower (advanced.subagent.max_tool_calls, default
@@ -87,37 +85,11 @@ final readonly class SubagentToolFilterRoundProcessor implements RoundProcessorI
                 'elapsed_seconds' => round($this->scope->elapsedSeconds(), 1),
             ]);
 
-            $this->strip($round, $options);
+            $round->withoutTools();
 
             return;
         }
 
-        $tools = $options['tools'] ?? null;
-        if (!\is_array($tools) || [] === $tools) {
-            return;
-        }
-
-        $allowed = array_values(array_filter($tools, static fn (Tool $tool): bool => ToolMetadata::fromTool($tool)->allowsSubagent()));
-
-        if ([] === $allowed) {
-            $this->strip($round, $options);
-
-            return;
-        }
-
-        $options['tools'] = $allowed;
-        $round->setOptions($options);
-    }
-
-    /**
-     * Removes the tools instead of emptying them: an empty array is serialized into the request
-     * body verbatim by the generic ModelClient, and strict providers answer that with a 400.
-     *
-     * @param array<string, mixed> $options
-     */
-    private function strip(Round $round, array $options): void
-    {
-        unset($options['tools'], $options['tool_choice']);
-        $round->setOptions($options);
+        $round->filterTools(static fn (Tool $tool): bool => ToolMetadata::fromTool($tool)->allowsSubagent());
     }
 }

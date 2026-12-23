@@ -30,7 +30,7 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\Entity(repositoryClass: ArtifactRepository::class)]
 #[ORM\Index(columns: ['owner_id', 'updated_at'])]
 #[ORM\Index(columns: ['conversation_id'])]
-class Artifact
+class Artifact implements OwnedInterface
 {
     public const int MAX_TITLE_LENGTH = 120;
 

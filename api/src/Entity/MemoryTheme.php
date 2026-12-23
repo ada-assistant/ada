@@ -32,7 +32,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\HasLifecycleCallbacks]
 #[ORM\UniqueConstraint(columns: ['owner_id', 'name'])]
 #[ORM\Index(columns: ['owner_id', 'created_at'])]
-class MemoryTheme
+class MemoryTheme implements OwnedInterface
 {
     use TimestampableTrait;
 

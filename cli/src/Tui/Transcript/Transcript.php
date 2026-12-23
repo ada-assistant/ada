@@ -142,14 +142,6 @@ final class Transcript
     }
 
     /**
-     * @return list<SubtaskBlock>
-     */
-    public function subtaskBlocks(): array
-    {
-        return $this->subtasks;
-    }
-
-    /**
      * @return list<ToolBlock>
      */
     public function toolBlocks(): array

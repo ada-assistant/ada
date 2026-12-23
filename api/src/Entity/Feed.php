@@ -22,7 +22,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity(repositoryClass: FeedRepository::class)]
 #[ORM\HasLifecycleCallbacks]
 #[ORM\Index(columns: ['owner_id'])]
-class Feed
+class Feed implements OwnedInterface
 {
     use SyncStateTrait;
     use TimestampableTrait;

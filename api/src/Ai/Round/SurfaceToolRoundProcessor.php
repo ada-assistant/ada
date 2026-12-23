@@ -31,30 +31,19 @@ final readonly class SurfaceToolRoundProcessor implements RoundProcessorInterfac
 
     public function process(Round $round): void
     {
-        $options = $round->getOptions();
-
-        if (!isset($options['tools']) || [] === $options['tools']) {
-            return;
-        }
-
         $conversation = $this->conversationContext->get();
         $surface = $conversation?->getSurface() ?? ConversationSurface::WEB;
         // fixed at creation like the surface, so the block never moves within a conversation
         $temporary = $conversation?->isTemporary() ?? false;
         $owner = $conversation?->getOwner();
 
-        $options['tools'] = array_values(array_filter(
-            $options['tools'],
-            static function (Tool $tool) use ($surface, $temporary, $owner): bool {
-                $metadata = ToolMetadata::fromTool($tool);
+        $round->filterTools(static function (Tool $tool) use ($surface, $temporary, $owner): bool {
+            $metadata = ToolMetadata::fromTool($tool);
 
-                // the owner's own switch (profile → Assistant): it applies at once, one prefix change when flipped mid-conversation
-                return $metadata->isOn($surface)
-                    && (!$temporary || $metadata->allowsTemporary())
-                    && (null === $metadata->capability || null === $owner || $metadata->capability->isEnabledFor($owner));
-            },
-        ));
-
-        $round->setOptions($options);
+            // the owner's own switch (profile → Assistant): it applies at once, one prefix change when flipped mid-conversation
+            return $metadata->isOn($surface)
+                && (!$temporary || $metadata->allowsTemporary())
+                && (null === $metadata->capability || null === $owner || $metadata->capability->isEnabledFor($owner));
+        });
     }
 }

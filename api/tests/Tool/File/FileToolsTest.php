@@ -26,11 +26,7 @@ use App\File\OfficeFileBuilder;
 use App\Media\GeneratedMediaRecorder;
 use App\Media\GeneratedMediaStorage;
 use App\Quota\TokenQuotaManager;
-use App\Tool\File\CsvCreateTool;
-use App\Tool\File\DocxCreateTool;
-use App\Tool\File\FileCreateTool;
-use App\Tool\File\PdfCreateTool;
-use App\Tool\File\XlsxCreateTool;
+use App\Tool\File\FileCreateTools;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\NullLogger;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -62,6 +58,11 @@ final class FileToolsTest extends KernelTestCase
         new Filesystem()->remove($this->dir);
     }
 
+    private function tools(?GeneratedMediaRecorder $recorder = null, ?OfficeFileBuilder $office = null): FileCreateTools
+    {
+        return new FileCreateTools(new GeneratedFileBuilder(), $office ?? self::getContainer()->get(OfficeFileBuilder::class), $recorder ?? $this->recorder);
+    }
+
     private function stored(): GeneratedMedia
     {
         $media = self::getContainer()->get(EntityManagerInterface::class)->getRepository(GeneratedMedia::class)->findAll();
@@ -75,7 +76,7 @@ final class FileToolsTest extends KernelTestCase
         $this->steps->begin(1, 1, 's');
         $this->steps->open('file_create', null);
 
-        $output = json_decode(new FileCreateTool(new GeneratedFileBuilder(), $this->recorder)->__invoke('hello.py', "print('hi')\n"), true, flags: \JSON_THROW_ON_ERROR);
+        $output = json_decode($this->tools($this->recorder)->text('hello.py', "print('hi')\n"), true, flags: \JSON_THROW_ON_ERROR);
 
         $media = $this->stored();
         self::assertSame(MediaKind::File, $media->getKind());
@@ -94,7 +95,7 @@ final class FileToolsTest extends KernelTestCase
         $owner->setOutputTokenQuota(10);
         $quota->recordMedia($owner, ['input' => 0, 'output' => 10, 'raw_input' => 0, 'raw_output' => 0, 'model' => 'flux']);
 
-        new FileCreateTool(new GeneratedFileBuilder(), $this->recorder)->__invoke('hello.py', "print('hi')\n");
+        $this->tools($this->recorder)->text('hello.py', "print('hi')\n");
 
         self::assertSame(10, $quota->getUsage($owner)->outputUsed);
         $this->stored();
@@ -102,7 +103,7 @@ final class FileToolsTest extends KernelTestCase
 
     public function testACsvIsStoredWithItsRows(): void
     {
-        $output = json_decode(new CsvCreateTool(new GeneratedFileBuilder(), $this->recorder)->__invoke('villes', [['ville'], ['Paris']]), true, flags: \JSON_THROW_ON_ERROR);
+        $output = json_decode($this->tools()->csv('villes', [['ville'], ['Paris']]), true, flags: \JSON_THROW_ON_ERROR);
 
         $media = $this->stored();
         self::assertSame('villes.csv', $media->getFilename());
@@ -116,9 +117,9 @@ final class FileToolsTest extends KernelTestCase
         $storage = new GeneratedMediaStorage($this->dir, new Filesystem());
         $em = self::getContainer()->get(EntityManagerInterface::class);
 
-        $pdf = json_decode(new PdfCreateTool($builder, $this->recorder)->__invoke('note', "# Note\n\nHello"), true, flags: \JSON_THROW_ON_ERROR);
-        new DocxCreateTool($builder, $this->recorder)->__invoke('note.docx', "# Note\n\nHello");
-        $xlsx = json_decode(new XlsxCreateTool($builder, $this->recorder)->__invoke('table', [[['x']], [['y']]], ['A', 'B']), true, flags: \JSON_THROW_ON_ERROR);
+        $pdf = json_decode($this->tools(office: $builder)->pdf('note', "# Note\n\nHello"), true, flags: \JSON_THROW_ON_ERROR);
+        $this->tools(office: $builder)->docx('note.docx', "# Note\n\nHello");
+        $xlsx = json_decode($this->tools(office: $builder)->xlsx('table', [[['x']], [['y']]], ['A', 'B']), true, flags: \JSON_THROW_ON_ERROR);
 
         $stored = [];
         foreach ($em->getRepository(GeneratedMedia::class)->findAll() as $media) {
@@ -145,7 +146,7 @@ final class FileToolsTest extends KernelTestCase
         $em->flush();
 
         try {
-            new FileCreateTool(new GeneratedFileBuilder(), $recorder)->__invoke('a.txt', 'x');
+            $this->tools($recorder)->text('a.txt', 'x');
             self::fail('refused');
         } catch (\RuntimeException $e) {
             self::assertStringContainsString('storage space is full', $e->getMessage());
@@ -157,7 +158,7 @@ final class FileToolsTest extends KernelTestCase
     public function testARefusedFileLeavesNothingBehind(): void
     {
         try {
-            new FileCreateTool(new GeneratedFileBuilder(), $this->recorder)->__invoke('run.exe', 'x');
+            $this->tools($this->recorder)->text('run.exe', 'x');
             self::fail('refused');
         } catch (\InvalidArgumentException) {
         }
@@ -170,6 +171,6 @@ final class FileToolsTest extends KernelTestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('"content"');
 
-        new FileCreateTool(new GeneratedFileBuilder(), $this->recorder)->__invoke('a.txt', '  ');
+        $this->tools($this->recorder)->text('a.txt', '  ');
     }
 }

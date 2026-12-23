@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
+use App\Doctrine\LikePattern;
 use App\Entity\User;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\ParameterType;
@@ -121,7 +122,7 @@ class UserRepository extends ServiceEntityRepository implements PasswordUpgrader
         if ('' !== $needle = mb_strtolower(trim($search))) {
             $query
                 ->andWhere("u.email LIKE :needle ESCAPE '!' OR LOWER(COALESCE(u.firstName, '')) LIKE :needle ESCAPE '!' OR LOWER(COALESCE(u.lastName, '')) LIKE :needle ESCAPE '!'")
-                ->setParameter('needle', '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $needle).'%');
+                ->setParameter('needle', LikePattern::contains($needle));
         }
 
         match ($sort) {
