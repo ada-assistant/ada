@@ -50,8 +50,9 @@ class UserAdministration
     }
 
     /**
-     * @param string|null $plainPassword null creates an account without password: its owner chooses one
-     *                                   through the welcome link, or signs in through SSO only
+     * @param string|null      $plainPassword null creates an account without password: its owner chooses one
+     *                                        through the welcome link, or signs in through SSO only
+     * @param AuditOrigin|null $origin        where from, when it is neither an administrator nor the console
      */
     public function create(
         string $email,
@@ -62,6 +63,7 @@ class UserAdministration
         ?int $inputQuota = null,
         ?int $outputQuota = null,
         ?User $actor = null,
+        ?AuditOrigin $origin = null,
     ): User {
         $user = (new User())
             ->setEmail($this->freeEmail($email, null))
@@ -83,7 +85,7 @@ class UserAdministration
         $this->em->persist($user);
         $this->em->flush();
         $this->log('created', $user, $actor);
-        $this->journal(AuditAction::ADMIN_USER_CREATED, $user, $actor, ['admin' => $admin]);
+        $this->journal(AuditAction::ADMIN_USER_CREATED, $user, $actor, ['admin' => $admin], $origin);
 
         return $user;
     }
@@ -292,9 +294,9 @@ class UserAdministration
      *
      * @param array<string, mixed> $context
      */
-    private function journal(AuditAction $action, User $user, ?User $actor, array $context = []): void
+    private function journal(AuditAction $action, User $user, ?User $actor, array $context = [], ?AuditOrigin $origin = null): void
     {
-        $this->audit->record($action, $actor, $user, new AuditTarget('user', $user->getId(), $user->getEmail()), $context, origin: null === $actor ? AuditOrigin::CONSOLE : null);
+        $this->audit->record($action, $actor, $user, new AuditTarget('user', $user->getId(), $user->getEmail()), $context, origin: $origin ?? (null === $actor ? AuditOrigin::CONSOLE : null));
     }
 
     /**

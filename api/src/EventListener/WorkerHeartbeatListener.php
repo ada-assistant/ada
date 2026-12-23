@@ -17,7 +17,10 @@ use App\Health\HeartbeatRepository;
 use App\Message\PollTaskTriggers;
 use App\Message\PurgeExpiredDeviceAuthorizations;
 use App\Message\PurgeExpiredDeviceRpcCalls;
+use App\Message\PurgeFailedMessages;
 use App\Message\PurgeMemoryArchive;
+use App\Message\PurgeOldAuditEvents;
+use App\Message\PurgeOldKnownBrowsers;
 use App\Message\PurgeOldNotifications;
 use App\Message\PurgeOldUsageRecords;
 use App\Message\PurgeStaleHeartbeats;
@@ -59,6 +62,9 @@ final class WorkerHeartbeatListener
         PurgeMemoryArchive::class,
         PurgeTemporaryConversations::class,
         PurgeStaleHeartbeats::class,
+        PurgeOldAuditEvents::class,
+        PurgeOldKnownBrowsers::class,
+        PurgeFailedMessages::class,
         RunBackup::class,
     ];
 

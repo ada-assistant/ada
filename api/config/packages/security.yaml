@@ -81,6 +81,8 @@ security:
 
     access_control:
         - { path: ^/api/web/(login|reset-password), roles: PUBLIC_ACCESS }
+        # the first account of a fresh instance, guarded by its own token (SetupWindow)
+        - { path: ^/api/web/setup$, roles: PUBLIC_ACCESS }
         # RFC 8628 device/token polling — no session, no user yet at this point
         - { path: ^/api/cli/device/(code|token)$, roles: PUBLIC_ACCESS }
         # the OAuth return of an MCP connector: a browser navigation that answers with a redirect, never a JSON 401

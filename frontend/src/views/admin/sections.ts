@@ -8,6 +8,8 @@ export const adminSections = [
   { id: 'sso', icon: 'lucide:key-round', label: 'admin.tab.sso' },
   { id: 'channels', icon: 'lucide:messages-square', label: 'admin.tab.channels' },
   { id: 'usage', icon: 'lucide:chart-column', label: 'admin.tab.usage' },
+  { id: 'status', icon: 'lucide:activity', label: 'admin.tab.status' },
+  { id: 'diagnostics', icon: 'lucide:stethoscope', label: 'admin.tab.diagnostics' },
   { id: 'audit', icon: 'lucide:scroll-text', label: 'admin.tab.audit' },
   { id: 'advanced', icon: 'lucide:sliders-horizontal', label: 'admin.tab.advanced' },
 ] as const

@@ -26,6 +26,7 @@ async function render(path = '/login') {
       { path: '/', name: 'new', component: { template: '<i />' } },
       { path: '/profile', name: 'profile', component: { template: '<i />' } },
       { path: '/reset', name: 'reset-request', component: { template: '<i />' } },
+      { path: '/setup', name: 'setup', component: { template: '<i />' } },
     ],
   })
   await router.push(path)
@@ -53,6 +54,7 @@ describe('LoginView', () => {
     answers = {
       '/api/web/login': () => json({ user, two_factor: false }),
       '/api/web/login/sso': () => json({ providers: [] }),
+      '/api/web/setup': () => json({ required: false }),
       '/api/web/login/totp': () => json({ user, two_factor: false }),
       '/api/web/me': () => json({ user, vapid_public_key: null }),
     }
@@ -69,6 +71,14 @@ describe('LoginView', () => {
     )
   })
   afterEach(() => vi.unstubAllGlobals())
+
+  it('leaves for the setup page while the instance has no account', async () => {
+    answers['/api/web/setup'] = () => json({ required: true })
+
+    const { router } = await render()
+
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('setup'))
+  })
 
   it('only arms the autofill when the last sign-in was not a passkey', async () => {
     await render()

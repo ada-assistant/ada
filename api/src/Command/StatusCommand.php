@@ -13,16 +13,11 @@ declare(strict_types=1);
 
 namespace App\Command;
 
-use App\Health\HealthChecker;
-use App\Health\HeartbeatRepository;
-use App\Health\QueueStats;
-use App\Repository\ScheduledTaskRepository;
-use Psr\Clock\ClockInterface;
+use App\Health\InstanceStatus;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Attribute\Option;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Style\SymfonyStyle;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 #[AsCommand(
     name: 'ada:status',
@@ -30,18 +25,8 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 )]
 final readonly class StatusCommand
 {
-    // a task due for longer than this was not picked up by the scheduler, which runs every minute
-    private const string LATE_AFTER = '-3 minutes';
-
-    public function __construct(
-        private HealthChecker $checker,
-        private HeartbeatRepository $heartbeats,
-        private QueueStats $queues,
-        private ScheduledTaskRepository $tasks,
-        private ClockInterface $clock,
-        #[Autowire('%ada.version%')]
-        private ?string $version,
-    ) {
+    public function __construct(private InstanceStatus $status)
+    {
     }
 
     public function __invoke(
@@ -49,40 +34,7 @@ final readonly class StatusCommand
         #[Option(description: 'Print the state as JSON, for a script')]
         bool $json = false,
     ): int {
-        $now = \DateTimeImmutable::createFromInterface($this->clock->now());
-        $report = $this->checker->full();
-
-        $processes = [];
-        $jobs = [];
-        foreach ($this->heartbeats->all() as $row) {
-            if (str_starts_with($row->name, 'job:')) {
-                $jobs[] = [
-                    'name' => substr($row->name, 4),
-                    'last_run_seconds_ago' => $now->getTimestamp() - $row->beatAt->getTimestamp(),
-                    'last_failure' => $row->failedAt?->format(\DATE_ATOM),
-                ];
-            } elseif (null !== ($parts = $row->parts())) {
-                $processes[] = [
-                    'kind' => $parts['kind'],
-                    'host' => $parts['host'],
-                    'detail' => $parts['detail'],
-                    'alive' => $row->isAlive($now),
-                    'beat_seconds_ago' => $now->getTimestamp() - $row->beatAt->getTimestamp(),
-                    'busy_for_seconds' => null === $row->busySince ? null : $now->getTimestamp() - $row->busySince->getTimestamp(),
-                ];
-            }
-        }
-
-        $state = [
-            'ok' => $report->ok(),
-            'version' => $this->version ?: 'dev',
-            'checks' => $report->toArray(),
-            'processes' => $processes,
-            'queues' => $this->queues->depths(),
-            'failed' => $this->queues->failedByClass(),
-            'jobs' => $jobs,
-            'late_tasks' => \count($this->tasks->findDue($now->modify(self::LATE_AFTER))),
-        ];
+        $state = $this->status->collect();
 
         if ($json) {
             $io->writeln(json_encode($state, \JSON_PRETTY_PRINT | \JSON_UNESCAPED_SLASHES | \JSON_THROW_ON_ERROR));
@@ -90,7 +42,7 @@ final readonly class StatusCommand
             $this->render($io, $state);
         }
 
-        return $report->ok() ? Command::SUCCESS : Command::FAILURE;
+        return $state['ok'] ? Command::SUCCESS : Command::FAILURE;
     }
 
     /** @param array<string, mixed> $state */

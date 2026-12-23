@@ -54,18 +54,34 @@ is what lets you follow a turn; `warning` is quieter on a large instance.
 Docker rotates the files of its `json-file` driver; `compose.yaml` keeps five of 50 MB per container. To send the logs
 elsewhere, set another [logging driver](https://docs.docker.com/engine/logging/configure/) on the `x-ada` anchor.
 
+## The Status page
+
+**Administration → Status** shows in the browser what `ada:status` prints: the checks, the workers and listeners, the
+queues, the recurring jobs, and the failed messages one by one.
+
+## Diagnostics
+
+**Administration → Diagnostics** says what is missing from the installation before the day it is needed: no mail
+transport, no VAPID keys, secrets encrypted with `APP_SECRET`, an unpinned version, no web search, no Sentry. It also
+tries, on demand, an e-mail to your own address (sent at once, not through the queue), a push notification to your
+browsers and a short completion from any text model (not metered). The answer is a verdict and the class of the error;
+the detail is in the logs of `php`. A provider is tried from **Administration → Providers**.
+
 ## Failed messages
 
-A message that fails is kept in the `failed` queue. `ada:status` counts them by class: a count that grows is the sign
-to look at the logs of the worker that handled them. To inspect or replay one by hand:
+A message that fails is kept in the `failed` queue for 30 days. A count that grows is the sign to look at the logs of
+the worker that handled them. On the Status page, each one shows its kind, when and how it failed, and never its
+content. Deleting one, or sending it again, asks for a recent sign-in and is written to the audit journal.
+
+Only maintenance messages and e-mails can be sent again. A chat turn or a scheduled run can only be deleted: it would
+answer hours later, in a conversation that moved on, on the quota of its owner, who has "Retry" or "Run now" for that.
+The owner of a conversation whose turn failed this way finds an error line in it.
+
+From the console, `messenger:failed:show` prints a message whole, its content included:
 
 ```bash
 docker compose exec php php bin/console messenger:failed:show
-docker compose exec php php bin/console messenger:failed:retry --redispatch
 ```
-
-Do not replay `UserMessage` (a chat turn, which would answer hours later, in a conversation that moved on, on the
-quota of its owner): the user can use "Retry" in the conversation.
 
 ## The web server
 

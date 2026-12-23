@@ -20,6 +20,7 @@ declare module 'vue-router' {
 
 export const routes: RouteRecordRaw[] = [
   { path: '/login', name: 'login', component: () => import('@/views/auth/LoginView.vue'), meta: { public: true, titleKey: 'login.heading' } },
+  { path: '/setup', name: 'setup', component: () => import('@/views/auth/SetupView.vue'), meta: { public: true, titleKey: 'setup.heading' } },
   { path: '/reset-password', name: 'reset-request', component: () => import('@/views/auth/ResetRequestView.vue'), meta: { public: true, titleKey: 'reset_password.forgot_password.heading' } },
   { path: '/reset-password/check-email', name: 'reset-check-email', component: () => import('@/views/auth/ResetCheckEmailView.vue'), meta: { public: true, titleKey: 'reset_password.check_email.heading' } },
   { path: '/reset-password/reset/:token?', name: 'reset-password', component: () => import('@/views/auth/ResetPasswordView.vue'), meta: { public: true, titleKey: 'reset_password.new_password.heading' } },

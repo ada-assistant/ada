@@ -100,6 +100,15 @@ async function loadProviders(): Promise<void> {
   }
 }
 
+// an instance with no account has nobody to sign in: its page is the one that creates the first
+async function redirectToSetup(): Promise<void> {
+  try {
+    if ((await call(api.GET('/api/web/setup'))).required) await router.replace({ name: 'setup' })
+  } catch {
+    // the login page does not depend on it
+  }
+}
+
 // the return of a failed SSO sign-in: say why once, and keep what the person was doing in the address
 function showSsoError(): void {
   const code = route.query.sso_error
@@ -113,6 +122,7 @@ function showSsoError(): void {
 onMounted(() => {
   showSsoError()
   void loadProviders()
+  void redirectToSetup()
   // conditional UI: the browser offers the account's passkeys from the email field's autofill
   void (lastSignInUsedPasskey() ? autoPasskey() : passkey(true))
 })

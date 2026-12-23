@@ -327,6 +327,321 @@
                 }
             }
         },
+        "/api/web/admin/diagnostics": {
+            "get": {
+                "operationId": "get_api_web_admin_diagnostics_show",
+                "responses": {
+                    "200": {
+                        "description": "What can be told without calling anyone",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AdminDiagnosticsResource"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "`forbidden`: not an administrator; `reauth_required` on a try",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many tries",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/web/admin/diagnostics/mail": {
+            "post": {
+                "operationId": "post_api_web_admin_diagnostics_mail",
+                "responses": {
+                    "200": {
+                        "description": "An e-mail to the administrator's own address, sent at once",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AdminDiagnosticResultResource"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "`forbidden`: not an administrator; `reauth_required` on a try",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many tries",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/web/admin/diagnostics/push": {
+            "post": {
+                "operationId": "post_api_web_admin_diagnostics_push",
+                "responses": {
+                    "200": {
+                        "description": "A push notification to the administrator's own browsers",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AdminDiagnosticResultResource"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "`forbidden`: not an administrator; `reauth_required` on a try",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many tries",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/web/admin/diagnostics/models/{name}": {
+            "post": {
+                "operationId": "post_api_web_admin_diagnostics_model",
+                "parameters": [
+                    {
+                        "name": "name",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "[^/]+"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "One short completion from that model, not metered",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AdminDiagnosticResultResource"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No text model of that name is saved",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "`forbidden`: not an administrator; `reauth_required` on a try",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many tries",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/web/admin/status": {
+            "get": {
+                "operationId": "get_api_web_admin_status",
+                "responses": {
+                    "200": {
+                        "description": "The checks, the workers, the queues and the recurring jobs",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AdminStatusResource"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "`forbidden`: not an administrator; `reauth_required` on a write",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/web/admin/failed-messages": {
+            "get": {
+                "operationId": "get_api_web_admin_failed_messages",
+                "responses": {
+                    "200": {
+                        "description": "The oldest failed messages, 200 at most, without their content",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AdminFailedMessageListResource"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "`forbidden`: not an administrator; `reauth_required` on a write",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/web/admin/failed-messages/{id}/retry": {
+            "post": {
+                "operationId": "post_api_web_admin_failed_message_retry",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "\\d+"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Sent again to its own transport"
+                    },
+                    "404": {
+                        "description": "No such failed message",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "`not_replayable`: this kind of message can only be deleted",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "`forbidden`: not an administrator; `reauth_required` on a write",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/web/admin/failed-messages/{id}": {
+            "delete": {
+                "operationId": "delete_api_web_admin_failed_message_delete",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "\\d+"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Deleted"
+                    },
+                    "404": {
+                        "description": "No such failed message",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "`forbidden`: not an administrator; `reauth_required` on a write",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/web/admin/usage": {
             "get": {
                 "operationId": "get_api_web_admin_usage_show",
@@ -4806,6 +5121,71 @@
                 }
             }
         },
+        "/api/web/setup": {
+            "get": {
+                "operationId": "get_api_web_setup_show",
+                "responses": {
+                    "200": {
+                        "description": "Whether the instance still waits for its first account",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SetupResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "operationId": "post_api_web_setup_create",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SetupRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The first administrator is created; sign in next"
+                    },
+                    "403": {
+                        "description": "`setup_token_invalid`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "`setup_closed`: the instance already has an account",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many attempts from this address",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/web/login/sso": {
             "get": {
                 "operationId": "get_api_web_sso_providers",
@@ -6468,6 +6848,36 @@
                 },
                 "type": "object"
             },
+            "SetupRequest": {
+                "properties": {
+                    "email": {
+                        "type": "string",
+                        "default": "",
+                        "maxLength": 180
+                    },
+                    "password": {
+                        "type": "string",
+                        "default": "",
+                        "maxLength": 4096,
+                        "minLength": 8
+                    },
+                    "first_name": {
+                        "type": "string",
+                        "default": "",
+                        "maxLength": 255
+                    },
+                    "last_name": {
+                        "type": "string",
+                        "default": "",
+                        "maxLength": 255
+                    },
+                    "token": {
+                        "type": "string",
+                        "default": ""
+                    }
+                },
+                "type": "object"
+            },
             "TotpCodeRequest": {
                 "properties": {
                     "code": {
@@ -6741,6 +7151,275 @@
                     "models": {
                         "type": "integer",
                         "nullable": true
+                    }
+                },
+                "type": "object"
+            },
+            "AdminDiagnosticFindingResource": {
+                "required": [
+                    "id",
+                    "level",
+                    "label"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "level": {
+                        "type": "string",
+                        "enum": [
+                            "ok",
+                            "info",
+                            "warning",
+                            "error"
+                        ]
+                    },
+                    "label": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "AdminDiagnosticsResource": {
+                "required": [
+                    "findings",
+                    "models",
+                    "push_subscriptions"
+                ],
+                "properties": {
+                    "findings": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AdminDiagnosticFindingResource"
+                        }
+                    },
+                    "models": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "push_subscriptions": {
+                        "type": "integer"
+                    }
+                },
+                "type": "object"
+            },
+            "AdminDiagnosticResultResource": {
+                "required": [
+                    "ok",
+                    "duration_ms"
+                ],
+                "properties": {
+                    "ok": {
+                        "type": "boolean"
+                    },
+                    "error_class": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "duration_ms": {
+                        "type": "integer"
+                    }
+                },
+                "type": "object"
+            },
+            "AdminStatusCheckResource": {
+                "required": [
+                    "name",
+                    "label",
+                    "ok",
+                    "detail"
+                ],
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "ok": {
+                        "type": "boolean"
+                    },
+                    "detail": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "AdminStatusProcessResource": {
+                "required": [
+                    "kind",
+                    "host",
+                    "serves",
+                    "alive",
+                    "beat_seconds_ago"
+                ],
+                "properties": {
+                    "kind": {
+                        "type": "string"
+                    },
+                    "host": {
+                        "type": "string"
+                    },
+                    "serves": {
+                        "type": "string"
+                    },
+                    "alive": {
+                        "type": "boolean"
+                    },
+                    "beat_seconds_ago": {
+                        "type": "integer"
+                    },
+                    "busy_for_seconds": {
+                        "type": "integer",
+                        "nullable": true
+                    }
+                },
+                "type": "object"
+            },
+            "AdminStatusQueueResource": {
+                "required": [
+                    "name",
+                    "messages"
+                ],
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "messages": {
+                        "type": "integer"
+                    }
+                },
+                "type": "object"
+            },
+            "AdminStatusJobResource": {
+                "required": [
+                    "name",
+                    "last_run_seconds_ago"
+                ],
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "last_run_seconds_ago": {
+                        "type": "integer"
+                    },
+                    "last_failure": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                },
+                "type": "object"
+            },
+            "AdminStatusResource": {
+                "required": [
+                    "ok",
+                    "version",
+                    "checks",
+                    "processes",
+                    "queues",
+                    "jobs",
+                    "late_tasks"
+                ],
+                "properties": {
+                    "ok": {
+                        "type": "boolean"
+                    },
+                    "version": {
+                        "type": "string"
+                    },
+                    "checks": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AdminStatusCheckResource"
+                        }
+                    },
+                    "processes": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AdminStatusProcessResource"
+                        }
+                    },
+                    "queues": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AdminStatusQueueResource"
+                        }
+                    },
+                    "jobs": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AdminStatusJobResource"
+                        }
+                    },
+                    "late_tasks": {
+                        "type": "integer"
+                    }
+                },
+                "type": "object"
+            },
+            "AdminFailedMessageResource": {
+                "required": [
+                    "id",
+                    "message",
+                    "attempts",
+                    "replayable"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "message": {
+                        "type": "string"
+                    },
+                    "transport": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "failed_at": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "attempts": {
+                        "type": "integer"
+                    },
+                    "error_class": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "replayable": {
+                        "type": "boolean"
+                    },
+                    "conversation_id": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "task_id": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "owner_id": {
+                        "type": "integer",
+                        "nullable": true
+                    }
+                },
+                "type": "object"
+            },
+            "AdminFailedMessageListResource": {
+                "required": [
+                    "messages",
+                    "total"
+                ],
+                "properties": {
+                    "messages": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AdminFailedMessageResource"
+                        }
+                    },
+                    "total": {
+                        "type": "integer"
                     }
                 },
                 "type": "object"
@@ -9811,6 +10490,17 @@
                         "items": {
                             "$ref": "#/components/schemas/PaletteProjectResource"
                         }
+                    }
+                },
+                "type": "object"
+            },
+            "SetupResource": {
+                "required": [
+                    "required"
+                ],
+                "properties": {
+                    "required": {
+                        "type": "boolean"
                     }
                 },
                 "type": "object"

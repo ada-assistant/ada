@@ -7,6 +7,8 @@ if [ "${1#-}" != "$1" ] || [ "$1" = 'frankenphp' ]; then
 	php bin/console cache:clear --no-interaction
 	php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration
 	php bin/console messenger:setup-transports --no-interaction
+	# prints the address of the first account while there is none; never keeps the server from starting
+	php bin/console ada:setup:token --no-interaction || true
 fi
 
 exec docker-php-entrypoint "$@"

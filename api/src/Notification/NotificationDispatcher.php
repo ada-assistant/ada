@@ -102,6 +102,12 @@ readonly class NotificationDispatcher
         }
     }
 
+    // a try asked by the owner of the subscriptions: no inbox line, no e-mail, true when one accepted it
+    public function pushTest(User $user, string $subject, string $content): bool
+    {
+        return $this->deliverWebPush($user, $subject, $content, '/admin/diagnostics');
+    }
+
     /**
      * In private, to the linked accounts that asked for it, and through the queue: this may run in a
      * chat worker, which never writes to a platform. A platform that is not private is told that

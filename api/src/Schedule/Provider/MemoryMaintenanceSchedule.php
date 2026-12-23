@@ -15,6 +15,7 @@ namespace App\Schedule\Provider;
 
 use App\Message\PurgeExpiredDeviceAuthorizations;
 use App\Message\PurgeExpiredDeviceRpcCalls;
+use App\Message\PurgeFailedMessages;
 use App\Message\PurgeMemoryArchive;
 use App\Message\PurgeOldAuditEvents;
 use App\Message\PurgeOldKnownBrowsers;
@@ -56,6 +57,7 @@ final readonly class MemoryMaintenanceSchedule implements ScheduleProviderInterf
             ->add(RecurringMessage::cron('11 4 * * *', new PurgeOldAuditEvents()))
             ->add(RecurringMessage::cron('17 4 * * *', new PurgeOldKnownBrowsers()))
             ->add(RecurringMessage::cron('23 4 * * *', new PurgeOldUsageRecords()))
+            ->add(RecurringMessage::cron('29 4 * * *', new PurgeFailedMessages()))
             ->add(RecurringMessage::cron('30 4 * * 0', new RunMemoryDream()))
             ->add(RecurringMessage::cron('17 * * * *', new PurgeTemporaryConversations()));
 
