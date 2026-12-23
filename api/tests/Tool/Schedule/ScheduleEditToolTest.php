@@ -194,6 +194,23 @@ final class ScheduleEditToolTest extends TestCase
         $this->assertStringContainsString('not both', (string) $data['error']);
     }
 
+    public function testARefusedEditLeavesNothingBehindForTheNextFlush(): void
+    {
+        $task = $this->makeTask();
+        $conversation = new Conversation();
+        $conversation->setTitle('Original title');
+        $task->setConversation($conversation);
+
+        $this->em = $this->createMock(EntityManagerInterface::class);
+        $this->em->expects($this->once())->method('refresh')->with($task);
+        $this->em->expects($this->never())->method('flush');
+
+        $data = json_decode(($this->buildTool($task))(1, title: 'New title', timezone: 'Mars/Olympus'), true);
+
+        $this->assertFalse($data['updated']);
+        $this->assertSame('Original title', $conversation->getTitle());
+    }
+
     public function testEditInvalidTimezoneReturnsError(): void
     {
         $task = $this->makeTask();

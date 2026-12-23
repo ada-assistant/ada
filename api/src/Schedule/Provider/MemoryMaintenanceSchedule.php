@@ -33,7 +33,7 @@ use Symfony\Component\Scheduler\Schedule;
 use Symfony\Component\Scheduler\ScheduleProviderInterface;
 
 /**
- * Daily memory maintenance; consume with `messenger:consume async scheduler_memory`.
+ * Daily memory maintenance; consume with `messenger:consume background scheduler_memory`.
  */
 #[AsSchedule('memory')]
 final readonly class MemoryMaintenanceSchedule implements ScheduleProviderInterface

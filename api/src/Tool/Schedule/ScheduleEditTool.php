@@ -73,6 +73,7 @@ final readonly class ScheduleEditTool
         ?bool $remember = null,
     ): string {
         $owner = $this->conversationContext->requireOwner();
+        $task = null;
 
         try {
             $task = $this->taskRepository->findOneByIdAndOwner($id, $owner);
@@ -86,8 +87,6 @@ final readonly class ScheduleEditTool
 
             if (null !== $title) {
                 $task->setTitle($title);
-                // keep the linked conversation title in sync for the sidebar
-                $task->getConversation()?->setTitle($title);
             }
             if (null !== $prompt) {
                 $task->setPrompt($prompt);
@@ -144,6 +143,11 @@ final readonly class ScheduleEditTool
                 $task->setNextRunAt($nextRunAt);
             }
 
+            if (null !== $title) {
+                // keep the linked conversation title in sync for the sidebar
+                $task->getConversation()?->setTitle($title);
+            }
+
             $this->entityManager->flush();
 
             return ToolOutput::encode([
@@ -156,6 +160,11 @@ final readonly class ScheduleEditTool
                 'trigger' => $task->getTriggerType()->value,
             ]);
         } catch (\InvalidArgumentException $e) {
+            // the task is managed: what was set before the refusal would be written by the turn's next flush
+            if (null !== $task) {
+                $this->entityManager->refresh($task);
+            }
+
             return ToolOutput::encode(['updated' => false, 'error' => $e->getMessage()]);
         }
     }

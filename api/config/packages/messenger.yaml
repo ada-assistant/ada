@@ -47,22 +47,8 @@ framework:
             App\Message\UserMessage: chat
             App\Message\RunScheduledTask: chat
             App\Message\GenerateConversationTitle: background
-            App\Message\RunDailyMemoryMaintenance: background
             App\Message\RefreshMemoryTheme: background
-            App\Message\RunMemoryDream: background
-            App\Message\PurgeExpiredDeviceAuthorizations: background
-            App\Message\PurgeExpiredDeviceRpcCalls: background
-            App\Message\PurgeTemporaryConversations: background
-            App\Message\PurgeOldNotifications: background
-            App\Message\PurgeOldAuditEvents: background
-            App\Message\PurgeOldKnownBrowsers: background
-            App\Message\PurgeOldUsageRecords: background
-            App\Message\PurgeMemoryArchive: background
-            App\Message\RunBackup: background
-            App\Message\PurgeStaleHeartbeats: background
-            App\Message\PurgeFailedMessages: background
-            App\Message\RunDueScheduledTasks: background
-            App\Message\PollTaskTriggers: background
+            App\Message\ScheduledJob: background
             App\Message\ChannelInbound: channels
             App\Message\ChannelWorking: channels
             App\Message\ChannelReplyProgress: channels

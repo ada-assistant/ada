@@ -14,6 +14,6 @@ declare(strict_types=1);
 namespace App\Message;
 
 /** the weekly reflection over each person's recent conversations: see App\Memory\MemoryDreamer */
-final readonly class RunMemoryDream
+final readonly class RunMemoryDream implements ScheduledJob
 {
 }

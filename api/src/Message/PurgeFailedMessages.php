@@ -13,6 +13,6 @@ declare(strict_types=1);
 
 namespace App\Message;
 
-final readonly class PurgeFailedMessages
+final readonly class PurgeFailedMessages implements ScheduledJob
 {
 }

@@ -14,21 +14,7 @@ declare(strict_types=1);
 namespace App\EventListener;
 
 use App\Health\HeartbeatRepository;
-use App\Message\PollTaskTriggers;
-use App\Message\PurgeExpiredDeviceAuthorizations;
-use App\Message\PurgeExpiredDeviceRpcCalls;
-use App\Message\PurgeFailedMessages;
-use App\Message\PurgeMemoryArchive;
-use App\Message\PurgeOldAuditEvents;
-use App\Message\PurgeOldKnownBrowsers;
-use App\Message\PurgeOldNotifications;
-use App\Message\PurgeOldUsageRecords;
-use App\Message\PurgeStaleHeartbeats;
-use App\Message\PurgeTemporaryConversations;
-use App\Message\RunBackup;
-use App\Message\RunDailyMemoryMaintenance;
-use App\Message\RunDueScheduledTasks;
-use App\Message\RunMemoryDream;
+use App\Message\ScheduledJob;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
@@ -48,25 +34,6 @@ use Symfony\Component\Messenger\Worker;
 final class WorkerHeartbeatListener
 {
     private const int BEAT_EVERY = 20;
-
-    /** the recurring messages whose last run is worth knowing: what the schedulers send */
-    private const array JOBS = [
-        RunDueScheduledTasks::class,
-        PollTaskTriggers::class,
-        RunDailyMemoryMaintenance::class,
-        RunMemoryDream::class,
-        PurgeExpiredDeviceAuthorizations::class,
-        PurgeExpiredDeviceRpcCalls::class,
-        PurgeOldNotifications::class,
-        PurgeOldUsageRecords::class,
-        PurgeMemoryArchive::class,
-        PurgeTemporaryConversations::class,
-        PurgeStaleHeartbeats::class,
-        PurgeOldAuditEvents::class,
-        PurgeOldKnownBrowsers::class,
-        PurgeFailedMessages::class,
-        RunBackup::class,
-    ];
 
     private ?string $name = null;
     private ?int $lastBeat = null;
@@ -155,7 +122,7 @@ final class WorkerHeartbeatListener
         $this->inFlight = max(0, $this->inFlight - 1);
 
         $this->write(function (\DateTimeImmutable $now) use ($message, $failed): void {
-            if (\in_array($message::class, self::JOBS, true)) {
+            if ($message instanceof ScheduledJob) {
                 $this->heartbeats->markJob('job:'.(new \ReflectionClass($message))->getShortName(), $now, $failed);
             }
 
