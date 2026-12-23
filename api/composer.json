@@ -35,7 +35,7 @@
         "dragonmantank/cron-expression": "^3.6.1",
         "guzzlehttp/psr7": "^3.7.0",
         "j0k3r/php-readability": "~2.0.11",
-        "league/commonmark": "^2.10.15",
+        "league/commonmark": "^2.11.1",
         "mcp/sdk": "~0.10.0",
         "openspout/openspout": "^5.16.0",
         "phpoffice/phppresentation": "^1.2",
