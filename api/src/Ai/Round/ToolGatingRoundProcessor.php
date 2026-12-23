@@ -29,17 +29,6 @@ final readonly class ToolGatingRoundProcessor implements RoundProcessorInterface
 
     public function process(Round $round): void
     {
-        $options = $round->getOptions();
-
-        if (!isset($options['tools']) || [] === $options['tools']) {
-            return;
-        }
-
-        $options['tools'] = array_values(array_filter(
-            $options['tools'],
-            fn (Tool $tool) => $this->registry->isClassAllowed($tool->getReference()->getClass()),
-        ));
-
-        $round->setOptions($options);
+        $round->filterTools(fn (Tool $tool): bool => $this->registry->isClassAllowed($tool->getReference()->getClass()));
     }
 }

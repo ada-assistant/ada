@@ -45,7 +45,8 @@ final class ToolGatingRoundProcessorTest extends TestCase
 
         $processor->process($round);
 
-        self::assertSame([], $round->getOptions()['tools']);
+        // gone with its key: an empty "tools" would reach the provider, and a strict one answers 400
+        self::assertArrayNotHasKey('tools', $round->getOptions());
     }
 
     public function testManagedToolSetUpIsKept(): void

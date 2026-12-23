@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace App\Ai\Round;
 
 use Symfony\AI\Platform\Message\MessageBag;
+use Symfony\AI\Platform\Tool\Tool;
 
 /**
  * One round of Symfony\AI\Agent\Execution\Runner's tool-calling loop, as seen from
@@ -61,5 +62,33 @@ final class Round
     public function setOptions(array $options): void
     {
         $this->options = $options;
+    }
+
+    /**
+     * Keeps the tools $keep accepts. Left with none, the key goes too: an empty array is serialized into the
+     * request body verbatim by the generic ModelClient, and strict providers answer that with a 400.
+     *
+     * @param callable(Tool): bool $keep
+     */
+    public function filterTools(callable $keep): void
+    {
+        $tools = $this->options['tools'] ?? null;
+        if (!\is_array($tools) || [] === $tools) {
+            return;
+        }
+
+        $kept = array_values(array_filter($tools, $keep));
+        if ([] === $kept) {
+            $this->withoutTools();
+
+            return;
+        }
+
+        $this->options['tools'] = $kept;
+    }
+
+    public function withoutTools(): void
+    {
+        unset($this->options['tools'], $this->options['tool_choice']);
     }
 }

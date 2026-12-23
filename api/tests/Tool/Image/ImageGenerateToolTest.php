@@ -186,7 +186,7 @@ final class ImageGenerateToolTest extends KernelTestCase
             $round = new Round('gpt', new MessageBag(), ['tools' => [$offered]]);
             new ToolGatingRoundProcessor(new SetupAwareToolRegistry([$this->tool(null, null, $configured)]))->process($round);
 
-            self::assertSame($configured ? [$offered] : [], $round->getOptions()['tools']);
+            self::assertSame($configured ? [$offered] : [], $round->getOptions()['tools'] ?? []);
         }
     }
 

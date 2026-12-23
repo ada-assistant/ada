@@ -75,9 +75,7 @@ final readonly class FinalRoundRoundProcessor implements RoundProcessorInterface
      */
     public static function askForFinalAnswer(Round $round): void
     {
-        $options = $round->getOptions();
-        unset($options['tools'], $options['tool_choice']);
-        $round->setOptions($options);
+        $round->withoutTools();
 
         $bag = $round->getMessageBag();
         $messages = $bag->getMessages();

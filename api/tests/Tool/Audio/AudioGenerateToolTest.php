@@ -110,7 +110,7 @@ final class AudioGenerateToolTest extends KernelTestCase
             $round = new Round('gpt', new MessageBag(), ['tools' => [$offered]]);
             new ToolGatingRoundProcessor(new SetupAwareToolRegistry([$this->tool($configured)]))->process($round);
 
-            self::assertSame($configured ? [$offered] : [], $round->getOptions()['tools']);
+            self::assertSame($configured ? [$offered] : [], $round->getOptions()['tools'] ?? []);
         }
     }
 

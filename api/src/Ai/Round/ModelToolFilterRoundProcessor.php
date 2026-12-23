@@ -38,18 +38,11 @@ final readonly class ModelToolFilterRoundProcessor implements RoundProcessorInte
     public function process(Round $round): void
     {
         $excluded = $this->activeTier->resolve()->excludedTools ?? [];
-        $options = $round->getOptions();
-
-        if ([] === $excluded || !isset($options['tools']) || !\is_array($options['tools'])) {
+        if ([] === $excluded) {
             return;
         }
 
         $excluded = array_flip($excluded);
-        $options['tools'] = array_values(array_filter(
-            $options['tools'],
-            static fn (Tool $tool): bool => !isset($excluded[$tool->getName()]),
-        ));
-
-        $round->setOptions($options);
+        $round->filterTools(static fn (Tool $tool): bool => !isset($excluded[$tool->getName()]));
     }
 }
