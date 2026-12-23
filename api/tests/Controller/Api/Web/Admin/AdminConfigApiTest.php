@@ -13,9 +13,11 @@ declare(strict_types=1);
 
 namespace App\Tests\Controller\Api\Web\Admin;
 
+use App\Config\InstanceConfigStore;
 use App\Config\PlatformProbe;
 use App\Entity\User;
 use App\Factory\UserFactory;
+use App\Tests\Audit\AuditTestTrait;
 use App\Tests\Controller\Api\Web\WebApiTestTrait;
 use App\Tests\Double\StaticConfigStore;
 use Doctrine\DBAL\Connection;
@@ -33,6 +35,7 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 #[ResetDatabase]
 final class AdminConfigApiTest extends WebTestCase
 {
+    use AuditTestTrait;
     use WebApiTestTrait;
 
     private KernelBrowser $client;
@@ -192,6 +195,21 @@ final class AdminConfigApiTest extends WebTestCase
             ['corp' => 'https://idp.test', 'other' => 'https://other.test'],
             $connection->fetchAllKeyValue('SELECT provider, issuer FROM user_identity ORDER BY provider'),
         );
+    }
+
+    public function testShorteningWhatTheJournalKeepsIsWrittenInIt(): void
+    {
+        $this->signInAsAdmin();
+        $advanced = self::getContainer()->get(InstanceConfigStore::class)->current()->toArray()['advanced'];
+
+        $this->api($this->client, 'PUT', '/api/web/admin/config/advanced', ['revision' => 0, 'value' => ['audit' => ['retention_days' => 400]] + $advanced]);
+        self::assertResponseIsSuccessful();
+        $this->api($this->client, 'PUT', '/api/web/admin/config/advanced', ['revision' => 1, 'value' => ['audit' => ['retention_days' => 30, 'store_ip' => false]] + $advanced]);
+        self::assertResponseIsSuccessful();
+
+        $contexts = array_column($this->journal('admin.config_changed'), 'context');
+        self::assertSame(['sections' => 'advanced', 'revision' => 1], $contexts[0]);
+        self::assertSame(['sections' => 'advanced', 'revision' => 2, 'audit_retention_lowered' => true, 'audit_ip_storage_changed' => true], $contexts[1]);
     }
 
     public function testAnEmptySectionIsRemoved(): void

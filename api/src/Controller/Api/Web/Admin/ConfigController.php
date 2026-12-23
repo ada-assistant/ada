@@ -82,6 +82,7 @@ final class ConfigController extends AbstractController
         }
 
         $this->pinSsoIssuers($stored['sso'] ?? [], $document['sso'] ?? []);
+        $journal = $this->store->current()->audit();
 
         try {
             $this->store->save(SecretPaths::keep($document, $stored), $payload->revision, $actor);
@@ -94,7 +95,13 @@ final class ConfigController extends AbstractController
         // which section and who, never a value
         $logger->info('A section of the instance configuration was changed.', ['section' => $section, 'actor_id' => $actor->getId(), 'revision' => $this->store->revision()]);
 
-        $audit->record(AuditAction::ADMIN_CONFIG_CHANGED, $actor, target: new AuditTarget('config', label: $section), context: ['sections' => $section, 'revision' => $this->store->revision()]);
+        $audit->record(AuditAction::ADMIN_CONFIG_CHANGED, $actor, target: new AuditTarget('config', label: $section), context: [
+            'sections' => $section,
+            'revision' => $this->store->revision(),
+            // the two settings that decide what the journal itself keeps: a shorter retention erases lines tonight
+            'audit_retention_lowered' => $this->store->current()->audit()['retention_days'] < $journal['retention_days'] ?: null,
+            'audit_ip_storage_changed' => $this->store->current()->audit()['store_ip'] !== $journal['store_ip'] ?: null,
+        ]);
 
         return $this->json($this->present());
     }

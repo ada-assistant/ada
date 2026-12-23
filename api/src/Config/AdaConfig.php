@@ -1119,7 +1119,7 @@ final class AdaConfig
     /**
      * @return array{retention_days: int, store_ip: bool}
      */
-    private function audit(): array
+    public function audit(): array
     {
         $audit = (\is_array($this->data['advanced'] ?? null) ? $this->data['advanced'] : [])['audit'] ?? [];
         if (!\is_array($audit) || ($audit && array_is_list($audit))) {

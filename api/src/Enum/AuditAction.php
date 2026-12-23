@@ -118,7 +118,7 @@ enum AuditAction: string
             self::TOOL_APPROVED, self::TOOL_DENIED => ['tool', 'conversation_id', 'remember'],
             self::ADMIN_USER_CREATED, self::ADMIN_ROLE_CHANGED => ['admin'],
             self::ADMIN_USER_UPDATED => ['fields', 'input_quota', 'output_quota'],
-            self::ADMIN_CONFIG_CHANGED => ['sections', 'revision'],
+            self::ADMIN_CONFIG_CHANGED => ['sections', 'revision', 'audit_retention_lowered', 'audit_ip_storage_changed'],
             self::ADMIN_AUDIT_EXPORTED => ['action', 'family', 'outcome', 'from', 'to'],
             self::ADMIN_USAGE_EXPORTED => ['from', 'to'],
             self::ADMIN_BACKUP_RESTORED => ['version'],

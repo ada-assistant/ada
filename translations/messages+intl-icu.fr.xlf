@@ -6434,6 +6434,14 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
                 <source>audit.context.revision</source>
                 <target>Révision</target>
             </trans-unit>
+            <trans-unit id="audit.context.audit_retention_lowered">
+                <source>audit.context.audit_retention_lowered</source>
+                <target>Rétention du journal réduite</target>
+            </trans-unit>
+            <trans-unit id="audit.context.audit_ip_storage_changed">
+                <source>audit.context.audit_ip_storage_changed</source>
+                <target>Conservation des adresses IP modifiée</target>
+            </trans-unit>
             <trans-unit id="audit.context.action">
                 <source>audit.context.action</source>
                 <target>Action</target>
