@@ -78,13 +78,14 @@ changed afterwards: the rest of the configuration refers to it.
 
 ## `platforms`
 
-The **Providers** page: named OpenAI-compatible endpoints. The name is yours; models refer to it.
-**Test** on a saved provider asks it for its models (`GET <base_url>/v1/models`) with the stored key.
+The **Providers** page: named providers. The name is yours; models refer to it.
+**Test** on a saved provider asks it for its models with the stored key.
 
 | Field | Required | |
 |---|---|---|
-| `base_url` | **Yes** | The endpoint's host root, e.g. `https://api.scaleway.ai`, **without** `/v1`: Ada appends `/v1/chat/completions` itself. |
-| `api_key` | No | Sent as a bearer token. Leave it empty for an endpoint that needs none. |
+| `type` | No | `anthropic`, `openai`, `gemini` or `mistral` for a provider served through its own API; left out (or `generic`) for any OpenAI-compatible server. See [AI providers](ai-providers.md). |
+| `base_url` | Without a `type` | The endpoint's host root, e.g. `https://api.scaleway.ai`, **without** `/v1`: Ada appends `/v1/chat/completions` itself. With a `type` it is only for a proxy speaking the provider's API, and `openai` takes none. |
+| `api_key` | No | Sent the way the provider expects it. Leave it empty for an endpoint that needs none. |
 
 ## `models`
 
