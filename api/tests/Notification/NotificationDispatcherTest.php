@@ -447,7 +447,7 @@ final class NotificationDispatcherTest extends TestCase
         });
 
         return new NotificationDispatcher(
-            new WebPush($client, ExtensionManager::create()->add($this->plainPayload())),
+            fn (): WebPush => new WebPush($client, ExtensionManager::create()->add($this->plainPayload())),
             $this->subscriptions,
             $this->logger,
             $appUrl,

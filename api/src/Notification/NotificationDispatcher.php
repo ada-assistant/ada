@@ -32,7 +32,7 @@ use App\Repository\NotificationRepository;
 use App\Repository\UserPushSubscriptionRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\DependencyInjection\Attribute\AutowireServiceClosure;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use WebPush\Notification as PushNotification;
@@ -44,9 +44,13 @@ readonly class NotificationDispatcher
 {
     private const MAX_REJECTIONS = 3;
 
+    /**
+     * @param \Closure(): WebPush $webPush
+     */
     public function __construct(
-        #[Autowire(service: 'web_push.service')]
-        private WebPush $webPush,
+        // built only to push: it refuses to exist without VAPID keys, which are optional
+        #[AutowireServiceClosure('web_push.service')]
+        private \Closure $webPush,
         private UserPushSubscriptionRepository $pushSubscriptionRepository,
         private LoggerInterface $logger,
         private AppUrl $appUrl,
@@ -174,7 +178,7 @@ readonly class NotificationDispatcher
 
         foreach ($subscriptions as $sub) {
             try {
-                $report = $this->webPush->send($notification, $sub);
+                $report = ($this->webPush)()->send($notification, $sub);
 
                 if ($report->isSubscriptionExpired()) {
                     $this->logger->info('Purging expired push subscription.', ['endpoint_host' => UrlRedactor::host($sub->getEndpoint()), 'endpoint_id' => UrlRedactor::fingerprint($sub->getEndpoint())]);
