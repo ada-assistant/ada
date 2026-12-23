@@ -5296,7 +5296,7 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
             </trans-unit>
             <trans-unit id="admin.platforms.help">
                 <source>admin.platforms.help</source>
-                <target>Les serveurs d’inférence auxquels Ada s’adresse. Toute API compatible OpenAI convient : un fournisseur en ligne ou un serveur à vous.</target>
+                <target>Les serveurs d’inférence auxquels Ada s’adresse : Anthropic, OpenAI, Google Gemini et Mistral par leur propre API, et tout serveur compatible OpenAI, un fournisseur en ligne ou un serveur à vous.</target>
             </trans-unit>
             <trans-unit id="admin.platforms.add">
                 <source>admin.platforms.add</source>
@@ -5313,6 +5313,22 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
             <trans-unit id="admin.platforms.base_url_help">
                 <source>admin.platforms.base_url_help</source>
                 <target>La racine de l’API, sans /v1.</target>
+            </trans-unit>
+            <trans-unit id="admin.platforms.type">
+                <source>admin.platforms.type</source>
+                <target>Type</target>
+            </trans-unit>
+            <trans-unit id="admin.platforms.type_help">
+                <source>admin.platforms.type_help</source>
+                <target>Un fournisseur servi par sa propre API, ou tout serveur compatible OpenAI. Le changer demande de ressaisir la clé.</target>
+            </trans-unit>
+            <trans-unit id="admin.platforms.type_generic">
+                <source>admin.platforms.type_generic</source>
+                <target>Autre (compatible OpenAI)</target>
+            </trans-unit>
+            <trans-unit id="admin.platforms.base_url_native_help">
+                <source>admin.platforms.base_url_native_help</source>
+                <target>Uniquement pour passer par un proxy ou une passerelle. Laissé vide : {address}.</target>
             </trans-unit>
             <trans-unit id="admin.platforms.api_key">
                 <source>admin.platforms.api_key</source>
@@ -5357,6 +5373,10 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
             <trans-unit id="admin.models.model_help">
                 <source>admin.models.model_help</source>
                 <target>Tel que le fournisseur le nomme.</target>
+            </trans-unit>
+            <trans-unit id="admin.models.model_known_help">
+                <source>admin.models.model_known_help</source>
+                <target>Choisissez un modèle connu, ou saisissez le nom d’un plus récent.</target>
             </trans-unit>
             <trans-unit id="admin.models.privacy">
                 <source>admin.models.privacy</source>
