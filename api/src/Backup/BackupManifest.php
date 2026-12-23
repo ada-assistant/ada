@@ -16,7 +16,7 @@ namespace App\Backup;
 /** what an archive says about itself, written first in it and checked before anything is restored */
 final readonly class BackupManifest
 {
-    public const int FORMAT = 1;
+    public const int FORMAT = 2;
     public const string FILE = 'manifest.json';
     public const string DUMP = 'database.dump';
     public const string MEDIA = 'media/';
@@ -40,7 +40,29 @@ final readonly class BackupManifest
 
     public function toJson(): string
     {
-        return json_encode([
+        return json_encode([...$this->content(), 'key_check' => $this->keyCheck], \JSON_PRETTY_PRINT | \JSON_UNESCAPED_SLASHES | \JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * What `key_check` vouches for: every digest and size the restoration trusts. An archive in clear is a file
+     * anyone who holds it can rewrite, digests included; only the instance's key can sign this.
+     */
+    public function digest(): string
+    {
+        return hash('sha256', json_encode($this->content(), \JSON_UNESCAPED_SLASHES | \JSON_THROW_ON_ERROR));
+    }
+
+    public function withKeyCheck(string $keyCheck): self
+    {
+        return new self($this->createdAt, $this->adaVersion, $this->migration, $this->postgresVersion, $this->databaseSize, $this->databaseSha256, $this->media, $this->excluded, $keyCheck);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function content(): array
+    {
+        return [
             'format' => self::FORMAT,
             'created_at' => $this->createdAt,
             'ada_version' => $this->adaVersion,
@@ -49,8 +71,7 @@ final readonly class BackupManifest
             'database' => ['size' => $this->databaseSize, 'sha256' => $this->databaseSha256],
             'media' => $this->media,
             'excluded_tables' => $this->excluded,
-            'key_check' => $this->keyCheck,
-        ], \JSON_PRETTY_PRINT | \JSON_UNESCAPED_SLASHES | \JSON_THROW_ON_ERROR);
+        ];
     }
 
     /** @throws BackupException */

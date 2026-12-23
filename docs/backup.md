@@ -48,6 +48,9 @@ Set `ADA_BACKUP_PASSPHRASE` in `.env` (a long random passphrase) and the archive
 (`.tar.enc`). It is not the key of the secrets: losing one must not lose both, and the passphrase is needed to restore
 or verify an encrypted archive. Without it, `ada:backup:create` reminds you that the archive is in clear.
 
+Once the passphrase is set, an archive in clear is refused by `ada:backup:verify` and `ada:backup:restore`: it could be
+a file somebody put there. One you made before setting the passphrase is accepted with `--allow-unencrypted`.
+
 ### Every night
 
 In Administration → **Advanced**, under Backup, set the schedule (`0 2 * * *`) and how many archives are kept. These
@@ -74,10 +77,12 @@ hope. Files that were deleted while the backup ran are reported, and stay missin
 1. Install Ada **at the version of the archive** (the version is in its name; `ADA_VERSION` in `.env`) with the
    `.env` you saved. Do not start it yet.
 2. Start the database alone: `docker compose up -d --wait database`.
-3. Run the restoration with the archive mounted, from the directory of `compose.yaml` (the container user reads it:
-   `chmod 644` the file first):
+3. Run the restoration with the archive mounted, from the directory of `compose.yaml`. The container user reads it:
+   give it the file rather than opening it to everyone on the host, it holds every conversation.
 
    ```bash
+   sudo chown "$(docker compose run --rm --no-deps php id -u)" ada-backup-20261221-020000Z-0.6.0.tar
+   chmod 600 ada-backup-20261221-020000Z-0.6.0.tar
    docker compose run --rm --no-deps -v "$PWD/ada-backup-20261221-020000Z-0.6.0.tar:/restore/archive.tar:ro" \
        php php bin/console ada:backup:restore /restore/archive.tar
    ```
@@ -92,10 +97,14 @@ The restoration checks everything before it writes anything. It refuses, and say
 - the instance already holds data (an account, a file): add `--force` to replace it on purpose, and it asks you to confirm;
 - other connections are open on the database: stop the rest of Ada first (`docker compose stop php worker-chat
   worker-scheduler worker-channels`);
-- the archive is truncated, altered, or holds anything Ada does not write.
+- the archive is truncated, altered, or holds anything Ada does not write: its manifest is signed with the encryption
+  key of the instance, so an archive in clear that somebody rewrote, digests included, is refused too.
 
 A scheduled task whose time passed while Ada was down runs once at the next start. Files of the media directory that are
 not in the archive are left as they are.
+
+A restoration brings back the accounts as they were: a terminal unlinked, a password changed or an account blocked
+after the backup was made are undone. Check them once Ada is up.
 
 A backup made before an account was deleted still holds its data until you delete the archive: there is no automatic
 expiry beyond `keep`.

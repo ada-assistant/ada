@@ -29,13 +29,23 @@ final class BackupManifestTest extends TestCase
         self::assertEquals($this->manifest(), BackupManifest::fromJson($this->manifest()->toJson()));
     }
 
+    public function testTheDigestCoversEverythingButTheKeyCheck(): void
+    {
+        $manifest = $this->manifest();
+
+        self::assertSame($manifest->digest(), $manifest->withKeyCheck('another')->digest());
+        self::assertSame($manifest->digest(), BackupManifest::fromJson($manifest->toJson())->digest());
+        self::assertNotSame($manifest->digest(), new BackupManifest('2026-12-21T02:00:00+00:00', '0.5.1', 'DoctrineMigrations\\Version20261220171343', '180007', 1234, str_repeat('c', 64), [], ['sessions'], 'ciphertext')->digest());
+    }
+
     /** @return iterable<string, array{string}> */
     public static function broken(): iterable
     {
         yield 'not json' => ['{'];
         yield 'not an object' => ['"manifest"'];
-        yield 'a format of the future' => ['{"format": 2}'];
-        yield 'missing parts' => ['{"format": 1}'];
+        yield 'a format of the future' => ['{"format": 3}'];
+        yield 'the format before the manifest was signed' => ['{"format": 1}'];
+        yield 'missing parts' => ['{"format": 2}'];
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('broken')]

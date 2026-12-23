@@ -39,6 +39,8 @@ final readonly class BackupRestoreCommand
         string $archive,
         #[Option(description: 'Replace an instance that already holds data')]
         bool $force = false,
+        #[Option(description: 'Accept an archive in clear although ADA_BACKUP_PASSPHRASE is set')]
+        bool $allowUnencrypted = false,
     ): int {
         if ($force && $input->isInteractive() && !$io->confirm('Every account, conversation and file of this instance is replaced by the archive. Continue?', false)) {
             $io->note('Nothing was restored.');
@@ -47,7 +49,7 @@ final readonly class BackupRestoreCommand
         }
 
         try {
-            $report = $this->restorer->restore($archive, $force);
+            $report = $this->restorer->restore($archive, $force, $allowUnencrypted);
         } catch (BackupException $e) {
             $io->error($e->getMessage());
 
@@ -59,6 +61,7 @@ final readonly class BackupRestoreCommand
             $io->warning(\sprintf('%d file(s) of media listed in the manifest were not in the archive and stay missing.', \count($report->backup->missing)));
         }
         $io->note('A scheduled task whose time passed while Ada was down runs once at the next start.');
+        $io->note('What changed since the backup is undone too: a terminal unlinked, a password changed or an account blocked since then are as they were.');
 
         return Command::SUCCESS;
     }

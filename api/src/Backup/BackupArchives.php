@@ -20,6 +20,11 @@ final readonly class BackupArchives
 {
     private const string PATTERN = '/^ada-backup-(\d{8})-(\d{6})Z-([A-Za-z0-9._-]+)\.tar(\.enc)?$/';
 
+    public const string WORK_PREFIX = '.work-';
+    public const string RESTORE_PREFIX = '.restore-';
+    // a verification or a restoration of a large archive may still be running
+    public const int STALE_AFTER = 86400;
+
     public function __construct(
         #[Autowire('%ada.backup_dir%')]
         private string $dir,
@@ -61,6 +66,32 @@ final readonly class BackupArchives
         usort($archives, static fn (BackupArchive $a, BackupArchive $b): int => strcmp($b->name, $a->name));
 
         return $archives;
+    }
+
+    // the working directories a killed run left behind
+    public function sweep(string $prefix, int $olderThan = 0): void
+    {
+        foreach (@scandir($this->dir) ?: [] as $name) {
+            $path = $this->dir.'/'.$name;
+            if (str_starts_with($name, $prefix) && is_dir($path) && !is_link($path) && time() - (int) @filemtime($path) >= $olderThan) {
+                self::remove($path);
+            }
+        }
+    }
+
+    public static function remove(string $path): void
+    {
+        if (is_link($path) || is_file($path)) {
+            @unlink($path);
+
+            return;
+        }
+        foreach (@scandir($path) ?: [] as $entry) {
+            if ('.' !== $entry && '..' !== $entry) {
+                self::remove($path.'/'.$entry);
+            }
+        }
+        @rmdir($path);
     }
 
     /** @return int how many were deleted: everything beyond the $keep newest */

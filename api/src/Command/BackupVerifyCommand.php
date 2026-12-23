@@ -17,6 +17,7 @@ use App\Backup\BackupException;
 use App\Backup\BackupRestorer;
 use Symfony\Component\Console\Attribute\Argument;
 use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Attribute\Option;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
@@ -34,9 +35,11 @@ final readonly class BackupVerifyCommand
         SymfonyStyle $io,
         #[Argument(description: 'The archive: a path, or a name in the backup directory')]
         string $archive,
+        #[Option(description: 'Accept an archive in clear although ADA_BACKUP_PASSPHRASE is set')]
+        bool $allowUnencrypted = false,
     ): int {
         try {
-            $backup = $this->restorer->verify($archive);
+            $backup = $this->restorer->verify($archive, $allowUnencrypted);
         } catch (BackupException $e) {
             $io->error($e->getMessage());
 
