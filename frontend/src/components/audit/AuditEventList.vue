@@ -15,7 +15,12 @@ const props = defineProps<{ events: AuditEvent[]; people?: boolean }>()
 const { t, locale } = useTrans()
 const open = ref<number | null>(null)
 
-const meta = (event: AuditEvent) => [formatDateTime(event.occurred_at, locale.value), props.people ? (event.actor ?? event.subject) : null, event.target ?? event.ip].filter(Boolean).join(' · ')
+// one's own e-mail as the target says nothing on one's own page, and twice over in the journal
+function meta(event: AuditEvent): string {
+  const target = !props.people && event.target === event.subject ? null : event.target
+  const parts = [formatDateTime(event.occurred_at, locale.value), props.people ? (event.actor ?? event.subject) : null, target ?? event.ip]
+  return [...new Set(parts.filter(Boolean))].join(' · ')
+}
 
 function fields(event: AuditEvent): { key: string; label: string; value: string }[] {
   return [

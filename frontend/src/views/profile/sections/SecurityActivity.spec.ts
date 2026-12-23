@@ -43,6 +43,7 @@ describe('SecurityActivity', () => {
 
     expect(urls).toEqual(['/api/web/me/security-events'])
     expect(wrapper.text()).toContain('Quota reset')
+    expect(wrapper.find('li button').text()).not.toContain('ada@example.test')
     await wrapper.find('li button').trigger('click')
     const details = wrapper.find('[data-audit-details]').text()
     expect(details).toContain('An administrator')
