@@ -331,14 +331,7 @@ class ConversationRepository extends ServiceEntityRepository
      */
     public function persistConsolidationMark(int $conversationId, int $untilId): void
     {
-        $this->createQueryBuilder('c')
-            ->update()
-            ->set('c.consolidatedUntilId', ':untilId')
-            ->where('c.id = :id')
-            ->setParameter('untilId', $untilId)
-            ->setParameter('id', $conversationId)
-            ->getQuery()
-            ->execute();
+        $this->updateColumn($conversationId, 'consolidatedUntilId', $untilId);
     }
 
     /**
@@ -454,28 +447,14 @@ class ConversationRepository extends ServiceEntityRepository
     // a single column.
     public function persistReadMark(Conversation $conversation): void
     {
-        $this->createQueryBuilder('c')
-            ->update()
-            ->set('c.lastReadAt', ':lastReadAt')
-            ->where('c.id = :id')
-            ->setParameter('lastReadAt', $conversation->getLastReadAt())
-            ->setParameter('id', $conversation->getId())
-            ->getQuery()
-            ->execute();
+        $this->updateColumn((int) $conversation->getId(), 'lastReadAt', $conversation->getLastReadAt());
     }
 
     // a targeted UPDATE too, but for another reason: the worker reads the binding to route the turn's tool
     // calls, so it must be written before the message is dispatched, whatever flush comes later
     public function persistDeviceSession(Conversation $conversation, ?DeviceSession $session): void
     {
-        $this->createQueryBuilder('c')
-            ->update()
-            ->set('c.deviceSession', ':session')
-            ->where('c.id = :id')
-            ->setParameter('session', $session)
-            ->setParameter('id', $conversation->getId())
-            ->getQuery()
-            ->execute();
+        $this->updateColumn((int) $conversation->getId(), 'deviceSession', $session);
     }
 
     /**
@@ -504,14 +483,7 @@ class ConversationRepository extends ServiceEntityRepository
     // UnitOfWork flush for one boolean column.
     public function persistFavoriteMark(Conversation $conversation): void
     {
-        $this->createQueryBuilder('c')
-            ->update()
-            ->set('c.favorite', ':favorite')
-            ->where('c.id = :id')
-            ->setParameter('favorite', $conversation->isFavorite())
-            ->setParameter('id', $conversation->getId())
-            ->getQuery()
-            ->execute();
+        $this->updateColumn((int) $conversation->getId(), 'favorite', $conversation->isFavorite());
     }
 
     // same targeted-UPDATE rationale as persistFavoriteMark(): moving a conversation between
@@ -519,27 +491,13 @@ class ConversationRepository extends ServiceEntityRepository
     // "Recents" or the unread dot — this is purely an optimization now, not a correctness guard.
     public function persistProjectMark(Conversation $conversation): void
     {
-        $this->createQueryBuilder('c')
-            ->update()
-            ->set('c.project', ':project')
-            ->where('c.id = :id')
-            ->setParameter('project', $conversation->getProject())
-            ->setParameter('id', $conversation->getId())
-            ->getQuery()
-            ->execute();
+        $this->updateColumn((int) $conversation->getId(), 'project', $conversation->getProject());
     }
 
     // same targeted-UPDATE rationale as persistFavoriteMark(): archiving is tidying, not an edit
     public function persistArchiveMark(Conversation $conversation): void
     {
-        $this->createQueryBuilder('c')
-            ->update()
-            ->set('c.archivedAt', ':archivedAt')
-            ->where('c.id = :id')
-            ->setParameter('archivedAt', $conversation->getArchivedAt(), Types::DATETIME_IMMUTABLE)
-            ->setParameter('id', $conversation->getId())
-            ->getQuery()
-            ->execute();
+        $this->updateColumn((int) $conversation->getId(), 'archivedAt', $conversation->getArchivedAt(), Types::DATETIME_IMMUTABLE);
     }
 
     /**
@@ -578,16 +536,7 @@ class ConversationRepository extends ServiceEntityRepository
      */
     public function archiveMany(User $owner, array $ids, ?\DateTimeImmutable $at): void
     {
-        $this->createQueryBuilder('c')
-            ->update()
-            ->set('c.archivedAt', ':archivedAt')
-            ->where('c.owner = :owner')
-            ->andWhere('c.id IN (:ids)')
-            ->setParameter('archivedAt', $at, Types::DATETIME_IMMUTABLE)
-            ->setParameter('owner', $owner)
-            ->setParameter('ids', $ids)
-            ->getQuery()
-            ->execute();
+        $this->updateColumn($ids, 'archivedAt', $at, Types::DATETIME_IMMUTABLE, $owner);
     }
 
     /**
@@ -595,15 +544,27 @@ class ConversationRepository extends ServiceEntityRepository
      */
     public function moveMany(User $owner, array $ids, ?Project $project): void
     {
-        $this->createQueryBuilder('c')
+        $this->updateColumn($ids, 'project', $project, owner: $owner);
+    }
+
+    /**
+     * One column of one row (or of the owner's rows among $ids), written without touching the rest of the entity.
+     *
+     * @param int|list<int> $ids
+     */
+    private function updateColumn(int|array $ids, string $field, mixed $value, ?string $type = null, ?User $owner = null): void
+    {
+        $query = $this->createQueryBuilder('c')
             ->update()
-            ->set('c.project', ':project')
-            ->where('c.owner = :owner')
-            ->andWhere('c.id IN (:ids)')
-            ->setParameter('project', $project)
-            ->setParameter('owner', $owner)
-            ->setParameter('ids', $ids)
-            ->getQuery()
-            ->execute();
+            ->set('c.'.$field, ':value')
+            ->where('c.id IN (:ids)')
+            ->setParameter('value', $value, $type)
+            ->setParameter('ids', (array) $ids);
+
+        if (null !== $owner) {
+            $query->andWhere('c.owner = :owner')->setParameter('owner', $owner);
+        }
+
+        $query->getQuery()->execute();
     }
 }
