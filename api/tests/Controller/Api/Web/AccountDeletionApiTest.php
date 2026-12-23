@@ -64,6 +64,18 @@ final class AccountDeletionApiTest extends WebTestCase
         self::assertResponseStatusCodeSame(401);
     }
 
+    public function testTheLastAdministratorCannotDeleteItsAccount(): void
+    {
+        $user = UserFactory::createOne(['email' => 'boss@example.com', 'roles' => [User::ROLE_ADMIN]]);
+        $this->api($this->client, 'POST', '/api/web/login', ['username' => 'boss@example.com', 'password' => 'password']);
+
+        $problem = $this->api($this->client, 'DELETE', '/api/web/me', ['password' => 'password']);
+
+        self::assertResponseStatusCodeSame(409);
+        self::assertSame('last_admin', $problem['code']);
+        self::assertNotNull($this->em()->find(User::class, $user->getId()));
+    }
+
     public function testAWrongPasswordDeletesNothing(): void
     {
         $user = $this->signIn();

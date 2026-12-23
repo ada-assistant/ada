@@ -54,7 +54,7 @@ final readonly class PrivacyPolicy
         ConversationContext $conversationContext,
         SubagentScope $subagentScope,
         ConfiguredTiers $configuredTiers,
-        #[Autowire('%ada.memory_model_privacy%')]
+        #[Autowire('%env(ada:ADA_MEMORY_MODEL_PRIVACY)%')]
         private string $memoryModelPrivacy = 'public',
         private ?ChannelSettingsProvider $channels = null,
     ) {

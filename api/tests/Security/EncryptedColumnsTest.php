@@ -31,6 +31,7 @@ final class EncryptedColumnsTest extends KernelTestCase
             'device_rpc_call.request',
             'device_rpc_call.response',
             'feed.url',
+            'instance_config.document',
             'mcp_connector.access_token',
             'mcp_connector.headers',
             'mcp_connector.oauth_client_id',

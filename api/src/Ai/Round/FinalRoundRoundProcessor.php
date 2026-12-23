@@ -38,7 +38,7 @@ final readonly class FinalRoundRoundProcessor implements RoundProcessorInterface
     public function __construct(
         private SubagentScope $scope,
         private LoggerInterface $logger,
-        #[Autowire('%env(int:ADA_MAX_TOOL_CALLS)%')]
+        #[Autowire('%env(int:ada:ADA_MAX_TOOL_CALLS)%')]
         private int $maxToolCalls,
     ) {
     }

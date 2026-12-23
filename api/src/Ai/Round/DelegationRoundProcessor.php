@@ -43,7 +43,7 @@ final class DelegationRoundProcessor implements RoundProcessorInterface, ResetIn
         private readonly DelegationPolicy $policy,
         private readonly SubagentScope $scope,
         private readonly LoggerInterface $logger,
-        #[Autowire('%env(int:ADA_SUBAGENT_DIRECT_READS)%')]
+        #[Autowire('%env(int:ada:ADA_SUBAGENT_DIRECT_READS)%')]
         private readonly int $directReads = 3,
     ) {
     }

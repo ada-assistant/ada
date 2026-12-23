@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Ai\Streaming;
 
+use App\Ai\Platform\ConfiguredPlatforms;
 use App\Ai\Round\FinalRoundRoundProcessor;
 use App\Ai\Streaming\EmptyAnswerRescuer;
 use App\Ai\Tier\Tier;
@@ -28,7 +29,6 @@ use Symfony\AI\Platform\Result\DeferredResult;
 use Symfony\AI\Platform\Result\RawResultInterface;
 use Symfony\AI\Platform\Result\TextResult;
 use Symfony\AI\Platform\ResultConverterInterface;
-use Symfony\Component\DependencyInjection\ServiceLocator;
 
 final class EmptyAnswerRescuerTest extends TestCase
 {
@@ -104,7 +104,10 @@ final class EmptyAnswerRescuerTest extends TestCase
             }
         };
 
-        return new EmptyAnswerRescuer(new ServiceLocator(['generic.p' => static fn (): PlatformInterface => $platform]), new NullLogger());
+        $platforms = $this->createStub(ConfiguredPlatforms::class);
+        $platforms->method('get')->willReturnCallback(static fn (string $name): PlatformInterface => 'p' === $name ? $platform : throw new \LogicException($name));
+
+        return new EmptyAnswerRescuer($platforms, new NullLogger());
     }
 
     private function tier(): Tier

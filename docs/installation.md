@@ -12,12 +12,10 @@ PostgreSQL for the data and the message queue, all described by one compose file
 
 ## Get the files
 
-In the directory you want Ada to live in, download the compose file and a starting `config.json`,
-and write a `.env` next to them:
+In the directory you want Ada to live in, download the compose file and write a `.env` next to it:
 
 ```bash
 curl -fsSL https://github.com/ada-assistant/ada/releases/latest/download/compose.yaml -o compose.yaml
-curl -fsSL https://github.com/ada-assistant/ada/releases/latest/download/config.example.json -o config.json
 cat > .env <<EOF
 ADA_DOMAIN=ada.example.com
 APP_LOCALE=en
@@ -31,8 +29,6 @@ VAPID_PUBLIC_KEY=
 VAPID_PRIVATE_KEY=
 EOF
 chmod 600 .env
-# the containers read it as www-data (gid 82), not as root
-sudo chgrp 82 config.json && chmod 640 config.json
 ```
 
 Nothing else of the repository is needed: the image (`ghcr.io/ada-assistant/ada`) carries the
@@ -54,50 +50,40 @@ docker compose run --rm --no-deps php php bin/console ada:generate-vapid-keys
 ```
 
 Keep `.env` with your backups: `ADA_ENCRYPTION_KEY` is the key that encrypts the secrets Ada stores
-(calendar addresses, connector tokens), and a database restored without it cannot be read. It can be
+(the keys of your AI providers, calendar addresses, connector tokens), and a database restored without it cannot be read. It can be
 [rotated](administration.md#rotate-the-encryption-key). Ada
 listens on port 8080 of the host itself (`127.0.0.1`); `ADA_PORT` changes it, and the
 [environment reference](configuration/environment.md) lists the other optional variables.
-
-## Fill in `config.json`
-
-It needs at least one AI platform, one model and one agent tier. Put your provider and key in the
-example you downloaded:
-
-```json
-{
-    "platforms": {
-        "mistral": { "base_url": "https://api.mistral.ai", "api_key": "your-mistral-key" }
-    },
-    "models": {
-        "small": { "platform": "mistral", "model": "mistral-small-latest" }
-    },
-    "agents": {
-        "fast": { "model": "small", "label": "Fast", "default": true }
-    }
-}
-```
-
-`base_url` is the host root, **without** `/v1`. Every key is described in the
-[`config.json` reference](configuration/config-json.md).
-
-Check the file before starting: the command reports what is wrong, or prints the tiers and models Ada
-understood.
-
-```bash
-docker compose run --rm --no-deps php php bin/console ada:config:validate
-```
 
 ## Start
 
 ```bash
 docker compose up -d
-docker compose exec php php bin/console ada:user:create you@example.com --first=Your --last=Name --ask-password --no-email
+docker compose exec php php bin/console ada:admin:create you@example.com --first=Your --last=Name --ask-password --no-email
 ```
 
 The `php` service applies the database migrations before it serves anything, and the three workers start
 once it is healthy: the first start takes a minute or two. Ada now answers in plain HTTP on port 8080:
 point your reverse proxy at it, then open `https://<ADA_DOMAIN>` and sign in.
+
+This first account is an [administrator](administration.md#administrators): the one who sets the
+instance up and manages the others, from the web interface.
+
+## Configure the assistant
+
+Until it has a model, the chat says the assistant is not configured yet. In the account menu, open
+**Administration** and add, in this order:
+
+1. **Providers**: a name (`mistral`), the address of the API and your key. The address is the host
+   root, **without** `/v1`: `https://api.mistral.ai`. Save, then **Test**: the provider is asked for
+   its models with the key you typed.
+2. **Models**: a name (`small`), the provider, and the model as the provider names it
+   (`mistral-small-latest`).
+3. **Model picker**: a name (`fast`), a label people will read (`Fast`) and the model.
+
+Send a message: it is answered at once, nothing has to be restarted. Web search, single sign-on,
+messaging apps and the limits are on the other pages; each is described in the
+[configuration reference](configuration/instance.md).
 
 ## Reverse proxy
 
@@ -164,29 +150,27 @@ Whatever the proxy:
 
 ```bash
 docker compose logs -f php worker-chat      # follow the logs
-docker compose restart                      # after editing config.json
-docker compose exec php php bin/console ada:config:validate
+docker compose exec php php bin/console ada:config:show
 ```
 
-`config.json` is read when a container starts: restart after editing it. `ada:config:validate` checks
-the file and prints what Ada understood. `ada:status` says whether everything runs; see
-[Operations](operations.md) for it, the health endpoints and the logs.
+`ada:config:show` prints what the instance is configured with, secrets left out. `ada:status` says
+whether everything runs; see [Operations](operations.md) for it, the health endpoints and the logs.
 
 ## Backup
 
-Four things make an installation: the database, the `media` volume (uploads and generated files), `.env` (it holds the
-encryption key) and `config.json`. Ada backs up the first two itself:
+Three things make an installation: the database (your configuration is in it), the `media` volume (uploads and
+generated files) and `.env` (it holds the encryption key). Ada backs up the first two itself:
 
 ```bash
 docker compose exec php php bin/console ada:backup:create
 ```
 
 [Backup and restore](backup.md) says what the archive holds, how to encrypt and schedule it, and how to restore it on a
-new server. Keep `.env` and `config.json` apart from the archives.
+new server. Keep `.env` apart from the archives.
 
 ## Next
 
-- [Configure](configuration/README.md) the models, the agent tiers, web search and single sign-on.
+- [Configure](configuration/README.md) more models and tiers, web search and single sign-on.
 - [Create accounts and set quotas](administration.md).
 - [Connect a machine](cli.md) with the `ada` command-line client.
 - [Update](updating.md) when a new release ships.

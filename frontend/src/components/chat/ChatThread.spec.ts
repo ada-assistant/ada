@@ -5,6 +5,7 @@ import { handleShortcut } from '@/composables/useShortcuts'
 import { emptyState, reduce } from '@/lib/conversationReducer'
 import { useConversationStore } from '@/stores/conversation'
 import type { ConversationDetail } from '@/stores/conversation'
+import { useTiersStore } from '@/stores/tiers'
 import ChatThread from './ChatThread.vue'
 
 const push = vi.fn()
@@ -108,6 +109,18 @@ describe('ChatThread', () => {
 
     expect(remove).toHaveBeenCalledWith('u-1')
     expect(push).toHaveBeenCalledWith({ name: 'new' })
+  })
+
+  it('says so when the instance has no model yet, and only then', () => {
+    const tiers = useTiersStore()
+    expect(mountThread({}).text()).not.toContain('chat.unconfigured.banner')
+
+    // an empty list that was really read, not one still loading
+    tiers.loaded = true
+    expect(mountThread({}).text()).toContain('chat.unconfigured.banner')
+
+    tiers.tiers = [{ name: 'fast' }] as never
+    expect(mountThread({}).text()).not.toContain('chat.unconfigured.banner')
   })
 
   it('shows no temporary notice on an ordinary conversation', () => {

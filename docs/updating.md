@@ -17,10 +17,11 @@ back to an older release after its migrations ran is not supported: [restore the
 
 ## After an update
 
-- Check `config.json` against the new version: `ada:config:validate` reports a key it no longer accepts.
+- Check the configuration against the new version: `ada:config:show` fails with the key a release no
+  longer accepts, which is then fixed in Administration.
 
   ```bash
-  docker compose exec php php bin/console ada:config:validate
+  docker compose exec php php bin/console ada:config:show
   ```
 
 - Update the `ada` CLI on the machines that use it: it is released with the server under the same tag

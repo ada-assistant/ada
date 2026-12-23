@@ -28,7 +28,6 @@ The `.env` next to `compose.yaml` holds the deployment settings; the
 | `APP_LOCALE` | `en` | The default language of the interface: `en` or `fr`. |
 | `ADA_ENCRYPTION_KEY` | derived from `APP_SECRET` | A dedicated key for the secrets stored in the database (`openssl rand -hex 32`), so that `APP_SECRET` can change apart from it. Set it before the first start. Changing it later is a [rotation](../administration.md#rotate-the-encryption-key), not an edit. |
 | `ADA_ENCRYPTION_KEY_PREVIOUS` | empty | The keys that were current before, comma-separated. They only read: use them during a [rotation](../administration.md#rotate-the-encryption-key), then remove them. |
-| `ADA_CONFIG_FILE` | `./config.json` | The path of the `config.json` mounted into the containers. |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | empty | The key pair of web push notifications. Without it, notifications stay in the interface and e-mail. |
 | `SENTRY_DSN` | empty | Reports errors to your Sentry project, those of the server and those of the web interface (the browser sends them to Ada, which forwards them: no extra origin, no DSN in the page). Empty, nothing is sent. Request bodies and user identities are never sent. |
 

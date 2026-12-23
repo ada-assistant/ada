@@ -35,8 +35,8 @@ use Symfony\Component\Scheduler\ScheduleProviderInterface;
 final readonly class MemoryMaintenanceSchedule implements ScheduleProviderInterface
 {
     public function __construct(
-        // advanced.backup.schedule of config.json: empty, no automatic backup
-        #[Autowire('%env(ADA_BACKUP_SCHEDULE)%')]
+        // advanced.backup.schedule of the configuration: empty, no automatic backup
+        #[Autowire('%env(ada:ADA_BACKUP_SCHEDULE)%')]
         private string $backupSchedule = '',
     ) {
     }

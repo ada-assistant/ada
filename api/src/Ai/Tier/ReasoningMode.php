@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace App\Ai\Tier;
 
 /**
- * One reasoning mode a model declares (config.json "models.<name>.reasoning.<mode>"). Built only
+ * One reasoning mode a model declares (the configuration "models.<name>.reasoning.<mode>"). Built only
  * by ReasoningModes.
  */
 final readonly class ReasoningMode

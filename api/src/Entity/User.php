@@ -32,6 +32,8 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, Equatab
 {
     use TimestampableTrait;
 
+    public const string ROLE_ADMIN = 'ROLE_ADMIN';
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
@@ -79,7 +81,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, Equatab
     #[ORM\Column(length: 64, nullable: true)]
     private ?string $timezone = null;
 
-    // a tier name from config.json; null means "whatever tier is flagged default"
+    // a tier name from the configuration; null means "whatever tier is flagged default"
     #[ORM\Column(length: 50, nullable: true)]
     private ?string $defaultTier = null;
 
@@ -187,6 +189,19 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, Equatab
     public function setRoles(array $roles): static
     {
         $this->roles = $roles;
+
+        return $this;
+    }
+
+    public function isAdmin(): bool
+    {
+        return \in_array(self::ROLE_ADMIN, $this->roles, true);
+    }
+
+    public function setAdmin(bool $admin): static
+    {
+        $roles = array_values(array_diff($this->roles, [self::ROLE_ADMIN]));
+        $this->roles = $admin ? [...$roles, self::ROLE_ADMIN] : $roles;
 
         return $this;
     }

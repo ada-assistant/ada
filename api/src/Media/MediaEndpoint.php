@@ -20,7 +20,7 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
  * The provider behind one kind of generated media: a "models" entry whose "modalities.output" is "image",
- * "audio" or "video", in config.json. $baseUrl, $apiKey, $model, $options and $path are injected by
+ * "audio" or "video", in the configuration. $baseUrl, $apiKey, $model, $options and $path are injected by
  * AdaMediaModelPass; unconfigured, isConfigured() is false and the tool is gated out.
  *
  * The plain HTTP client is used on purpose, not the retrying "app.ai.http_client": a retry after a

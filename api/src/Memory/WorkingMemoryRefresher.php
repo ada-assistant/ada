@@ -31,12 +31,12 @@ final readonly class WorkingMemoryRefresher
         private ConversationRepository $conversationRepository,
         private MemoryLlm $memoryLlm,
         private TokenEstimator $tokenEstimator,
-        #[Autowire('%env(int:ADA_MEMORY_KEEP_RECENT)%')]
+        #[Autowire('%env(int:ada:ADA_MEMORY_KEEP_RECENT)%')]
         private int $keepRecent,
-        #[Autowire('%env(int:ADA_MEMORY_BUFFER_THRESHOLD)%')]
+        #[Autowire('%env(int:ada:ADA_MEMORY_BUFFER_THRESHOLD)%')]
         private int $bufferThreshold,
         // 0 disables the token gate, leaving the message count as the sole trigger
-        #[Autowire('%env(int:ADA_MEMORY_BUFFER_TOKENS)%')]
+        #[Autowire('%env(int:ada:ADA_MEMORY_BUFFER_TOKENS)%')]
         private int $bufferTokens = 0,
         private ?LoggerInterface $logger = null,
     ) {

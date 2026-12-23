@@ -154,7 +154,7 @@ class MattermostClient
 
     public function configured(): ChannelSettings
     {
-        return $this->settings->for(self::NAME) ?? throw new \RuntimeException('Mattermost is not set up under "channels" in config.json.');
+        return $this->settings->for(self::NAME) ?? throw new \RuntimeException('Mattermost is not set up under "channels" in the configuration.');
     }
 
     private function baseUrl(): string

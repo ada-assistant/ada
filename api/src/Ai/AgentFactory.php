@@ -14,24 +14,21 @@ declare(strict_types=1);
 namespace App\Ai;
 
 use App\Ai\Tier\Tier;
-use Psr\Container\ContainerInterface;
 use Symfony\AI\Agent\AgentInterface;
-use Symfony\Component\DependencyInjection\Attribute\AutowireLocator;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 class AgentFactory
 {
+    public const string AGENT = 'ada';
+
     public function __construct(
-        #[AutowireLocator('ai.agent', indexAttribute: 'name')]
-        private readonly ContainerInterface $agents,
+        #[Autowire(service: 'ai.agent.'.self::AGENT)]
+        private readonly AgentInterface $agent,
     ) {
     }
 
     public function agentFor(Tier $tier): AgentInterface
     {
-        if (!$this->agents->has($tier->name)) {
-            throw new \RuntimeException(\sprintf('The "%s" agent tier is not wired into the container. The config.json "agents" section may have changed since the last build; run "bin/console cache:clear".', $tier->name));
-        }
-
-        return $this->agents->get($tier->name);
+        return new TierAgent($this->agent, $tier);
     }
 }

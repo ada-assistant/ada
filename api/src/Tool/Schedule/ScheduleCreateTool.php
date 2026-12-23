@@ -120,7 +120,7 @@ final readonly class ScheduleCreateTool
             ->setOwner($owner)
             ->setTitle($title)
             ->setPrompt($prompt)
-            // stored explicitly, like the UI does: reordering config.json later must never
+            // stored explicitly, like the UI does: reordering the configuration later must never
             // silently change how an existing task runs
             ->setModel($owner->getDefaultTier())
             ->setTimezone($timezone)

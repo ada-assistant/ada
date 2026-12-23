@@ -317,7 +317,7 @@ final class ConfiguredTiersTest extends TestCase
     public function testDefaultThrowsWhenNothingIsConfigured(): void
     {
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('config.json');
+        $this->expectExceptionMessage('in the administration');
 
         (new ConfiguredTiers([]))->default(TierSurface::WEB);
     }

@@ -48,7 +48,7 @@ class TelegramClient
      */
     public function call(string $method, array $parameters = [], int $timeoutSeconds = 15): mixed
     {
-        $token = ($this->settings->for(self::NAME) ?? throw new \RuntimeException('Telegram is not set up under "channels" in config.json.'))->required('bot_token');
+        $token = ($this->settings->for(self::NAME) ?? throw new \RuntimeException('Telegram is not set up under "channels" in the configuration.'))->required('bot_token');
 
         try {
             $answer = $this->httpClient->request('POST', self::HOST.'/bot'.$token.'/'.$method, [
@@ -89,7 +89,7 @@ class TelegramClient
         if (!\is_string($path) || 1 !== preg_match('#^[\w\-./]+$#', $path) || str_contains($path, '..')) {
             throw new \RuntimeException('Telegram gave no path for a file.');
         }
-        $token = ($this->settings->for(self::NAME) ?? throw new \RuntimeException('Telegram is not set up under "channels" in config.json.'))->required('bot_token');
+        $token = ($this->settings->for(self::NAME) ?? throw new \RuntimeException('Telegram is not set up under "channels" in the configuration.'))->required('bot_token');
 
         return AttachmentDownload::toTemporaryFile($this->httpClient, $this->httpClient->request('GET', self::HOST.'/file/bot'.$token.'/'.$path, ['timeout' => 30, 'max_redirects' => 0]), $maxBytes);
     }

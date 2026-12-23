@@ -92,7 +92,7 @@ readonly class MemoryLlm
         private string $locale = 'en',
         private ?LoggerInterface $logger = null,
         /** @var array<string, mixed> advanced.memory.options: sampling for every memory call, over the model's own */
-        #[Autowire('%env(json:ADA_MEMORY_OPTIONS)%')]
+        #[Autowire('%env(json:ada:ADA_MEMORY_OPTIONS)%')]
         private array $options = ['temperature' => 0.1],
     ) {
     }
@@ -171,7 +171,7 @@ readonly class MemoryLlm
             {$document}
             PROMPT;
 
-        // sampling comes from config.json (advanced.memory.options): extraction is selection, not
+        // sampling comes from the configuration (advanced.memory.options): extraction is selection, not
         // writing, and a quantized model loops at temperature 0
         $response = $this->oneShotLlm->invoke($prompt, self::EXTRACTION_MAX_TOKENS, $this->extractionRules($locale, $themes), $this->options);
 

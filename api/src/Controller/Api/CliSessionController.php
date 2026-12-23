@@ -76,7 +76,7 @@ final class CliSessionController extends AbstractController
         private readonly ?string $version = null,
         #[Autowire('%env(default::ADA_CLI_MIN_VERSION)%')]
         private readonly ?string $minCliVersion = null,
-        #[Autowire('%env(int:ADA_CONTEXT_BUDGET_TOKENS)%')]
+        #[Autowire('%env(int:ada:ADA_CONTEXT_BUDGET_TOKENS)%')]
         private readonly int $contextBudgetTokens = 0,
     ) {
     }

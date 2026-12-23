@@ -47,6 +47,17 @@ final class ToolMetadataRegistry
     ) {
     }
 
+    /**
+     * @return list<string> the tools of the core, by name
+     */
+    public function names(): array
+    {
+        $names = array_keys($this->metadata);
+        sort($names);
+
+        return $names;
+    }
+
     public function has(string $name): bool
     {
         return isset($this->metadata[$name]);

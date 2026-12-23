@@ -24,7 +24,7 @@ enum PrivacyLevel: string
     case PUBLIC = 'public';
     case PRIVATE = 'private';
 
-    // config.json models.<x>.privacy: absent or unrecognised reads as PUBLIC — a model this
+    // the configuration models.<x>.privacy: absent or unrecognised reads as PUBLIC — a model this
     // install cannot vouch for is treated as a third party, not trusted by omission
     public static function fromConfig(mixed $raw): self
     {

@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace App\Enum;
 
 /**
- * What a generated file is. The values of the first three are the "modalities.output" of a model in config.json;
+ * What a generated file is. The values of the first three are the "modalities.output" of a model in the configuration;
  * File is written by the assistant itself (App\Tool\File), no model is involved.
  */
 enum MediaKind: string

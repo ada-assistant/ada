@@ -13,7 +13,7 @@ describe('conversation surfaces', () => {
     ])
   })
 
-  it('shows the platform key of config.json as a name', () => {
+  it('shows the platform key of the configuration as a name', () => {
     expect(appName('mattermost')).toBe('Mattermost')
     expect(appName('rocket-chat')).toBe('Rocket chat')
     expect(appName(null)).toBe('')

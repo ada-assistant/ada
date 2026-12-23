@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
+import SectionsIndex from '@/components/layout/SectionsIndex.vue'
 import Avatar from '@/components/ui/Avatar.vue'
 import Button from '@/components/ui/Button.vue'
 import Icon from '@/components/ui/Icon.vue'
@@ -35,13 +36,5 @@ async function logout(): Promise<void> {
     </Button>
   </div>
 
-  <ul class="overflow-hidden rounded-xl bg-field shadow-xs ring-1 ring-line">
-    <li v-for="section in profileSections" :key="section.id" class="shadow-[0_-1px_0_var(--color-line)] first:shadow-none">
-      <RouterLink :to="{ name: `profile-${section.id}` }" class="flex h-12 items-center gap-3 px-4.5 text-body text-ink transition-colors hover:bg-hover pointer-coarse:h-14">
-        <Icon :name="section.icon" class="h-4.5 w-4.5 text-ink-secondary" />
-        <span class="flex-1">{{ t(section.label) }}</span>
-        <Icon name="lucide:chevron-right" class="h-4 w-4 text-ink-tertiary" />
-      </RouterLink>
-    </li>
-  </ul>
+  <SectionsIndex :sections="profileSections" prefix="profile" />
 </template>

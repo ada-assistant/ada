@@ -26,7 +26,7 @@ final readonly class RunBackupHandler
     public function __construct(
         private BackupCreator $creator,
         private LoggerInterface $logger,
-        #[Autowire('%env(int:ADA_BACKUP_KEEP)%')]
+        #[Autowire('%env(int:ada:ADA_BACKUP_KEEP)%')]
         private int $keep,
     ) {
     }

@@ -50,7 +50,7 @@ use Symfony\AI\Platform\Message\MessageBag;
 final class MemoryBlockSizeTest extends TestCase
 {
     // deliberately large — the point is that the block stays bounded relative to whatever
-    // max_chars is configured to, not tied to the smaller default that ships in config.json
+    // max_chars is configured to, not tied to the smaller default that ships in the configuration
     private const int MAX_CHARS = 4_000;
     private const int MAX_THEMES = 30;
 

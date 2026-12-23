@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\Tests\DataFixtures;
 
+use App\Config\InstanceConfigStore;
 use App\DataFixtures\AppFixtures;
 use App\Entity\Artifact;
 use App\Entity\ChatMessage;
@@ -53,5 +54,18 @@ final class AppFixturesTest extends KernelTestCase
             array_map(static fn (Artifact $a): array => [$a->getUuid()->toRfc4122(), $a->getCurrentVersion()], $artifacts),
             array_map(static fn (array $step): array => [$step['artifact']['id'], $step['artifact']['version']], $steps),
         );
+    }
+
+    public function testAConfigurationReadBeforeThePurgeDoesNotRefuseTheLoad(): void
+    {
+        $em = self::getContainer()->get(EntityManagerInterface::class);
+        $store = self::getContainer()->get(InstanceConfigStore::class);
+        $store->save(['platforms' => ['local' => ['base_url' => 'http://localhost:11434', 'api_key' => 'k']]], $store->revision());
+        self::assertSame(1, $store->revision());
+        $em->getConnection()->executeStatement('DELETE FROM instance_config');
+
+        self::getContainer()->get(AppFixtures::class)->load($em);
+
+        self::assertArrayHasKey('agents', $store->current()->toArray());
     }
 }

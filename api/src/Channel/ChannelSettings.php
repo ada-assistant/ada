@@ -16,7 +16,7 @@ namespace App\Channel;
 use App\Enum\PrivacyLevel;
 
 /**
- * One entry of the "channels" section of config.json. It holds tokens: built at runtime by
+ * One entry of the "channels" section of the configuration. It holds tokens: built at runtime by
  * ChannelSettingsProvider, never a container parameter.
  */
 final readonly class ChannelSettings

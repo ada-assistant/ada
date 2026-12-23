@@ -106,7 +106,7 @@ services:
             -
                 # idle timeout (s) — leaves Scaleway room to emit the first token / next delta
                 # when its backend is queued, instead of tripping PHP's default_socket_timeout.
-                timeout: '%env(float:ADA_HTTP_TIMEOUT)%'
+                timeout: '%env(float:ada:ADA_HTTP_TIMEOUT)%'
                 headers: { 'Accept-Encoding': 'identity' }
 
     # outermost, so a retried request is flattened once; a no-op for any provider answering with a string
@@ -114,58 +114,34 @@ services:
         class: App\Ai\Http\ChunkedContentHttpClient
         arguments: ['@app.ai.http_client.configured']
 
-    # the platforms the tiers run on, by name: AdaTierPlatformPass fills the locator in from ada.chat_tiers
-    App\Ai\Tier\TierLlm:
-        arguments:
-            $platforms: !service_locator []
+    # the tiers, the memory model and the media endpoints are built from the stored configuration when a
+    # process first needs them, never compiled: a web request is its own process, and saving the
+    # configuration restarts the workers (App\Config\InstanceConfigStore)
+    App\Ai\Tier\ConfiguredTiers:
+        factory: ['App\Ai\Tier\ConfiguredTiers', 'fromStore']
+        arguments: ['@App\Config\InstanceConfigStore']
 
-    # the memory pipeline's LLM: $platform/$model/$options are injected by AdaMemoryModelPass at compile
-    # time from "advanced.memory.model" (the default tier's model when none is named). The null defaults
-    # keep autowiring from trying (and failing) to resolve the ambiguous PlatformInterface type itself.
+    # the memory pipeline's LLM, on "advanced.memory.model" (the default tier's model when none is named)
     app.memory_llm:
         class: App\Ai\Tier\OneShotLlm
-        arguments:
-            $platform: ~
-            $model: ~
+        factory: ['@App\Ai\Tier\MemoryLlmFactory', 'create']
 
-    # one MediaEndpoint per kind of generated media: $baseUrl/$apiKey/$model/$options/$path/$quotaCost/$quotaMultiplier are injected
-    # by AdaMediaModelPass from the "models" entry whose "modalities.output" is "image"|"audio"|"video" in
-    # config.json; the null defaults keep it inert when there is none
+    # one MediaEndpoint per kind of generated media, from the "models" entry whose "modalities.output"
+    # is "image"|"audio"|"video"; inert when there is none
     app.media_endpoint.image:
         class: App\Media\MediaEndpoint
-        arguments:
-            $kind: !php/const App\Enum\MediaKind::Image
-            $baseUrl: ~
-            $apiKey: ~
-            $model: ~
-            $options: []
-            $path: ~
-            $quotaCost: 0
-            $quotaMultiplier: 1.0
+        factory: ['@App\Media\MediaEndpointFactory', 'create']
+        arguments: [!php/const App\Enum\MediaKind::Image]
 
     app.media_endpoint.audio:
         class: App\Media\MediaEndpoint
-        arguments:
-            $kind: !php/const App\Enum\MediaKind::Audio
-            $baseUrl: ~
-            $apiKey: ~
-            $model: ~
-            $options: []
-            $path: ~
-            $quotaCost: 0
-            $quotaMultiplier: 1.0
+        factory: ['@App\Media\MediaEndpointFactory', 'create']
+        arguments: [!php/const App\Enum\MediaKind::Audio]
 
     app.media_endpoint.video:
         class: App\Media\MediaEndpoint
-        arguments:
-            $kind: !php/const App\Enum\MediaKind::Video
-            $baseUrl: ~
-            $apiKey: ~
-            $model: ~
-            $options: []
-            $path: ~
-            $quotaCost: 0
-            $quotaMultiplier: 1.0
+        factory: ['@App\Media\MediaEndpointFactory', 'create']
+        arguments: [!php/const App\Enum\MediaKind::Video]
 
     App\Media\ImageGenerator:
         arguments:
@@ -240,6 +216,10 @@ when@test:
         # public so a test can swap in a relay with its own DSN and a mock HTTP client
         App\Logging\ClientEventRelay:
             public: true
+
+        # the real store, seeded with config.test.json while nothing was saved
+        App\Config\InstanceConfigStore:
+            class: App\Tests\Double\FixtureConfigStore
 
         # an SSO provider the tests drive by hand (off until a test turns it on)
         App\Tests\Double\FakeSsoProvider: ~

@@ -37,7 +37,7 @@ class DelegationPolicy
         private readonly ActiveTierResolver $activeTier,
         private readonly LoggerInterface $logger,
         // empty runs sub-tasks on the default tier
-        #[Autowire('%ada.subagent_tier%')]
+        #[Autowire('%env(ada:ADA_SUBAGENT_TIER)%')]
         private readonly string $subagentTier = '',
     ) {
     }

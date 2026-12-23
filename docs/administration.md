@@ -1,27 +1,48 @@
 # Administration
 
-Accounts are managed from the server console: there is no admin page in the web interface and no
-admin role. Every command below runs in the `php` container:
+An instance is run by its administrators, from the web interface: account menu → **Administration**.
+The server console only creates the first of them.
+
+## Administrators
+
+An administrator manages the accounts and the [configuration of the instance](configuration/README.md)
+(providers, models, tiers, single sign-on, messaging apps, limits). The role gives no access to what
+an account holds: conversations, memory, files and connectors stay their owner's, and nobody can sign
+in as someone else.
+
+The first administrator is created from the console, the one account it deals with:
 
 ```bash
-alias ada-console='docker compose exec php php bin/console'
+docker compose exec php php bin/console ada:admin:create you@example.com --ask-password --no-email
 ```
+
+Without `--no-email` the account is mailed a link to choose its password; without `--ask-password`
+(or `--password`) and without the mail, a generated password is printed. `--first` and `--last` set
+the name. Given the address of an account that already exists, the command makes it an administrator
+and changes nothing else: this is also the way back in when no administrator can sign in any more.
+
+Every other account, and the other administrators, are managed from the Users page.
+
+- Giving or taking the role signs the account out everywhere: it signs in again with its new rights.
+- Every change made in Administration asks for the password or a passkey again when the last sign-in
+  is more than fifteen minutes old.
+- The last administrator who can sign in cannot lose the role, be blocked or be deleted: give the role
+  to someone else first. From the interface, an administrator cannot block, demote or delete their own
+  account either (an account is deleted by its owner from their profile).
 
 ## Users
 
-```bash
-ada-console ada:user:list
-ada-console ada:user:create someone@example.com --first=Some --last=One
-ada-console ada:user:edit someone@example.com --block
-ada-console ada:user:delete someone@example.com
-```
+The **Users** page lists the accounts with their token usage of the month, and filters them (active,
+blocked, administrators).
 
-| Command | What it does |
-|---|---|
-| `ada:user:list` | Lists the accounts with their token usage for the current month. |
-| `ada:user:create <email>` | Creates an account and e-mails its owner a link to choose a password. `--no-email` skips the e-mail and prints a generated password, `--ask-password` lets you type one, `--sso-only` creates an account without password that signs in through an [SSO provider](configuration/config-json.md#sso) only. |
-| `ada:user:edit <email>` | `--email`, `--first`, `--last`, `--block` / `--unblock`, `--input-quota`, `--output-quota`, and `--disable-totp` for someone who lost their authenticator app and recovery codes. |
-| `ada:user:delete <email>` | Deletes the account with its conversations, memory, tasks, devices and files. Asks for confirmation unless `--force`. |
+- **New user** creates the account and e-mails its owner a link to choose a password: an administrator
+  never sets someone's password. If the e-mail cannot be sent, the page says so.
+- An account's page edits its name, e-mail address, role and [quotas](#token-quotas), starts its month
+  again, blocks or unblocks it, and removes its authenticator app for someone who lost their phone and
+  their recovery codes (the account is told). A new e-mail address signs the account out everywhere:
+  it is where a password reset goes.
+- **Block** closes the account's sessions at once and deletes nothing. **Delete** removes the account
+  with its conversations, memory, tasks, devices and files, once its e-mail address was typed.
 
 A user can also delete their own account from their profile. Backups taken before a deletion still
 hold the data until they expire.
@@ -31,14 +52,11 @@ hold the data until they expire.
 Each account has a monthly quota, counted separately for input and output tokens: 5,000,000 in and
 1,000,000 out by default. It resets on the 1st of each month.
 
-```bash
-ada-console ada:user:edit someone@example.com --input-quota=5000000 --output-quota=2000000
-ada-console ada:user:reset-quota someone@example.com      # start the month again
-```
+Both are set on the account's page, which also starts the month again.
 
 Conversations, scheduled tasks and generated images, audio and videos count, as does turning a
 conversation held on a `private` tier into a scheduled task (drafted on that same tier); titles and
-memory maintenance do not. A tier's [`quota_multiplier`](configuration/config-json.md#agents) weights what a
+memory maintenance do not. A tier's [`quota_multiplier`](configuration/instance.md#agents) weights what a
 turn on that tier costs. Once a quota is spent, the user is told when it resets and no further turn
 runs until then.
 
@@ -59,7 +77,8 @@ a deck exports up to 200 slides.
 
 ## Rotate the encryption key
 
-The secrets Ada keeps in its database (calendar and feed addresses, connector tokens, authenticator secrets) are
+The secrets Ada keeps in its database (the configuration of the instance with its provider keys, calendar and feed
+addresses, connector tokens, authenticator secrets) are
 encrypted with `ADA_ENCRYPTION_KEY`, or with a key derived from `APP_SECRET` when it is not set. Changing the key in
 `.env` alone makes them unreadable: Ada keeps a ring of keys, the current one writes and the previous ones only read.
 
@@ -85,6 +104,7 @@ encrypted with `ADA_ENCRYPTION_KEY`, or with a key derived from `APP_SECRET` whe
    `ADA_ENCRYPTION_KEY_PREVIOUS` and run `docker compose up -d` again.
 
 Without this last step the old key keeps its power to read. Re-encrypting does not revoke a key that leaked: after a
-compromise, also renew what the database held at the source (connector tokens, calendar and feed addresses).
+compromise, also renew what the database held at the source (provider keys, client secrets and bot tokens typed in
+Administration, connector tokens, calendar and feed addresses).
 `APP_SECRET` itself, which signs the queued jobs and the "remember me" cookies, is changed apart, while no conversation
 is running; it does not affect the stored secrets once `ADA_ENCRYPTION_KEY` is set.

@@ -15,11 +15,10 @@ namespace App\Config;
 
 use App\Enum\PrivacyLevel;
 use Cron\CronExpression;
-use Symfony\Component\Filesystem\Path;
 
 /**
- * Reads and validates config.json. Plain value object with no dependencies so it can run
- * during container compilation, before any service exists.
+ * Reads and validates the configuration of the instance (the document App\Config\InstanceConfigStore
+ * keeps). A plain value object with no dependencies: a section is validated when it is read.
  *
  * @phpstan-type ReasoningModeConfig array{label: string, description: string, options: array<string, mixed>, is_internal: bool, is_default: bool}
  * @phpstan-type ReasoningConfig array<string, ReasoningModeConfig>
@@ -75,6 +74,9 @@ final class AdaConfig
         'ADA_ARTIFACT_MAX_VERSIONS' => '50',
         'ADA_STORAGE_MAX_MB' => '500',
         'ADA_WEB_SEARCH_API_KEY' => '',
+        // derived: no model configured is the fail-closed default, no tier named runs sub-tasks on the default one
+        'ADA_MEMORY_MODEL_PRIVACY' => 'public',
+        'ADA_SUBAGENT_TIER' => '',
     ];
 
     // what a profile sets for the keys a model leaves out; a key written in the model always wins,
@@ -99,7 +101,7 @@ final class AdaConfig
     public const string NAME_PATTERN = '/^[a-z0-9][a-z0-9-]*$/';
 
     private const TIER_SURFACES = ['web', 'cli'];
-    private const ROOT_KEYS = ['platforms', 'models', 'agents', 'sso', 'channels', 'web_search', 'advanced'];
+    public const array SECTIONS = ['platforms', 'models', 'agents', 'sso', 'channels', 'web_search', 'advanced'];
 
     private const ADVANCED_KEYS = ['max_tool_calls', 'max_output_tokens', 'http_timeout', 'streaming_flush_interval', 'context_budget_tokens', 'context_keep_tool_results', 'memory', 'subagent', 'device', 'attachments', 'artifacts', 'triggers', 'backup'];
 
@@ -116,79 +118,83 @@ final class AdaConfig
     private const OUTPUTS = [self::OUTPUT_TEXT, self::OUTPUT_IMAGE, self::OUTPUT_AUDIO, self::OUTPUT_VIDEO];
 
     /**
-     * @param array<string, mixed> $data decoded JSON (empty when the file is absent)
+     * @param array<string, mixed> $data
      */
-    private function __construct(private readonly array $data)
+    private function __construct(#[\SensitiveParameter] private readonly array $data)
     {
     }
 
-    public static function resolvePath(string $rootDir, string $env, ?string $override = null): string
+    /**
+     * @param array<array-key, mixed> $data the document as stored (empty for an instance never configured)
+     */
+    public static function fromArray(#[\SensitiveParameter] array $data): self
     {
-        if (null !== $override && '' !== $override) {
-            return Path::isAbsolute($override) ? $override : $rootDir.'/'.$override;
-        }
-
-        $candidates = [
-            $rootDir.'/config.'.$env.'.json',
-            $rootDir.'/config.json',
-        ];
-
-        foreach ($candidates as $candidate) {
-            if (is_file($candidate)) {
-                return $candidate;
-            }
-        }
-
-        // none present: return the canonical path (fromFile treats a missing file as all-defaults)
-        return $rootDir.'/config.json';
-    }
-
-    // consults $_ENV/$_SERVER first: Dotenv::bootEnv() does not putenv, so .env values are not in getenv()
-    public static function readEnvOverride(string $name): ?string
-    {
-        foreach ([$_ENV[$name] ?? null, $_SERVER[$name] ?? null, getenv($name)] as $candidate) {
-            if (\is_string($candidate) && '' !== $candidate) {
-                return $candidate;
-            }
-        }
-
-        return null;
-    }
-
-    public static function fromFile(string $path): self
-    {
-        if (!is_file($path)) {
-            return new self([]);
-        }
-
-        $raw = file_get_contents($path);
-        if (false === $raw) {
-            throw new \RuntimeException(\sprintf('Unable to read Ada config file "%s".', $path));
-        }
-
-        try {
-            $data = json_decode($raw, true, 512, \JSON_THROW_ON_ERROR);
-        } catch (\JsonException $e) {
-            throw new \RuntimeException(\sprintf('Invalid JSON in Ada config file "%s": %s', $path, $e->getMessage()), 0, $e);
-        }
-
-        if (!\is_array($data)) {
-            throw new \RuntimeException(\sprintf('Ada config file "%s" must contain a JSON object.', $path));
-        }
-
         if (\array_key_exists('plugins', $data)) {
-            throw new \RuntimeException('Ada config: the "plugins" section was removed along with the plugin system. Weather, news and web search are built in: move "plugins.web-search.config.api_key" to "web_search": {"api_key": "…"} and "plugins.authelia.config" to "sso": {"authelia": {…}}, delete "plugins", then run "bin/console cache:clear".');
+            throw new InvalidConfigException('Ada config: the "plugins" section was removed along with the plugin system. Weather, news and web search are built in: the web search key is "web_search": {"api_key": "…"} and an SSO provider goes under "sso".');
         }
 
-        self::assertKnownKeys($data, self::ROOT_KEYS, '');
+        self::assertKnownKeys($data, self::SECTIONS, '');
         if (\is_array($data['advanced'] ?? null)) {
             if (\array_key_exists('utility', $data['advanced'])) {
-                throw new \RuntimeException('Ada config: "advanced.utility" was removed. Titles and task drafts now run on the conversation\'s own model; the memory pipeline runs on "advanced.memory.model" (the default tier\'s model when unset) — move the model there, then run "bin/console cache:clear".');
+                throw new InvalidConfigException('Ada config: "advanced.utility" was removed. Titles and task drafts now run on the conversation\'s own model; the memory pipeline runs on "advanced.memory.model" (the default tier\'s model when unset).');
             }
             self::assertKnownKeys($data['advanced'], self::ADVANCED_KEYS, 'advanced.');
         }
 
+        /* @var array<string, mixed> $data */
         return new self($data);
+    }
+
+    public static function fromJson(#[\SensitiveParameter] string $json): self
+    {
+        try {
+            $data = json_decode($json, true, 512, \JSON_THROW_ON_ERROR);
+        } catch (\JsonException $e) {
+            throw new InvalidConfigException(\sprintf('Ada config: invalid JSON: %s', $e->getMessage()), 0, $e);
+        }
+
+        if (!\is_array($data)) {
+            throw new InvalidConfigException('Ada config: the document must be a JSON object.');
+        }
+
+        return self::fromArray($data);
+    }
+
+    /**
+     * @return array<string, mixed> the document as it was given, secrets included
+     */
+    public function toArray(): array
+    {
+        return $this->data;
+    }
+
+    /**
+     * Every accessor validates its own section when it is read: reading them all is the whole check,
+     * references across sections included.
+     *
+     * @throws InvalidConfigException
+     */
+    public function validate(): void
+    {
+        try {
+            $this->platforms();
+            $this->models();
+            $this->agentTiers();
+            $this->memoryModel();
+            foreach ([self::OUTPUT_IMAGE, self::OUTPUT_AUDIO, self::OUTPUT_VIDEO] as $output) {
+                $this->mediaModel($output);
+            }
+            $this->subagentTier();
+            $this->assertNumbers();
+            $this->webSearchApiKey();
+            $this->ssoProviders();
+            $this->channels();
+            $this->toEnvVars();
+        } catch (InvalidConfigException $e) {
+            throw $e;
+        } catch (\RuntimeException $e) {
+            throw new InvalidConfigException($e->getMessage(), 0, $e);
+        }
     }
 
     /**
@@ -206,7 +212,7 @@ final class AdaConfig
     }
 
     /**
-     * Agent tiers, in config.json declaration order (= UI order). Exactly one row carries
+     * Agent tiers, in the configuration's declaration order (= UI order). Exactly one row carries
      * is_default once the list is non-empty, so no consumer re-implements the fallback rule
      * (see App\Ai\Tier\ConfiguredTiers).
      *
@@ -228,7 +234,7 @@ final class AdaConfig
             }
 
             if (\is_string($entry)) {
-                throw new \RuntimeException(\sprintf('Ada config: agent tier "%s" must be a JSON object. The "%s": "%s" shorthand is gone — use {"model": "%s", "label": "…"} instead, then run "bin/console cache:clear".', $name, $name, $entry, $entry));
+                throw new \RuntimeException(\sprintf('Ada config: agent tier "%s" must be a JSON object. The "%s": "%s" shorthand is gone — use {"model": "%s", "label": "…"} instead.', $name, $name, $entry, $entry));
             }
 
             if (!\is_array($entry)) {
@@ -260,7 +266,7 @@ final class AdaConfig
             // a leftover "internal": false is just as stale as a true one, so key presence — not its
             // value — is what we reject
             if (\array_key_exists('internal', $entry)) {
-                throw new \RuntimeException(\sprintf('Ada config: agent tier "%s" carries the removed "internal" flag. Titles now run on the model of their conversation and the memory on the "models" entry named by "advanced.memory.model" — drop "internal" here, set "advanced": {"memory": {"model": "…"}} instead, then run "bin/console cache:clear".', $name));
+                throw new \RuntimeException(\sprintf('Ada config: agent tier "%s" carries the removed "internal" flag. Titles now run on the model of their conversation and the memory on the "models" entry named by "advanced.memory.model" — drop "internal" here, set "advanced": {"memory": {"model": "…"}} instead.', $name));
             }
 
             if (isset($entry['default']) && !\is_bool($entry['default'])) {
@@ -318,7 +324,7 @@ final class AdaConfig
 
     /**
      * Where a tier is offered: "web" is everything but the CLI (composer, scheduled tasks, messaging
-     * apps), "cli" is the terminal app. Absent means both, so an existing config.json is unchanged.
+     * apps), "cli" is the terminal app. Absent means both, so an existing the configuration is unchanged.
      *
      * @return list<string>
      */
@@ -391,7 +397,7 @@ final class AdaConfig
             $removed = ['utility' => '"advanced": {"memory": {"model": "'.$name.'"}}', 'output' => '"modalities": {"output": ["image"]} ("audio" or "video" likewise)', 'vision' => '"modalities": {"input": ["text", "image"]}'];
             foreach ($removed as $key => $replacement) {
                 if (\array_key_exists($key, $entry)) {
-                    throw new \RuntimeException(\sprintf('Ada config: model "%s" carries the removed "%s" key. Declare %s instead, then run "bin/console cache:clear".', $name, $key, $replacement));
+                    throw new \RuntimeException(\sprintf('Ada config: model "%s" carries the removed "%s" key. Declare %s instead.', $name, $key, $replacement));
                 }
             }
 
@@ -805,6 +811,9 @@ final class AdaConfig
             if ('' === $baseUrl) {
                 throw new \RuntimeException(\sprintf('Ada config: platform "%s" is missing a "base_url".', $name));
             }
+            if (!preg_match('#^https?://[^\s/]+#i', $baseUrl)) {
+                throw new \RuntimeException(\sprintf('Ada config: the "base_url" of platform "%s" must be an http(s) address.', $name));
+            }
 
             $platforms[$name] = [
                 'base_url' => $baseUrl,
@@ -813,23 +822,6 @@ final class AdaConfig
         }
 
         return $platforms;
-    }
-
-    // the %env(...)% names AdaExtension wires each named platform's base_url/api_key to —
-    // kept here so the naming convention has a single source of truth
-    public static function platformBaseUrlEnvVar(string $platform): string
-    {
-        return self::platformEnvPrefix($platform).'_BASE_URL';
-    }
-
-    public static function platformApiKeyEnvVar(string $platform): string
-    {
-        return self::platformEnvPrefix($platform).'_API_KEY';
-    }
-
-    private static function platformEnvPrefix(string $platform): string
-    {
-        return 'ADA_PLATFORM_'.strtoupper(str_replace('-', '_', $platform));
     }
 
     /**
@@ -1119,6 +1111,8 @@ final class AdaConfig
             'ADA_ARTIFACT_MAX_VERSIONS' => $this->str($artifacts['max_versions'] ?? null),
             'ADA_STORAGE_MAX_MB' => $this->str($artifacts['max_storage_mb'] ?? null),
             'ADA_WEB_SEARCH_API_KEY' => $this->webSearchApiKey(),
+            'ADA_MEMORY_MODEL_PRIVACY' => $this->memoryModel()['privacy'] ?? '',
+            'ADA_SUBAGENT_TIER' => $this->subagentTier() ?? '',
         ];
 
         $result = [];
@@ -1126,14 +1120,45 @@ final class AdaConfig
             $result[$name] = '' !== $values[$name] ? $values[$name] : $default;
         }
 
-        // one base_url/api_key env-var pair per named platform — the key set is dynamic,
-        // unlike the fixed ENV_DEFAULTS above (see platformBaseUrlEnvVar/platformApiKeyEnvVar)
-        foreach ($this->platforms() as $name => $platform) {
-            $result[self::platformBaseUrlEnvVar($name)] = $platform['base_url'];
-            $result[self::platformApiKeyEnvVar($name)] = $platform['api_key'];
-        }
-
         return $result;
+    }
+
+    /**
+     * The plain limits of "advanced": read leniently everywhere else (a wrong type falls back to the
+     * default), refused here so that what an administrator typed is what runs.
+     */
+    private function assertNumbers(): void
+    {
+        $advanced = \is_array($this->data['advanced'] ?? null) ? $this->data['advanced'] : [];
+        $whole = static fn (int $min): array => ['whole', $min];
+        $rules = [
+            '' => ['max_tool_calls' => $whole(1), 'max_output_tokens' => $whole(1), 'http_timeout' => ['number', 1], 'streaming_flush_interval' => ['number', 0], 'context_budget_tokens' => $whole(0), 'context_keep_tool_results' => $whole(0)],
+            'memory' => array_fill_keys(['keep_recent', 'buffer_threshold', 'buffer_tokens', 'max_souvenirs', 'max_chars', 'max_themes', 'min_facts_per_theme', 'min_facts_per_subject', 'min_days_per_subject', 'subject_labels_per_pass', 'inline_summary_chars', 'extractions_per_night', 'archive_days', 'synthesis_chars'], $whole(0)),
+            'device' => array_fill_keys(['call_timeout', 'turn_budget', 'online_grace'], $whole(1)),
+            'attachments' => array_fill_keys(['max_file_size_mb', 'max_per_message', 'max_total_mb', 'max_extracted_chars'], $whole(1)),
+        ];
+
+        foreach ($rules as $section => $keys) {
+            $values = '' === $section ? $advanced : $advanced[$section] ?? [];
+            if (!\is_array($values) || ($values && array_is_list($values))) {
+                throw new \RuntimeException(\sprintf('Ada config: "advanced.%s" must be a JSON object.', $section));
+            }
+
+            foreach ($keys as $key => [$kind, $min]) {
+                if (!\array_key_exists($key, $values)) {
+                    continue;
+                }
+
+                $value = $values[$key];
+                $path = 'advanced.'.('' === $section ? '' : $section.'.').$key;
+                if ('whole' === $kind ? !\is_int($value) : !\is_int($value) && !\is_float($value)) {
+                    throw new \RuntimeException(\sprintf('Ada config: "%s" must be a %s.', $path, 'whole' === $kind ? 'whole number' : 'number'));
+                }
+                if ($value < $min) {
+                    throw new \RuntimeException(\sprintf('Ada config: "%s" must be %d or more.', $path, $min));
+                }
+            }
+        }
     }
 
     private function json(mixed $value): string

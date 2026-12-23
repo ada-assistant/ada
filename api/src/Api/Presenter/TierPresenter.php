@@ -25,7 +25,7 @@ final readonly class TierPresenter
 {
     public function __construct(
         private WithheldPrivateFacts $withheldPrivateFacts,
-        #[Autowire('%env(int:ADA_CONTEXT_BUDGET_TOKENS)%')]
+        #[Autowire('%env(int:ada:ADA_CONTEXT_BUDGET_TOKENS)%')]
         private int $contextBudgetTokens = 0,
     ) {
     }

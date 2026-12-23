@@ -20,7 +20,7 @@ final readonly class UserIdentityResource
     public function __construct(
         public int $id,
         public string $provider,
-        // the provider's label, or its id once it is gone from config.json
+        // the provider's label, or its id once it is gone from the configuration
         #[SerializedName('provider_label')]
         public string $providerLabel,
         public ?string $email,

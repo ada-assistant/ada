@@ -13,6 +13,8 @@ declare module 'vue-router' {
     titleKey?: string
     // level in a branch (listing 0, detail and creation 1, edition 2): the page slides when it changes
     depth?: number
+    // an administrator's page: anyone else is sent home (comfort only, the API is what refuses)
+    admin?: boolean
   }
 }
 
@@ -72,6 +74,17 @@ export const routes: RouteRecordRaw[] = [
       { path: 'usage', name: 'profile-usage', component: () => import('@/views/profile/sections/UsageSection.vue'), meta: { depth: 1, titleKey: 'profile.tab.usage' } },
     ],
   },
+  {
+    path: '/admin',
+    component: () => import('@/views/admin/AdminLayout.vue'),
+    meta: { admin: true, titleKey: 'admin.heading' },
+    children: [
+      { path: '', name: 'admin', component: () => import('@/views/admin/AdminIndex.vue'), meta: { titleKey: 'admin.heading' } },
+      { path: ':section', name: 'admin-section', component: () => import('@/views/admin/AdminSection.vue'), meta: { depth: 1 } },
+    ],
+  },
+  { path: '/admin/users/new', name: 'admin-user-new', component: () => import('@/views/admin/users/UserFormView.vue'), meta: { admin: true, depth: 2, titleKey: 'admin.tab.users' } },
+  { path: '/admin/users/:id(\\d+)', name: 'admin-user', component: () => import('@/views/admin/users/UserView.vue'), meta: { admin: true, depth: 2, titleKey: 'admin.tab.users' } },
   { path: '/settings/customize', name: 'customize', component: () => import('@/views/settings/CustomizeView.vue'), meta: { titleKey: 'sidebar.section.customize' } },
   // the former listings: kept so a bookmark, a push or a palette entry still lands on the right tab
   { path: '/settings/calendars', name: 'calendars', redirect: { name: 'customize', query: { tab: 'calendars' } } },
@@ -116,4 +129,5 @@ router.beforeEach(async (to) => {
   if (!signedIn && !to.meta.public) return { name: 'login', query: { redirect: to.fullPath } }
   // reauth is the one reason a signed-in user may see the login form
   if (signedIn && to.name === 'login' && to.query.reauth !== '1') return { name: 'new' }
+  if (to.meta.admin && !auth.session?.user.is_admin) return { name: 'new' }
 })

@@ -18,6 +18,7 @@ use App\Channel\ChannelSettingsProvider;
 use App\Health\HealthChecker;
 use App\Health\HealthReport;
 use App\Health\HeartbeatRepository;
+use App\Tests\Double\StaticConfigStore;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -136,7 +137,7 @@ final class HealthCheckerTest extends KernelTestCase
 
     public function testWithoutAChannelSectionNoChannelWorkerIsExpected(): void
     {
-        $settings = new class('') extends ChannelSettingsProvider {
+        $settings = new class(new StaticConfigStore()) extends ChannelSettingsProvider {
             public function all(): array
             {
                 return [];

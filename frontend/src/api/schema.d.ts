@@ -4,6 +4,150 @@
  */
 
 export interface paths {
+    "/api/web/admin/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_api_web_admin_config_show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/admin/config/{section}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["put_api_web_admin_config_save"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/admin/config/platforms/{name}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_api_web_admin_config_test_platform"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_api_web_admin_users_list"];
+        put?: never;
+        post: operations["post_api_web_admin_users_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/admin/users/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_api_web_admin_users_show"];
+        put?: never;
+        post?: never;
+        delete: operations["delete_api_web_admin_users_delete"];
+        options?: never;
+        head?: never;
+        patch: operations["patch_api_web_admin_users_update"];
+        trace?: never;
+    };
+    "/api/web/admin/users/{id}/block": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_api_web_admin_users_block"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/admin/users/{id}/unblock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_api_web_admin_users_unblock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/admin/users/{id}/reset-quota": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_api_web_admin_users_reset_quota"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/admin/users/{id}/totp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["delete_api_web_admin_users_disable_totp"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/web/artifacts/{uuid}": {
         parameters: {
             query?: never;
@@ -1715,6 +1859,40 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AdminConfigSectionRequest: {
+            revision: number;
+            /** @default [] */
+            value: {
+                [key: string]: unknown;
+            };
+        };
+        AdminUserCreateRequest: {
+            email: string;
+            /** @default null */
+            first_name: string | null;
+            /** @default null */
+            last_name: string | null;
+            /** @default false */
+            is_admin: boolean;
+            /** @default null */
+            input_quota: number | null;
+            /** @default null */
+            output_quota: number | null;
+        };
+        AdminUserUpdateRequest: {
+            /** @default null */
+            email: string | null;
+            /** @default null */
+            first_name: string | null;
+            /** @default null */
+            last_name: string | null;
+            /** @default null */
+            is_admin: boolean | null;
+            /** @default null */
+            input_quota: number | null;
+            /** @default null */
+            output_quota: number | null;
+        };
         ArtifactRequest: {
             /** @default null */
             title: string | null;
@@ -2076,6 +2254,80 @@ export interface components {
             /** @default  */
             code: string;
         };
+        AdminConfigTierResource: {
+            name: string;
+            label: string;
+            platform: string;
+            model: string;
+            privacy: string;
+            is_default: boolean;
+        };
+        AdminConfigReportResource: {
+            error?: string | null;
+            tiers: components["schemas"]["AdminConfigTierResource"][];
+            memory_model?: string | null;
+            warnings: string[];
+            known_channels: string[];
+            known_tools: string[];
+        };
+        AdminConfigResource: {
+            revision: number;
+            document: {
+                [key: string]: unknown;
+            };
+            secrets: string[];
+            report: components["schemas"]["AdminConfigReportResource"];
+        };
+        ProblemResource: {
+            type: string;
+            title: string;
+            status: number;
+            detail: string;
+            code: string;
+            /** @default null */
+            violations: {
+                [key: string]: {
+                    [key: string]: string;
+                } | string;
+            }[] | null;
+        };
+        AdminPlatformTestResource: {
+            ok: boolean;
+            status?: number | null;
+            duration_ms: number;
+            models?: number | null;
+        };
+        AdminUserSignInResource: {
+            has_password: boolean;
+            passkeys: number;
+            totp: boolean;
+            sso: string[];
+        };
+        AdminUserResource: {
+            id: number;
+            email: string;
+            first_name?: string | null;
+            last_name?: string | null;
+            name: string;
+            is_admin: boolean;
+            is_blocked: boolean;
+            created_at?: string | null;
+            last_seen_at?: string | null;
+            input_quota: number;
+            output_quota: number;
+            input_used: number;
+            output_used: number;
+            /** @default null */
+            sign_in: components["schemas"]["AdminUserSignInResource"] | (never | null);
+        };
+        AdminUserListResource: {
+            users: components["schemas"]["AdminUserResource"][];
+            quota_resets_at: string;
+        };
+        AdminUserCreatedResource: {
+            user: components["schemas"]["AdminUserResource"];
+            email_sent: boolean;
+        };
         ArtifactResource: {
             id: string;
             type: string;
@@ -2122,6 +2374,8 @@ export interface components {
             web_access: boolean;
             /** @default true */
             conversation_search: boolean;
+            /** @default false */
+            is_admin: boolean;
         };
         LoginResultResource: {
             user?: components["schemas"]["UserResource"] | (never | null);
@@ -2157,19 +2411,6 @@ export interface components {
             sign_in_methods: components["schemas"]["SignInMethodsResource"];
             /** @default null */
             vapid_public_key: string | null;
-        };
-        ProblemResource: {
-            type: string;
-            title: string;
-            status: number;
-            detail: string;
-            code: string;
-            /** @default null */
-            violations: {
-                [key: string]: {
-                    [key: string]: string;
-                } | string;
-            }[] | null;
         };
         UserEnvelopeResource: {
             user: components["schemas"]["UserResource"];
@@ -2880,6 +3121,440 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    get_api_web_admin_config_show: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stored configuration without its secrets, and what it resolves to */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminConfigResource"];
+                };
+            };
+            /** @description `forbidden`: not an administrator; `reauth_required` on a write: the last sign-in with a password or a passkey is too old */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+        };
+    };
+    put_api_web_admin_config_save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                section: "platforms" | "models" | "agents" | "sso" | "channels" | "web_search" | "advanced";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminConfigSectionRequest"];
+            };
+        };
+        responses: {
+            /** @description The section is replaced and the whole configuration validated; the workers restart after their current message */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminConfigResource"];
+                };
+            };
+            /** @description `forbidden`: not an administrator; `reauth_required` on a write: the last sign-in with a password or a passkey is too old */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+            /** @description `config_conflict`: someone else saved the configuration since `revision` was read */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+            /** @description `invalid_config`: the detail names the key and what is wrong with it */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+        };
+    };
+    post_api_web_admin_config_test_platform: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Whether the saved provider answers `GET /v1/models` with its key */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPlatformTestResource"];
+                };
+            };
+            /** @description `forbidden`: not an administrator; `reauth_required` on a write: the last sign-in with a password or a passkey is too old */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+            /** @description No provider of that name is saved */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+        };
+    };
+    get_api_web_admin_users_list: {
+        parameters: {
+            query?: {
+                q?: string;
+                status?: string;
+                sort?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The accounts with their token usage of the month */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserListResource"];
+                };
+            };
+            /** @description `forbidden`: not an administrator; `reauth_required` on a write: the last sign-in with a password or a passkey is too old */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+        };
+    };
+    post_api_web_admin_users_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminUserCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description The new account; its owner is e-mailed a link to choose a password */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserCreatedResource"];
+                };
+            };
+            /** @description `forbidden`: not an administrator; `reauth_required` on a write: the last sign-in with a password or a passkey is too old */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+        };
+    };
+    get_api_web_admin_users_show: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The account */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserResource"];
+                };
+            };
+            /** @description `forbidden`: not an administrator; `reauth_required` on a write: the last sign-in with a password or a passkey is too old */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+        };
+    };
+    delete_api_web_admin_users_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The account and everything it owns are deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `forbidden`: not an administrator; `reauth_required` on a write: the last sign-in with a password or a passkey is too old */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+            /** @description `last_admin`, or `self_action`: an administrator deletes its own account from its profile */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+        };
+    };
+    patch_api_web_admin_users_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminUserUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description The updated account. A new e-mail address or a new role closes its sessions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserResource"];
+                };
+            };
+            /** @description `forbidden`: not an administrator; `reauth_required` on a write: the last sign-in with a password or a passkey is too old */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+            /** @description `last_admin` or `self_action` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+        };
+    };
+    post_api_web_admin_users_block: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The account is blocked and its sessions are closed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserResource"];
+                };
+            };
+            /** @description `forbidden`: not an administrator; `reauth_required` on a write: the last sign-in with a password or a passkey is too old */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+            /** @description `last_admin` or `self_action` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+        };
+    };
+    post_api_web_admin_users_unblock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The account can sign in again */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserResource"];
+                };
+            };
+            /** @description `forbidden`: not an administrator; `reauth_required` on a write: the last sign-in with a password or a passkey is too old */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+        };
+    };
+    post_api_web_admin_users_reset_quota: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The month starts again for this account */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserResource"];
+                };
+            };
+            /** @description `forbidden`: not an administrator; `reauth_required` on a write: the last sign-in with a password or a passkey is too old */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+        };
+    };
+    delete_api_web_admin_users_disable_totp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The authenticator app is removed; the account is told */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserResource"];
+                };
+            };
+            /** @description `forbidden`: not an administrator; `reauth_required` on a write: the last sign-in with a password or a passkey is too old */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+        };
+    };
     get_api_web_artifacts_show: {
         parameters: {
             query?: {
@@ -3232,6 +3907,15 @@ export interface operations {
             };
             /** @description `reauth_required`: the last sign-in with a password or a passkey is too old */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+            /** @description `last_admin`: the instance would be left without an administrator */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

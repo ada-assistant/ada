@@ -1,8 +1,8 @@
 # Messaging apps
 
 Ada can answer in a chat application: someone writes to a bot there, and gets the answer of their own Ada
-— their memory, their calendars, their quota. The applications are set up in the `channels` section of
-[`config.json`](config-json.md#channels), one entry per platform.
+— their memory, their calendars, their quota. The applications are set up in Administration → **Messaging apps**
+(the [`channels`](instance.md#channels) section of the configuration): switch a platform on and fill in its fields.
 
 | Platform | Key | How Ada receives messages |
 |---|---|---|
@@ -11,7 +11,7 @@ Ada can answer in a chat application: someone writes to a bot there, and gets th
 | Slack | `slack` | Socket Mode: a WebSocket Ada opens to Slack. No public URL is needed at all. |
 
 The `worker-channels` service of the compose file runs everything the platforms need. It idles when
-`channels` is empty.
+no platform is switched on, and restarts by itself when the page is saved.
 
 ## What a person sees
 
@@ -77,10 +77,12 @@ Telegram groups are not answered: by default Telegram does not show a bot the me
 
 Every answer is sent to the platform. By default a platform is `"privacy": "public"`: a conversation
 held there reads only what is marked public in the memory, whatever the model. Set
-`"privacy": "private"` for a platform you host and trust like Ada itself; the conversation then reads
+its privacy to private (`"privacy": "private"`) for a platform you host and trust like Ada itself; the conversation then reads
 what its model may read. See [privacy levels](ai-providers.md).
 
 ## Mattermost
+
+The fields of the page, and the entry they write:
 
 ```json
 "channels": {
@@ -115,9 +117,10 @@ A bot account is switched off when the account that created it is deactivated, u
 
 ### Apply and check
 
+Save the page, then:
+
 ```bash
-docker compose exec php php bin/console ada:config:validate   # "Messaging apps: mattermost"
-docker compose restart
+docker compose exec php php bin/console ada:config:show   # "Messaging apps: mattermost"
 docker compose logs -f worker-channels
 ```
 

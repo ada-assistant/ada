@@ -8,7 +8,8 @@ The changes themselves are in the [changelog](CHANGELOG.md).
 
 ## Upgrade to 0.6
 
-From 0.5.x. The steps are about your `compose.yaml`: the release's one already has them, so the simplest is to
+From 0.5.x. **`config.json` is no longer read**: step 4 is required, and until it is done the assistant answers
+nobody. The other steps are about your `compose.yaml`: the release's one already has them, so the simplest is to
 download it again (see [Updating](docs/updating.md)) and re-apply what you changed in it. The database migrations run
 by themselves.
 
@@ -51,6 +52,40 @@ sets the lowest level kept (default `info`).
 `ada:backup:create` writes to `/srv/app/backups`. In your `compose.yaml`, add `- backups:/srv/app/backups` to the
 volumes of the `x-ada` block **and** of `php`, and `backups:` to the top-level `volumes`. Bind the volume to a directory
 of the host that you copy elsewhere, and read [Backup and restore](docs/backup.md).
+
+### 4. Enter the configuration in Administration (required)
+
+The providers, models, tiers, web search key, single sign-on, messaging apps and limits now live in the database,
+encrypted, and are edited in the web interface by an administrator. Nothing is imported from `config.json`: its
+content is typed again, once. Keep the file open beside you while you do it.
+
+1. [Back up](docs/backup.md), then update as usual (`docker compose pull && docker compose up -d`).
+2. Make your account an administrator (it keeps its password), then sign in again with it:
+
+   ```bash
+   docker compose exec php php bin/console ada:admin:create you@example.com
+   ```
+
+3. In the account menu, open **Administration** and enter what your `config.json` held, in this order: **Providers**
+   (`platforms`), **Models** (`models`), **Tiers** (`agents`), then **Web search**, **Single sign-on**,
+   **Messaging apps** and **Advanced**. Give the entries the names they had: conversations, scheduled tasks and
+   linked SSO accounts refer to the tiers and the SSO providers by name. The keys of a model or of `advanced` that
+   have no field go, unchanged, in **Other settings (JSON)**. The
+   [reference](docs/configuration/instance.md) maps each page to its section.
+4. Check what the instance now runs on:
+
+   ```bash
+   docker compose exec php php bin/console ada:config:show
+   ```
+
+5. In your `compose.yaml`, remove the two `config.json` lines under `volumes` (`- ${ADA_CONFIG_FILE:-./config.json}:/srv/app/config.json:ro`,
+   in the `x-ada` block and in `php`), remove `ADA_CONFIG_FILE` from `.env` if you had set it, run
+   `docker compose up -d`, and **delete `config.json`**: it holds your keys in clear.
+
+From now on a change made in Administration applies from the next message: no `docker compose restart`.
+`ada:config:validate` is gone, `ada:config:show` replaces it. The `ada:user:*` commands are gone too: accounts
+are created, edited, blocked and deleted on the Users page, and a script that called them has to be dropped. The configuration is part of the
+[backups](docs/backup.md), encrypted with `ADA_ENCRYPTION_KEY`: keep `.env` with them.
 
 ## Upgrade to 0.5
 
@@ -163,7 +198,7 @@ Then follow [Messaging apps](docs/configuration/messaging-apps.md).
    server's prompt cache survives a skill being read), keeps the user's memory out of the prompt, uses a shorter
    system prompt, and no longer offers file creation, notification or news tools. A key you write on the model
    overrides the preset: `inline_memory` and `compact_prompt` keep your value, and `exclude_tools` **replaces** the
-   profile's list (`[]` offers every tool). The [reference](docs/configuration/config-json.md) lists the keys.
+   profile's list (`[]` offers every tool). The [reference](docs/configuration/instance.md) lists the keys.
 
    ```json
    "home": { "platform": "local", "model": "qwen3-35b-a3b", "privacy": "private", "profile": "small" }
@@ -237,7 +272,7 @@ docker compose exec php php bin/console ada:memory:maintenance --owner=<email> -
 `ada:memory:audit --owner=<email>` reports the duplicates without changing anything.
 
 New optional keys under `advanced.memory` in `config.json` (see the
-[reference](docs/configuration/config-json.md)): `model` (a model of its own for the memory, the utility model
+[reference](docs/configuration/instance.md)): `model` (a model of its own for the memory, the utility model
 by default), `archive_days`, `synthesis_chars` and `dream`. The weekly reflection `dream` is off: judge it on a
 real account before enabling it.
 

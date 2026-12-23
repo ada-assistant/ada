@@ -15,6 +15,7 @@ namespace App\Controller\Api\Web;
 
 use App\Ai\Tier\ConfiguredTiers;
 use App\Api\Presenter\UserPresenter;
+use App\Api\Problem\ApiProblemException;
 use App\Api\RateLimitGuard;
 use App\Api\Resource\ProblemResource;
 use App\Api\Resource\UsageResource;
@@ -30,10 +31,11 @@ use App\Quota\TokenQuotaManager;
 use App\Repository\UserRepository;
 use App\Security\FreshAuthentication;
 use App\Security\WebSessionRegistry;
+use App\User\UserAdministration;
+use App\User\UserAdministrationException;
 use Doctrine\ORM\EntityManagerInterface;
 use Nelmio\ApiDocBundle\Attribute\Model;
 use OpenApi\Attributes as OA;
-use Psr\Log\LoggerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -148,7 +150,7 @@ final class ProfileController extends AbstractController
         }
 
         if (null !== $payload->defaultTier) {
-            // a tier removed from config.json clamps to "no preference"
+            // a tier removed from the configuration clamps to "no preference"
             $user->setDefaultTier(null !== $this->configuredTiers->get($payload->defaultTier, TierSurface::WEB) ? $payload->defaultTier : null);
         }
 
@@ -181,6 +183,7 @@ final class ProfileController extends AbstractController
 
     #[Route('', name: 'delete', methods: ['DELETE'])]
     #[OA\Response(response: 204, description: 'The account and everything it owns are deleted, and the session is closed')]
+    #[OA\Response(response: 409, description: '`last_admin`: the instance would be left without an administrator', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
     #[OA\Response(response: 403, description: '`reauth_required`: the last sign-in with a password or a passkey is too old', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
     #[OA\Response(response: 429, description: 'Too many attempts', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
     // irreversible: a session left open on a shared machine, or a remember-me cookie, is not enough
@@ -189,7 +192,7 @@ final class ProfileController extends AbstractController
         #[MapRequestPayload] DeleteAccountRequest $payload,
         UserPasswordHasherInterface $hasher,
         Security $security,
-        LoggerInterface $logger,
+        UserAdministration $administration,
         #[CurrentUser] User $user,
     ): Response {
         $this->rateLimit->consume($this->passwordLimiter, (string) $user->getUserIdentifier());
@@ -198,12 +201,13 @@ final class ProfileController extends AbstractController
             throw $this->violations->unprocessable('password', 'validator.password.incorrect');
         }
 
-        $ownerId = $user->getId();
-        // the same two lines as ada:user:delete: the ORM cascades reach the conversations, and through
-        // them the files on disk (AttachmentFileCleaner, GeneratedMediaFileCleaner)
-        $this->em->remove($user);
-        $this->em->flush();
-        $logger->info('A user deleted their own account.', ['owner_id' => $ownerId]);
+        try {
+            // the same path as a deletion from the administration: the ORM cascades reach the conversations, and through
+            // them the files on disk (AttachmentFileCleaner, GeneratedMediaFileCleaner)
+            $administration->delete($user, $user);
+        } catch (UserAdministrationException $e) {
+            throw new ApiProblemException(Response::HTTP_CONFLICT, $e->reason, $e->getMessage(), $e);
+        }
 
         // the logout also clears the Mercure subscriber cookie (WebSessionListener::onLogout)
         $response = $security->logout(false) ?? new Response();

@@ -6,13 +6,14 @@ carries what both need (the PostgreSQL client), so there is nothing to install.
 
 ## What is in the archive, and what is not
 
-In it: every account, conversation, memory, scheduled task and file, and the secrets stored in the database (calendar
-and feed addresses, connector tokens), still encrypted by the key of the instance.
+In it: every account, conversation, memory, scheduled task and file, the configuration of the instance (providers,
+models, tiers and the rest of Administration), and the secrets stored in the database (provider keys, calendar and feed
+addresses, connector tokens), still encrypted by the key of the instance.
 
-**Not in it, keep them apart**: `.env` and `config.json`. A backup holds the secrets *encrypted*: without the
+**Not in it, keep it apart**: `.env`. A backup holds the secrets *encrypted*: without the
 `ADA_ENCRYPTION_KEY` of `.env` (or the `APP_SECRET` it derives from) a restoration is refused, because everything
-encrypted would be unreadable. Copy `.env` and `config.json` whenever you change them, and not to the same place as
-the archives.
+encrypted, the configuration of the instance included, would be unreadable. Copy `.env` whenever you change it, and
+not to the same place as the archives.
 
 Not in it either, by design: sessions, "remember me" tokens, password-reset links, the queue of messages and the locks.
 After a restoration everyone signs in again, and a message that was waiting for an answer is sent again by its author.
@@ -49,11 +50,8 @@ or verify an encrypted archive. Without it, `ada:backup:create` reminds you that
 
 ### Every night
 
-In `config.json`:
-
-```json
-"advanced": { "backup": { "schedule": "0 2 * * *", "keep": 7 } }
-```
+In Administration → **Advanced**, under Backup, set the schedule (`0 2 * * *`) and how many archives are kept. These
+are `advanced.backup.schedule` and `advanced.backup.keep` of the [configuration](configuration/instance.md#advanced).
 
 `schedule` is a cron expression in server time; without it nothing is backed up automatically (a volume that is not
 bound to the host would fill the disk it protects). After each successful backup only the `keep` newest archives are
@@ -74,7 +72,7 @@ hope. Files that were deleted while the backup ran are reported, and stay missin
 ## Restore on a new server
 
 1. Install Ada **at the version of the archive** (the version is in its name; `ADA_VERSION` in `.env`) with the
-   `.env` and `config.json` you saved. Do not start it yet.
+   `.env` you saved. Do not start it yet.
 2. Start the database alone: `docker compose up -d --wait database`.
 3. Run the restoration with the archive mounted, from the directory of `compose.yaml` (the container user reads it:
    `chmod 644` the file first):

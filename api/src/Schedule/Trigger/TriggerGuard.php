@@ -38,7 +38,7 @@ class TriggerGuard
         private readonly NotificationDispatcher $notifications,
         private readonly TranslatorInterface $translator,
         private readonly LoggerInterface $logger,
-        #[Autowire('%env(int:ADA_TRIGGERS_MAX_RUNS_PER_DAY)%')]
+        #[Autowire('%env(int:ada:ADA_TRIGGERS_MAX_RUNS_PER_DAY)%')]
         private readonly int $maxRunsPerDay = 24,
     ) {
     }

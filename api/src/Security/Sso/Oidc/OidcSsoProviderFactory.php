@@ -13,13 +13,12 @@ declare(strict_types=1);
 
 namespace App\Security\Sso\Oidc;
 
-use App\Config\AdaConfig;
+use App\Config\InstanceConfigStore;
 use App\Security\Sso\SsoAccountPolicy;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Contracts\Service\ResetInterface;
 
 /**
- * Builds the providers of the "sso" section of config.json. Read at runtime (like AdaJsonEnvVarLoader) so a
+ * Builds the providers of the "sso" section of the configuration. Read at runtime (like AdaJsonEnvVarLoader) so a
  * client secret never lands in var/cache.
  */
 final class OidcSsoProviderFactory implements ResetInterface
@@ -28,8 +27,7 @@ final class OidcSsoProviderFactory implements ResetInterface
     private ?array $providers = null;
 
     public function __construct(
-        #[Autowire('%ada.config_file%')]
-        private readonly string $configFile,
+        private readonly InstanceConfigStore $config,
         private readonly OidcFlow $oidc,
     ) {
     }
@@ -44,7 +42,7 @@ final class OidcSsoProviderFactory implements ResetInterface
         }
 
         $this->providers = [];
-        foreach (AdaConfig::fromFile($this->configFile)->ssoProviders() as $id => $provider) {
+        foreach ($this->config->current()->ssoProviders() as $id => $provider) {
             $this->providers[] = new OidcSsoProvider(
                 $provider['label'],
                 new OidcSettings($id, $provider['issuer'], $provider['client_id'], $provider['client_secret'], allowPrivateNetwork: $provider['allow_private_network']),

@@ -14,35 +14,18 @@ declare(strict_types=1);
 namespace App\Tests\Config;
 
 use App\Config\AdaConfig;
+use App\Config\InvalidConfigException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Unit tests for AdaConfig — the single reader/validator of config.json.
+ * Unit tests for AdaConfig — the single reader/validator of the instance configuration.
  */
 final class AdaConfigTest extends TestCase
 {
-    /** @var list<string> */
-    private array $tmpFiles = [];
-
-    protected function tearDown(): void
-    {
-        foreach ($this->tmpFiles as $file) {
-            @unlink($file);
-        }
-        $this->tmpFiles = [];
-    }
-
-    /**
-     * Writes $json to a temp file and returns an AdaConfig reading it.
-     */
     private function config(string $json): AdaConfig
     {
-        $path = tempnam(sys_get_temp_dir(), 'ada_cfg_').'.json';
-        file_put_contents($path, $json);
-        $this->tmpFiles[] = $path;
-
-        return AdaConfig::fromFile($path);
+        return AdaConfig::fromJson($json);
     }
 
     // ──────────────────────────────────────────────────────────────
@@ -1166,35 +1149,6 @@ final class AdaConfigTest extends TestCase
         self::assertSame([], $this->config('{}')->platforms());
     }
 
-    // ──────────────────────────────────────────────────────────────
-    //  readEnvOverride
-    // ──────────────────────────────────────────────────────────────
-
-    public function testReadEnvOverridePrefersEnvThenServer(): void
-    {
-        try {
-            $_SERVER['ADA_TEST_OVERRIDE'] = 'from-server';
-            self::assertSame('from-server', AdaConfig::readEnvOverride('ADA_TEST_OVERRIDE'));
-
-            $_ENV['ADA_TEST_OVERRIDE'] = 'from-env';
-            self::assertSame('from-env', AdaConfig::readEnvOverride('ADA_TEST_OVERRIDE'));
-        } finally {
-            unset($_ENV['ADA_TEST_OVERRIDE'], $_SERVER['ADA_TEST_OVERRIDE']);
-        }
-    }
-
-    public function testReadEnvOverrideReturnsNullWhenUnsetOrEmpty(): void
-    {
-        self::assertNull(AdaConfig::readEnvOverride('ADA_TEST_OVERRIDE_MISSING'));
-
-        try {
-            $_ENV['ADA_TEST_OVERRIDE_EMPTY'] = '';
-            self::assertNull(AdaConfig::readEnvOverride('ADA_TEST_OVERRIDE_EMPTY'));
-        } finally {
-            unset($_ENV['ADA_TEST_OVERRIDE_EMPTY']);
-        }
-    }
-
     public function testALeftoverPluginsSectionExplainsTheMigration(): void
     {
         $this->expectException(\RuntimeException::class);
@@ -1296,18 +1250,17 @@ final class AdaConfigTest extends TestCase
             "advanced": {"memory": {"keep_recent": 8}, "http_timeout": 120}
         }')->toEnvVars();
 
-        self::assertSame('https://api.mistral.ai/v1', $env['ADA_PLATFORM_MISTRAL_BASE_URL']);
-        self::assertSame('sk-mistral', $env['ADA_PLATFORM_MISTRAL_API_KEY']);
         self::assertSame('8', $env['ADA_MEMORY_KEEP_RECENT']);
         self::assertSame('120', $env['ADA_HTTP_TIMEOUT']);
     }
 
-    public function testToEnvVarsIncludesABaseUrlAndApiKeyPairPerNamedPlatform(): void
+    public function testAProviderKeyNeverBecomesAnEnvVar(): void
     {
-        $env = $this->config('{"platforms": {"scaleway": {"base_url": "https://api.scaleway.ai/v1", "api_key": "k"}}}')->toEnvVars();
+        $env = $this->config('{"platforms": {"scaleway": {"base_url": "https://api.scaleway.ai/v1", "api_key": "sk-secret"}}}')->toEnvVars();
 
-        self::assertSame('https://api.scaleway.ai/v1', $env['ADA_PLATFORM_SCALEWAY_BASE_URL']);
-        self::assertSame('k', $env['ADA_PLATFORM_SCALEWAY_API_KEY']);
+        // the providers are built at runtime by App\Ai\Platform\ConfiguredPlatforms, straight from the document
+        self::assertNotContains('sk-secret', $env);
+        self::assertSame([], array_filter(array_keys($env), static fn (string $key): bool => str_starts_with($key, 'ADA_PLATFORM_')));
     }
 
     public function testSsoProvidersAreReadWithTheirDefaults(): void
@@ -1515,82 +1468,102 @@ final class AdaConfigTest extends TestCase
     }
 
     // ──────────────────────────────────────────────────────────────
-    //  fromFile — robustness
+    //  fromArray / fromJson — robustness
     // ──────────────────────────────────────────────────────────────
 
-    public function testFromFileMissingFileYieldsDefaults(): void
+    public function testAnEmptyDocumentYieldsDefaults(): void
     {
-        $config = AdaConfig::fromFile(sys_get_temp_dir().'/does-not-exist-'.uniqid().'.json');
+        $config = AdaConfig::fromArray([]);
 
         self::assertSame([], $config->agentTiers());
         self::assertSame([], $config->platforms());
         self::assertSame(10, $config->maxToolCalls());
         self::assertSame('5', $config->toEnvVars()['ADA_MEMORY_KEEP_RECENT']);
+        $config->validate();
     }
 
-    public function testFromFileThrowsOnInvalidJson(): void
+    public function testFromJsonThrowsOnInvalidJson(): void
     {
-        $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('Invalid JSON');
+        $this->expectException(InvalidConfigException::class);
+        $this->expectExceptionMessage('invalid JSON');
 
         $this->config('{not valid json');
     }
 
-    public function testFromFileThrowsOnNonObjectJson(): void
+    public function testFromJsonThrowsOnNonObjectJson(): void
     {
-        $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('must contain a JSON object');
+        $this->expectException(InvalidConfigException::class);
+        $this->expectExceptionMessage('must be a JSON object');
 
         $this->config('"a string"');
     }
 
-    // ──────────────────────────────────────────────────────────────
-    //  resolvePath
-    // ──────────────────────────────────────────────────────────────
-
-    public function testResolvePathPrefersEnvSpecificThenJson(): void
+    public function testTheDocumentIsKeptAsItWasGiven(): void
     {
-        $dir = sys_get_temp_dir().'/ada_resolve_'.uniqid();
-        mkdir($dir, 0o777, true);
+        $document = ['platforms' => ['b' => ['base_url' => 'https://b.example', 'api_key' => 'k'], 'a' => ['base_url' => 'https://a.example']]];
 
-        $json = $dir.'/config.json';
-        $test = $dir.'/config.test.json';
-
-        // Nothing present → canonical config.json path.
-        self::assertSame($json, AdaConfig::resolvePath($dir, 'test'), 'falls back to config.json');
-
-        file_put_contents($json, '{}');
-        self::assertSame($json, AdaConfig::resolvePath($dir, 'test'), 'uses config.json');
-
-        file_put_contents($test, '{}');
-        self::assertSame($test, AdaConfig::resolvePath($dir, 'test'), 'prefers env-specific file');
-
-        // Cleanup.
-        foreach ([$json, $test] as $f) {
-            @unlink($f);
-        }
-        @rmdir($dir);
+        // order included: the order of the tiers is the order of the pickers
+        self::assertSame($document, AdaConfig::fromArray($document)->toArray());
     }
 
-    public function testResolvePathOverrideWins(): void
+    public function testValidateReadsEverySectionAndNamesWhatIsWrong(): void
     {
-        $dir = sys_get_temp_dir().'/ada_resolve_'.uniqid();
-        mkdir($dir, 0o777, true);
+        $this->expectException(InvalidConfigException::class);
+        $this->expectExceptionMessage('sso.authelia.issuer');
 
-        // Even when the env-specific file exists, an explicit override takes precedence.
-        file_put_contents($dir.'/config.test.json', '{}');
+        // nothing reads "sso" until someone signs in: validate() is what catches it at save time
+        $this->config('{"sso": {"authelia": {"issuer": 7}}}')->validate();
+    }
 
-        // Absolute override used as-is.
-        self::assertSame('/custom/abs.json', AdaConfig::resolvePath($dir, 'test', '/custom/abs.json'));
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function wrongLimits(): iterable
+    {
+        yield 'text where a number goes' => ['{"advanced": {"max_tool_calls": "many"}}', '"advanced.max_tool_calls" must be a whole number'];
+        yield 'a fraction where a whole number goes' => ['{"advanced": {"memory": {"keep_recent": 2.5}}}', '"advanced.memory.keep_recent" must be a whole number'];
+        yield 'below the floor' => ['{"advanced": {"device": {"call_timeout": 0}}}', '"advanced.device.call_timeout" must be 1 or more'];
+        yield 'a list where an object goes' => ['{"advanced": {"attachments": [1, 2]}}', '"advanced.attachments" must be a JSON object'];
+    }
 
-        // Relative override resolved against the project directory.
-        self::assertSame($dir.'/rel.json', AdaConfig::resolvePath($dir, 'test', 'rel.json'));
+    #[DataProvider('wrongLimits')]
+    public function testValidateRefusesALimitThatWouldSilentlyFallBackToItsDefault(string $json, string $message): void
+    {
+        $this->expectException(InvalidConfigException::class);
+        $this->expectExceptionMessage($message);
 
-        // Empty override is ignored (falls back to the normal lookup).
-        self::assertSame($dir.'/config.test.json', AdaConfig::resolvePath($dir, 'test', ''));
+        $this->config($json)->validate();
+    }
 
-        @unlink($dir.'/config.test.json');
-        @rmdir($dir);
+    public function testValidateAcceptsEveryLimitOfTheTestConfiguration(): void
+    {
+        $this->config((string) file_get_contents(__DIR__.'/../../../config.test.json'))->validate();
+        $this->config('{"advanced": {"http_timeout": 120.5, "streaming_flush_interval": 0, "memory": {"buffer_tokens": 0}}}')->validate();
+        $this->addToAssertionCount(1);
+    }
+
+    public function testAProviderAddressMustBeHttp(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('must be an http(s) address');
+
+        $this->config('{"platforms": {"local": {"base_url": "file:///etc/passwd"}}}')->platforms();
+    }
+
+    public function testTheMemoryModelPrivacyAndTheSubtaskTierAreDerivedSettings(): void
+    {
+        $env = $this->config('{}')->toEnvVars();
+        self::assertSame('public', $env['ADA_MEMORY_MODEL_PRIVACY']);
+        self::assertSame('', $env['ADA_SUBAGENT_TIER']);
+
+        $env = $this->config('{
+            "platforms": {"p": {"base_url": "https://p.example"}},
+            "models": {"m": {"platform": "p", "model": "x", "privacy": "private"}},
+            "agents": {"fast": {"model": "m", "label": "Fast"}, "deep": {"model": "m", "label": "Deep"}},
+            "advanced": {"subagent": {"tier": "deep"}}
+        }')->toEnvVars();
+        self::assertSame('private', $env['ADA_MEMORY_MODEL_PRIVACY']);
+        self::assertSame('deep', $env['ADA_SUBAGENT_TIER']);
     }
 
     public function testTheDailyCeilingOfTriggeredRunsDefaultsTo24AndIsRead(): void

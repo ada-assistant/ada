@@ -22,7 +22,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Security\Http\Oidc\OidcDiscovery;
 
 /**
- * One OpenID Connect identity provider declared under "sso" in config.json (Authelia, Keycloak, Authentik…).
+ * One OpenID Connect identity provider declared under "sso" in the configuration (Authelia, Keycloak, Authentik…).
  * Everything protocol-related is `OidcFlow`.
  */
 #[Exclude]

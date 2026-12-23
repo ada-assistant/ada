@@ -31,9 +31,9 @@ final readonly class RunMemoryDreamHandler
         private MemoryMaintenanceGuard $guard,
         private EntityManagerInterface $entityManager,
         private LoggerInterface $logger,
-        #[Autowire('%env(bool:ADA_MEMORY_DREAM_ENABLED)%')]
+        #[Autowire('%env(bool:ada:ADA_MEMORY_DREAM_ENABLED)%')]
         private bool $enabled = false,
-        #[Autowire('%env(int:ADA_MEMORY_DREAM_EVERY_DAYS)%')]
+        #[Autowire('%env(int:ada:ADA_MEMORY_DREAM_EVERY_DAYS)%')]
         private int $everyDays = 7,
     ) {
     }

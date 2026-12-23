@@ -19,7 +19,7 @@ final readonly class ChannelAccountResource
 {
     public function __construct(
         public int $id,
-        // the platform, as named in the "channels" section of config.json
+        // the platform, as named in the "channels" section of the configuration
         public string $channel,
         #[SerializedName('display_name')]
         public string $displayName,

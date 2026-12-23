@@ -41,13 +41,13 @@ final readonly class UploadValidator
     public function __construct(
         private AttachmentTextExtractor $extractor,
         private FilenameCleaner $names,
-        #[Autowire('%env(int:ADA_ATTACHMENT_MAX_FILE_MB)%')]
+        #[Autowire('%env(int:ada:ADA_ATTACHMENT_MAX_FILE_MB)%')]
         private int $maxFileMb,
-        #[Autowire('%env(int:ADA_ATTACHMENT_MAX_PER_MESSAGE)%')]
+        #[Autowire('%env(int:ada:ADA_ATTACHMENT_MAX_PER_MESSAGE)%')]
         private int $maxPerMessage,
-        #[Autowire('%env(int:ADA_ATTACHMENT_MAX_TOTAL_MB)%')]
+        #[Autowire('%env(int:ada:ADA_ATTACHMENT_MAX_TOTAL_MB)%')]
         private int $maxTotalMb,
-        #[Autowire('%env(int:ADA_ATTACHMENT_MAX_TEXT_CHARS)%')]
+        #[Autowire('%env(int:ada:ADA_ATTACHMENT_MAX_TEXT_CHARS)%')]
         private int $maxTextChars,
         private ?LoggerInterface $logger = null,
         private ?\Closure $iniReader = null,

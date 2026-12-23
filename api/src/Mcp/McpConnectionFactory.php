@@ -54,9 +54,9 @@ class McpConnectionFactory
         private readonly McpTokenProvider $tokens,
         private readonly ?ChatTurnLock $turnLock = null,
         private readonly ?SubagentScope $subagentScope = null,
-        #[Autowire('%env(int:ADA_DEVICE_CALL_TIMEOUT)%')]
+        #[Autowire('%env(int:ada:ADA_DEVICE_CALL_TIMEOUT)%')]
         private readonly int $callTimeout = 60,
-        #[Autowire('%env(float:ADA_DEVICE_TURN_BUDGET)%')]
+        #[Autowire('%env(float:ada:ADA_DEVICE_TURN_BUDGET)%')]
         private readonly float $turnBudget = 300.0,
     ) {
     }
