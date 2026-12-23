@@ -161,6 +161,20 @@ final class BrowserAlertTest extends WebTestCase
         self::assertSame(1, $this->alerts());
     }
 
+    public function testAnSsoSignInAskedAsAReauthenticationWithoutASessionIsStillASignIn(): void
+    {
+        FakeSsoProvider::$policy = new SsoAccountPolicy(autoCreate: true);
+        FakeSsoProvider::$identity = new SsoIdentity('fake', 'sub-9', 'new@example.test', true);
+        $this->ssoSignIn();
+
+        $this->otherBrowser();
+        $this->ssoSignIn('?reauth=1');
+
+        self::assertSame(1, $this->alerts());
+        self::assertCount(2, $this->journal('login.succeeded'));
+        self::assertSame([], $this->journal('login.reauthenticated'));
+    }
+
     public function testResettingThePasswordMakesEveryBrowserNewAgain(): void
     {
         $this->login();
@@ -213,9 +227,9 @@ final class BrowserAlertTest extends WebTestCase
         return (int) self::getContainer()->get(Connection::class)->fetchOne('SELECT COUNT(*) FROM known_browser');
     }
 
-    private function ssoSignIn(): void
+    private function ssoSignIn(string $query = ''): void
     {
-        $this->client->request('GET', '/api/web/login/sso/fake');
+        $this->client->request('GET', '/api/web/login/sso/fake'.$query);
         $this->client->request('GET', '/api/web/login/sso/fake/callback?code=abc&state=abc');
     }
 
