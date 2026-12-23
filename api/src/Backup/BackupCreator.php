@@ -47,6 +47,12 @@ class BackupCreator
     ) {
     }
 
+    // the proof that this instance's key made the archive, and made it with this manifest
+    public static function seal(BackupManifest $manifest, SecretCipher $secrets): BackupManifest
+    {
+        return $manifest->withKeyCheck($secrets->encrypt(self::KEY_CHECK.':'.$manifest->digest()));
+    }
+
     public function isEncrypted(): bool
     {
         return '' !== (string) $this->passphrase;
@@ -68,7 +74,7 @@ class BackupCreator
         }
 
         $dir = $this->archives->directory();
-        $work = $dir.'/.work-'.bin2hex(random_bytes(6));
+        $work = $dir.'/'.BackupArchives::WORK_PREFIX.bin2hex(random_bytes(6));
         $partial = null;
 
         try {
@@ -77,6 +83,9 @@ class BackupCreator
                 throw new BackupException('The backup directory cannot be created.');
             }
             @chmod($dir, 0o700);
+            // a run that was killed left the whole database in clear, next to archives that may be encrypted
+            $this->archives->sweep(BackupArchives::WORK_PREFIX);
+            $this->archives->sweep(BackupArchives::RESTORE_PREFIX, BackupArchives::STALE_AFTER);
             if (!@mkdir($work, 0o700)) {
                 throw new BackupException('The backup directory is not writable.');
             }
@@ -86,7 +95,7 @@ class BackupCreator
             $lock->refresh();
 
             $media = $this->walkMedia($lock);
-            $manifest = new BackupManifest(
+            $manifest = self::seal(new BackupManifest(
                 ($now = $this->clock->now())->format(\DATE_ATOM),
                 $this->version ?: 'dev',
                 $this->database->migrationHead(),
@@ -95,8 +104,8 @@ class BackupCreator
                 hash_file('sha256', $dump) ?: '',
                 $media,
                 TableClassification::IN_FLIGHT,
-                $this->secrets->encrypt(self::KEY_CHECK),
-            );
+                '',
+            ), $this->secrets);
 
             $name = BackupArchives::fileName(\DateTimeImmutable::createFromInterface($now), $this->version ?: 'dev', $this->isEncrypted());
             $partial = $dir.'/'.$name.'.partial';

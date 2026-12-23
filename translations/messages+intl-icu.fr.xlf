@@ -6118,6 +6118,10 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
                 <source>audit.action.login.failed</source>
                 <target>Connexion refusée</target>
             </trans-unit>
+            <trans-unit id="audit.action.login.challenged">
+                <source>audit.action.login.challenged</source>
+                <target>Mot de passe accepté, code attendu</target>
+            </trans-unit>
             <trans-unit id="audit.action.login.reauthenticated">
                 <source>audit.action.login.reauthenticated</source>
                 <target>Identité confirmée</target>
@@ -6429,6 +6433,14 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
             <trans-unit id="audit.context.revision">
                 <source>audit.context.revision</source>
                 <target>Révision</target>
+            </trans-unit>
+            <trans-unit id="audit.context.audit_retention_lowered">
+                <source>audit.context.audit_retention_lowered</source>
+                <target>Rétention du journal réduite</target>
+            </trans-unit>
+            <trans-unit id="audit.context.audit_ip_storage_changed">
+                <source>audit.context.audit_ip_storage_changed</source>
+                <target>Conservation des adresses IP modifiée</target>
             </trans-unit>
             <trans-unit id="audit.context.action">
                 <source>audit.context.action</source>

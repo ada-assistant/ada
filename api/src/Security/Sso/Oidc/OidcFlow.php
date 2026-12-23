@@ -117,6 +117,7 @@ final readonly class OidcFlow
             $last,
             \is_int($authTime) ? $authTime : null,
             \is_array($methods) ? array_values(array_filter($methods, \is_string(...))) : [],
+            $settings->issuer,
         );
     }
 

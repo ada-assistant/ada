@@ -46,6 +46,8 @@ final class MonologProdConfigTest extends TestCase
 
     public function testTheUrlsOfOutboundRequestsAreNeverLogged(): void
     {
-        self::assertContains('!http_client', $this->prodHandlers()['main']['channels']);
+        foreach (['main', 'sentry_breadcrumbs', 'sentry'] as $name) {
+            self::assertContains('!http_client', $this->prodHandlers()[$name]['channels'], $name);
+        }
     }
 }

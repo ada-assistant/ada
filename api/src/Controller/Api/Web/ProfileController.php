@@ -33,6 +33,7 @@ use App\Enum\TierSurface;
 use App\Quota\TokenQuotaManager;
 use App\Quota\UsageReport;
 use App\Repository\UserRepository;
+use App\Security\BrowserRecognition;
 use App\Security\FreshAuthentication;
 use App\Security\SecurityAlerts;
 use App\Security\WebSessionRegistry;
@@ -80,7 +81,7 @@ final class ProfileController extends AbstractController
     #[OA\Response(response: 200, description: 'The updated user; a new e-mail address closes every other session', content: new OA\JsonContent(ref: new Model(type: UserEnvelopeResource::class)))]
     #[OA\Response(response: 403, description: '`reauth_required`: changing the e-mail address needs a recent sign-in', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
     #[OA\Response(response: 429, description: 'Too many changes of address', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
-    public function update(#[MapRequestPayload] UpdateProfileRequest $payload, Request $request, UserRepository $users, FreshAuthentication $freshAuthentication, WebSessionRegistry $sessions, SecurityAlerts $alerts, AuditLogger $audit, #[CurrentUser] User $user): JsonResponse
+    public function update(#[MapRequestPayload] UpdateProfileRequest $payload, Request $request, UserRepository $users, FreshAuthentication $freshAuthentication, WebSessionRegistry $sessions, BrowserRecognition $browsers, SecurityAlerts $alerts, AuditLogger $audit, #[CurrentUser] User $user): JsonResponse
     {
         $previousEmail = (string) $user->getEmail();
         $emailChanges = null !== $payload->email && mb_strtolower($payload->email) !== $user->getEmail();
@@ -107,6 +108,7 @@ final class ProfileController extends AbstractController
         $this->em->flush();
         if ($emailChanges) {
             $sessions->closeOthers($user, $sessions->current($request));
+            $browsers->forget($user, $request);
             $audit->record(AuditAction::EMAIL_CHANGED, $user);
             $alerts->emailChanged($user, $previousEmail, $user);
         }
@@ -175,7 +177,7 @@ final class ProfileController extends AbstractController
     #[OA\Response(response: 204, description: 'Password changed, or set on an account that had none; every other session is closed')]
     #[OA\Response(response: 403, description: '`reauth_required`: setting a first password needs a recent sign-in', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
     #[OA\Response(response: 429, description: 'Too many attempts', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
-    public function password(#[MapRequestPayload] ChangePasswordRequest $payload, Request $request, UserPasswordHasherInterface $hasher, FreshAuthentication $freshAuthentication, WebSessionRegistry $sessions, SecurityAlerts $alerts, AuditLogger $audit, #[CurrentUser] User $user): void
+    public function password(#[MapRequestPayload] ChangePasswordRequest $payload, Request $request, UserPasswordHasherInterface $hasher, FreshAuthentication $freshAuthentication, WebSessionRegistry $sessions, BrowserRecognition $browsers, SecurityAlerts $alerts, AuditLogger $audit, #[CurrentUser] User $user): void
     {
         // an account with no password has nothing to check it against: a recent sign-in stands in for it
         if (!$user->hasPassword()) {
@@ -189,8 +191,9 @@ final class ProfileController extends AbstractController
 
         $user->setPassword($hasher->hashPassword($user, $payload->password))->setPasswordChangedAt(new \DateTimeImmutable());
         $this->em->flush();
-        // whoever knew the old password is signed out everywhere else
+        // whoever knew the old password is signed out everywhere else, and their browser is new again
         $sessions->closeOthers($user, $sessions->current($request));
+        $browsers->forget($user, $request);
         $audit->record(AuditAction::PASSWORD_CHANGED, $user);
         $alerts->passwordChanged($user);
     }

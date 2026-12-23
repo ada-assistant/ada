@@ -6120,6 +6120,10 @@ The link works once, for {minutes} minutes.</target>
                 <source>audit.action.login.failed</source>
                 <target>Sign-in refused</target>
             </trans-unit>
+            <trans-unit id="audit.action.login.challenged">
+                <source>audit.action.login.challenged</source>
+                <target>Password accepted, code awaited</target>
+            </trans-unit>
             <trans-unit id="audit.action.login.reauthenticated">
                 <source>audit.action.login.reauthenticated</source>
                 <target>Identity confirmed</target>
@@ -6431,6 +6435,14 @@ The link works once, for {minutes} minutes.</target>
             <trans-unit id="audit.context.revision">
                 <source>audit.context.revision</source>
                 <target>Revision</target>
+            </trans-unit>
+            <trans-unit id="audit.context.audit_retention_lowered">
+                <source>audit.context.audit_retention_lowered</source>
+                <target>Audit retention shortened</target>
+            </trans-unit>
+            <trans-unit id="audit.context.audit_ip_storage_changed">
+                <source>audit.context.audit_ip_storage_changed</source>
+                <target>Storage of IP addresses changed</target>
             </trans-unit>
             <trans-unit id="audit.context.action">
                 <source>audit.context.action</source>

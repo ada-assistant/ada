@@ -93,6 +93,11 @@ readonly class NotificationDispatcher
             // already logged by the publisher; the counter is read again on the next load
         }
 
+        // a blocked account keeps its inbox, and nothing leaves the instance for it
+        if ($user->isBlocked()) {
+            return;
+        }
+
         $this->tellMessagingApps($user, $subject, $content, $url);
 
         $pushed = $this->deliverWebPush($user, $subject, $content, $url);

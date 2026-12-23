@@ -33,6 +33,12 @@ class UserIdentityRepository extends ServiceEntityRepository
         return $this->findOneBy(['provider' => $provider, 'subject' => $subject]);
     }
 
+    // the identities of a provider that never recorded who vouched for them: it is the issuer they were made under
+    public function pinIssuer(string $provider, string $issuer): void
+    {
+        $this->getEntityManager()->getConnection()->executeStatement('UPDATE user_identity SET issuer = ? WHERE provider = ? AND issuer IS NULL', [mb_substr($issuer, 0, 255), $provider]);
+    }
+
     /**
      * @return list<UserIdentity>
      */

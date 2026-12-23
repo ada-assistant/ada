@@ -46,24 +46,24 @@ class BackupRestorer
      *
      * @throws BackupException
      */
-    public function verify(string $archive): VerifiedBackup
+    public function verify(string $archive, bool $allowUnencrypted = false): VerifiedBackup
     {
         $work = $this->workDir();
         try {
-            return $this->extract($archive, $work);
+            return $this->extract($archive, $work, $allowUnencrypted);
         } finally {
-            self::remove($work);
+            BackupArchives::remove($work);
         }
     }
 
     /**
      * @throws BackupException
      */
-    public function restore(string $archive, bool $force = false): RestoreReport
+    public function restore(string $archive, bool $force = false, bool $allowUnencrypted = false): RestoreReport
     {
         $work = $this->workDir();
         try {
-            $backup = $this->extract($archive, $work);
+            $backup = $this->extract($archive, $work, $allowUnencrypted);
             $this->database->assertReady();
 
             if (!$force && (!$this->database->isEmpty() || !$this->mediaIsEmpty())) {
@@ -81,16 +81,18 @@ class BackupRestorer
 
             return new RestoreReport($backup, $this->database->count('user'), $this->database->count('conversation'));
         } finally {
-            self::remove($work);
+            BackupArchives::remove($work);
         }
     }
 
     private function workDir(): string
     {
-        $dir = $this->archives->directory().'/.restore-'.bin2hex(random_bytes(6));
+        $dir = $this->archives->directory().'/'.BackupArchives::RESTORE_PREFIX.bin2hex(random_bytes(6));
         if (!is_dir($this->archives->directory()) && !@mkdir($this->archives->directory(), 0o700, true)) {
             throw new BackupException('The backup directory cannot be created.');
         }
+        $this->archives->sweep(BackupArchives::RESTORE_PREFIX, BackupArchives::STALE_AFTER);
+        $this->archives->sweep(BackupArchives::WORK_PREFIX, BackupArchives::STALE_AFTER);
         if (!@mkdir($dir, 0o700)) {
             throw new BackupException('The backup directory is not writable.');
         }
@@ -109,7 +111,7 @@ class BackupRestorer
         throw new BackupException('No such archive.');
     }
 
-    private function extract(string $archive, string $work): VerifiedBackup
+    private function extract(string $archive, string $work, bool $allowUnencrypted): VerifiedBackup
     {
         $path = $this->resolve($archive);
         $source = new FileSource($path);
@@ -118,6 +120,9 @@ class BackupRestorer
                 throw new BackupException('This archive is encrypted: set ADA_BACKUP_PASSPHRASE to the passphrase it was made with.');
             }
             $source = $this->cipher->decrypting($source, (string) $this->passphrase);
+        } elseif ('' !== (string) $this->passphrase && !$allowUnencrypted) {
+            // the passphrase is what tells an archive of this instance from a file somebody put there
+            throw new BackupException('This archive is not encrypted although ADA_BACKUP_PASSPHRASE is set. If it was made before the passphrase was, pass --allow-unencrypted.');
         }
 
         $reader = new TarReader($source);
@@ -172,8 +177,11 @@ class BackupRestorer
         } catch (\UnexpectedValueException) {
             $key = null;
         }
-        if (BackupCreator::KEY_CHECK !== $key) {
+        if (null === $key || !str_starts_with($key, BackupCreator::KEY_CHECK.':')) {
             throw new BackupException('The encryption key of this instance (ADA_ENCRYPTION_KEY, or APP_SECRET without it) is not the one this backup was made with: the secrets it holds could not be read. Use the .env of the instance that was backed up.');
+        }
+        if (!hash_equals(BackupCreator::KEY_CHECK.':'.$manifest->digest(), $key)) {
+            throw new BackupException('The manifest of this archive is not the one the backup was made with: the archive was changed since.');
         }
 
         $head = $this->database->codeMigrationHead();
@@ -294,20 +302,5 @@ class BackupRestorer
         }
 
         return $current.'/'.$name;
-    }
-
-    private static function remove(string $path): void
-    {
-        if (is_link($path) || is_file($path)) {
-            @unlink($path);
-
-            return;
-        }
-        foreach (@scandir($path) ?: [] as $entry) {
-            if ('.' !== $entry && '..' !== $entry) {
-                self::remove($path.'/'.$entry);
-            }
-        }
-        @rmdir($path);
     }
 }

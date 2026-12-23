@@ -37,6 +37,21 @@ final class ResetPasswordApiTest extends WebTestCase
         self::assertEmailAddressContains(self::getMailerMessage(), 'to', 'ada@example.test');
     }
 
+    public function testAnAddressAnAdministratorJustSetReceivesNoLinkForADay(): void
+    {
+        $client = self::createClient();
+        UserFactory::createOne(['email' => 'ada@example.test', 'emailChangedByAdminAt' => new \DateTimeImmutable('-23 hours')]);
+        UserFactory::createOne(['email' => 'grace@example.test', 'emailChangedByAdminAt' => new \DateTimeImmutable('-25 hours')]);
+
+        $this->api($client, 'POST', '/api/web/reset-password/request', ['email' => 'ada@example.test']);
+        self::assertResponseStatusCodeSame(202);
+        self::assertEmailCount(0);
+
+        $this->api($client, 'POST', '/api/web/reset-password/request', ['email' => 'grace@example.test']);
+        self::assertResponseStatusCodeSame(202);
+        self::assertEmailCount(1);
+    }
+
     public function testAnUnknownAddressGetsTheSameAnswerAndNoMail(): void
     {
         $client = self::createClient();

@@ -128,6 +128,36 @@ final class SsoAccountResolverTest extends KernelTestCase
         }
     }
 
+    public function testAnIdentityOnlySignsInUnderTheIssuerItWasMadeWith(): void
+    {
+        $user = UserFactory::createOne(['email' => 'ada@example.test']);
+        $this->link($user, 'sub-1');
+
+        // made before issuers were kept: it takes the one it is first used with
+        $this->resolve(new SsoIdentity('authelia', 'sub-1', issuer: 'https://idp.test'), new SsoAccountPolicy());
+        self::assertSame('https://idp.test', $this->identities()->findOneBySubject('authelia', 'sub-1')->getIssuer());
+        self::assertSame($user->getId(), $this->resolve(new SsoIdentity('authelia', 'sub-1', issuer: 'https://idp.test'), new SsoAccountPolicy())->getId());
+
+        // the same provider id answering for someone else's issuer names other people
+        $forged = new SsoIdentity('authelia', 'sub-1', 'ada@example.test', true, issuer: 'https://evil.test');
+        $this->assertRefused(SsoException::LINK_REQUIRED, $forged, new SsoAccountPolicy(linkByEmail: true, autoCreate: true));
+        $this->assertRefused(SsoException::LINK_REQUIRED, new SsoIdentity('authelia', 'sub-1'), new SsoAccountPolicy());
+        self::assertSame('https://idp.test', $this->identities()->findOneBySubject('authelia', 'sub-1')->getIssuer());
+    }
+
+    public function testANewIdentityKeepsItsIssuerAndItsOwnerMovesItByAttachingAgain(): void
+    {
+        $user = $this->users()->find(UserFactory::createOne()->getId());
+        $resolver = self::getContainer()->get(SsoAccountResolver::class);
+
+        $resolver->attach($user, new SsoIdentity('authelia', 'sub-1', issuer: 'https://idp.test'));
+        self::assertSame('https://idp.test', $this->identities()->findOneBySubject('authelia', 'sub-1')->getIssuer());
+
+        $resolver->attach($user, new SsoIdentity('authelia', 'sub-1', issuer: 'https://moved.test'));
+        self::assertSame('https://moved.test', $this->identities()->findOneBySubject('authelia', 'sub-1')->getIssuer());
+        self::assertSame($user->getId(), $this->resolve(new SsoIdentity('authelia', 'sub-1', issuer: 'https://moved.test'), new SsoAccountPolicy())->getId());
+    }
+
     public function testAnAccountAttachesAnIdentityWhateverItsEmail(): void
     {
         $user = UserFactory::createOne(['email' => 'ada@example.test']);

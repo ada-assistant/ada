@@ -63,7 +63,8 @@ final readonly class TaskWebhookController
 
         $hash = WebhookToken::hash($token);
         $task = $this->tasks->findOneByWebhookTokenHash($hash);
-        if (null === $task) {
+        // a blocked account's URL answers like one that never existed
+        if (null === $task || true === $task->getOwner()?->isBlocked()) {
             throw new ApiProblemException(Response::HTTP_NOT_FOUND, 'not_found');
         }
 

@@ -26,6 +26,7 @@ use App\Repository\UserRepository;
 use App\Security\BrowserRecognition;
 use App\Security\SecurityAlerts;
 use App\Security\WebSessionRegistry;
+use App\User\UserAdministration;
 use Doctrine\ORM\EntityManagerInterface;
 use Nelmio\ApiDocBundle\Attribute\Model;
 use OpenApi\Attributes as OA;
@@ -58,7 +59,7 @@ final class ResetPasswordController extends AbstractController
     // always 202, whether or not the address belongs to an account: the answer must not tell
     #[Route('/request', name: 'request', methods: ['POST'])]
     #[OA\Response(response: 202, description: 'Accepted, whether or not the address has an account')]
-    public function request(Request $request, #[MapRequestPayload] ResetPasswordRequest $payload, Mailer $mailer, UserRepository $users): Response
+    public function request(Request $request, #[MapRequestPayload] ResetPasswordRequest $payload, Mailer $mailer, UserRepository $users, UserAdministration $administration): Response
     {
         if (!$this->requestLimiter->create((string) $request->getClientIp())->consume()->isAccepted()) {
             return new Response(status: Response::HTTP_ACCEPTED);
@@ -66,7 +67,8 @@ final class ResetPasswordController extends AbstractController
 
         $user = $users->findOneByEmail($payload->email);
 
-        if ($user instanceof User) {
+        // held after an administrator changed the address, and as silent as an unknown one
+        if ($user instanceof User && !$administration->holdsPasswordReset($user)) {
             try {
                 $mailer->sendPasswordReset($user, $this->resetPasswordHelper->generateResetToken($user));
             } catch (ResetPasswordExceptionInterface) {
@@ -98,6 +100,7 @@ final class ResetPasswordController extends AbstractController
         $sessions->closeEvery($user);
         // whoever got in with the old password has a known browser too
         $browsers->forget($user);
+        $browsers->remember($request, $user);
         $audit->record(AuditAction::PASSWORD_RESET, $user);
         $alerts->passwordChanged($user);
     }

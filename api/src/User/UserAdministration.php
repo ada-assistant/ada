@@ -26,6 +26,7 @@ use App\Security\SecurityAlerts;
 use App\Security\Totp\TotpManager;
 use App\Security\WebSessionRegistry;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
@@ -35,6 +36,8 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
  */
 class UserAdministration
 {
+    private const int RESET_HOLD_SECONDS = 86400;
+
     public function __construct(
         private readonly EntityManagerInterface $em,
         private readonly UserRepository $users,
@@ -46,7 +49,19 @@ class UserAdministration
         private readonly AuditLogger $audit,
         private readonly LoggerInterface $logger,
         private readonly InstanceConfigStore $config,
+        private readonly ClockInterface $clock,
     ) {
+    }
+
+    /**
+     * An administrator who gives an account an address of their own could have its password reset sent there. The
+     * owner is told at the previous address when it changes: for a day no reset leaves, which is their time to react.
+     */
+    public function holdsPasswordReset(User $user): bool
+    {
+        $changedAt = $user->getEmailChangedByAdminAt();
+
+        return null !== $changedAt && $this->clock->now()->getTimestamp() - $changedAt->getTimestamp() < self::RESET_HOLD_SECONDS;
     }
 
     /**
@@ -98,6 +113,10 @@ class UserAdministration
         if (null !== $changes->email) {
             $user->setEmail($this->freeEmail($changes->email, $user));
             $emailChanged = $before !== $user->getEmail();
+            // the console is the host's owner, who needs no reset to get in
+            if ($emailChanged && null !== $actor && $actor->getId() !== $user->getId()) {
+                $user->setEmailChangedByAdminAt(\DateTimeImmutable::createFromInterface($this->clock->now()));
+            }
         }
         if (null !== $changes->firstName) {
             $user->setFirstName(self::name($changes->firstName));

@@ -38,19 +38,44 @@ final readonly class BrowserRecognition
     public function recognize(Request $request, User $user): BrowserVisit
     {
         $now = $this->clock->now();
-        $token = self::tokenOf($request) ?? bin2hex(random_bytes(32));
         $agent = self::userAgent($request);
-        $request->attributes->set(self::PENDING_ATTRIBUTE, $token);
+        $token = self::tokenOf($request);
+        if (null !== $token && $this->browsers->touch($user, hash('sha256', $token), $now, $agent)) {
+            $request->attributes->set(self::PENDING_ATTRIBUTE, $token);
 
-        $hash = hash('sha256', $token);
-        if ($this->browsers->touch($user, $hash, $now, $agent)) {
             return BrowserVisit::Known;
         }
 
-        $first = !$this->browsers->hasAny($user);
-        $this->browsers->add($user, $hash, $now, $agent);
+        $this->learn($request, $user, $token, $now);
 
-        return $first ? BrowserVisit::First : BrowserVisit::Unknown;
+        return $this->browsers->claimFirstSignIn($user, $now) ? BrowserVisit::First : BrowserVisit::Unknown;
+    }
+
+    // whoever holds the link of a reset is the owner as far as a password can tell: their browser is the known one
+    public function remember(Request $request, User $user): void
+    {
+        $this->learn($request, $user, self::tokenOf($request), $this->clock->now());
+    }
+
+    // the browser `recognize()` just learnt is one nobody was told about: it stays new for its next sign-in
+    public function unlearn(Request $request, User $user): void
+    {
+        $token = $request->attributes->get(self::PENDING_ATTRIBUTE);
+        if (\is_string($token)) {
+            $this->browsers->remove($user, hash('sha256', $token));
+        }
+    }
+
+    // a browser shared by two accounts keeps one token; a value this instance never handed out is somebody's
+    // choice, and whoever chose it could present it again
+    private function learn(Request $request, User $user, ?string $token, \DateTimeImmutable $now): void
+    {
+        if (null === $token || !$this->browsers->isIssued(hash('sha256', $token))) {
+            $token = bin2hex(random_bytes(32));
+        }
+
+        $request->attributes->set(self::PENDING_ATTRIBUTE, $token);
+        $this->browsers->add($user, hash('sha256', $token), $now, self::userAgent($request));
     }
 
     // `$keep`: the browser of this request stays known

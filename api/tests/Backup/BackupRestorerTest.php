@@ -110,6 +110,49 @@ final class BackupRestorerTest extends BackupTestCase
         $this->restorer()->verify($archive);
     }
 
+    public function testAnArchiveInClearIsNotTakenForOneOfAnInstanceThatEncryptsThem(): void
+    {
+        $archive = $this->create();
+
+        try {
+            $this->restorer('a long passphrase')->restore($archive);
+            self::fail('The restoration must be refused.');
+        } catch (BackupException $e) {
+            self::assertStringContainsString('--allow-unencrypted', $e->getMessage());
+        }
+        self::assertNull($this->database->restored);
+
+        self::assertSame(2, $this->restorer('a long passphrase')->verify($archive, allowUnencrypted: true)->files);
+    }
+
+    public function testAManifestRewrittenAroundAnotherDumpIsRefusedHoweverConsistent(): void
+    {
+        // whoever holds an archive in clear reads its key check and can recompute every digest
+        $genuine = $this->manifest();
+        $forged = $this->manifest(['database' => ['size' => \strlen('ANOTHER-DUMP'), 'sha256' => hash('sha256', 'ANOTHER-DUMP')]])->withKeyCheck($genuine->keyCheck);
+
+        try {
+            $this->restorer()->restore($this->handmade($forged, 'ANOTHER-DUMP', []));
+            self::fail('The restoration must be refused.');
+        } catch (BackupException $e) {
+            self::assertStringContainsString('changed since', $e->getMessage());
+        }
+        self::assertNull($this->database->restored);
+    }
+
+    public function testWhatAKilledRunLeftBehindIsRemovedOnceItIsOld(): void
+    {
+        mkdir($this->backups.'/.restore-old', 0o700, true);
+        file_put_contents($this->backups.'/.restore-old/database.dump', 'CLEAR');
+        touch($this->backups.'/.restore-old', time() - 2 * 86400);
+        mkdir($this->backups.'/.restore-running', 0o700);
+
+        $this->restorer()->verify($this->create());
+
+        self::assertDirectoryDoesNotExist($this->backups.'/.restore-old');
+        self::assertDirectoryExists($this->backups.'/.restore-running');
+    }
+
     public function testAWrongPassphraseIsRefused(): void
     {
         $this->expectException(BackupException::class);
@@ -339,9 +382,9 @@ final class BackupRestorerTest extends BackupTestCase
     {
         $base = ['created_at' => '2026-12-21T02:00:00+00:00', 'ada_version' => '0.5.1', 'migration' => FakeDatabase::HEAD, 'postgres_version' => '180001',
             'database' => ['size' => \strlen('DUMP-OF-THE-DATABASE'), 'sha256' => hash('sha256', 'DUMP-OF-THE-DATABASE')],
-            'media' => [], 'excluded_tables' => ['sessions'], 'key_check' => $this->secrets->encrypt(BackupCreator::KEY_CHECK)];
+            'media' => [], 'excluded_tables' => ['sessions'], 'key_check' => ''];
 
-        return BackupManifest::fromJson(json_encode(['format' => 1, ...$override + $base], \JSON_THROW_ON_ERROR));
+        return BackupCreator::seal(BackupManifest::fromJson(json_encode(['format' => BackupManifest::FORMAT, ...$override + $base], \JSON_THROW_ON_ERROR)), $this->secrets);
     }
 
     /**

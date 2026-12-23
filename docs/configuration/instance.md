@@ -328,7 +328,7 @@ another name unlinks the accounts that signed in through it**.
 
 | Key | Default | |
 |---|---|---|
-| `issuer` | required | The provider's public address, `https://` only (`http://localhost` aside). |
+| `issuer` | required | The provider's public address, `https://` only (`http://localhost` aside). An account linked to the provider is linked under this address: once it changes, those accounts sign in another way and link the provider again from their profile. |
 | `client_id`, `client_secret` | required | The client declared on the provider. The provider stays hidden until both are set. |
 | `label` | the id, capitalised | The text of the button. |
 | `link_by_email` | `true` | A first sign-in is attached to the Ada account with the same e-mail address, if the provider says the address is verified and the account has no other way to sign in (one created with `--sso-only`). An account with a password or a passkey links the provider from its profile. |

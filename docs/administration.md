@@ -42,8 +42,10 @@ blocked, administrators).
 - An account's page edits its name, e-mail address, role and [quotas](#token-quotas), starts its month
   again, blocks or unblocks it, and removes its authenticator app for someone who lost their phone and
   their recovery codes (the account is told). A new e-mail address signs the account out everywhere:
-  it is where a password reset goes.
-- **Block** closes the account's sessions at once and deletes nothing. **Delete** removes the account
+  it is where a password reset goes. For 24 hours after an administrator changed it from this page, no
+  reset link is sent: the owner, told at the previous address, has that long to react.
+- **Block** closes the account's sessions at once and deletes nothing: its tasks stop running (their
+  webhook URLs answer as if they did not exist) and no notification leaves for it. **Delete** removes the account
   with its conversations, memory, tasks, devices and files, once its e-mail address was typed.
 
 A user can also delete their own account from their profile. Backups taken before a deletion still
@@ -57,7 +59,8 @@ Ada tells an account's owner, in their inbox and by e-mail, when:
 - their e-mail address changes, by them or by an administrator: the e-mail goes to the **previous** address;
 - someone signs in from a browser the account has never used (a private window or cleared cookies count; the account's
   first sign-in, a remember-me return and a confirmation of one's identity do not). Browsers are told apart by an
-  `ada_browser` cookie, forgotten after a password reset and after "sign out other sessions", and at most one such alert
+  `ada_browser` cookie, forgotten after a password reset, a change of password or e-mail address and "sign out other
+  sessions" (the browser that did it stays known), and at most one such alert
   is sent every five minutes per account;
 - a terminal (the `ada` CLI) is linked to the account;
 - an administrator removes their authenticator app.
@@ -72,17 +75,19 @@ and truncated IP address they quote come from the request, so behind a reverse p
 **Administration → Audit** says who did what: it lists the events newest first, filtered by outcome, category, e-mail
 and dates, and **Export CSV** downloads what the filters select (100,000 lines at most). Exporting is itself recorded.
 Each account also reads its own lines under **Profile → Security → Security activity**: what it did and what was done
-to it. When somebody else acted, the page only says "An administrator", without their address or IP.
+to it. When somebody else acted, the page only says "An administrator", without their address or IP. The other way
+round, the journal tells an administrator that an account linked a terminal, a connector or a passkey or approved a
+tool call, never the name the account gave it, the tool or the conversation: those show on the account's own page only.
 
-Recorded: sign-ins (and refused ones), sign-outs, password, e-mail, authenticator app, passkey and single sign-on
+Recorded: sign-ins (refused ones, and a password accepted that still awaits the code of an authenticator app), sign-outs, password, e-mail, authenticator app, passkey and single sign-on
 changes, closed sessions, terminals, messaging accounts, connectors, tool calls approved or refused, memory exports,
 and what an administrator does to accounts, to the configuration, to the journal (export) and to the data (restored
 backup).
 
 Never recorded: messages, memory, files, the arguments of a tool call, the value of a setting, or an identifier typed
 at the sign-in page that matches no account. A signed-in browser coming back on its "remember me" cookie is not a new
-line. Refused sign-ins stop being written past 30 per 10 minutes from one address, so the table cannot be filled from
-outside.
+line. Refused sign-ins stop being written past 30 per 10 minutes from one network, counted apart for each account they
+aim at, so the table cannot be filled from outside and attempts on a real account cannot be drowned.
 
 - **Retention**: one year, then a nightly purge. `advanced.audit.retention_days` sets it (30 to 3650).
 - **IP addresses** are kept whole. Turn off `advanced.audit.store_ip` to keep them truncated. Behind a reverse proxy,

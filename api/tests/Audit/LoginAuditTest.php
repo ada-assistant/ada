@@ -103,6 +103,10 @@ final class LoginAuditTest extends WebTestCase
         }
 
         self::assertCount(30, $this->journal('login.failed'));
+
+        // what nobody's identifiers spent is not the budget of a real account
+        $this->login('nope');
+        self::assertSame($this->user->getId(), $this->journal('login.failed')[30]['subject_id']);
     }
 
     public function testAPasswordStillOwingACodeIsNotASignIn(): void
@@ -110,7 +114,9 @@ final class LoginAuditTest extends WebTestCase
         $secret = $this->enableTotp($this->user)['secret'];
 
         $this->login();
-        self::assertSame([], $this->actions());
+        self::assertSame(['login.challenged'], $this->actions());
+        self::assertSame(['method' => 'password'], $this->journal('login.challenged')[0]['context']);
+        self::assertSame($this->user->getId(), $this->journal('login.challenged')[0]['actor_id']);
 
         $this->api($this->client, 'POST', '/api/web/login/totp', ['code' => '000000']);
         self::assertSame(['method' => 'totp', 'reason' => 'bad_code'], $this->journal('login.failed')[0]['context']);

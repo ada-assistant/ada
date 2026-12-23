@@ -85,6 +85,13 @@ final readonly class RunScheduledTaskHandler
             return;
         }
 
+        // a run queued before the account was blocked, or asked through a webhook URL its owner still knows
+        if ($owner->isBlocked()) {
+            $this->logger->info('RunScheduledTask: the owner is blocked; skipping.', ['task_id' => $task->getId(), 'owner_id' => $owner->getId()]);
+
+            return;
+        }
+
         // a scheduled occurrence (not a manual "run now") already claimed by a prior delivery of
         // the same job — the transport re-delivers when a run outlives the transport's redelivery timeout; without
         // this guard the AI turn (and its side effects) would re-execute

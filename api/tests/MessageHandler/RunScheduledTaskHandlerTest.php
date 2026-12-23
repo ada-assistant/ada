@@ -471,6 +471,21 @@ final class RunScheduledTaskHandlerTest extends TestCase
         ($this->buildHandler())(new RunScheduledTask(5));
     }
 
+    public function testATaskOfABlockedAccountDoesNotRun(): void
+    {
+        $task = $this->makeTask(5);
+        $task->getOwner()?->setIsBlocked(true);
+        $this->taskRepository->method('find')->willReturn($task);
+
+        $this->em->expects($this->never())->method('persist');
+        $this->logger->expects($this->once())->method('info');
+        $this->userEventPublisher->expects($this->never())->method('conversationActivity');
+        $this->runner->expects($this->never())->method('runScheduledTask');
+        $this->notificationDispatcher->expects($this->never())->method('notify');
+
+        ($this->buildHandler())(new RunScheduledTask(5));
+    }
+
     // -------------------------------------------------------------------------
     // Occurrence deduplication (scheduledFor) — a re-delivery of the
     // same job must not re-execute the AI call.

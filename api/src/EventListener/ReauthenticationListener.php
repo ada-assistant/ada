@@ -47,8 +47,12 @@ final readonly class ReauthenticationListener
         $previous = $event->getPreviousToken()?->getUser();
         $user = $event->getUser();
 
-        return true === $event->getPassport()->getAttribute('sso_reauth')
-            || ('1' === $event->getRequest()->headers->get(self::HEADER) && $previous instanceof User && $user instanceof User && $previous->getId() === $user->getId());
+        // asking for a re-authentication is open to anyone: only a session of the same account makes it one
+        if (!$previous instanceof User || !$user instanceof User || $previous->getId() !== $user->getId()) {
+            return false;
+        }
+
+        return true === $event->getPassport()->getAttribute('sso_reauth') || '1' === $event->getRequest()->headers->get(self::HEADER);
     }
 
     #[AsEventListener(dispatcher: 'security.event_dispatcher.main')]

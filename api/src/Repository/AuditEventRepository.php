@@ -61,7 +61,8 @@ class AuditEventRepository extends ServiceEntityRepository
         if (null !== $filter->user) {
             // "!" rather than a backslash: its meaning inside a literal differs between databases
             $like = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_strtolower($filter->user)).'%';
-            $qb->andWhere("LOWER(e.actorLabel) LIKE :user ESCAPE '!' OR LOWER(s.email) LIKE :user ESCAPE '!' OR LOWER(e.targetLabel) LIKE :user ESCAPE '!'")
+            // the label of anything but an account is a name its owner chose, which the journal does not show either
+            $qb->andWhere("LOWER(e.actorLabel) LIKE :user ESCAPE '!' OR LOWER(s.email) LIKE :user ESCAPE '!' OR (e.targetType = 'user' AND LOWER(e.targetLabel) LIKE :user ESCAPE '!')")
                 ->setParameter('user', $like);
         }
 

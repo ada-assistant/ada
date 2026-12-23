@@ -31,6 +31,7 @@ use App\Config\SecretPaths;
 use App\Dto\Web\AdminConfigSectionRequest;
 use App\Entity\User;
 use App\Enum\AuditAction;
+use App\Repository\UserIdentityRepository;
 use Nelmio\ApiDocBundle\Attribute\Model;
 use OpenApi\Attributes as OA;
 use Psr\Log\LoggerInterface;
@@ -53,6 +54,7 @@ final class ConfigController extends AbstractController
     public function __construct(
         private readonly InstanceConfigStore $store,
         private readonly ConfigReport $report,
+        private readonly UserIdentityRepository $identities,
     ) {
     }
 
@@ -79,6 +81,9 @@ final class ConfigController extends AbstractController
             $document[$section] = $payload->value;
         }
 
+        $this->pinSsoIssuers($stored['sso'] ?? [], $document['sso'] ?? []);
+        $journal = $this->store->current()->audit();
+
         try {
             $this->store->save(SecretPaths::keep($document, $stored), $payload->revision, $actor);
         } catch (InvalidConfigException $e) {
@@ -90,7 +95,13 @@ final class ConfigController extends AbstractController
         // which section and who, never a value
         $logger->info('A section of the instance configuration was changed.', ['section' => $section, 'actor_id' => $actor->getId(), 'revision' => $this->store->revision()]);
 
-        $audit->record(AuditAction::ADMIN_CONFIG_CHANGED, $actor, target: new AuditTarget('config', label: $section), context: ['sections' => $section, 'revision' => $this->store->revision()]);
+        $audit->record(AuditAction::ADMIN_CONFIG_CHANGED, $actor, target: new AuditTarget('config', label: $section), context: [
+            'sections' => $section,
+            'revision' => $this->store->revision(),
+            // the two settings that decide what the journal itself keeps: a shorter retention erases lines tonight
+            'audit_retention_lowered' => $this->store->current()->audit()['retention_days'] < $journal['retention_days'] ?: null,
+            'audit_ip_storage_changed' => $this->store->current()->audit()['store_ip'] !== $journal['store_ip'] ?: null,
+        ]);
 
         return $this->json($this->present());
     }
@@ -103,6 +114,22 @@ final class ConfigController extends AbstractController
         $outcome = $probe->probe($name) ?? throw $this->createNotFoundException();
 
         return $this->json(new AdminPlatformTestResource($outcome['ok'], $outcome['status'], $outcome['duration_ms'], $outcome['models']));
+    }
+
+    /**
+     * A provider about to answer for another issuer, or to go: the identities that never recorded theirs are
+     * given the one they were made under, so the next issuer cannot sign in as them. Done before the save, and
+     * right even when the save is refused.
+     */
+    private function pinSsoIssuers(mixed $before, mixed $after): void
+    {
+        foreach (\is_array($before) ? $before : [] as $id => $provider) {
+            $issuer = \is_array($provider) ? ($provider['issuer'] ?? null) : null;
+            $next = \is_array($after) && \is_array($after[$id] ?? null) ? ($after[$id]['issuer'] ?? null) : null;
+            if (\is_string($issuer) && '' !== $issuer && $issuer !== $next) {
+                $this->identities->pinIssuer((string) $id, $issuer);
+            }
+        }
     }
 
     private function present(): AdminConfigResource

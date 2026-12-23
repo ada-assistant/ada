@@ -99,7 +99,7 @@ final class BackupCreatorTest extends BackupTestCase
         self::assertSame(hash('sha256', 'DUMP-OF-THE-DATABASE'), $manifest->databaseSha256);
         self::assertSame(hash('sha256', 'MP3-TWO'), $manifest->media[0]['sha256']);
         self::assertContains('sessions', $manifest->excluded);
-        self::assertSame(BackupCreator::KEY_CHECK, $this->secrets->decrypt($manifest->keyCheck));
+        self::assertSame(BackupCreator::KEY_CHECK.':'.$manifest->digest(), $this->secrets->decrypt($manifest->keyCheck));
         self::assertSame(['sessions', 'rememberme_token'], \array_slice(FakeDatabase::$excluded, 0, 2), 'the tables in flight are dumped without their data');
     }
 
@@ -118,6 +118,16 @@ final class BackupCreatorTest extends BackupTestCase
         $files = array_values(array_diff(scandir($this->backups) ?: [], ['.', '..']));
         self::assertCount(1, $files, 'no .partial, no work directory');
         self::assertSame(0o600, fileperms($this->backups.'/'.$files[0]) & 0o777);
+    }
+
+    public function testTheClearDumpOfAKilledRunIsRemovedByTheNextOne(): void
+    {
+        mkdir($this->backups.'/.work-dead', 0o700, true);
+        file_put_contents($this->backups.'/.work-dead/database.dump', 'CLEAR');
+
+        $this->creator()->create();
+
+        self::assertDirectoryDoesNotExist($this->backups.'/.work-dead');
     }
 
     public function testWithAPassphraseTheArchiveIsEncryptedAndReadsBack(): void

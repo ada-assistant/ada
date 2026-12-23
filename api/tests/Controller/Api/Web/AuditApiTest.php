@@ -115,10 +115,10 @@ final class AuditApiTest extends WebTestCase
 
     public function testTheExportIsCsvThatNoSpreadsheetRunsAndIsItselfRecorded(): void
     {
-        $this->write(AuditAction::DEVICE_LINKED, $this->user, new AuditTarget('device', 1, '=HYPERLINK("https://evil.test")'));
+        $this->write(AuditAction::ADMIN_USER_BLOCKED, $this->user, new AuditTarget('user', 1, '=HYPERLINK("https://evil.test")'));
         $this->signIn('boss@example.test');
 
-        $this->client->request('GET', '/api/web/admin/audit/export?family=device');
+        $this->client->request('GET', '/api/web/admin/audit/export?action=admin.user_blocked');
 
         self::assertResponseIsSuccessful();
         self::assertResponseHeaderSame('Content-Type', 'text/csv; charset=utf-8');
@@ -127,7 +127,30 @@ final class AuditApiTest extends WebTestCase
         self::assertCount(2, $lines);
         self::assertSame(['date', 'action', 'label'], \array_slice($lines[0], 0, 3));
         self::assertSame('\'=HYPERLINK("https://evil.test")', $lines[1][8]);
-        self::assertSame(['family' => 'device'], $this->journal('admin.audit_exported')[0]['context']);
+        self::assertSame(['action' => 'admin.user_blocked'], $this->journal('admin.audit_exported')[0]['context']);
+    }
+
+    public function testAnAdministratorNeverReadsTheNamesAnAccountGaveItsThings(): void
+    {
+        $this->write(AuditAction::DEVICE_LINKED, $this->user, new AuditTarget('device', 1, 'Work laptop'));
+        $this->write(AuditAction::TOOL_APPROVED, $this->user, new AuditTarget('tool_approval', 2, 'Read the diary'), context: ['tool' => 'mcp_diary_read', 'conversation_id' => 12, 'remember' => true]);
+        $this->signIn('boss@example.test');
+
+        $events = array_column($this->api($this->client, 'GET', '/api/web/admin/audit')['events'], null, 'action');
+        self::assertNull($events['device.linked']['target']);
+        self::assertNull($events['tool.approved']['target']);
+        self::assertSame(['remember'], array_column($events['tool.approved']['details'], 'key'));
+        self::assertSame([], $this->api($this->client, 'GET', '/api/web/admin/audit?user=laptop')['events']);
+
+        $this->client->request('GET', '/api/web/admin/audit/export');
+        $csv = (string) $this->client->getInternalResponse()->getContent();
+        self::assertStringNotContainsString('Work laptop', $csv);
+        self::assertStringNotContainsString('diary', $csv);
+
+        // their owner still reads them
+        $this->signIn('ada@example.test');
+        $own = array_column($this->api($this->client, 'GET', '/api/web/me/security-events')['events'], null, 'action');
+        self::assertSame('Work laptop', $own['device.linked']['target']);
     }
 
     public function testSomeoneReadsTheirOwnLinesOnly(): void
@@ -183,7 +206,10 @@ final class AuditApiTest extends WebTestCase
         self::assertSame([false, '203.0.113.9'], [$failed['success'], $failed['ip']]);
     }
 
-    private function write(AuditAction $action, User $actor, ?AuditTarget $target = null, ?User $subject = null): void
+    /**
+     * @param array<string, scalar|null> $context
+     */
+    private function write(AuditAction $action, User $actor, ?AuditTarget $target = null, ?User $subject = null, array $context = []): void
     {
         $em = self::getContainer()->get(EntityManagerInterface::class);
         self::getContainer()->get(AuditLogger::class)->record(
@@ -191,6 +217,7 @@ final class AuditApiTest extends WebTestCase
             $em->find(User::class, $actor->getId()),
             null === $subject ? null : $em->find(User::class, $subject->getId()),
             $target,
+            $context,
             origin: AuditOrigin::WEB,
         );
     }
