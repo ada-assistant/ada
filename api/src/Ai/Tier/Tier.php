@@ -62,6 +62,33 @@ final readonly class Tier
     ) {
     }
 
+    /**
+     * What a call on this tier sends: the caller's own defaults, the model's options over them, then the
+     * reasoning mode's on top, so a knob the model still carries in its "options" never fights the mode.
+     *
+     * @param array<string, mixed> $defaults
+     * @param string|null          $mode     the one the user picked; unknown or null is the default one
+     *
+     * @return array<string, mixed>
+     */
+    public function callOptions(array $defaults = [], ?string $mode = null): array
+    {
+        return [...$defaults, ...$this->options, ...($this->reasoning?->resolve($mode)->options ?? [])];
+    }
+
+    /**
+     * The same for a task nobody watches (title, draft, sub-task): it runs on the mode marked "internal",
+     * whatever the conversation picked.
+     *
+     * @param array<string, mixed> $defaults
+     *
+     * @return array<string, mixed>
+     */
+    public function internalCallOptions(array $defaults = []): array
+    {
+        return [...$defaults, ...$this->options, ...($this->reasoning?->internal()->options ?? [])];
+    }
+
     public function availableOn(TierSurface $surface): bool
     {
         return \in_array($surface, $this->surfaces, true);

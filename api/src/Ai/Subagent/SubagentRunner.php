@@ -57,23 +57,14 @@ final readonly class SubagentRunner
     {
         $agent = $this->agentFactory->agentFor($tier);
 
-        // mirrors AssistantStreamer::callOptions() minus the streaming keys — a non-streaming
-        // completion reports its usage natively, so stream_options is neither needed nor valid
+        // no streaming keys: a non-streaming completion reports its usage natively, so stream_options is
+        // neither needed nor valid. And a sub-task does not think: a thinking trace would swallow its whole
+        // output budget and the turn would come back with a reasoning-only, empty report.
         $conversationId = $this->conversationContext->get()?->getId();
-        $options = [
+        $options = $tier->internalCallOptions([
             'max_tokens' => $this->maxOutputTokens,
             ...(null !== $conversationId ? ['prompt_cache_key' => PromptCacheKey::for($this->cacheKeySecret, $conversationId, 'subtask')] : []),
-            ...$tier->options,
-        ];
-
-        // a sub-task does not think: it runs on the mode marked "internal": true (or the default
-        // one), whatever the user picked for the conversation — exactly like a title or a memory
-        // fold. A thinking trace would swallow the whole subagent output budget and the turn
-        // would come back with a reasoning-only, empty report. Merged last so it outranks a
-        // reasoning knob left in the model's own base options.
-        if (null !== $tier->reasoning) {
-            $options = [...$options, ...$tier->reasoning->internal()->options];
-        }
+        ]);
 
         $this->usage->reset();
         $this->scope->enter($tier);
@@ -111,7 +102,7 @@ final readonly class SubagentRunner
 
         // a model that inlines its chain of thought in <think> tags would otherwise hand the
         // trace to the delegating agent as if it were the report (same guard as OneShotLlm)
-        $report = trim(ThinkTagFilter::splitCompleteText(trim($text))['text']);
+        $report = ThinkTagFilter::answerOf($text);
 
         $this->logger->info('Delegated sub-task finished.', [
             'conversation' => $this->conversationContext->get()?->getId(),

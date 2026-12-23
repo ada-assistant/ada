@@ -108,6 +108,12 @@ final class ThinkTagFilter
         $this->buffer = '';
     }
 
+    /** what a finished completion says once its inline reasoning is set aside */
+    public static function answerOf(string $text): string
+    {
+        return trim(self::splitCompleteText(trim($text))['text']);
+    }
+
     /**
      * One-shot split of an already-complete response (see App\Ai\Tier\OneShotLlm).
      *

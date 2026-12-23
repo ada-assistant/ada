@@ -39,10 +39,8 @@ readonly class TierLlm
             throw new \RuntimeException(\sprintf('No platform "%s" is configured for the tier "%s".', $tier->platform, $tier->name));
         }
 
-        $options = array_merge($tier->options, $tier->reasoning?->internal()->options ?? []);
-
         $meter = $unbilled ? $this->meter?->of($tier->modelRef, $tier->name) : null;
 
-        return (new OneShotLlm($this->platforms->get($tier->platform), $tier->model, $options, $this->logger, $meter))->invoke($prompt, $maxTokens, $system);
+        return (new OneShotLlm($this->platforms->get($tier->platform), $tier->model, $tier->internalCallOptions(), $this->logger, $meter))->invoke($prompt, $maxTokens, $system);
     }
 }
