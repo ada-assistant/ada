@@ -17,7 +17,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * Payload of `POST /api/web/projects` and `PUT /api/web/projects/{id}` (a full replacement: a
- * field left out is cleared). Same rules as App\Form\ProjectType.
+ * field left out is cleared).
  */
 final readonly class ProjectRequest
 {

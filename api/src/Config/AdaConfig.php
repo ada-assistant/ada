@@ -109,8 +109,6 @@ final class AdaConfig
 
     private const ADVANCED_KEYS = ['max_tool_calls', 'max_output_tokens', 'http_timeout', 'streaming_flush_interval', 'context_budget_tokens', 'context_keep_tool_results', 'memory', 'subagent', 'device', 'attachments', 'artifacts', 'triggers', 'backup', 'audit', 'usage', 'quota'];
 
-    private const DEFAULT_MAX_TOOL_CALLS = 10;
-
     // the chat transport's redelivery timeout is 1200s and the whole turn has to fit in it, not only the delegations
     private const SUBAGENT_MAX_DURATION_CEILING = 900;
 
@@ -1036,14 +1034,6 @@ final class AdaConfig
         }
 
         return trim($apiKey);
-    }
-
-    public function maxToolCalls(): int
-    {
-        $advanced = \is_array($this->data['advanced'] ?? null) ? $this->data['advanced'] : [];
-        $value = $advanced['max_tool_calls'] ?? null;
-
-        return \is_int($value) && $value > 0 ? $value : self::DEFAULT_MAX_TOOL_CALLS;
     }
 
     /**

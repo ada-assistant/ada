@@ -17,7 +17,6 @@ use App\Entity\ScheduledTaskRun;
 use App\Enum\ScheduledTaskRunStatus;
 use App\Factory\ScheduledTaskFactory;
 use App\Factory\ScheduledTaskRunFactory;
-use App\Factory\UserFactory;
 use App\Repository\ScheduledTaskRunRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -49,40 +48,6 @@ final class ScheduledTaskRunRepositoryTest extends KernelTestCase
     public function testStatsOfATaskWithoutRunsAreZero(): void
     {
         self::assertSame(['run_count' => 0, 'success_count' => 0], $this->repository->statsFor(ScheduledTaskFactory::createOne()));
-    }
-
-    public function testFindRecentByTaskReturnsRunsOrderedByStartedAtDesc(): void
-    {
-        $task = ScheduledTaskFactory::createOne();
-
-        $run1 = ScheduledTaskRunFactory::createOne([
-            'task' => $task,
-            'startedAt' => new \DateTimeImmutable('-2 hours'),
-            'finishedAt' => new \DateTimeImmutable('-1 hour 55 minutes'),
-        ]);
-        $run2 = ScheduledTaskRunFactory::createOne([
-            'task' => $task,
-            'startedAt' => new \DateTimeImmutable('-1 hour'),
-            'finishedAt' => new \DateTimeImmutable('-55 minutes'),
-        ]);
-        // Different task — must not appear.
-        ScheduledTaskRunFactory::createOne();
-
-        $results = $this->repository->findRecentByTask($task, 5);
-
-        self::assertCount(2, $results);
-        self::assertSame($run2->getId(), $results[0]->getId(), 'Most recent first');
-        self::assertSame($run1->getId(), $results[1]->getId());
-    }
-
-    public function testFindRecentByTaskRespectsLimit(): void
-    {
-        $task = ScheduledTaskFactory::createOne();
-        ScheduledTaskRunFactory::createMany(4, ['task' => $task]);
-
-        $results = $this->repository->findRecentByTask($task, 2);
-
-        self::assertCount(2, $results);
     }
 
     public function testFindLatestByTasksReturnsOneRunPerTask(): void
@@ -119,37 +84,6 @@ final class ScheduledTaskRunRepositoryTest extends KernelTestCase
     public function testFindLatestByTasksWithEmptyArrayReturnsEmpty(): void
     {
         self::assertSame([], $this->repository->findLatestByTasks([]));
-    }
-
-    public function testFindRecentByOwnerFiltersCorrectly(): void
-    {
-        $owner = UserFactory::createOne();
-        $otherOwner = UserFactory::createOne();
-
-        $task = ScheduledTaskFactory::createOne(['owner' => $owner]);
-        $otherTask = ScheduledTaskFactory::createOne(['owner' => $otherOwner]);
-
-        ScheduledTaskRunFactory::createMany(3, ['task' => $task]);
-        ScheduledTaskRunFactory::createMany(2, ['task' => $otherTask]);
-
-        $results = $this->repository->findRecentByOwner($owner, 20);
-
-        self::assertCount(3, $results);
-        foreach ($results as $run) {
-            self::assertInstanceOf(ScheduledTaskRun::class, $run);
-            self::assertSame($owner->getId(), $run->getTask()?->getOwner()?->getId());
-        }
-    }
-
-    public function testFindRecentByOwnerRespectsLimit(): void
-    {
-        $owner = UserFactory::createOne();
-        $task = ScheduledTaskFactory::createOne(['owner' => $owner]);
-        ScheduledTaskRunFactory::createMany(10, ['task' => $task]);
-
-        $results = $this->repository->findRecentByOwner($owner, 4);
-
-        self::assertCount(4, $results);
     }
 
     public function testFailStaleRunningFlipsOnlyStaleRunningRuns(): void

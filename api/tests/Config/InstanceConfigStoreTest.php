@@ -54,7 +54,7 @@ final class InstanceConfigStoreTest extends KernelTestCase
 
         self::assertSame(0, $store->revision());
         self::assertSame([], $store->current()->agentTiers());
-        self::assertSame(10, $store->current()->maxToolCalls());
+        self::assertSame('10', $store->current()->toEnvVars()['ADA_MAX_TOOL_CALLS']);
     }
 
     public function testASavedDocumentIsReadBackAsItWasAndStoredEncrypted(): void

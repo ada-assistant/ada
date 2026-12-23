@@ -38,11 +38,6 @@ final class SubtaskBlock
         return $this->open;
     }
 
-    public function isExpanded(): bool
-    {
-        return $this->expanded;
-    }
-
     public function count(): int
     {
         return \count($this->calls);

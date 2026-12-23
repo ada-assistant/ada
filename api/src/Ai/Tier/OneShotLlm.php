@@ -23,7 +23,7 @@ use Symfony\AI\Platform\TokenUsage\TokenUsageInterface;
 
 /**
  * One-shot, non-streaming LLM for short internal tasks, with no tools. app.memory_llm runs the
- * memory pipeline on it (platform + model wired by AdaMemoryModelPass); TierLlm builds one on a
+ * memory pipeline on it (platform + model built by MemoryLlmFactory); TierLlm builds one on a
  * tier for titles and task drafts.
  */
 readonly class OneShotLlm

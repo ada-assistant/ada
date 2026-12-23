@@ -32,7 +32,6 @@ use Doctrine\ORM\EntityManagerInterface;
  */
 final readonly class UserDirectory
 {
-    public const array STATUSES = ['all', 'active', 'blocked', 'admin'];
     public const array SORTS = ['recent', 'name', 'email'];
 
     public function __construct(

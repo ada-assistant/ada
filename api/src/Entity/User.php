@@ -495,22 +495,4 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, Equatab
     {
         return trim(($this->firstName ?? '').' '.($this->lastName ?? ''));
     }
-
-    public function getInitials(): string
-    {
-        $name = trim($this->getFullName());
-        if ('' === $name) {
-            $name = $this->email ?? '?';
-        }
-
-        $words = preg_split('/\s+/', $name) ?: [];
-        $initials = '';
-        foreach ($words as $word) {
-            if ('' !== $word) {
-                $initials .= mb_strtoupper(mb_substr($word, 0, 1));
-            }
-        }
-
-        return mb_substr($initials, 0, 2) ?: '?';
-    }
 }
