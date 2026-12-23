@@ -72,10 +72,10 @@ final class AudioGeneratorTest extends TestCase
     public function testABinaryAnswerBillsTheFixedCostAndAJsonOneItsUsage(): void
     {
         $raw = new MockHttpClient(fn () => $this->binary(self::mp3(), 'audio/mpeg'));
-        self::assertSame(['input' => 0, 'output' => 300], new AudioGenerator($this->endpoint(MediaKind::Audio, $raw, quotaCost: 300))->generate('hello')['cost']);
+        self::assertSame(['input' => 0, 'output' => 300, 'raw_input' => 0, 'raw_output' => 0, 'model' => ''], new AudioGenerator($this->endpoint(MediaKind::Audio, $raw, quotaCost: 300))->generate('hello')['cost']);
 
         $json = new MockHttpClient(fn () => $this->json(['audio_data' => base64_encode(self::mp3()), 'usage' => ['prompt_tokens' => 12, 'completion_tokens' => 0, 'total_tokens' => 12]]));
-        self::assertSame(['input' => 12, 'output' => 0], new AudioGenerator($this->endpoint(MediaKind::Audio, $json, quotaCost: 300))->generate('hello')['cost']);
+        self::assertSame(['input' => 12, 'output' => 0, 'raw_input' => 12, 'raw_output' => 0, 'model' => ''], new AudioGenerator($this->endpoint(MediaKind::Audio, $json, quotaCost: 300))->generate('hello')['cost']);
     }
 
     public function testItAsksForMp3WhenTheOptionsSayNothingOfTheFormat(): void

@@ -57,6 +57,8 @@ final readonly class Tier
         public array $excludedTools = [],
         /** @var list<TierSurface> where the tier is offered */
         public array $surfaces = [TierSurface::WEB, TierSurface::CLI],
+        // the key of its "models" entry, which carries its price
+        public string $modelRef = '',
     ) {
     }
 

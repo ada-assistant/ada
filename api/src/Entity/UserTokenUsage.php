@@ -44,6 +44,11 @@ class UserTokenUsage
     #[ORM\Column(options: ['default' => 0])]
     private int $outputTokens = 0;
 
+    // the period whose threshold alert has been sent; written by UserTokenUsageRepository only
+    #[ORM\Column(length: 7, nullable: true)]
+    // @phpstan-ignore property.unusedType (written by a DQL update, hydrated by Doctrine)
+    private ?string $alertedPeriodKey = null;
+
     public function __construct(User $user, string $periodKey)
     {
         $this->user = $user;
@@ -58,6 +63,11 @@ class UserTokenUsage
     public function getUser(): User
     {
         return $this->user;
+    }
+
+    public function getAlertedPeriodKey(): ?string
+    {
+        return $this->alertedPeriodKey;
     }
 
     public function getPeriodKey(): string

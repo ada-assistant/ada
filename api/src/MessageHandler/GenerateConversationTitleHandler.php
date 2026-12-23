@@ -121,7 +121,7 @@ final readonly class GenerateConversationTitleHandler
         );
 
         // the conversation's own model, never metered: a title is a few dozen tokens and never blocks on quota
-        $title = $this->tierLlm->invoke($this->tiers->resolveFor($conversation), $prompt);
+        $title = $this->tierLlm->invoke($this->tiers->resolveFor($conversation), $prompt, unbilled: true);
 
         return mb_substr(trim($this->sanitizeTitle($title), " \"'."), 0, 255);
     }

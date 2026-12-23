@@ -15,6 +15,7 @@ namespace App\Ai\Tier;
 
 use App\Ai\Platform\ConfiguredPlatforms;
 use App\Config\InstanceConfigStore;
+use App\Quota\UtilityMeter;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -28,6 +29,7 @@ final readonly class MemoryLlmFactory
         private InstanceConfigStore $config,
         private ConfiguredPlatforms $platforms,
         private ?LoggerInterface $logger = null,
+        private ?UtilityMeter $meter = null,
     ) {
     }
 
@@ -43,6 +45,7 @@ final readonly class MemoryLlmFactory
             $model['model'],
             array_merge($model['options'], self::internalReasoningOptions($model['reasoning'] ?? null)),
             $this->logger,
+            $this->meter?->of($model['name']),
         );
     }
 

@@ -24,6 +24,7 @@ use Symfony\AI\Platform\Result\DeferredResult;
 use Symfony\AI\Platform\Result\RawResultInterface;
 use Symfony\AI\Platform\Result\TextResult;
 use Symfony\AI\Platform\ResultConverterInterface;
+use Symfony\AI\Platform\TokenUsage\TokenUsage;
 
 /**
  * The one-shot calls write titles and memory folds, whose whole point is a short, clean string —
@@ -42,6 +43,23 @@ final class OneShotLlmTest extends TestCase
         );
 
         return new OneShotLlm($platform, 'one-shot-model', logger: $logger);
+    }
+
+    public function testTheTokensOfACallReachItsMeter(): void
+    {
+        $result = new TextResult('Title');
+        $result->getMetadata()->add('token_usage', new TokenUsage(promptTokens: 120, completionTokens: 8, cachedTokens: 100));
+        $converter = $this->createStub(ResultConverterInterface::class);
+        $converter->method('convert')->willReturn($result);
+        $platform = $this->createStub(PlatformInterface::class);
+        $platform->method('invoke')->willReturn(new DeferredResult($converter, $this->createStub(RawResultInterface::class)));
+        $metered = [];
+
+        new OneShotLlm($platform, 'm', meter: static function (int ...$tokens) use (&$metered): void {
+            $metered = $tokens;
+        })->invoke('title this');
+
+        self::assertSame([120, 8, 100], $metered);
     }
 
     public function testThrowsWhenNoModelIsConfigured(): void

@@ -16,6 +16,7 @@ namespace App\Quota;
 use App\Ai\Tier\Tier;
 use App\Entity\User;
 use App\Entity\UserTokenUsage;
+use App\Enum\UsageSource;
 use App\Repository\UserTokenUsageRepository;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -24,6 +25,8 @@ class TokenQuotaManager
     public function __construct(
         private readonly UserTokenUsageRepository $repository,
         private readonly EntityManagerInterface $entityManager,
+        private readonly UsageRecorder $recorder,
+        private readonly QuotaAlert $alert,
     ) {
     }
 
@@ -34,19 +37,28 @@ class TokenQuotaManager
         return $status->isExhausted;
     }
 
-    // a free tier (quota_multiplier: 0, e.g. a self-hosted model) and a provider that returns no usage
-    // data don't count against quota
-    public function recordUsage(User $user, int $promptTokens, int $completionTokens, Tier $tier): void
+    // a free tier (quota_multiplier: 0, e.g. a self-hosted model) doesn't count against quota, yet is in the history
+    public function recordUsage(User $user, int $promptTokens, int $completionTokens, Tier $tier, UsageSource $source = UsageSource::CHAT, int $cachedTokens = 0): void
     {
-        $this->recordWeighted(
-            $user,
-            (int) round($promptTokens * $tier->quotaMultiplier),
-            (int) round($completionTokens * $tier->quotaMultiplier),
-        );
+        $weightedInput = (int) round($promptTokens * $tier->quotaMultiplier);
+        $weightedOutput = (int) round($completionTokens * $tier->quotaMultiplier);
+
+        $this->recorder->record(new UsageEntry($user->getId(), $source, $tier->name, $tier->modelRef, $promptTokens, $completionTokens, $cachedTokens, $weightedInput, $weightedOutput));
+        $this->debit($user, $weightedInput, $weightedOutput);
     }
 
-    // for a cost already weighted, such as a generated media's; a no-op when both counts are zero
-    public function recordWeighted(User $user, int $inputTokens, int $outputTokens): void
+    /**
+     * A generated media, whose cost App\Media\MediaEndpoint has already weighted.
+     *
+     * @param array{input: int, output: int, raw_input: int, raw_output: int, model: string} $cost
+     */
+    public function recordMedia(User $user, array $cost): void
+    {
+        $this->recorder->record(new UsageEntry($user->getId(), UsageSource::MEDIA, '', $cost['model'], $cost['raw_input'], $cost['raw_output'], 0, $cost['input'], $cost['output']));
+        $this->debit($user, $cost['input'], $cost['output']);
+    }
+
+    private function debit(User $user, int $inputTokens, int $outputTokens): void
     {
         if (0 === $inputTokens && 0 === $outputTokens) {
             return;
@@ -66,6 +78,8 @@ class TokenQuotaManager
 
         // the UPDATE bypasses the identity map: a second generation in the same turn must see this one
         $this->entityManager->refresh($row);
+
+        $this->alert->check($user, $row->getInputTokens(), $row->getOutputTokens(), $currentPeriod);
     }
 
     public function getUsage(User $user): TokenQuotaStatus

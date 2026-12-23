@@ -24,6 +24,7 @@ use App\Ai\Tier\ConfiguredTiers;
 use App\Entity\ChatMessage;
 use App\Entity\Conversation;
 use App\Entity\User;
+use App\Enum\UsageSource;
 use App\Memory\WorkingMemoryRefresher;
 use App\Mercure\ConversationEventPublisher;
 use App\Mercure\UserEventPublisher;
@@ -190,7 +191,7 @@ readonly class ConversationRunner
         }
 
         if (null !== $owningUser) {
-            $this->tokenQuotaManager->recordUsage($owningUser, $streamResult->promptTokens, $streamResult->completionTokens, $tier);
+            $this->tokenQuotaManager->recordUsage($owningUser, $streamResult->promptTokens, $streamResult->completionTokens, $tier, UsageSource::CHAT, $streamResult->cachedTokens);
         }
 
         // fired last, after markActivity()'s flush: gives the client a frame it can point to as
@@ -283,7 +284,7 @@ readonly class ConversationRunner
         if (($blank || $streamResult->endedWithTool('task_stay_silent')) && null !== ($silence = $this->runScope->silentReason())) {
             // the model looked and said there is nothing to report: no bubble (an hourly channel does not
             // fill with "nothing to report"), but the tokens were spent and the turn is over
-            $this->tokenQuotaManager->recordUsage($channelOwner, $streamResult->promptTokens, $streamResult->completionTokens, $this->configuredTiers->resolveFor($channel));
+            $this->tokenQuotaManager->recordUsage($channelOwner, $streamResult->promptTokens, $streamResult->completionTokens, $this->configuredTiers->resolveFor($channel), UsageSource::SCHEDULED, $streamResult->cachedTokens);
             $this->streamPublisher->publishTurnComplete($userId, $channelId);
 
             return ScheduledTaskRunResult::silent($silence, $streamResult->steps);
@@ -324,7 +325,7 @@ readonly class ConversationRunner
         // it can mark the just-written activity read
         $this->streamPublisher->publishTurnComplete($userId, $channelId);
 
-        $this->tokenQuotaManager->recordUsage($channelOwner, $streamResult->promptTokens, $streamResult->completionTokens, $this->configuredTiers->resolveFor($channel));
+        $this->tokenQuotaManager->recordUsage($channelOwner, $streamResult->promptTokens, $streamResult->completionTokens, $this->configuredTiers->resolveFor($channel), UsageSource::SCHEDULED, $streamResult->cachedTokens);
 
         return new ScheduledTaskRunResult(true, null, $accumulatedText, $assistantMessage->getId());
     }
@@ -377,7 +378,7 @@ readonly class ConversationRunner
         $this->errorRecorder->record($channel, $failure);
 
         // the tokens were spent whatever the outcome
-        $this->tokenQuotaManager->recordUsage($owner, $streamResult->promptTokens, $streamResult->completionTokens, $this->configuredTiers->resolveFor($channel));
+        $this->tokenQuotaManager->recordUsage($owner, $streamResult->promptTokens, $streamResult->completionTokens, $this->configuredTiers->resolveFor($channel), UsageSource::SCHEDULED, $streamResult->cachedTokens);
 
         $this->streamPublisher->publishError($userId, $channelId, $failure, $streamId, false);
 

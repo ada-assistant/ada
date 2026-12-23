@@ -123,7 +123,7 @@ final class VideoGeneratorTest extends TestCase
             });
             $generator = new VideoGenerator($this->endpoint(MediaKind::Video, $client, downloads: new MockHttpClient(new MockResponse(self::mp4())), quotaCost: 9000), $this->clock);
 
-            self::assertSame($expected, $generator->generate('a wave')['cost']);
+            self::assertSame($expected, \array_slice($generator->generate('a wave')['cost'], 0, 2));
         }
     }
 

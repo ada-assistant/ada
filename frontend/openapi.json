@@ -327,6 +327,143 @@
                 }
             }
         },
+        "/api/web/admin/usage": {
+            "get": {
+                "operationId": "get_api_web_admin_usage_show",
+                "parameters": [
+                    {
+                        "name": "group_by",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "user",
+                                "model",
+                                "tier",
+                                "source",
+                                "day",
+                                "month"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "user",
+                        "in": "query",
+                        "description": "the lines of this account only",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "first day (UTC), the first of the month by default",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "last day (UTC), included, today by default",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The usage of the period, added up",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AdminUsageResource"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "`forbidden`: not an administrator",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "`invalid_period` or `invalid_group`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/web/admin/usage/export": {
+            "get": {
+                "operationId": "get_api_web_admin_usage_export",
+                "parameters": [
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "first day (UTC), the first of the month by default",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "last day (UTC), included, today by default",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The lines of the period as CSV",
+                        "content": {
+                            "text/csv": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "`forbidden`: not an administrator",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "`invalid_period` or `invalid_group`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/web/admin/users": {
             "get": {
                 "operationId": "get_api_web_admin_users_list",
@@ -3886,6 +4023,34 @@
                 }
             }
         },
+        "/api/web/me/usage/history": {
+            "get": {
+                "operationId": "get_api_web_me_usage_history",
+                "parameters": [
+                    {
+                        "name": "months",
+                        "in": "query",
+                        "description": "how many months back, this one included (1 to 24)",
+                        "schema": {
+                            "type": "integer",
+                            "default": 12
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The account's own usage, by month, tier and model",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UsageHistoryResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/web/projects": {
             "get": {
                 "operationId": "get_api_web_projects_list",
@@ -6580,6 +6745,84 @@
                 },
                 "type": "object"
             },
+            "UsageRowResource": {
+                "required": [
+                    "key",
+                    "label",
+                    "model",
+                    "input_tokens",
+                    "output_tokens",
+                    "cached_input_tokens",
+                    "weighted_input_tokens",
+                    "weighted_output_tokens",
+                    "units"
+                ],
+                "properties": {
+                    "key": {
+                        "type": "string"
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "model": {
+                        "type": "string"
+                    },
+                    "input_tokens": {
+                        "type": "integer"
+                    },
+                    "output_tokens": {
+                        "type": "integer"
+                    },
+                    "cached_input_tokens": {
+                        "type": "integer"
+                    },
+                    "weighted_input_tokens": {
+                        "type": "integer"
+                    },
+                    "weighted_output_tokens": {
+                        "type": "integer"
+                    },
+                    "units": {
+                        "type": "integer"
+                    },
+                    "cost": {
+                        "type": "number",
+                        "format": "float",
+                        "nullable": true
+                    }
+                },
+                "type": "object"
+            },
+            "AdminUsageResource": {
+                "required": [
+                    "rows",
+                    "total",
+                    "currency",
+                    "from",
+                    "to"
+                ],
+                "properties": {
+                    "rows": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/UsageRowResource"
+                        }
+                    },
+                    "total": {
+                        "$ref": "#/components/schemas/UsageRowResource"
+                    },
+                    "currency": {
+                        "type": "string"
+                    },
+                    "from": {
+                        "type": "string"
+                    },
+                    "to": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
             "AdminUserSignInResource": {
                 "required": [
                     "has_password",
@@ -8700,6 +8943,46 @@
                         "type": "boolean"
                     },
                     "reset_date": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "UsageMonthResource": {
+                "required": [
+                    "month",
+                    "rows",
+                    "total"
+                ],
+                "properties": {
+                    "month": {
+                        "type": "string"
+                    },
+                    "rows": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/UsageRowResource"
+                        }
+                    },
+                    "total": {
+                        "$ref": "#/components/schemas/UsageRowResource"
+                    }
+                },
+                "type": "object"
+            },
+            "UsageHistoryResource": {
+                "required": [
+                    "months",
+                    "currency"
+                ],
+                "properties": {
+                    "months": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/UsageMonthResource"
+                        }
+                    },
+                    "currency": {
                         "type": "string"
                     }
                 },

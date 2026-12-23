@@ -37,7 +37,7 @@ final class SubagentUsageListenerTest extends TestCase
         $listener($this->event(700, 30));
         $listener($this->event(900, 40));
 
-        self::assertSame([2100, 90], $collector->drain());
+        self::assertSame([2100, 90, 0], $collector->drain());
     }
 
     public function testTheParentTurnIsNeverMeteredHere(): void
@@ -47,7 +47,7 @@ final class SubagentUsageListenerTest extends TestCase
         // scope closed: the parent turn's usage comes from the stream, via ConversationRunner
         (new SubagentUsageListener(new SubagentScope(), $collector))($this->event(500, 20));
 
-        self::assertSame([0, 0], $collector->drain());
+        self::assertSame([0, 0, 0], $collector->drain());
     }
 
     public function testAResultWithoutUsageMetadataIsIgnored(): void
@@ -61,7 +61,7 @@ final class SubagentUsageListenerTest extends TestCase
             new ResultConvertedEvent(new Model('test-model'), new TextResult('Report.')),
         );
 
-        self::assertSame([0, 0], $collector->drain());
+        self::assertSame([0, 0, 0], $collector->drain());
     }
 
     public function testDrainStartsOver(): void
@@ -69,8 +69,8 @@ final class SubagentUsageListenerTest extends TestCase
         $collector = new SubagentUsageCollector();
         $collector->add(10, 5);
 
-        self::assertSame([10, 5], $collector->drain());
-        self::assertSame([0, 0], $collector->drain());
+        self::assertSame([10, 5, 0], $collector->drain());
+        self::assertSame([0, 0, 0], $collector->drain());
     }
 
     private function event(int $promptTokens, int $completionTokens): ResultConvertedEvent

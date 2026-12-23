@@ -61,7 +61,7 @@ final readonly class GeneratedMediaRecorder
     }
 
     /**
-     * @param array{bytes: string, mime: string, cost?: array{input: int, output: int}} $result a generated file carries its cost, one a tool builds itself none
+     * @param array{bytes: string, mime: string, cost?: array{input: int, output: int, raw_input: int, raw_output: int, model: string}} $result a generated file carries its cost, one a tool builds itself none
      */
     public function record(MediaKind $kind, array $result, string $prompt, string $model, ?string $filename = null): void
     {
@@ -94,7 +94,7 @@ final readonly class GeneratedMediaRecorder
     }
 
     /**
-     * @param array{input: int, output: int} $cost
+     * @param array{input: int, output: int, raw_input: int, raw_output: int, model: string} $cost
      */
     private function bill(User $owner, MediaKind $kind, string $model, array $cost): void
     {
@@ -102,6 +102,6 @@ final readonly class GeneratedMediaRecorder
             $this->logger->warning('A generated {kind} was not billed: its provider reported no usage and the model declares no quota_cost.', ['kind' => $kind->value, 'model' => $model]);
         }
 
-        $this->quota->recordWeighted($owner, $cost['input'], $cost['output']);
+        $this->quota->recordMedia($owner, $cost);
     }
 }

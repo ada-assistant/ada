@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\Tests\User;
 
+use App\Config\InstanceConfigStore;
 use App\Entity\User;
 use App\Entity\WebSession;
 use App\Enum\WebSessionMethod;
@@ -42,6 +43,21 @@ final class UserAdministrationTest extends KernelTestCase
         self::assertTrue($user->isAdmin());
         self::assertSame(10, $user->getInputTokenQuota());
         self::assertSame(20, $user->getOutputTokenQuota());
+    }
+
+    public function testANewAccountStartsWithTheInstanceDefaultQuota(): void
+    {
+        $store = self::getContainer()->get(InstanceConfigStore::class);
+        $document = $store->current()->toArray();
+        $document['advanced']['quota'] = ['default_input' => 1234];
+        $store->save($document, $store->revision());
+
+        $user = $this->administration()->create('new@example.com');
+        $given = $this->administration()->create('other@example.com', inputQuota: 5);
+
+        // what is not set keeps the application's own
+        self::assertSame([1234, 1_000_000], [$user->getInputTokenQuota(), $user->getOutputTokenQuota()]);
+        self::assertSame(5, $given->getInputTokenQuota());
     }
 
     public function testItRefusesATakenOrInvalidEmailAndANegativeQuota(): void

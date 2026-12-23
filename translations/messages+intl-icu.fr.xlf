@@ -6626,6 +6626,18 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
                 <source>profile.activity.help</source>
                 <target>Les connexions à votre compte et ses changements.</target>
             </trans-unit>
+            <trans-unit id="audit.action.admin.usage_exported">
+                <source>audit.action.admin.usage_exported</source>
+                <target>Historique d’usage exporté</target>
+            </trans-unit>
+            <trans-unit id="notification.quota_threshold.subject">
+                <source>notification.quota_threshold.subject</source>
+                <target>{percent} % de votre quota mensuel sont utilisés</target>
+            </trans-unit>
+            <trans-unit id="notification.quota_threshold.content">
+                <source>notification.quota_threshold.content</source>
+                <target>Une fois épuisé, vous ne pourrez plus envoyer de messages avant le mois prochain. Le détail est dans votre profil.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

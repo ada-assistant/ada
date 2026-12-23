@@ -70,8 +70,8 @@ final class AdaConfigTest extends TestCase
         }');
 
         self::assertSame([
-            'fast' => ['platform' => 'openai', 'model' => 'gpt-4o', 'options' => [], 'reasoning' => null, 'privacy' => 'public', 'label' => 'fast', 'description' => '', 'quota_multiplier' => 1.0, 'is_default' => true, 'surfaces' => ['web', 'cli'], 'inline_memory' => true, 'vision' => false, 'context_budget_tokens' => null, 'static_tools' => false, 'compact_prompt' => false, 'exclude_tools' => []],
-            'medium' => ['platform' => 'mistral', 'model' => 'mistral-large-latest', 'options' => ['temperature' => 0.3], 'reasoning' => null, 'privacy' => 'public', 'label' => 'medium', 'description' => '', 'quota_multiplier' => 1.0, 'is_default' => false, 'surfaces' => ['web', 'cli'], 'inline_memory' => true, 'vision' => false, 'context_budget_tokens' => null, 'static_tools' => false, 'compact_prompt' => false, 'exclude_tools' => []],
+            'fast' => ['model_ref' => 'gpt', 'platform' => 'openai', 'model' => 'gpt-4o', 'options' => [], 'reasoning' => null, 'privacy' => 'public', 'label' => 'fast', 'description' => '', 'quota_multiplier' => 1.0, 'is_default' => true, 'surfaces' => ['web', 'cli'], 'inline_memory' => true, 'vision' => false, 'context_budget_tokens' => null, 'static_tools' => false, 'compact_prompt' => false, 'exclude_tools' => []],
+            'medium' => ['model_ref' => 'large', 'platform' => 'mistral', 'model' => 'mistral-large-latest', 'options' => ['temperature' => 0.3], 'reasoning' => null, 'privacy' => 'public', 'label' => 'medium', 'description' => '', 'quota_multiplier' => 1.0, 'is_default' => false, 'surfaces' => ['web', 'cli'], 'inline_memory' => true, 'vision' => false, 'context_budget_tokens' => null, 'static_tools' => false, 'compact_prompt' => false, 'exclude_tools' => []],
         ], $config->agentTiers());
     }
 
@@ -284,6 +284,8 @@ final class AdaConfigTest extends TestCase
 
         self::assertSame([
             'thinker' => [
+                'name' => 'thinker',
+                'price' => null,
                 'platform' => 'scaleway',
                 'model' => 'glm-5.2',
                 'options' => ['reasoning_effort' => 'high', 'temperature' => 0.3],
@@ -1656,5 +1658,38 @@ final class AdaConfigTest extends TestCase
         yield 'keep not a number' => ['{"keep": "7"}', 'advanced.backup.keep'];
         yield 'unknown key' => ['{"every": "day"}', 'advanced.backup.every'];
         yield 'not an object' => ['["0 2 * * *"]', 'advanced.backup'];
+    }
+
+    #[TestWith(['{"input": 1}', 'is missing "output"'])]
+    #[TestWith(['{"input": -1, "output": 1}', 'must be a number, 0 or more'])]
+    #[TestWith(['{"input": 1, "output": 1, "unit": 1}', 'unknown key'])]
+    #[TestWith(['3', 'must be a JSON object'])]
+    public function testAPriceThatCannotBeAppliedIsRefused(string $price, string $message): void
+    {
+        $config = AdaConfig::fromJson('{"platforms": {"p": {"base_url": "https://llm.example", "api_key": "k"}}, "models": {"m": {"platform": "p", "model": "x", "price": '.$price.'}}}');
+
+        $this->expectExceptionMessage($message);
+        $config->validate();
+    }
+
+    #[TestWith(['{"usage": {"currency": "euros"}}', 'advanced.usage.currency'])]
+    #[TestWith(['{"usage": {"alert_threshold": 101}}', 'advanced.usage.alert_threshold'])]
+    #[TestWith(['{"usage": {"retention_months": 2}}', 'advanced.usage.retention_months'])]
+    #[TestWith(['{"usage": {"budget": 1}}', 'unknown key'])]
+    #[TestWith(['{"quota": {"default_input": -1}}', 'advanced.quota.default_input'])]
+    public function testUsageSettingsOutOfBoundsAreRefused(string $advanced, string $message): void
+    {
+        $this->expectExceptionMessage($message);
+
+        AdaConfig::fromJson('{"advanced": '.$advanced.'}')->validate();
+    }
+
+    public function testUsageSettingsHaveDefaults(): void
+    {
+        $config = AdaConfig::fromJson('{}');
+
+        self::assertSame(['currency' => 'EUR', 'alert_threshold' => 80, 'retention_months' => 24], $config->usage());
+        self::assertSame(['input' => null, 'output' => null], $config->defaultQuota());
+        self::assertSame([], $config->modelPrices());
     }
 }

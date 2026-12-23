@@ -6628,6 +6628,18 @@ The link works once, for {minutes} minutes.</target>
                 <source>profile.activity.help</source>
                 <target>Sign-ins and changes to your account.</target>
             </trans-unit>
+            <trans-unit id="audit.action.admin.usage_exported">
+                <source>audit.action.admin.usage_exported</source>
+                <target>Usage history exported</target>
+            </trans-unit>
+            <trans-unit id="notification.quota_threshold.subject">
+                <source>notification.quota_threshold.subject</source>
+                <target>{percent}% of your monthly quota is used</target>
+            </trans-unit>
+            <trans-unit id="notification.quota_threshold.content">
+                <source>notification.quota_threshold.content</source>
+                <target>Once it is used up, you cannot send new messages until the next month. Your profile shows the detail.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

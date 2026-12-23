@@ -53,7 +53,15 @@ final class ImageGeneratorTest extends TestCase
         $client = new MockHttpClient(fn () => $this->json(['data' => [['b64_json' => self::PNG_BASE64]], 'usage' => ['input_tokens' => 40, 'output_tokens' => 1000, 'total_tokens' => 1040]]));
         $generator = new ImageGenerator($this->endpoint(MediaKind::Image, $client, quotaCost: 5000, quotaMultiplier: 1.5));
 
-        self::assertSame(['input' => 60, 'output' => 1500], $generator->generate('a cat')['cost']);
+        self::assertSame(['input' => 60, 'output' => 1500], \array_slice($generator->generate('a cat')['cost'], 0, 2));
+    }
+
+    public function testTheCostKeepsWhatTheProviderReportedForTheHistory(): void
+    {
+        $client = new MockHttpClient(fn () => $this->json(['data' => [['b64_json' => self::PNG_BASE64]], 'usage' => ['input_tokens' => 40, 'output_tokens' => 1000]]));
+        $cost = new ImageGenerator($this->endpoint(MediaKind::Image, $client, quotaMultiplier: 2.0))->generate('a cat')['cost'];
+
+        self::assertSame([40, 1000, 80, 2000], [$cost['raw_input'], $cost['raw_output'], $cost['input'], $cost['output']]);
     }
 
     public function testAProviderWithoutUsageBillsTheFixedCost(): void
@@ -61,7 +69,7 @@ final class ImageGeneratorTest extends TestCase
         $client = new MockHttpClient(fn () => $this->json(['data' => [['b64_json' => self::PNG_BASE64]]]));
         $generator = new ImageGenerator($this->endpoint(MediaKind::Image, $client, quotaCost: 2000, quotaMultiplier: 3.0));
 
-        self::assertSame(['input' => 0, 'output' => 2000], $generator->generate('a cat')['cost']);
+        self::assertSame(['input' => 0, 'output' => 2000], \array_slice($generator->generate('a cat')['cost'], 0, 2));
     }
 
     public function testAZeroUsageIsNotReportedUsage(): void
@@ -69,14 +77,14 @@ final class ImageGeneratorTest extends TestCase
         $client = new MockHttpClient(fn () => $this->json(['data' => [['b64_json' => self::PNG_BASE64]], 'usage' => ['input_tokens' => 0, 'output_tokens' => 0, 'total_tokens' => 0]]));
         $generator = new ImageGenerator($this->endpoint(MediaKind::Image, $client, quotaCost: 2000));
 
-        self::assertSame(['input' => 0, 'output' => 2000], $generator->generate('a cat')['cost']);
+        self::assertSame(['input' => 0, 'output' => 2000], \array_slice($generator->generate('a cat')['cost'], 0, 2));
     }
 
     public function testATotalAloneIsBilledAsOutput(): void
     {
         $client = new MockHttpClient(fn () => $this->json(['data' => [['b64_json' => self::PNG_BASE64]], 'usage' => ['total_tokens' => 800]]));
 
-        self::assertSame(['input' => 0, 'output' => 800], new ImageGenerator($this->endpoint(MediaKind::Image, $client))->generate('a cat')['cost']);
+        self::assertSame(['input' => 0, 'output' => 800], \array_slice(new ImageGenerator($this->endpoint(MediaKind::Image, $client))->generate('a cat')['cost'], 0, 2));
     }
 
     public function testItPostsTheOpenAiRequestAndDecodesTheBase64Image(): void

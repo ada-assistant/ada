@@ -18,6 +18,7 @@ use App\Ai\ConversationContext;
 use App\Ai\PromptCacheKey;
 use App\Ai\Reasoning\ThinkTagFilter;
 use App\Ai\Tier\Tier;
+use App\Enum\UsageSource;
 use App\Quota\TokenQuotaManager;
 use Psr\Log\LoggerInterface;
 use Symfony\AI\Platform\Message\Message;
@@ -95,15 +96,15 @@ final readonly class SubagentRunner
             $this->scope->leave();
         }
 
-        [$promptTokens, $completionTokens] = $this->usage->drain();
+        [$promptTokens, $completionTokens, $cachedTokens] = $this->usage->drain();
 
         // no per-invocation event reached the collector (no event dispatcher on the platform, a
         // test double bypassing it): fall back to what the final completion carries itself
         if (0 === $promptTokens && 0 === $completionTokens) {
-            [$promptTokens, $completionTokens] = self::usageOf($result);
+            [$promptTokens, $completionTokens, $cachedTokens] = self::usageOf($result);
         }
 
-        $this->meter($tier, $promptTokens, $completionTokens);
+        $this->meter($tier, $promptTokens, $completionTokens, $cachedTokens);
 
         $content = $result->getContent();
         $text = \is_string($content) ? $content : '';
@@ -127,7 +128,7 @@ final readonly class SubagentRunner
      * Metered here rather than collected and drained by ConversationRunner: one moving part fewer,
      * and identical for a chat turn and a scheduled task.
      */
-    private function meter(Tier $tier, int $promptTokens, int $completionTokens): void
+    private function meter(Tier $tier, int $promptTokens, int $completionTokens, int $cachedTokens): void
     {
         $owner = $this->conversationContext->get()?->getOwner();
         if (null === $owner) {
@@ -137,7 +138,7 @@ final readonly class SubagentRunner
         // a metering failure must not turn a usable report into a failed tool call, and must not
         // mask the exception the caller is already unwinding (this also runs on the error path)
         try {
-            $this->tokenQuotaManager->recordUsage($owner, $promptTokens, $completionTokens, $tier);
+            $this->tokenQuotaManager->recordUsage($owner, $promptTokens, $completionTokens, $tier, UsageSource::SUBTASK, $cachedTokens);
         } catch (\Throwable $e) {
             $this->logger->error('Failed to meter a delegated sub-task; the tokens go uncounted.', [
                 'model_tier' => $tier->name,
@@ -149,14 +150,14 @@ final readonly class SubagentRunner
     }
 
     /**
-     * @return array{0: int, 1: int}
+     * @return array{0: int, 1: int, 2: int}
      */
     private static function usageOf(ResultInterface $result): array
     {
         $usage = $result->getMetadata()->get('token_usage');
 
         return $usage instanceof TokenUsageInterface
-            ? [$usage->getPromptTokens() ?? 0, $usage->getCompletionTokens() ?? 0]
-            : [0, 0];
+            ? [$usage->getPromptTokens() ?? 0, $usage->getCompletionTokens() ?? 0, $usage->getCachedTokens() ?? 0]
+            : [0, 0, 0];
     }
 }

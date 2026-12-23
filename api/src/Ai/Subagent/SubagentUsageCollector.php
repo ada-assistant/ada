@@ -29,19 +29,21 @@ class SubagentUsageCollector implements ResetInterface
 {
     private int $promptTokens = 0;
     private int $completionTokens = 0;
+    private int $cachedTokens = 0;
 
-    public function add(int $promptTokens, int $completionTokens): void
+    public function add(int $promptTokens, int $completionTokens, int $cachedTokens = 0): void
     {
+        $this->cachedTokens += $cachedTokens;
         $this->promptTokens += $promptTokens;
         $this->completionTokens += $completionTokens;
     }
 
     /**
-     * @return array{0: int, 1: int} [promptTokens, completionTokens], and starts over
+     * @return array{0: int, 1: int, 2: int} [promptTokens, completionTokens, cachedTokens], and starts over
      */
     public function drain(): array
     {
-        $drained = [$this->promptTokens, $this->completionTokens];
+        $drained = [$this->promptTokens, $this->completionTokens, $this->cachedTokens];
         $this->reset();
 
         return $drained;
@@ -51,5 +53,6 @@ class SubagentUsageCollector implements ResetInterface
     {
         $this->promptTokens = 0;
         $this->completionTokens = 0;
+        $this->cachedTokens = 0;
     }
 }

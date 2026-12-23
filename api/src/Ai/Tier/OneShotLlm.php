@@ -18,6 +18,8 @@ use Psr\Log\LoggerInterface;
 use Symfony\AI\Platform\Message\Message;
 use Symfony\AI\Platform\Message\MessageBag;
 use Symfony\AI\Platform\PlatformInterface;
+use Symfony\AI\Platform\Result\DeferredResult;
+use Symfony\AI\Platform\TokenUsage\TokenUsageInterface;
 
 /**
  * One-shot, non-streaming LLM for short internal tasks, with no tools. app.memory_llm runs the
@@ -27,13 +29,15 @@ use Symfony\AI\Platform\PlatformInterface;
 readonly class OneShotLlm
 {
     /**
-     * @param array<string, mixed> $options per-model call options from the configuration
+     * @param array<string, mixed>                 $options per-model call options from the configuration
+     * @param (\Closure(int, int, int): void)|null $meter   told the prompt, completion and cached tokens of each call
      */
     public function __construct(
         private ?PlatformInterface $platform,
         private ?string $model,
         private array $options = [],
         private ?LoggerInterface $logger = null,
+        private ?\Closure $meter = null,
     ) {
     }
 
@@ -65,7 +69,9 @@ readonly class OneShotLlm
 
         // best-effort enrichment only: a null/empty completion makes the vendor converter throw in asText(); swallow and degrade to empty
         try {
-            $text = $this->platform->invoke($this->model, $messages, $callOptions)->asText();
+            $result = $this->platform->invoke($this->model, $messages, $callOptions);
+            $text = $result->asText();
+            $this->meter($result);
         } catch (\Throwable $e) {
             $this->logger?->warning('The model returned no usable text; falling back to an empty response.', [
                 'exception' => $e,
@@ -103,5 +109,17 @@ readonly class OneShotLlm
         }
 
         return $answer;
+    }
+
+    private function meter(DeferredResult $result): void
+    {
+        if (null === $this->meter) {
+            return;
+        }
+
+        $usage = $result->getResult()->getMetadata()->get('token_usage');
+        if ($usage instanceof TokenUsageInterface) {
+            ($this->meter)($usage->getPromptTokens() ?? 0, $usage->getCompletionTokens() ?? 0, $usage->getCachedTokens() ?? 0);
+        }
     }
 }

@@ -23,9 +23,9 @@ use Cron\CronExpression;
  * @phpstan-type ReasoningModeConfig array{label: string, description: string, options: array<string, mixed>, is_internal: bool, is_default: bool}
  * @phpstan-type ReasoningConfig array<string, ReasoningModeConfig>
  * @phpstan-type ModelConfig array{platform: string, model: string, options: array<string, mixed>,
- *   reasoning: ReasoningConfig|null, privacy: string, inline_memory: bool, static_tools: bool, compact_prompt: bool, exclude_tools: list<string>, output: string, path: string|null, vision: bool, quota_cost: int, quota_multiplier: float, context_budget_tokens?: int|null}
+ *   reasoning: ReasoningConfig|null, privacy: string, inline_memory: bool, static_tools: bool, compact_prompt: bool, exclude_tools: list<string>, output: string, path: string|null, vision: bool, quota_cost: int, quota_multiplier: float, context_budget_tokens?: int|null, name: string, price: array<string, float>|null}
  * @phpstan-type AgentTier array{platform: string, model: string, options: array<string, mixed>,
- *   reasoning: ReasoningConfig|null, label: string, description: string, quota_multiplier: float,
+ *   reasoning: ReasoningConfig|null, label: string, description: string, quota_multiplier: float, model_ref?: string,
  *   is_default: bool, surfaces?: list<string>, privacy: string, inline_memory: bool, static_tools?: bool, compact_prompt?: bool, exclude_tools?: list<string>, vision: bool, context_budget_tokens?: int|null}
  */
 final class AdaConfig
@@ -75,6 +75,8 @@ final class AdaConfig
         'ADA_STORAGE_MAX_MB' => '500',
         'ADA_AUDIT_RETENTION_DAYS' => '365',
         'ADA_AUDIT_STORE_IP' => '1',
+        'ADA_USAGE_ALERT_THRESHOLD' => '80',
+        'ADA_USAGE_RETENTION_MONTHS' => '24',
         'ADA_WEB_SEARCH_API_KEY' => '',
         // derived: no model configured is the fail-closed default, no tier named runs sub-tasks on the default one
         'ADA_MEMORY_MODEL_PRIVACY' => 'public',
@@ -105,7 +107,7 @@ final class AdaConfig
     private const TIER_SURFACES = ['web', 'cli'];
     public const array SECTIONS = ['platforms', 'models', 'agents', 'sso', 'channels', 'web_search', 'advanced'];
 
-    private const ADVANCED_KEYS = ['max_tool_calls', 'max_output_tokens', 'http_timeout', 'streaming_flush_interval', 'context_budget_tokens', 'context_keep_tool_results', 'memory', 'subagent', 'device', 'attachments', 'artifacts', 'triggers', 'backup', 'audit'];
+    private const ADVANCED_KEYS = ['max_tool_calls', 'max_output_tokens', 'http_timeout', 'streaming_flush_interval', 'context_budget_tokens', 'context_keep_tool_results', 'memory', 'subagent', 'device', 'attachments', 'artifacts', 'triggers', 'backup', 'audit', 'usage', 'quota'];
 
     private const DEFAULT_MAX_TOOL_CALLS = 10;
 
@@ -189,6 +191,7 @@ final class AdaConfig
             $this->subagentTier();
             $this->assertNumbers();
             $this->webSearchApiKey();
+            $this->defaultQuota();
             $this->ssoProviders();
             $this->channels();
             $this->toEnvVars();
@@ -286,6 +289,7 @@ final class AdaConfig
             $surfaces = $this->tierSurfaces($name, $entry['surfaces'] ?? null);
 
             $tiers[$name] = [
+                'model_ref' => $modelRef,
                 'platform' => $models[$modelRef]['platform'],
                 'model' => $models[$modelRef]['model'],
                 'options' => $models[$modelRef]['options'],
@@ -478,6 +482,8 @@ final class AdaConfig
             [$quotaCost, $quotaMultiplier] = $this->mediaQuota($name, $entry, $output);
 
             $models[$name] = [
+                'name' => $name,
+                'price' => $this->price($name, $entry['price'] ?? null, $output),
                 'platform' => $platform,
                 'model' => $modelName,
                 'options' => $options,
@@ -536,6 +542,100 @@ final class AdaConfig
         }
 
         return [$cost, (float) $multiplier];
+    }
+
+    /**
+     * What the provider charges, per million tokens for a text model and per generation for a media one:
+     * only the estimated cost of the usage history reads it.
+     *
+     * @return array<string, float>|null
+     */
+    private function price(string $model, mixed $price, string $output): ?array
+    {
+        if (null === $price) {
+            return null;
+        }
+
+        [$required, $optional] = self::OUTPUT_TEXT === $output ? [['input', 'output'], ['cached_input']] : [['unit'], []];
+        if (!\is_array($price) || array_is_list($price)) {
+            throw new \RuntimeException(\sprintf('Ada config: model "%s" key "price" must be a JSON object such as {"%s": 1}.', $model, implode('": 1, "', $required)));
+        }
+        self::assertKnownKeys($price, [...$required, ...$optional], 'models.'.$model.'.price.');
+
+        $numbers = [];
+        foreach ([...$required, ...$optional] as $key) {
+            if (!\array_key_exists($key, $price)) {
+                if (\in_array($key, $required, true)) {
+                    throw new \RuntimeException(\sprintf('Ada config: model "%s" key "price" is missing "%s".', $model, $key));
+                }
+
+                continue;
+            }
+            if ((!\is_int($price[$key]) && !\is_float($price[$key])) || $price[$key] < 0) {
+                throw new \RuntimeException(\sprintf('Ada config: model "%s" key "price.%s" must be a number, 0 or more.', $model, $key));
+            }
+            $numbers[$key] = (float) $price[$key];
+        }
+
+        return $numbers;
+    }
+
+    /**
+     * @return array<string, array<string, float>> the prices of the models that declare one, by name
+     */
+    public function modelPrices(): array
+    {
+        return array_filter(array_map(static fn (array $model): ?array => $model['price'], $this->models()));
+    }
+
+    /**
+     * @return array{currency: string, alert_threshold: int, retention_months: int}
+     */
+    public function usage(): array
+    {
+        $usage = (\is_array($this->data['advanced'] ?? null) ? $this->data['advanced'] : [])['usage'] ?? [];
+        if (!\is_array($usage) || ($usage && array_is_list($usage))) {
+            throw new \RuntimeException('Ada config: "advanced.usage" must be a JSON object such as {"currency": "EUR", "alert_threshold": 80}.');
+        }
+        self::assertKnownKeys($usage, ['currency', 'alert_threshold', 'retention_months'], 'advanced.usage.');
+
+        $currency = $usage['currency'] ?? 'EUR';
+        if (!\is_string($currency) || 1 !== preg_match('/^[A-Z]{3}$/D', $currency)) {
+            throw new \RuntimeException('Ada config: "advanced.usage.currency" must be a three-letter currency code such as "EUR".');
+        }
+        $threshold = $usage['alert_threshold'] ?? 80;
+        if (!\is_int($threshold) || $threshold < 0 || $threshold > 100) {
+            throw new \RuntimeException('Ada config: "advanced.usage.alert_threshold" must be a whole percentage between 0 (no alert) and 100.');
+        }
+        $months = $usage['retention_months'] ?? 24;
+        if (!\is_int($months) || $months < 3 || $months > 120) {
+            throw new \RuntimeException('Ada config: "advanced.usage.retention_months" must be a whole number of months between 3 and 120.');
+        }
+
+        return ['currency' => $currency, 'alert_threshold' => $threshold, 'retention_months' => $months];
+    }
+
+    /**
+     * The quota a new account starts with, null to keep the application's own.
+     *
+     * @return array{input: int|null, output: int|null}
+     */
+    public function defaultQuota(): array
+    {
+        $quota = (\is_array($this->data['advanced'] ?? null) ? $this->data['advanced'] : [])['quota'] ?? [];
+        if (!\is_array($quota) || ($quota && array_is_list($quota))) {
+            throw new \RuntimeException('Ada config: "advanced.quota" must be a JSON object such as {"default_input": 5000000, "default_output": 1000000}.');
+        }
+        self::assertKnownKeys($quota, ['default_input', 'default_output'], 'advanced.quota.');
+
+        foreach (['default_input', 'default_output'] as $key) {
+            // the column of an account is a 32-bit integer
+            if (isset($quota[$key]) && (!\is_int($quota[$key]) || $quota[$key] < 0 || $quota[$key] > 2_147_483_647)) {
+                throw new \RuntimeException(\sprintf('Ada config: "advanced.quota.%s" must be a whole number of tokens between 0 and 2147483647.', $key));
+            }
+        }
+
+        return ['input' => $quota['default_input'] ?? null, 'output' => $quota['default_output'] ?? null];
     }
 
     /**
@@ -598,6 +698,8 @@ final class AdaConfig
         foreach ($this->agentTiers() as $tier) {
             if ($tier['is_default']) {
                 return [
+                    'name' => $tier['model_ref'] ?? '',
+                    'price' => null,
                     'platform' => $tier['platform'],
                     'model' => $tier['model'],
                     'options' => $tier['options'],
@@ -1137,6 +1239,8 @@ final class AdaConfig
             'ADA_STORAGE_MAX_MB' => $this->str($artifacts['max_storage_mb'] ?? null),
             'ADA_AUDIT_RETENTION_DAYS' => (string) $this->audit()['retention_days'],
             'ADA_AUDIT_STORE_IP' => $this->audit()['store_ip'] ? '1' : '0',
+            'ADA_USAGE_ALERT_THRESHOLD' => (string) $this->usage()['alert_threshold'],
+            'ADA_USAGE_RETENTION_MONTHS' => (string) $this->usage()['retention_months'],
             'ADA_WEB_SEARCH_API_KEY' => $this->webSearchApiKey(),
             'ADA_MEMORY_MODEL_PRIVACY' => $this->memoryModel()['privacy'] ?? '',
             'ADA_SUBAGENT_TIER' => $this->subagentTier() ?? '',
