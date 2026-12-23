@@ -52,6 +52,9 @@ final readonly class SsoAccountResolver
     {
         $linked = $this->find($identity);
         if (null !== $linked) {
+            if (!$this->sameIssuer($linked, $identity)) {
+                throw new SsoException(SsoException::LINK_REQUIRED, 'The identity was attached under another issuer: its owner attaches it again.');
+            }
             $user = $linked->getUser() ?? throw new SsoException(SsoException::UNKNOWN_ACCOUNT);
             if (null !== $expected && $expected->getId() !== $user->getId()) {
                 throw new SsoException(SsoException::FAILED, 'The re-authentication answered for another account.');
@@ -125,6 +128,8 @@ final readonly class SsoAccountResolver
         if ($linked->getUser()?->getId() !== $user->getId()) {
             throw new SsoException(SsoException::IDENTITY_TAKEN, 'The identity is attached to another account.');
         }
+        // its owner, signed in, vouches for the provider as it is now
+        $linked->setIssuer(self::issuer($identity));
         $linked->setLastUsedAt(new \DateTimeImmutable());
         $this->em->flush();
     }
@@ -142,6 +147,24 @@ final readonly class SsoAccountResolver
         return $linked;
     }
 
+    // an identity made before issuers were kept takes the one it is first used with; the caller flushes
+    private function sameIssuer(UserIdentity $linked, SsoIdentity $identity): bool
+    {
+        $issuer = self::issuer($identity);
+        if (null === $linked->getIssuer()) {
+            $linked->setIssuer($issuer);
+
+            return true;
+        }
+
+        return null !== $issuer && hash_equals($linked->getIssuer(), $issuer);
+    }
+
+    private static function issuer(SsoIdentity $identity): ?string
+    {
+        return null === $identity->issuer ? null : mb_substr($identity->issuer, 0, 255);
+    }
+
     private function requireVerified(SsoIdentity $identity): void
     {
         if (!$identity->emailVerified) {
@@ -152,7 +175,7 @@ final readonly class SsoAccountResolver
     private function link(User $user, SsoIdentity $identity): User
     {
         $link = new UserIdentity($user, $identity->provider, $identity->subject, null !== $identity->email ? mb_substr(trim($identity->email), 0, 180) : null);
-        $link->setLastUsedAt(new \DateTimeImmutable());
+        $link->setIssuer(self::issuer($identity))->setLastUsedAt(new \DateTimeImmutable());
         $this->em->persist($link);
         try {
             $this->em->flush();

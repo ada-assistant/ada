@@ -171,6 +171,29 @@ final class AdminConfigApiTest extends WebTestCase
         self::assertSame('config_conflict', $problem['code']);
     }
 
+    public function testAProviderMovedToAnotherIssuerLeavesItsIdentitiesWithTheOneTheyWereMadeUnder(): void
+    {
+        $this->signInAsAdmin();
+        $provider = ['issuer' => 'https://idp.test', 'client_id' => 'ada', 'client_secret' => 's3cret'];
+        $this->api($this->client, 'PUT', '/api/web/admin/config/sso', ['revision' => 0, 'value' => ['corp' => $provider, 'other' => ['issuer' => 'https://other.test'] + $provider]]);
+        self::assertResponseIsSuccessful();
+
+        $connection = self::getContainer()->get(Connection::class);
+        $owner = UserFactory::createOne()->getId();
+        foreach (['corp', 'other'] as $id) {
+            $connection->insert('user_identity', ['user_id' => $owner, 'provider' => $id, 'subject' => 'sub-1', 'created_at' => '2026-01-01 00:00:00', 'updated_at' => '2026-01-01 00:00:00']);
+        }
+
+        // "corp" answers for another issuer, "other" goes away
+        $this->api($this->client, 'PUT', '/api/web/admin/config/sso', ['revision' => 1, 'value' => ['corp' => ['issuer' => 'https://evil.test'] + $provider]]);
+        self::assertResponseIsSuccessful();
+
+        self::assertSame(
+            ['corp' => 'https://idp.test', 'other' => 'https://other.test'],
+            $connection->fetchAllKeyValue('SELECT provider, issuer FROM user_identity ORDER BY provider'),
+        );
+    }
+
     public function testAnEmptySectionIsRemoved(): void
     {
         $this->signInAsAdmin();

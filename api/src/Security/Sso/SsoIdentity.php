@@ -21,6 +21,7 @@ final readonly class SsoIdentity
 {
     /**
      * @param list<string> $methods the "amr" of the sign-in (RFC 8176), empty when the provider says nothing
+     * @param string|null  $issuer  who vouched for the subject, when the provider's configuration can change it
      */
     public function __construct(
         public string $provider,
@@ -31,6 +32,7 @@ final readonly class SsoIdentity
         public ?string $lastName = null,
         public ?int $authTime = null,
         public array $methods = [],
+        public ?string $issuer = null,
     ) {
     }
 }

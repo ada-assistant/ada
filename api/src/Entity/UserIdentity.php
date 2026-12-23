@@ -19,7 +19,8 @@ use Doctrine\ORM\Mapping as ORM;
 
 /**
  * An identity at an SSO provider, attached to an account. The pair (provider, subject) is what names a person
- * at the provider; the e-mail address is kept for display only.
+ * at the provider; the e-mail address is kept for display only. The issuer is who vouched for the subject: a
+ * provider id pointed at another issuer names other people.
  */
 #[ORM\Entity(repositoryClass: UserIdentityRepository::class)]
 #[ORM\HasLifecycleCallbacks]
@@ -43,6 +44,10 @@ class UserIdentity
 
     #[ORM\Column(length: 255)]
     private ?string $subject = null;
+
+    // null until the identity is next used, or until its provider's issuer is about to change
+    #[ORM\Column(length: 255, nullable: true)]
+    private ?string $issuer = null;
 
     #[ORM\Column(length: 180, nullable: true)]
     private ?string $email = null;
@@ -76,6 +81,18 @@ class UserIdentity
     public function getSubject(): ?string
     {
         return $this->subject;
+    }
+
+    public function getIssuer(): ?string
+    {
+        return $this->issuer;
+    }
+
+    public function setIssuer(?string $issuer): static
+    {
+        $this->issuer = $issuer;
+
+        return $this;
     }
 
     public function getEmail(): ?string
