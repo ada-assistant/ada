@@ -48,13 +48,27 @@ class UserTokenUsageRepository extends ServiceEntityRepository
             ->execute();
     }
 
+    /** true for exactly one caller per account and period */
+    public function claimAlert(int $userId, string $period): bool
+    {
+        return 0 < $this->getEntityManager()
+            ->createQuery(
+                'UPDATE App\Entity\UserTokenUsage u
+                 SET u.alertedPeriodKey = :period
+                 WHERE u.user = :uid AND (u.alertedPeriodKey IS NULL OR u.alertedPeriodKey <> :period)',
+            )
+            ->setParameter('period', $period)
+            ->setParameter('uid', $userId)
+            ->execute();
+    }
+
     /** no-op when the user has no usage row yet */
     public function resetTokens(int $userId): void
     {
         $this->getEntityManager()
             ->createQuery(
                 'UPDATE App\Entity\UserTokenUsage u
-                 SET u.inputTokens = 0, u.outputTokens = 0
+                 SET u.inputTokens = 0, u.outputTokens = 0, u.alertedPeriodKey = NULL
                  WHERE u.user = :uid',
             )
             ->setParameter('uid', $userId)

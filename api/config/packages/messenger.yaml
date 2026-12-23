@@ -56,6 +56,7 @@ framework:
             App\Message\PurgeOldNotifications: background
             App\Message\PurgeOldAuditEvents: background
             App\Message\PurgeOldKnownBrowsers: background
+            App\Message\PurgeOldUsageRecords: background
             App\Message\PurgeMemoryArchive: background
             App\Message\RunBackup: background
             App\Message\PurgeStaleHeartbeats: background

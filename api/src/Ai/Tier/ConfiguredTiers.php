@@ -42,6 +42,7 @@ final readonly class ConfiguredTiers
                 description: $row['description'],
                 platform: $row['platform'],
                 model: $row['model'],
+                modelRef: $row['model_ref'] ?? '',
                 options: $row['options'],
                 quotaMultiplier: $row['quota_multiplier'],
                 isDefault: $row['is_default'],

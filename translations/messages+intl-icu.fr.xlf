@@ -6626,6 +6626,198 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
                 <source>profile.activity.help</source>
                 <target>Les connexions à votre compte et ses changements.</target>
             </trans-unit>
+            <trans-unit id="audit.action.admin.usage_exported">
+                <source>audit.action.admin.usage_exported</source>
+                <target>Historique d’usage exporté</target>
+            </trans-unit>
+            <trans-unit id="notification.quota_threshold.subject">
+                <source>notification.quota_threshold.subject</source>
+                <target>{percent} % de votre quota mensuel sont utilisés</target>
+            </trans-unit>
+            <trans-unit id="notification.quota_threshold.content">
+                <source>notification.quota_threshold.content</source>
+                <target>Une fois épuisé, vous ne pourrez plus envoyer de messages avant le mois prochain. Le détail est dans votre profil.</target>
+            </trans-unit>
+            <trans-unit id="admin.tab.usage">
+                <source>admin.tab.usage</source>
+                <target>Usage</target>
+            </trans-unit>
+            <trans-unit id="admin.users.usage_months">
+                <source>admin.users.usage_months</source>
+                <target>Usage des 6 derniers mois</target>
+            </trans-unit>
+            <trans-unit id="admin.models.price">
+                <source>admin.models.price</source>
+                <target>Prix</target>
+            </trans-unit>
+            <trans-unit id="admin.models.price_help">
+                <source>admin.models.price_help</source>
+                <target>Par million de tokens, dans la devise de l’instance. Sert seulement à estimer le coût dans l’historique d’usage ; vide : pas d’estimation.</target>
+            </trans-unit>
+            <trans-unit id="admin.models.price_unit_help">
+                <source>admin.models.price_unit_help</source>
+                <target>Dans la devise de l’instance. Sert seulement à estimer le coût dans l’historique d’usage ; vide : pas d’estimation.</target>
+            </trans-unit>
+            <trans-unit id="admin.models.price_input">
+                <source>admin.models.price_input</source>
+                <target>Entrée</target>
+            </trans-unit>
+            <trans-unit id="admin.models.price_output">
+                <source>admin.models.price_output</source>
+                <target>Sortie</target>
+            </trans-unit>
+            <trans-unit id="admin.models.price_cached_input">
+                <source>admin.models.price_cached_input</source>
+                <target>Entrée en cache</target>
+            </trans-unit>
+            <trans-unit id="admin.models.price_cached_input_help">
+                <source>admin.models.price_cached_input_help</source>
+                <target>Vide : le prix de l’entrée.</target>
+            </trans-unit>
+            <trans-unit id="admin.models.price_per_unit">
+                <source>admin.models.price_per_unit</source>
+                <target>Par génération</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.group.usage">
+                <source>admin.advanced.group.usage</source>
+                <target>Historique d’usage</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.group_help.usage">
+                <source>admin.advanced.group_help.usage</source>
+                <target>Ce qui est gardé de la consommation, et quand un compte est prévenu.</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.group.quota">
+                <source>admin.advanced.group.quota</source>
+                <target>Quota par défaut</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.group_help.quota">
+                <source>admin.advanced.group_help.quota</source>
+                <target>Le quota mensuel d’un nouveau compte. Les comptes existants gardent le leur.</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.usage.alert_threshold">
+                <source>admin.advanced.field.usage.alert_threshold</source>
+                <target>Alerte de quota (%)</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.usage.retention_months">
+                <source>admin.advanced.field.usage.retention_months</source>
+                <target>Mois conservés</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.quota.default_input">
+                <source>admin.advanced.field.quota.default_input</source>
+                <target>Tokens en entrée</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.quota.default_output">
+                <source>admin.advanced.field.quota.default_output</source>
+                <target>Tokens en sortie</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.help.usage.alert_threshold">
+                <source>admin.advanced.help.usage.alert_threshold</source>
+                <target>Part du quota mensuel à partir de laquelle son titulaire est prévenu. 0 : jamais.</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.usage_currency">
+                <source>admin.advanced.usage_currency</source>
+                <target>Devise</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.usage_currency_help">
+                <source>admin.advanced.usage_currency_help</source>
+                <target>Code à trois lettres, EUR par défaut. Les prix sont saisis dans cette devise ; rien n’est converti.</target>
+            </trans-unit>
+            <trans-unit id="usage.figures">
+                <source>usage.figures</source>
+                <target>{input} en entrée · {output} en sortie</target>
+            </trans-unit>
+            <trans-unit id="usage.estimate">
+                <source>usage.estimate</source>
+                <target>Les coûts sont des estimations d’après les prix saisis pour les modèles : sans remises, paliers ni frais du fournisseur. Les jours sont en UTC.</target>
+            </trans-unit>
+            <trans-unit id="usage.empty">
+                <source>usage.empty</source>
+                <target>Aucun usage pour le moment.</target>
+            </trans-unit>
+            <trans-unit id="usage.total">
+                <source>usage.total</source>
+                <target>Total</target>
+            </trans-unit>
+            <trans-unit id="usage.export">
+                <source>usage.export</source>
+                <target>Exporter (CSV)</target>
+            </trans-unit>
+            <trans-unit id="usage.history">
+                <source>usage.history</source>
+                <target>Mois précédents</target>
+            </trans-unit>
+            <trans-unit id="usage.no_tier">
+                <source>usage.no_tier</source>
+                <target>Sans choix</target>
+            </trans-unit>
+            <trans-unit id="usage.no_model">
+                <source>usage.no_model</source>
+                <target>Modèle inconnu</target>
+            </trans-unit>
+            <trans-unit id="usage.filter.from">
+                <source>usage.filter.from</source>
+                <target>Du</target>
+            </trans-unit>
+            <trans-unit id="usage.filter.to">
+                <source>usage.filter.to</source>
+                <target>Au</target>
+            </trans-unit>
+            <trans-unit id="usage.filter.group">
+                <source>usage.filter.group</source>
+                <target>Regrouper par</target>
+            </trans-unit>
+            <trans-unit id="usage.account.deleted">
+                <source>usage.account.deleted</source>
+                <target>Comptes supprimés</target>
+            </trans-unit>
+            <trans-unit id="usage.account.instance">
+                <source>usage.account.instance</source>
+                <target>Instance (titres, mémoire)</target>
+            </trans-unit>
+            <trans-unit id="usage.group.user">
+                <source>usage.group.user</source>
+                <target>Compte</target>
+            </trans-unit>
+            <trans-unit id="usage.group.model">
+                <source>usage.group.model</source>
+                <target>Modèle</target>
+            </trans-unit>
+            <trans-unit id="usage.group.tier">
+                <source>usage.group.tier</source>
+                <target>Choix</target>
+            </trans-unit>
+            <trans-unit id="usage.group.source">
+                <source>usage.group.source</source>
+                <target>Origine</target>
+            </trans-unit>
+            <trans-unit id="usage.group.day">
+                <source>usage.group.day</source>
+                <target>Jour</target>
+            </trans-unit>
+            <trans-unit id="usage.group.month">
+                <source>usage.group.month</source>
+                <target>Mois</target>
+            </trans-unit>
+            <trans-unit id="usage.source.chat">
+                <source>usage.source.chat</source>
+                <target>Conversation</target>
+            </trans-unit>
+            <trans-unit id="usage.source.scheduled">
+                <source>usage.source.scheduled</source>
+                <target>Tâches planifiées</target>
+            </trans-unit>
+            <trans-unit id="usage.source.subtask">
+                <source>usage.source.subtask</source>
+                <target>Sous-tâches</target>
+            </trans-unit>
+            <trans-unit id="usage.source.media">
+                <source>usage.source.media</source>
+                <target>Médias générés</target>
+            </trans-unit>
+            <trans-unit id="usage.source.utility">
+                <source>usage.source.utility</source>
+                <target>Titres et mémoire</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

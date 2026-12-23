@@ -84,6 +84,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/web/admin/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_api_web_admin_usage_show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/admin/usage/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_api_web_admin_usage_export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/web/admin/users": {
         parameters: {
             query?: never;
@@ -1347,6 +1379,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/web/me/usage/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_api_web_me_usage_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/web/projects": {
         parameters: {
             query?: never;
@@ -2368,6 +2416,26 @@ export interface components {
             duration_ms: number;
             models?: number | null;
         };
+        UsageRowResource: {
+            key: string;
+            label: string;
+            model: string;
+            input_tokens: number;
+            output_tokens: number;
+            cached_input_tokens: number;
+            weighted_input_tokens: number;
+            weighted_output_tokens: number;
+            units: number;
+            /** Format: float */
+            cost?: number | null;
+        };
+        AdminUsageResource: {
+            rows: components["schemas"]["UsageRowResource"][];
+            total: components["schemas"]["UsageRowResource"];
+            currency: string;
+            from: string;
+            to: string;
+        };
         AdminUserSignInResource: {
             has_password: boolean;
             passkeys: number;
@@ -2911,6 +2979,15 @@ export interface components {
             is_exhausted: boolean;
             reset_date: string;
         };
+        UsageMonthResource: {
+            month: string;
+            rows: components["schemas"]["UsageRowResource"][];
+            total: components["schemas"]["UsageRowResource"];
+        };
+        UsageHistoryResource: {
+            months: components["schemas"]["UsageMonthResource"][];
+            currency: string;
+        };
         ProjectSummaryResource: {
             id?: number | null;
             name: string;
@@ -3387,6 +3464,95 @@ export interface operations {
             };
             /** @description No provider of that name is saved */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+        };
+    };
+    get_api_web_admin_usage_show: {
+        parameters: {
+            query?: {
+                group_by?: "user" | "model" | "tier" | "source" | "day" | "month";
+                /** @description the lines of this account only */
+                user?: number;
+                /** @description first day (UTC), the first of the month by default */
+                from?: string;
+                /** @description last day (UTC), included, today by default */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The usage of the period, added up */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUsageResource"];
+                };
+            };
+            /** @description `forbidden`: not an administrator */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+            /** @description `invalid_period` or `invalid_group` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+        };
+    };
+    get_api_web_admin_usage_export: {
+        parameters: {
+            query?: {
+                /** @description first day (UTC), the first of the month by default */
+                from?: string;
+                /** @description last day (UTC), included, today by default */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The lines of the period as CSV */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description `forbidden`: not an administrator */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+            /** @description `invalid_period` or `invalid_group` */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6325,6 +6491,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UsageResource"];
+                };
+            };
+        };
+    };
+    get_api_web_me_usage_history: {
+        parameters: {
+            query?: {
+                /** @description how many months back, this one included (1 to 24) */
+                months?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The account's own usage, by month, tier and model */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageHistoryResource"];
                 };
             };
         };

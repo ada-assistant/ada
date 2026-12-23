@@ -19,6 +19,7 @@ use App\Message\PurgeMemoryArchive;
 use App\Message\PurgeOldAuditEvents;
 use App\Message\PurgeOldKnownBrowsers;
 use App\Message\PurgeOldNotifications;
+use App\Message\PurgeOldUsageRecords;
 use App\Message\PurgeStaleHeartbeats;
 use App\Message\PurgeTemporaryConversations;
 use App\Message\RunBackup;
@@ -54,6 +55,7 @@ final readonly class MemoryMaintenanceSchedule implements ScheduleProviderInterf
             ->add(RecurringMessage::cron('5 4 * * *', new PurgeStaleHeartbeats()))
             ->add(RecurringMessage::cron('11 4 * * *', new PurgeOldAuditEvents()))
             ->add(RecurringMessage::cron('17 4 * * *', new PurgeOldKnownBrowsers()))
+            ->add(RecurringMessage::cron('23 4 * * *', new PurgeOldUsageRecords()))
             ->add(RecurringMessage::cron('30 4 * * 0', new RunMemoryDream()))
             ->add(RecurringMessage::cron('17 * * * *', new PurgeTemporaryConversations()));
 

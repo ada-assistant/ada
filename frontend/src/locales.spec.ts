@@ -31,6 +31,7 @@ const DYNAMIC = [
   /^editor\./,
   /^slides\.theme\./,
   /^admin\.users\.status\./,
+  /^usage\.(account|group|source)\./,
   /^admin\.channels\.(field|app)\./,
   /^admin\.models\.output_kind\./,
   /^admin\.advanced\.(group|group_help|field|help)\./,

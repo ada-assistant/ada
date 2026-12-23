@@ -16,7 +16,9 @@ namespace App\Tests\Quota;
 use App\Ai\Tier\Tier;
 use App\Entity\User;
 use App\Entity\UserTokenUsage;
+use App\Quota\QuotaAlert;
 use App\Quota\TokenQuotaManager;
+use App\Quota\UsageRecorder;
 use App\Repository\UserTokenUsageRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\TestCase;
@@ -57,6 +59,19 @@ final class TokenQuotaManagerTest extends TestCase
         );
     }
 
+    private function manager(UserTokenUsageRepository $repository, EntityManagerInterface $em): TokenQuotaManager
+    {
+        return new TokenQuotaManager($repository, $em, $this->createStub(UsageRecorder::class), $this->createStub(QuotaAlert::class));
+    }
+
+    /**
+     * @return array{input: int, output: int, raw_input: int, raw_output: int, model: string}
+     */
+    private static function cost(int $input, int $output): array
+    {
+        return ['input' => $input, 'output' => $output, 'raw_input' => 0, 'raw_output' => 0, 'model' => 'flux'];
+    }
+
     /**
      * Builds a TokenQuotaManager whose repository captures the arguments passed to incrementTokens().
      *
@@ -80,7 +95,7 @@ final class TokenQuotaManagerTest extends TestCase
         $em->method('contains')->willReturn(false);
         $em->method('getUnitOfWork')->willReturn($this->createStub(\Doctrine\ORM\UnitOfWork::class));
 
-        return new TokenQuotaManager($repository, $em);
+        return $this->manager($repository, $em);
     }
 
     // ──────────────────────────────────────────────────────────────
@@ -92,7 +107,7 @@ final class TokenQuotaManagerTest extends TestCase
         $user = self::makeUser(1);
         $captured = null;
 
-        $this->makeManager($user, $captured)->recordWeighted($user, 0, 2000);
+        $this->makeManager($user, $captured)->recordMedia($user, self::cost(0, 2000));
 
         $this->assertSame(['prompt' => 0, 'completion' => 2000], $captured);
     }
@@ -102,7 +117,7 @@ final class TokenQuotaManagerTest extends TestCase
         $user = self::makeUser(1);
         $captured = null;
 
-        $this->makeManager($user, $captured)->recordWeighted($user, 0, 0);
+        $this->makeManager($user, $captured)->recordMedia($user, self::cost(0, 0));
 
         $this->assertNull($captured);
     }
@@ -160,7 +175,7 @@ final class TokenQuotaManagerTest extends TestCase
         $repository->expects($this->never())->method('incrementTokens');
 
         $em = $this->createStub(EntityManagerInterface::class);
-        $manager = new TokenQuotaManager($repository, $em);
+        $manager = $this->manager($repository, $em);
 
         $manager->recordUsage($user, 0, 0, self::tier(1.0));
     }
@@ -173,7 +188,7 @@ final class TokenQuotaManagerTest extends TestCase
         $repository->expects($this->never())->method('incrementTokens');
 
         $em = $this->createStub(EntityManagerInterface::class);
-        $manager = new TokenQuotaManager($repository, $em);
+        $manager = $this->manager($repository, $em);
 
         $manager->recordUsage($user, 1000, 500, self::tier(0.0));
     }
@@ -188,7 +203,7 @@ final class TokenQuotaManagerTest extends TestCase
             ->with(42);
 
         $em = $this->createStub(EntityManagerInterface::class);
-        $manager = new TokenQuotaManager($repository, $em);
+        $manager = $this->manager($repository, $em);
 
         $manager->resetUsage($user);
     }

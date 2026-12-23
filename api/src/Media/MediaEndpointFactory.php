@@ -58,6 +58,7 @@ final readonly class MediaEndpointFactory
             $model['path'],
             $model['quota_cost'],
             $model['quota_multiplier'],
+            $model['name'],
         );
     }
 }

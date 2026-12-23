@@ -15,6 +15,7 @@ namespace App\User;
 
 use App\Audit\AuditLogger;
 use App\Audit\AuditTarget;
+use App\Config\InstanceConfigStore;
 use App\Entity\ResetPasswordRequest;
 use App\Entity\User;
 use App\Enum\AuditAction;
@@ -44,6 +45,7 @@ class UserAdministration
         private readonly SecurityAlerts $alerts,
         private readonly AuditLogger $audit,
         private readonly LoggerInterface $logger,
+        private readonly InstanceConfigStore $config,
     ) {
     }
 
@@ -67,10 +69,11 @@ class UserAdministration
             ->setLastName(self::name($lastName))
             ->setAdmin($admin);
 
-        if (null !== $inputQuota) {
+        $default = $this->config->current()->defaultQuota();
+        if (null !== ($inputQuota ??= $default['input'])) {
             $user->setInputTokenQuota(self::quota($inputQuota));
         }
-        if (null !== $outputQuota) {
+        if (null !== ($outputQuota ??= $default['output'])) {
             $user->setOutputTokenQuota(self::quota($outputQuota));
         }
         if (null !== $plainPassword) {

@@ -50,7 +50,7 @@ final readonly class SubagentUsageListener
         $usage = $event->getResult()->getMetadata()->get('token_usage');
 
         if ($usage instanceof TokenUsageInterface) {
-            $this->collector->add($usage->getPromptTokens() ?? 0, $usage->getCompletionTokens() ?? 0);
+            $this->collector->add($usage->getPromptTokens() ?? 0, $usage->getCompletionTokens() ?? 0, $usage->getCachedTokens() ?? 0);
         }
     }
 }

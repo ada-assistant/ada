@@ -18,6 +18,7 @@ use App\Api\Presenter\UserPresenter;
 use App\Api\Problem\ApiProblemException;
 use App\Api\RateLimitGuard;
 use App\Api\Resource\ProblemResource;
+use App\Api\Resource\UsageHistoryResource;
 use App\Api\Resource\UsageResource;
 use App\Api\Resource\UserEnvelopeResource;
 use App\Api\ViolationFactory;
@@ -30,6 +31,7 @@ use App\Entity\User;
 use App\Enum\AuditAction;
 use App\Enum\TierSurface;
 use App\Quota\TokenQuotaManager;
+use App\Quota\UsageReport;
 use App\Repository\UserRepository;
 use App\Security\FreshAuthentication;
 use App\Security\SecurityAlerts;
@@ -242,5 +244,13 @@ final class ProfileController extends AbstractController
             $status->isExhausted,
             $status->resetDate->format(\DATE_ATOM),
         ));
+    }
+
+    #[Route('/usage/history', name: 'usage_history', methods: ['GET'])]
+    #[OA\Parameter(name: 'months', in: 'query', description: 'how many months back, this one included (1 to 24)', schema: new OA\Schema(type: 'integer', default: 12))]
+    #[OA\Response(response: 200, description: 'The account\'s own usage, by month, tier and model', content: new OA\JsonContent(ref: new Model(type: UsageHistoryResource::class)))]
+    public function usageHistory(Request $request, UsageReport $report, #[CurrentUser] User $user): JsonResponse
+    {
+        return $this->json($report->history($user, max(1, min(24, $request->query->getInt('months', 12)))));
     }
 }

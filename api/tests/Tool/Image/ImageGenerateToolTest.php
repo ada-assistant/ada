@@ -112,7 +112,7 @@ final class ImageGenerateToolTest extends KernelTestCase
     {
         $owner = $this->conversation->getOwner();
         $owner->setOutputTokenQuota(1000);
-        self::getContainer()->get(TokenQuotaManager::class)->recordWeighted($owner, 0, 1000);
+        self::getContainer()->get(TokenQuotaManager::class)->recordMedia($owner, ['input' => 0, 'output' => 1000, 'raw_input' => 0, 'raw_output' => 0, 'model' => 'flux']);
 
         $called = false;
         $client = new MockHttpClient(static function () use (&$called) {

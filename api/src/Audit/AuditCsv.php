@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace App\Audit;
 
 use App\Entity\AuditEvent;
+use App\Http\CsvLine;
 use App\Repository\AuditEventRepository;
 use App\Repository\AuditFilter;
 use Doctrine\ORM\EntityManagerInterface;
@@ -41,7 +42,7 @@ final readonly class AuditCsv
      */
     public function write($stream, AuditFilter $filter): void
     {
-        self::line($stream, self::COLUMNS);
+        CsvLine::write($stream, self::COLUMNS);
 
         $before = null;
         for ($written = 0; $written < self::MAX_ROWS; $written += \count($rows)) {
@@ -51,7 +52,7 @@ final readonly class AuditCsv
             }
 
             foreach ($rows as $event) {
-                self::line($stream, $this->row($event));
+                CsvLine::write($stream, $this->row($event));
                 $before = $event->getId();
                 // a long export must not keep every line in memory
                 $this->em->detach($event);
@@ -79,16 +80,5 @@ final readonly class AuditCsv
             (string) $event->getUserAgent(),
             [] === $event->getContext() ? '' : json_encode($event->getContext(), \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES),
         ];
-    }
-
-    /**
-     * A spreadsheet runs a cell that starts like a formula, and anyone chooses their User-Agent.
-     *
-     * @param resource     $stream
-     * @param list<string> $cells
-     */
-    private static function line($stream, array $cells): void
-    {
-        fputcsv($stream, array_map(static fn (string $cell): string => 1 === preg_match('/^[=+\-@\t\r]/', $cell) ? "'".$cell : $cell, $cells), ',', '"', '');
     }
 }

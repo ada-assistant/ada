@@ -48,6 +48,7 @@ final readonly class MediaEndpoint
         private ?string $path = null,
         private int $quotaCost = 0,
         private float $quotaMultiplier = 1.0,
+        private string $name = '',
     ) {
     }
 
@@ -224,17 +225,16 @@ final readonly class MediaEndpoint
      *
      * @param array{input: int, output: int}|null $usage
      *
-     * @return array{input: int, output: int}
+     * @return array{input: int, output: int, raw_input: int, raw_output: int, model: string}
      */
     public function cost(?array $usage): array
     {
-        if (null === $usage) {
-            return ['input' => 0, 'output' => $this->quotaCost];
-        }
-
         return [
-            'input' => (int) round($usage['input'] * $this->quotaMultiplier),
-            'output' => (int) round($usage['output'] * $this->quotaMultiplier),
+            'input' => null === $usage ? 0 : (int) round($usage['input'] * $this->quotaMultiplier),
+            'output' => null === $usage ? $this->quotaCost : (int) round($usage['output'] * $this->quotaMultiplier),
+            'raw_input' => $usage['input'] ?? 0,
+            'raw_output' => $usage['output'] ?? 0,
+            'model' => $this->name,
         ];
     }
 
@@ -295,7 +295,7 @@ final readonly class MediaEndpoint
      *
      * @param array{input: int, output: int}|null $usage what the provider reported for this call
      *
-     * @return array{bytes: string, mime: string, cost: array{input: int, output: int}}
+     * @return array{bytes: string, mime: string, cost: array{input: int, output: int, raw_input: int, raw_output: int, model: string}}
      */
     public function accept(string $bytes, ?array $usage = null): array
     {

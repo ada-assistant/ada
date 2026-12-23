@@ -19,6 +19,7 @@ use App\Message\PurgeExpiredDeviceAuthorizations;
 use App\Message\PurgeExpiredDeviceRpcCalls;
 use App\Message\PurgeMemoryArchive;
 use App\Message\PurgeOldNotifications;
+use App\Message\PurgeOldUsageRecords;
 use App\Message\PurgeStaleHeartbeats;
 use App\Message\PurgeTemporaryConversations;
 use App\Message\RunBackup;
@@ -54,6 +55,7 @@ final class WorkerHeartbeatListener
         PurgeExpiredDeviceAuthorizations::class,
         PurgeExpiredDeviceRpcCalls::class,
         PurgeOldNotifications::class,
+        PurgeOldUsageRecords::class,
         PurgeMemoryArchive::class,
         PurgeTemporaryConversations::class,
         PurgeStaleHeartbeats::class,

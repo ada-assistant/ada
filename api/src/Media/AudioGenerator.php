@@ -36,7 +36,7 @@ final readonly class AudioGenerator
     }
 
     /**
-     * @return array{bytes: string, mime: string, cost: array{input: int, output: int}}
+     * @return array{bytes: string, mime: string, cost: array{input: int, output: int, raw_input: int, raw_output: int, model: string}}
      *
      * @throws \RuntimeException with a message the model can read
      */

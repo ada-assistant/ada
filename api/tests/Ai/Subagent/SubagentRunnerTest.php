@@ -27,6 +27,7 @@ use App\Entity\MemoryFact;
 use App\Entity\MemoryTheme;
 use App\Entity\User;
 use App\Enum\PrivacyLevel;
+use App\Enum\UsageSource;
 use App\Memory\MemoryPin;
 use App\Memory\UserMemoryProvider;
 use App\Privacy\PrivacyPolicy;
@@ -166,7 +167,7 @@ final class SubagentRunnerTest extends TestCase
         $quota = $this->createMock(TokenQuotaManager::class);
         $quota->expects(self::once())
             ->method('recordUsage')
-            ->with($owner, 120, 30, $tier);
+            ->with($owner, 120, 30, $tier, UsageSource::SUBTASK, 0);
 
         $runner = $this->makeRunner(new RecordingAgent($result), quota: $quota, owner: $owner);
 
@@ -200,7 +201,7 @@ final class SubagentRunnerTest extends TestCase
         $quota = $this->createMock(TokenQuotaManager::class);
         $quota->expects(self::once())
             ->method('recordUsage')
-            ->with($owner, 2100, 90, $tier);
+            ->with($owner, 2100, 90, $tier, UsageSource::SUBTASK, 0);
 
         $result = $this->makeRunner($agent, quota: $quota, owner: $owner, collector: $collector)->run('Compare A and B.', $tier);
 
@@ -220,7 +221,7 @@ final class SubagentRunnerTest extends TestCase
         $quota = $this->createMock(TokenQuotaManager::class);
         $quota->expects(self::once())
             ->method('recordUsage')
-            ->with($owner, 400, 15, $tier);
+            ->with($owner, 400, 15, $tier, UsageSource::SUBTASK, 0);
 
         $this->expectException(\RuntimeException::class);
 

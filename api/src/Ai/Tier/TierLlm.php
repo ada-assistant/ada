@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace App\Ai\Tier;
 
 use App\Ai\Platform\ConfiguredPlatforms;
+use App\Quota\UtilityMeter;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -26,11 +27,13 @@ readonly class TierLlm
     public function __construct(
         private ConfiguredPlatforms $platforms,
         private ?LoggerInterface $logger = null,
+        private ?UtilityMeter $meter = null,
     ) {
     }
 
-    // '' when the model returned nothing usable, like OneShotLlm
-    public function invoke(Tier $tier, string $prompt, ?int $maxTokens = null, ?string $system = null): string
+    // '' when the model returned nothing usable, like OneShotLlm; $unbilled counts the call for the instance,
+    // and a caller that meters its owner leaves it off
+    public function invoke(Tier $tier, string $prompt, ?int $maxTokens = null, ?string $system = null, bool $unbilled = false): string
     {
         if (!$this->platforms->has($tier->platform)) {
             throw new \RuntimeException(\sprintf('No platform "%s" is configured for the tier "%s".', $tier->platform, $tier->name));
@@ -38,6 +41,8 @@ readonly class TierLlm
 
         $options = array_merge($tier->options, $tier->reasoning?->internal()->options ?? []);
 
-        return (new OneShotLlm($this->platforms->get($tier->platform), $tier->model, $options, $this->logger))->invoke($prompt, $maxTokens, $system);
+        $meter = $unbilled ? $this->meter?->of($tier->modelRef, $tier->name) : null;
+
+        return (new OneShotLlm($this->platforms->get($tier->platform), $tier->model, $options, $this->logger, $meter))->invoke($prompt, $maxTokens, $system);
     }
 }

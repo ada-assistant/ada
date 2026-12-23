@@ -92,7 +92,7 @@ final class FileToolsTest extends KernelTestCase
         $quota = self::getContainer()->get(TokenQuotaManager::class);
         $owner = $this->owner;
         $owner->setOutputTokenQuota(10);
-        $quota->recordWeighted($owner, 0, 10);
+        $quota->recordMedia($owner, ['input' => 0, 'output' => 10, 'raw_input' => 0, 'raw_output' => 0, 'model' => 'flux']);
 
         new FileCreateTool(new GeneratedFileBuilder(), $this->recorder)->__invoke('hello.py', "print('hi')\n");
 
