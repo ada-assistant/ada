@@ -65,6 +65,8 @@ final class ResetPasswordApiTest extends WebTestCase
 
         $this->api($client, 'POST', '/api/web/reset-password/reset', ['token' => $token, 'password' => 'brand-new-password']);
         self::assertResponseStatusCodeSame(204);
+        self::assertEmailCount(1);
+        self::assertEmailAddressContains(self::getMailerMessage(), 'to', 'ada@example.test');
 
         $this->api($client, 'POST', '/api/web/login', ['username' => 'ada@example.test', 'password' => 'brand-new-password']);
         self::assertResponseStatusCodeSame(200);
@@ -96,6 +98,7 @@ final class ResetPasswordApiTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(422);
         self::assertSame('token', $data['violations'][0]['propertyPath']);
+        self::assertEmailCount(0);
     }
 
     public function testAShortPasswordIsRejected(): void

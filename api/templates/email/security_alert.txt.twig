@@ -1,0 +1,16 @@
+{{ title }}
+
+{{ body }}
+
+{% for detail in details %}
+{{ detail }}
+{% endfor %}
+
+{{ advice }}
+{% if url %}
+
+{{ 'email.security.cta'|trans }}: {{ url }}
+{% endif %}
+
+--
+{{ 'email.security.footer'|trans }}

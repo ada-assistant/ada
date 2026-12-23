@@ -16,11 +16,11 @@ namespace App\Security;
 use App\Entity\User;
 use App\Entity\WebSession;
 use App\Enum\WebSessionMethod;
+use App\Http\RequestOrigin;
 use App\Repository\WebSessionRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Symfony\Component\HttpFoundation\IpUtils;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Security\Core\Authentication\RememberMe\TokenProviderInterface;
 use Symfony\Component\Security\Core\Exception\AuthenticationException;
@@ -71,11 +71,9 @@ final readonly class WebSessionRegistry
         $key = bin2hex(random_bytes(32));
         $request->getSession()->set(self::SESSION_KEY, $key);
 
-        $ip = $request->getClientIp();
         $session = new WebSession($owner, hash('sha256', $key), $method, $now)
             ->setUserAgent($request->headers->get('User-Agent'))
-            // a /24 or a /48: enough to recognise a place, not a person
-            ->setIp(null === $ip ? null : IpUtils::anonymize($ip, 1, 10))
+            ->setIp(RequestOrigin::anonymizedIp($request))
             ->setRememberMeSeries($series);
 
         $this->em->persist($session);

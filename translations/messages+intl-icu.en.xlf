@@ -787,9 +787,69 @@
                 <source>notification.totp.removed.content</source>
                 <target>An administrator removed the authenticator app from your account. Set one up again from your profile, under Security.</target>
             </trans-unit>
+            <trans-unit id="notification.password.changed.subject">
+                <source>notification.password.changed.subject</source>
+                <target>Your password was changed</target>
+            </trans-unit>
+            <trans-unit id="notification.password.changed.content">
+                <source>notification.password.changed.content</source>
+                <target>The password of your account was just changed.</target>
+            </trans-unit>
+            <trans-unit id="notification.email.changed.subject">
+                <source>notification.email.changed.subject</source>
+                <target>Your e-mail address was changed</target>
+            </trans-unit>
+            <trans-unit id="notification.email.changed.content">
+                <source>notification.email.changed.content</source>
+                <target>The e-mail address of your account was just changed.</target>
+            </trans-unit>
+            <trans-unit id="notification.email.changed.content_by_admin">
+                <source>notification.email.changed.content_by_admin</source>
+                <target>An administrator changed the e-mail address of your account.</target>
+            </trans-unit>
+            <trans-unit id="email.security.badge">
+                <source>email.security.badge</source>
+                <target>security</target>
+            </trans-unit>
+            <trans-unit id="email.security.when">
+                <source>email.security.when</source>
+                <target>Date: {date}</target>
+            </trans-unit>
+            <trans-unit id="email.security.client">
+                <source>email.security.client</source>
+                <target>Browser: {client}</target>
+            </trans-unit>
+            <trans-unit id="email.security.ip">
+                <source>email.security.ip</source>
+                <target>IP address: {ip}</target>
+            </trans-unit>
+            <trans-unit id="email.security.advice">
+                <source>email.security.advice</source>
+                <target>If this was you, there is nothing to do. If not, change your password and close your other sessions.</target>
+            </trans-unit>
+            <trans-unit id="email.security.advice_previous_address">
+                <source>email.security.advice_previous_address</source>
+                <target>You receive this at the previous address of the account. If you did not expect this change, contact the administrator of this instance.</target>
+            </trans-unit>
+            <trans-unit id="email.security.advice_device">
+                <source>email.security.advice_device</source>
+                <target>If this was you, there is nothing to do. If not, remove the device and change your password.</target>
+            </trans-unit>
+            <trans-unit id="email.security.advice_admin">
+                <source>email.security.advice_admin</source>
+                <target>If you did not expect this, contact the administrator of this instance.</target>
+            </trans-unit>
+            <trans-unit id="email.security.cta">
+                <source>email.security.cta</source>
+                <target>Check my account</target>
+            </trans-unit>
+            <trans-unit id="email.security.footer">
+                <source>email.security.footer</source>
+                <target>Security alerts are always sent.</target>
+            </trans-unit>
             <trans-unit id="notification.device.approved.subject">
                 <source>notification.device.approved.subject</source>
-                <target>New device connected: {name}</target>
+                <target>New device connected</target>
             </trans-unit>
             <trans-unit id="notification.device.approved.content">
                 <source>notification.device.approved.content</source>

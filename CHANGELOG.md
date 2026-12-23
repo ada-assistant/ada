@@ -21,6 +21,7 @@ The server, the web interface and the `ada` command-line client are released tog
 - The instance is configured in Administration: providers, models, tiers, web search, single sign-on, messaging apps and limits each have a page, with a **Test** button on a provider. See [Instance configuration](docs/configuration/instance.md).
 - `ada:config:show` prints what the instance is configured with, without any secret.
 - The chat says so when no model is configured yet, instead of failing.
+- Security alerts: the owner of an account is told, in their inbox and by e-mail, when their password or e-mail address changes, when a terminal is linked and when an administrator removes their authenticator app. See [Security alerts](docs/administration.md#security-alerts).
 
 ### Changed
 

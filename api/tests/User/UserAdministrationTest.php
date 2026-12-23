@@ -71,7 +71,12 @@ final class UserAdministrationTest extends KernelTestCase
         self::assertCount(1, $this->sessions()->findByOwner($user));
         self::assertSame(1, $resetRequests->count(['user' => $user]));
 
+        self::assertEmailCount(0);
+
+        // the console has no actor: an administrator all the same
         $this->administration()->update($user, new UserChanges(email: 'moved@example.com'));
+        self::assertEmailCount(1);
+        self::assertEmailAddressContains(self::getMailerMessage(), 'to', 'user@example.com');
         self::assertCount(0, $this->sessions()->findByOwner($user));
         // the link sent to the old address is dead
         self::assertSame(0, $resetRequests->count(['user' => $user]));

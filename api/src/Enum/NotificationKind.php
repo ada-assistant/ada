@@ -19,4 +19,5 @@ enum NotificationKind: string
     case TASK_FAILURE = 'task_failure';
     case AGENT_NOTICE = 'agent_notice';
     case SYSTEM = 'system';
+    case SECURITY = 'security';
 }

@@ -1071,6 +1071,16 @@
                                 }
                             }
                         }
+                    },
+                    "429": {
+                        "description": "Too many changes of address",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
                     }
                 }
             }

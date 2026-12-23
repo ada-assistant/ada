@@ -109,6 +109,43 @@ final readonly class Mailer
         return true;
     }
 
+    /**
+     * The address is given apart from the account: after a change of e-mail it is the previous one.
+     * A transport failure is logged without the exception (it may quote the recipient), never thrown.
+     *
+     * @param list<string> $details
+     * @param string|null  $path    a path inside the SPA; null sends no link
+     */
+    public function sendSecurityAlert(User $user, string $to, string $subject, string $body, array $details, string $advice, ?string $path): void
+    {
+        $locale = $user->getLocale();
+
+        $email = (new TemplatedEmail())
+            ->to($to)
+            ->locale($locale)
+            ->subject($subject)
+            ->htmlTemplate('email/security_alert.html.twig')
+            ->textTemplate('email/security_alert.txt.twig')
+            ->context([
+                'title' => $subject,
+                'body' => $body,
+                'details' => $details,
+                'advice' => $advice,
+                'url' => null === $path ? null : $this->appUrl->absolute($path),
+                'locale' => $locale ?? $this->defaultLocale,
+            ]);
+
+        try {
+            $this->mailer->send($email);
+        } catch (TransportExceptionInterface $e) {
+            $this->logger?->warning('A security alert could not be e-mailed.', ['owner_id' => $user->getId(), 'error_class' => $e::class]);
+
+            return;
+        }
+
+        $this->logger?->info('An e-mail was handed to the transport.', ['kind' => 'security_alert', 'owner_id' => $user->getId()]);
+    }
+
     // the kind and the owner only exist here: the transport error alone does not say which mail failed
     private function deliver(Email $email, string $kind, User $user): void
     {
