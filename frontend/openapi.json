@@ -202,6 +202,33 @@
                 }
             }
         },
+        "/api/web/admin/config/provider-catalog": {
+            "get": {
+                "operationId": "get_api_web_admin_config_provider_catalog",
+                "responses": {
+                    "200": {
+                        "description": "The types a provider can be of, and the chat models each is known to serve: suggestions, a model may be named freely",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AdminProviderCatalogResource"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "`forbidden`: not an administrator; `reauth_required` on a write: the last sign-in with a password or a passkey is too old",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/web/admin/config/{section}": {
             "put": {
                 "operationId": "put_api_web_admin_config_save",
@@ -295,7 +322,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "Whether the saved provider answers `GET /v1/models` with its key",
+                        "description": "Whether the saved provider lists its models when asked with its key",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -7128,6 +7155,78 @@
                     },
                     "report": {
                         "$ref": "#/components/schemas/AdminConfigReportResource"
+                    }
+                },
+                "type": "object"
+            },
+            "AdminProviderModelResource": {
+                "required": [
+                    "model",
+                    "vision",
+                    "reasoning"
+                ],
+                "properties": {
+                    "model": {
+                        "type": "string"
+                    },
+                    "vision": {
+                        "type": "boolean"
+                    },
+                    "tool_disclosure": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "reasoning": {
+                        "type": "object",
+                        "additionalProperties": true
+                    }
+                },
+                "type": "object"
+            },
+            "AdminProviderTypeResource": {
+                "required": [
+                    "type",
+                    "label",
+                    "accepts_base_url",
+                    "serves_media",
+                    "models"
+                ],
+                "properties": {
+                    "type": {
+                        "type": "string"
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "base_url": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "accepts_base_url": {
+                        "type": "boolean"
+                    },
+                    "serves_media": {
+                        "type": "boolean"
+                    },
+                    "models": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AdminProviderModelResource"
+                        }
+                    }
+                },
+                "type": "object"
+            },
+            "AdminProviderCatalogResource": {
+                "required": [
+                    "types"
+                ],
+                "properties": {
+                    "types": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AdminProviderTypeResource"
+                        }
                     }
                 },
                 "type": "object"

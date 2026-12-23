@@ -18,6 +18,9 @@ use App\Api\Resource\AdminConfigReportResource;
 use App\Api\Resource\AdminConfigResource;
 use App\Api\Resource\AdminConfigTierResource;
 use App\Api\Resource\AdminPlatformTestResource;
+use App\Api\Resource\AdminProviderCatalogResource;
+use App\Api\Resource\AdminProviderModelResource;
+use App\Api\Resource\AdminProviderTypeResource;
 use App\Api\Resource\ProblemResource;
 use App\Audit\AuditLogger;
 use App\Audit\AuditTarget;
@@ -27,6 +30,7 @@ use App\Config\ConfigReport;
 use App\Config\InstanceConfigStore;
 use App\Config\InvalidConfigException;
 use App\Config\PlatformProbe;
+use App\Config\ProviderCatalog;
 use App\Config\SecretPaths;
 use App\Dto\Web\AdminConfigSectionRequest;
 use App\Entity\User;
@@ -63,6 +67,23 @@ final class ConfigController extends AbstractController
     public function show(): JsonResponse
     {
         return $this->json($this->present());
+    }
+
+    #[Route('/provider-catalog', name: 'provider_catalog', methods: ['GET'])]
+    #[OA\Response(response: 200, description: 'The types a provider can be of, and the chat models each is known to serve: suggestions, a model may be named freely', content: new OA\JsonContent(ref: new Model(type: AdminProviderCatalogResource::class)))]
+    public function providerCatalog(ProviderCatalog $catalog): JsonResponse
+    {
+        return $this->json(new AdminProviderCatalogResource(array_map(
+            static fn (array $entry): AdminProviderTypeResource => new AdminProviderTypeResource(
+                $entry['type']->value,
+                $entry['type']->label(),
+                $entry['type']->defaultBaseUrl(),
+                $entry['type']->acceptsBaseUrl(),
+                $entry['type']->servesMedia(),
+                array_map(static fn (array $model): AdminProviderModelResource => new AdminProviderModelResource($model['model'], $model['vision'], $model['tool_disclosure'], [] === $model['reasoning'] ? new \stdClass() : $model['reasoning']), $entry['models']),
+            ),
+            $catalog->types(),
+        )));
     }
 
     #[Route('/{section}', name: 'save', requirements: ['section' => 'platforms|models|agents|sso|channels|web_search|advanced'], methods: ['PUT'])]
@@ -107,7 +128,7 @@ final class ConfigController extends AbstractController
     }
 
     #[Route('/platforms/{name}/test', name: 'test_platform', requirements: ['name' => '[a-z0-9][a-z0-9-]*'], methods: ['POST'])]
-    #[OA\Response(response: 200, description: 'Whether the saved provider answers `GET /v1/models` with its key', content: new OA\JsonContent(ref: new Model(type: AdminPlatformTestResource::class)))]
+    #[OA\Response(response: 200, description: 'Whether the saved provider lists its models when asked with its key', content: new OA\JsonContent(ref: new Model(type: AdminPlatformTestResource::class)))]
     #[OA\Response(response: 404, description: 'No provider of that name is saved', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
     public function testPlatform(string $name, PlatformProbe $probe): JsonResponse
     {

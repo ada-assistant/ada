@@ -13,11 +13,12 @@ declare(strict_types=1);
 
 namespace App\Config;
 
+use App\Ai\Platform\Dialect\Dialects;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
- * Asks a configured provider for its models, the one call every OpenAI-compatible server answers:
+ * Asks a configured provider for its models, the one call every one of them answers:
  * a wrong address or key shows here rather than in someone's first message.
  *
  * The address is the administrator's and may be on the private network (a local inference
@@ -48,8 +49,9 @@ final readonly class PlatformProbe
         $status = $models = null;
 
         try {
-            $response = $this->httpClient->request('GET', rtrim($platform['base_url'], '/').'/v1/models', [
-                'headers' => '' !== $platform['api_key'] ? ['Authorization' => 'Bearer '.$platform['api_key']] : [],
+            $request = Dialects::of($platform['type'])->modelsRequest($platform['base_url'], $platform['api_key']);
+            $response = $this->httpClient->request('GET', $request['url'], [
+                'headers' => $request['headers'],
                 'timeout' => self::TIMEOUT,
                 'max_duration' => self::TIMEOUT,
                 // a redirect would carry the key to wherever the provider points
@@ -58,7 +60,7 @@ final readonly class PlatformProbe
             $status = $response->getStatusCode();
             if (200 === $status) {
                 $data = json_decode($response->getContent(false), true);
-                $models = \is_array($data) && \is_array($data['data'] ?? null) ? \count($data['data']) : null;
+                $models = \is_array($data) && \is_array($data[$request['list']] ?? null) ? \count($data[$request['list']]) : null;
             }
         } catch (ExceptionInterface) {
             // unreachable, refused, timed out: the status stays null

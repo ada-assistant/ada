@@ -238,6 +238,60 @@ final class AdminConfigApiTest extends WebTestCase
         self::assertSame('not_configured', $problem['code']);
     }
 
+    public function testEachTypeOfProviderIsAskedForItsModelsItsOwnWay(): void
+    {
+        $requests = [];
+        $http = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests): MockResponse {
+            $requests[] = [$url, array_values(array_filter($options['headers'], static fn (string $header): bool => 1 === preg_match('/^(x-api-key|anthropic-version|x-goog-api-key|authorization):/i', $header)))];
+
+            return new MockResponse(str_contains($url, 'googleapis') ? '{"models": [{"name": "a"}]}' : '{"data": [{"id": "a"}, {"id": "b"}]}');
+        });
+        $probe = new PlatformProbe(new StaticConfigStore(['platforms' => [
+            'claude' => ['type' => 'anthropic', 'api_key' => 'k1'],
+            'gemini' => ['type' => 'gemini', 'api_key' => 'k2'],
+            'openai' => ['type' => 'openai', 'api_key' => 'sk-k3'],
+        ]]), $http);
+
+        self::assertSame([2, 1, 2], [$probe->probe('claude')['models'] ?? null, $probe->probe('gemini')['models'] ?? null, $probe->probe('openai')['models'] ?? null]);
+        self::assertSame([
+            ['https://api.anthropic.com/v1/models?limit=1000', ['x-api-key: k1', 'anthropic-version: 2023-06-01']],
+            ['https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000', ['x-goog-api-key: k2']],
+            ['https://api.openai.com/v1/models', ['Authorization: Bearer sk-k3']],
+        ], $requests);
+    }
+
+    public function testTheCatalogueSuggestsTheModelsOfEachTypeAndTheirReasoningModes(): void
+    {
+        $this->client->loginUser(UserFactory::createOne(['roles' => [User::ROLE_ADMIN]]));
+
+        $catalog = $this->api($this->client, 'GET', '/api/web/admin/config/provider-catalog');
+        self::assertResponseIsSuccessful();
+
+        $types = array_column($catalog['types'], null, 'type');
+        self::assertSame(['generic', 'anthropic', 'openai', 'gemini', 'mistral'], array_keys($types));
+        // an OpenAI-compatible server is asked for its address and knows no model in advance
+        self::assertNull($types['generic']['base_url']);
+        self::assertSame([], $types['generic']['models']);
+        self::assertFalse($types['openai']['accepts_base_url']);
+        self::assertFalse($types['anthropic']['serves_media']);
+
+        $claude = array_column($types['anthropic']['models'], null, 'model');
+        self::assertTrue($claude['claude-opus-5-5']['vision']);
+        self::assertSame(['light', 'balanced', 'deep'], array_keys($claude['claude-opus-5-5']['reasoning']));
+        self::assertSame(['thinking' => ['type' => 'adaptive', 'display' => 'summarized'], 'output_config' => ['effort' => 'low']], $claude['claude-opus-5-5']['reasoning']['light']['options']);
+        // the more thinking is asked for, the more room its cap leaves; an internal task keeps its own cap
+        self::assertSame([null, 16000, 32000], array_map(static fn (array $mode): ?int => $mode['options']['max_tokens'] ?? null, array_values($claude['claude-opus-5-5']['reasoning'])));
+        // Anthropic's cache starts with the tools: a list that grows with each skill read would empty it
+        self::assertSame('static', $claude['claude-opus-5-5']['tool_disclosure']);
+        self::assertNull($types['mistral']['models'][0]['tool_disclosure']);
+        // an earlier model thinks on a budget fitted to its output cap: nothing is proposed
+        self::assertSame([], $claude['claude-haiku-4-5']['reasoning']);
+        // only what chats: no embedding, speech or image model
+        foreach ($types as $type) {
+            self::assertSame([], array_filter(array_column($type['models'], 'model'), static fn (string $model): bool => 1 === preg_match('/embed|whisper|tts|image|dall-e/', $model)), $type['type']);
+        }
+    }
+
     public function testAProviderIsTestedByNameAndNothingOfItsAnswerComesBack(): void
     {
         $this->signInAsAdmin();
