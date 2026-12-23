@@ -59,6 +59,10 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, Equatab
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $passwordChangedAt = null;
 
+    // an administrator moved the address a password reset goes to: see UserAdministration::holdsPasswordReset()
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $emailChangedByAdminAt = null;
+
     // set once by a targeted UPDATE (KnownBrowserRepository): an account that has no known browser left is not a new one
     #[ORM\Column(nullable: true)]
     // @phpstan-ignore-next-line property.unusedType (the value comes from the database, assigned by Doctrine via reflection)
@@ -231,6 +235,18 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, Equatab
     public function getPasswordChangedAt(): ?\DateTimeImmutable
     {
         return $this->passwordChangedAt;
+    }
+
+    public function getEmailChangedByAdminAt(): ?\DateTimeImmutable
+    {
+        return $this->emailChangedByAdminAt;
+    }
+
+    public function setEmailChangedByAdminAt(?\DateTimeImmutable $emailChangedByAdminAt): static
+    {
+        $this->emailChangedByAdminAt = $emailChangedByAdminAt;
+
+        return $this;
     }
 
     public function getFirstSignedInAt(): ?\DateTimeImmutable

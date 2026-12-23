@@ -98,6 +98,26 @@ final class UserAdministrationTest extends KernelTestCase
         self::assertSame(0, $resetRequests->count(['user' => $user]));
     }
 
+    public function testOnlyAnAddressSetByAnotherAccountHoldsThePasswordReset(): void
+    {
+        $admin = UserFactory::createOne(['email' => 'admin@example.com', 'roles' => ['ROLE_ADMIN']]);
+        $user = UserFactory::createOne(['email' => 'user@example.com']);
+        $administration = $this->administration();
+
+        $administration->update($user, new UserChanges(firstName: 'Ada'), $admin);
+        self::assertFalse($administration->holdsPasswordReset($user));
+
+        // the console
+        $administration->update($user, new UserChanges(email: 'first@example.com'));
+        self::assertFalse($administration->holdsPasswordReset($user));
+
+        $administration->update($user, new UserChanges(email: 'second@example.com'), $user);
+        self::assertFalse($administration->holdsPasswordReset($user));
+
+        $administration->update($user, new UserChanges(email: 'third@example.com'), $admin);
+        self::assertTrue($administration->holdsPasswordReset($user));
+    }
+
     public function testChangingTheRoleClosesTheSessions(): void
     {
         UserFactory::createOne(['roles' => [User::ROLE_ADMIN]]);

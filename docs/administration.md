@@ -42,7 +42,8 @@ blocked, administrators).
 - An account's page edits its name, e-mail address, role and [quotas](#token-quotas), starts its month
   again, blocks or unblocks it, and removes its authenticator app for someone who lost their phone and
   their recovery codes (the account is told). A new e-mail address signs the account out everywhere:
-  it is where a password reset goes.
+  it is where a password reset goes. For 24 hours after an administrator changed it from this page, no
+  reset link is sent: the owner, told at the previous address, has that long to react.
 - **Block** closes the account's sessions at once and deletes nothing: its tasks stop running (their
   webhook URLs answer as if they did not exist) and no notification leaves for it. **Delete** removes the account
   with its conversations, memory, tasks, devices and files, once its e-mail address was typed.
