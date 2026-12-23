@@ -74,11 +74,11 @@ final readonly class AuditCsv
             (string) $event->getSubject()?->getEmail(),
             (string) $event->getTargetType(),
             (string) $event->getTargetId(),
-            (string) $event->getTargetLabel(),
+            (string) AdminAuditView::targetLabel($event),
             $event->getOrigin()->value,
             (string) $event->getIp(),
             (string) $event->getUserAgent(),
-            [] === $event->getContext() ? '' : json_encode($event->getContext(), \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES),
+            [] === ($context = AdminAuditView::context($event)) ? '' : json_encode($context, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES),
         ];
     }
 }

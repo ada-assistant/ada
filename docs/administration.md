@@ -75,7 +75,9 @@ and truncated IP address they quote come from the request, so behind a reverse p
 **Administration → Audit** says who did what: it lists the events newest first, filtered by outcome, category, e-mail
 and dates, and **Export CSV** downloads what the filters select (100,000 lines at most). Exporting is itself recorded.
 Each account also reads its own lines under **Profile → Security → Security activity**: what it did and what was done
-to it. When somebody else acted, the page only says "An administrator", without their address or IP.
+to it. When somebody else acted, the page only says "An administrator", without their address or IP. The other way
+round, the journal tells an administrator that an account linked a terminal, a connector or a passkey or approved a
+tool call, never the name the account gave it, the tool or the conversation: those show on the account's own page only.
 
 Recorded: sign-ins (and refused ones), sign-outs, password, e-mail, authenticator app, passkey and single sign-on
 changes, closed sessions, terminals, messaging accounts, connectors, tool calls approved or refused, memory exports,

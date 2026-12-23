@@ -16,6 +16,7 @@ namespace App\Api\Presenter;
 use App\Api\Resource\AuditDetailResource;
 use App\Api\Resource\AuditEventPageResource;
 use App\Api\Resource\AuditEventResource;
+use App\Audit\AdminAuditView;
 use App\Entity\AuditEvent;
 use App\Entity\User;
 use App\Http\UserAgentSummary;
@@ -38,7 +39,7 @@ final readonly class AuditPresenter
      */
     public function page(array $rows): AuditEventPageResource
     {
-        return $this->paged($rows, self::PAGE_SIZE, $this->present(...));
+        return $this->paged($rows, self::PAGE_SIZE, fn (AuditEvent $event): AuditEventResource => $this->present($event, admin: true));
     }
 
     /**
@@ -65,7 +66,7 @@ final readonly class AuditPresenter
         return new AuditEventPageResource(array_map($present, \array_slice($rows, 0, $size)), \count($rows) > $size);
     }
 
-    private function present(AuditEvent $event, bool $byOther = false): AuditEventResource
+    private function present(AuditEvent $event, bool $byOther = false, bool $admin = false): AuditEventResource
     {
         $client = null;
         if (!$byOther && null !== $event->getUserAgent()) {
@@ -81,21 +82,23 @@ final readonly class AuditPresenter
             'success' === $event->getOutcome()->value,
             $byOther ? $this->translator->trans('audit.administrator') : $event->getActorLabel(),
             $event->getSubject()?->getEmail(),
-            $event->getTargetLabel(),
+            $admin ? AdminAuditView::targetLabel($event) : $event->getTargetLabel(),
             $event->getOrigin()->value,
             $byOther ? null : $event->getIp(),
             $client,
-            $this->details($event),
+            $this->details($admin ? AdminAuditView::context($event) : $event->getContext()),
         );
     }
 
     /**
+     * @param array<string, scalar|null> $context
+     *
      * @return list<AuditDetailResource>
      */
-    private function details(AuditEvent $event): array
+    private function details(array $context): array
     {
         $details = [];
-        foreach ($event->getContext() as $key => $value) {
+        foreach ($context as $key => $value) {
             $details[] = new AuditDetailResource($key, $this->translator->trans('audit.context.'.$key), match (true) {
                 \is_bool($value) => $this->translator->trans($value ? 'audit.yes' : 'audit.no'),
                 'reason' === $key => $this->translator->trans('audit.reason.'.$value),
