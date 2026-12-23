@@ -73,6 +73,8 @@ final class AdaConfig
         'ADA_ARTIFACT_MAX_CONTENT_KB' => '512',
         'ADA_ARTIFACT_MAX_VERSIONS' => '50',
         'ADA_STORAGE_MAX_MB' => '500',
+        'ADA_AUDIT_RETENTION_DAYS' => '365',
+        'ADA_AUDIT_STORE_IP' => '1',
         'ADA_WEB_SEARCH_API_KEY' => '',
         // derived: no model configured is the fail-closed default, no tier named runs sub-tasks on the default one
         'ADA_MEMORY_MODEL_PRIVACY' => 'public',
@@ -103,7 +105,7 @@ final class AdaConfig
     private const TIER_SURFACES = ['web', 'cli'];
     public const array SECTIONS = ['platforms', 'models', 'agents', 'sso', 'channels', 'web_search', 'advanced'];
 
-    private const ADVANCED_KEYS = ['max_tool_calls', 'max_output_tokens', 'http_timeout', 'streaming_flush_interval', 'context_budget_tokens', 'context_keep_tool_results', 'memory', 'subagent', 'device', 'attachments', 'artifacts', 'triggers', 'backup'];
+    private const ADVANCED_KEYS = ['max_tool_calls', 'max_output_tokens', 'http_timeout', 'streaming_flush_interval', 'context_budget_tokens', 'context_keep_tool_results', 'memory', 'subagent', 'device', 'attachments', 'artifacts', 'triggers', 'backup', 'audit'];
 
     private const DEFAULT_MAX_TOOL_CALLS = 10;
 
@@ -1013,6 +1015,29 @@ final class AdaConfig
     }
 
     /**
+     * @return array{retention_days: int, store_ip: bool}
+     */
+    private function audit(): array
+    {
+        $audit = (\is_array($this->data['advanced'] ?? null) ? $this->data['advanced'] : [])['audit'] ?? [];
+        if (!\is_array($audit) || ($audit && array_is_list($audit))) {
+            throw new \RuntimeException('Ada config: "advanced.audit" must be a JSON object such as {"retention_days": 365, "store_ip": true}.');
+        }
+        self::assertKnownKeys($audit, ['retention_days', 'store_ip'], 'advanced.audit.');
+
+        $days = $audit['retention_days'] ?? 365;
+        if (!\is_int($days) || $days < 30 || $days > 3650) {
+            throw new \RuntimeException('Ada config: "advanced.audit.retention_days" must be a whole number of days between 30 and 3650.');
+        }
+        $storeIp = $audit['store_ip'] ?? true;
+        if (!\is_bool($storeIp)) {
+            throw new \RuntimeException('Ada config: "advanced.audit.store_ip" must be true or false.');
+        }
+
+        return ['retention_days' => $days, 'store_ip' => $storeIp];
+    }
+
+    /**
      * @return array{schedule: string, keep: int}
      */
     private function backup(): array
@@ -1110,6 +1135,8 @@ final class AdaConfig
             'ADA_ARTIFACT_MAX_CONTENT_KB' => $this->str($artifacts['max_content_kb'] ?? null),
             'ADA_ARTIFACT_MAX_VERSIONS' => $this->str($artifacts['max_versions'] ?? null),
             'ADA_STORAGE_MAX_MB' => $this->str($artifacts['max_storage_mb'] ?? null),
+            'ADA_AUDIT_RETENTION_DAYS' => (string) $this->audit()['retention_days'],
+            'ADA_AUDIT_STORE_IP' => $this->audit()['store_ip'] ? '1' : '0',
             'ADA_WEB_SEARCH_API_KEY' => $this->webSearchApiKey(),
             'ADA_MEMORY_MODEL_PRIVACY' => $this->memoryModel()['privacy'] ?? '',
             'ADA_SUBAGENT_TIER' => $this->subagentTier() ?? '',

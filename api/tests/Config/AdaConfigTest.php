@@ -16,6 +16,7 @@ namespace App\Tests\Config;
 use App\Config\AdaConfig;
 use App\Config\InvalidConfigException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -1590,6 +1591,33 @@ final class AdaConfigTest extends TestCase
         yield 'too many' => ['{"max_runs_per_day": 1001}'];
         yield 'not a number' => ['{"max_runs_per_day": "24"}'];
         yield 'not an object' => ['[24]'];
+    }
+
+    public function testTheAuditJournalKeepsAYearAndWholeAddressesByDefault(): void
+    {
+        $env = $this->config('{}')->toEnvVars();
+
+        self::assertSame(['365', '1'], [$env['ADA_AUDIT_RETENTION_DAYS'], $env['ADA_AUDIT_STORE_IP']]);
+    }
+
+    public function testTheAuditSettingsAreRead(): void
+    {
+        $env = $this->config('{"advanced": {"audit": {"retention_days": 30, "store_ip": false}}}')->toEnvVars();
+
+        self::assertSame(['30', '0'], [$env['ADA_AUDIT_RETENTION_DAYS'], $env['ADA_AUDIT_STORE_IP']]);
+    }
+
+    #[TestWith(['{"retention_days": 29}', 'between 30 and 3650'])]
+    #[TestWith(['{"retention_days": "90"}', 'between 30 and 3650'])]
+    #[TestWith(['{"store_ip": "no"}', 'must be true or false'])]
+    #[TestWith(['{"keep": 3}', 'unknown key'])]
+    #[TestWith(['[1]', 'must be a JSON object'])]
+    public function testAnInvalidAuditSectionIsRefused(string $audit, string $message): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage($message);
+
+        $this->config('{"advanced": {"audit": '.$audit.'}}')->toEnvVars();
     }
 
     public function testNoAutomaticBackupByDefaultAndSevenArchivesKept(): void

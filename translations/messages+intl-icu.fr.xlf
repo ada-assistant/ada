@@ -6074,6 +6074,30 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
                 <source>chat.unconfigured.action</source>
                 <target>Configurer</target>
             </trans-unit>
+            <trans-unit id="admin.advanced.group.audit">
+                <source>admin.advanced.group.audit</source>
+                <target>Journal d’audit</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.group_help.audit">
+                <source>admin.advanced.group_help.audit</source>
+                <target>Qui s’est connecté et qui a changé quoi : conservé en base, consultable à la page Journal.</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.audit.retention_days">
+                <source>admin.advanced.field.audit.retention_days</source>
+                <target>Conservation (jours)</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.help.audit.retention_days">
+                <source>admin.advanced.help.audit.retention_days</source>
+                <target>Les événements plus anciens sont supprimés chaque nuit.</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.audit_store_ip">
+                <source>admin.advanced.audit_store_ip</source>
+                <target>Conserver les adresses IP entières</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.audit_store_ip_help">
+                <source>admin.advanced.audit_store_ip_help</source>
+                <target>Désactivé : la fin de l’adresse est effacée avant l’écriture.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

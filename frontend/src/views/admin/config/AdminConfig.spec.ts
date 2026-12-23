@@ -272,6 +272,8 @@ describe('administration: configuration', () => {
     await wrapper.find('#memory_dream_enabled').setValue(true)
     await wrapper.find('#memory_dream_every_days').setValue('14')
     await wrapper.find('#memory_options').setValue('{"temperature": 0.2}')
+    await wrapper.find('#audit_retention_days').setValue('90')
+    await wrapper.find('#audit_store_ip').setValue(false)
     await wrapper.find('form').trigger('submit')
     await flushPromises()
 
@@ -281,6 +283,7 @@ describe('administration: configuration', () => {
       memory: { keep_recent: 8, model: 'small', options: { temperature: 0.2 }, dream: { enabled: true, every_days: 14 } },
       subagent: { max_delegations: 2 },
       backup: { schedule: '0 2 * * *' },
+      audit: { retention_days: 90, store_ip: false },
       future: { key: 1 },
     })
 

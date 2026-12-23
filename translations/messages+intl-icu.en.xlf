@@ -6076,6 +6076,30 @@ The link works once, for {minutes} minutes.</target>
                 <source>chat.unconfigured.action</source>
                 <target>Configure</target>
             </trans-unit>
+            <trans-unit id="admin.advanced.group.audit">
+                <source>admin.advanced.group.audit</source>
+                <target>Audit journal</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.group_help.audit">
+                <source>admin.advanced.group_help.audit</source>
+                <target>Who signed in and who changed what: kept in the database, read from the Journal page.</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.audit.retention_days">
+                <source>admin.advanced.field.audit.retention_days</source>
+                <target>Retention (days)</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.help.audit.retention_days">
+                <source>admin.advanced.help.audit.retention_days</source>
+                <target>Older events are deleted every night.</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.audit_store_ip">
+                <source>admin.advanced.audit_store_ip</source>
+                <target>Keep full IP addresses</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.audit_store_ip_help">
+                <source>admin.advanced.audit_store_ip_help</source>
+                <target>Off: the end of the address is erased before it is written.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>
