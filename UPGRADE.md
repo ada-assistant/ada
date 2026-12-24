@@ -9,7 +9,7 @@ The changes themselves are in the [changelog](CHANGELOG.md).
 ## Upgrade to 0.6
 
 From 0.5.x. **`config.json` is no longer read**: step 4 is required, and until it is done the assistant answers
-nobody. The other steps are about your `compose.yaml`: the release's one already has them, so the simplest is to
+nobody (one command imports the file). The other steps are about your `compose.yaml`: the release's one already has them, so the simplest is to
 download it again (see [Updating](docs/updating.md)) and re-apply what you changed in it. The database migrations run
 by themselves.
 
@@ -53,29 +53,34 @@ sets the lowest level kept (default `info`).
 volumes of the `x-ada` block **and** of `php`, and `backups:` to the top-level `volumes`. Bind the volume to a directory
 of the host that you copy elsewhere, and read [Backup and restore](docs/backup.md).
 
-### 4. Enter the configuration in Administration (required)
+### 4. Import `config.json` (required)
 
 The providers, models, tiers, web search key, single sign-on, messaging apps and limits now live in the database,
-encrypted, and are edited in the web interface by an administrator. Nothing is imported from `config.json`: its
-content is typed again, once. Keep the file open beside you while you do it.
+encrypted, and are edited in the web interface by an administrator. Your `config.json` is imported once, as the
+first configuration of the instance.
 
 1. [Back up](docs/backup.md), then update as usual (`docker compose pull && docker compose up -d`).
-2. Make your account an administrator (it keeps its password), then sign in again with it:
+2. Import the file, from the directory that holds it (`-T` is what lets the command read it):
 
    ```bash
-   docker compose exec php php bin/console ada:admin:create you@example.com
+   docker compose exec -T php php bin/console ada:config:import < config.json
    ```
 
-3. In the account menu, open **Administration** and enter what your `config.json` held, in this order: **Providers**
-   (`platforms`), **Models** (`models`), **Tiers** (`agents`), then **Web search**, **Single sign-on**,
-   **Messaging apps** and **Advanced**. Give the entries the names they had: conversations, scheduled tasks and
-   linked SSO accounts refer to the tiers and the SSO providers by name. The keys of a model or of `advanced` that
-   have no field go, unchanged, in **Other settings (JSON)**. The
-   [reference](docs/configuration/instance.md) maps each page to its section.
-4. Check what the instance now runs on:
+   Everything is kept under the names it had: conversations, scheduled tasks and linked SSO accounts refer to the
+   tiers and the SSO providers by name. A file this version refuses is not imported: the command names the key,
+   fix it in the file and run the command again. It only writes the first configuration, and refuses once the
+   instance has one.
+3. Check what the instance now runs on:
 
    ```bash
    docker compose exec php php bin/console ada:config:show
+   ```
+
+4. Make your account an administrator (it keeps its password), then sign in again with it: the configuration is
+   edited in **Administration**, in the account menu, from now on.
+
+   ```bash
+   docker compose exec php php bin/console ada:admin:create you@example.com
    ```
 
 5. In your `compose.yaml`, remove the two `config.json` lines under `volumes` (`- ${ADA_CONFIG_FILE:-./config.json}:/srv/app/config.json:ro`,
@@ -83,7 +88,9 @@ content is typed again, once. Keep the file open beside you while you do it.
    `docker compose up -d`, and **delete `config.json`**: it holds your keys in clear.
 
 From now on a change made in Administration applies from the next message: no `docker compose restart`.
-`ada:config:validate` is gone, `ada:config:show` replaces it. The `ada:user:*` commands are gone too: accounts
+`ada:config:import` only exists in 0.6: coming from 0.5, update to 0.6 before any later version (you can also skip
+the import and enter the configuration by hand in Administration, the [reference](docs/configuration/instance.md)
+maps each page to its section). `ada:config:validate` is gone, `ada:config:show` replaces it. The `ada:user:*` commands are gone too: accounts
 are created, edited, blocked and deleted on the Users page, and a script that called them has to be dropped. The configuration is part of the
 [backups](docs/backup.md), encrypted with `ADA_ENCRYPTION_KEY`: keep `.env` with them.
 
