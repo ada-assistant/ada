@@ -85,7 +85,9 @@ The **Providers** page: named providers. The name is yours; models refer to it.
 |---|---|---|
 | `type` | No | `anthropic`, `openai`, `gemini` or `mistral` for a provider served through its own API; left out (or `generic`) for any OpenAI-compatible server. See [AI providers](ai-providers.md). |
 | `base_url` | Without a `type` | The endpoint's host root, e.g. `https://api.scaleway.ai`, **without** `/v1`: Ada appends `/v1/chat/completions` itself. With a `type` it is only for a proxy speaking the provider's API, and `openai` takes none. |
-| `api_key` | No | Sent the way the provider expects it. Leave it empty for an endpoint that needs none. |
+| `api_key` | With a `type` | Sent the way the provider expects it. Leave it empty for an OpenAI-compatible endpoint that needs none. |
+| `region` | No | `openai` only: `EU` or `US`, the region of OpenAI the requests go to. |
+| `cache_retention` | No | `anthropic` only: `short` (five minutes, the default), `long` (one hour) or `none`. |
 
 ## `models`
 

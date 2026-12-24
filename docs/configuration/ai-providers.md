@@ -48,8 +48,14 @@ Give the provider its `type` and its key, nothing else:
 - **Show a Claude model all its tools** (`tool_disclosure: static`, which the Models page proposes for
   them). Anthropic's cache covers the tools first, then the prompt, then the conversation: a tool list
   that grows each time a skill is read would empty the cache, and outdate the reasoning, on every unlock.
-- Anthropic's prompt cache is used without any setting. What it served is counted in the input tokens
-  of the usage history, as for the other providers.
+- Anthropic's prompt cache is used without any setting, for five minutes. What it served is counted in
+  the input tokens of the usage history, as for the other providers. `"cache_retention": "long"` on the
+  provider keeps it an hour: a write then costs twice the input price instead of 1.25 times, which pays
+  off when people usually answer after more than five minutes, and not when they chat without a pause.
+  `"none"` turns the cache off. A gateway in front of Anthropic may not serve the one-hour cache.
+- `"region": "EU"` (or `"US"`) on an `openai` provider sends everything to that region of OpenAI
+  (`eu.api.openai.com`), media models included. The OpenAI project behind the key has to be set up for
+  it. Changing the region asks for the key again.
 - Image, audio and video models are served by an `openai` or an OpenAI-compatible provider only (see
   below): Gemini's image endpoint, for instance, is declared as a second provider without a `type`.
 

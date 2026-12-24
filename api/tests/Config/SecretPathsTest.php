@@ -60,6 +60,19 @@ final class SecretPathsTest extends TestCase
         self::assertSame(['bot_token' => 'xoxb-1', 'privacy' => 'public', 'app_token' => 'xapp-1'], $saved['channels']['slack']);
     }
 
+    public function testARegionIsAnAddressAndACacheRetentionIsNot(): void
+    {
+        $stored = ['platforms' => ['gpt' => ['type' => 'openai', 'api_key' => 'sk-o'], 'claude' => ['type' => 'anthropic', 'api_key' => 'sk-a']]];
+
+        $saved = SecretPaths::keep(['platforms' => ['gpt' => ['type' => 'openai'], 'claude' => ['type' => 'anthropic', 'cache_retention' => 'long']]], $stored);
+        self::assertSame('sk-a', $saved['platforms']['claude']['api_key']);
+
+        // the key would be sent to another address of OpenAI
+        $this->expectException(InvalidConfigException::class);
+        $this->expectExceptionMessage('"platforms.gpt.api_key" has to be typed again, "region" now names another server');
+        SecretPaths::keep(['platforms' => ['gpt' => ['type' => 'openai', 'region' => 'EU']]], $stored);
+    }
+
     /**
      * @return iterable<string, array{array<string, mixed>, string}>
      */

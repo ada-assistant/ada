@@ -225,6 +225,39 @@ final class NativeProvidersTest extends TestCase
         }
     }
 
+    public function testAnthropicKeepsItsCacheForAnHourWhenAskedTo(): void
+    {
+        $answer = static fn (): MockResponse => new MockResponse(json_encode([
+            'type' => 'message', 'role' => 'assistant', 'model' => 'claude-haiku-4-5', 'stop_reason' => 'end_turn',
+            'content' => [['type' => 'text', 'text' => 'Hi']], 'usage' => ['input_tokens' => 20, 'output_tokens' => 4],
+        ], \JSON_THROW_ON_ERROR), ['response_headers' => ['content-type' => 'application/json']]);
+        $bag = new MessageBag(Message::forSystem('Be brief.'), Message::ofUser('Hello'));
+
+        $request = [];
+        $this->platforms('anthropic', $request, $answer())->get('p')->invoke('claude-haiku-4-5', $bag, self::OPTIONS)->asText();
+        self::assertSame(['type' => 'ephemeral'], $request['body']['system'][0]['cache_control']);
+
+        $this->platforms('anthropic', $request, $answer(), ['cache_retention' => 'long'])->get('p')->invoke('claude-haiku-4-5', $bag, self::OPTIONS)->asText();
+        self::assertSame(['type' => 'ephemeral', 'ttl' => '1h'], $request['body']['system'][0]['cache_control']);
+        self::assertSame(['type' => 'ephemeral', 'ttl' => '1h'], $request['body']['messages'][0]['content'][0]['cache_control']);
+
+        $this->platforms('anthropic', $request, $answer(), ['cache_retention' => 'none'])->get('p')->invoke('claude-haiku-4-5', $bag, self::OPTIONS)->asText();
+        self::assertStringNotContainsString('cache_control', json_encode($request['body'], \JSON_THROW_ON_ERROR));
+    }
+
+    public function testOpenAiIsCalledInTheRegionOfTheProvider(): void
+    {
+        $request = [];
+        $platform = $this->platforms('openai', $request, new MockResponse(json_encode([
+            'id' => 'r1', 'model' => 'gpt-4.1', 'status' => 'completed',
+            'output' => [['type' => 'message', 'role' => 'assistant', 'content' => [['type' => 'output_text', 'text' => 'Hi']]]],
+            'usage' => ['input_tokens' => 3, 'output_tokens' => 2, 'total_tokens' => 5],
+        ], \JSON_THROW_ON_ERROR), ['response_headers' => ['content-type' => 'application/json']]), ['region' => 'EU'])->get('p');
+
+        self::assertSame('Hi', $platform->invoke('gpt-4.1', new MessageBag(Message::ofUser('Hello')), self::OPTIONS)->asText());
+        self::assertSame('https://eu.api.openai.com/v1/responses', $request['url']);
+    }
+
     public function testAGenericProviderIsLeftAsItWas(): void
     {
         $request = [];

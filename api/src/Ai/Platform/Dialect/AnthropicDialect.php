@@ -39,9 +39,9 @@ final class AnthropicDialect implements ProviderDialect
     // the API requires a cap, and the bridge's own default for a call that gives none is 1000 tokens
     private const int DEFAULT_OUTPUT = 4096;
 
-    public function platform(string $baseUrl, #[\SensitiveParameter] string $apiKey, HttpClientInterface $httpClient, EventDispatcherInterface $eventDispatcher): PlatformInterface
+    public function platform(#[\SensitiveParameter] array $platform, HttpClientInterface $httpClient, EventDispatcherInterface $eventDispatcher): PlatformInterface
     {
-        return Factory::createPlatform($apiKey, $httpClient, new PermissiveModelCatalog($this->catalog(), Claude::class), eventDispatcher: $eventDispatcher, baseUrl: $baseUrl);
+        return Factory::createPlatform($platform['api_key'], $httpClient, new PermissiveModelCatalog($this->catalog(), Claude::class), eventDispatcher: $eventDispatcher, cacheRetention: $platform['cache_retention'] ?? 'short', baseUrl: $platform['base_url']);
     }
 
     public function adaptOptions(string $model, array $options): array

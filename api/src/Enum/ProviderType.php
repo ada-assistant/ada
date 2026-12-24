@@ -25,6 +25,12 @@ enum ProviderType: string
     case GEMINI = 'gemini';
     case MISTRAL = 'mistral';
 
+    // OpenAI's data residency, as its bridge names it
+    public const array REGIONS = ['EU', 'US'];
+
+    // Anthropic's prompt cache: off, five minutes, an hour
+    public const array CACHE_RETENTIONS = ['none', 'short', 'long'];
+
     public function label(): string
     {
         return match ($this) {
@@ -37,12 +43,12 @@ enum ProviderType: string
     }
 
     // null: the address is the administrator's to give
-    public function defaultBaseUrl(): ?string
+    public function defaultBaseUrl(?string $region = null): ?string
     {
         return match ($this) {
             self::GENERIC => null,
             self::ANTHROPIC => 'https://api.anthropic.com',
-            self::OPENAI => 'https://api.openai.com',
+            self::OPENAI => null === $region ? 'https://api.openai.com' : \sprintf('https://%s.api.openai.com', strtolower($region)),
             self::GEMINI => 'https://generativelanguage.googleapis.com',
             self::MISTRAL => 'https://api.mistral.ai',
         };

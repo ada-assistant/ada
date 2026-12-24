@@ -35,9 +35,9 @@ final class OpenAiDialect implements ProviderDialect
     private const string SAMPLING_MODELS = '/^(gpt-3\.5|gpt-4|chatgpt-|gpt-[\d.]+-chat)/';
     private const string ENCRYPTED_REASONING = 'reasoning.encrypted_content';
 
-    public function platform(string $baseUrl, #[\SensitiveParameter] string $apiKey, HttpClientInterface $httpClient, EventDispatcherInterface $eventDispatcher): PlatformInterface
+    public function platform(#[\SensitiveParameter] array $platform, HttpClientInterface $httpClient, EventDispatcherInterface $eventDispatcher): PlatformInterface
     {
-        return Factory::createPlatform($apiKey, $httpClient, new PermissiveModelCatalog($this->catalog(), Gpt::class), eventDispatcher: $eventDispatcher);
+        return Factory::createPlatform($platform['api_key'], $httpClient, new PermissiveModelCatalog($this->catalog(), Gpt::class), region: $platform['region'], eventDispatcher: $eventDispatcher);
     }
 
     public function adaptOptions(string $model, array $options): array

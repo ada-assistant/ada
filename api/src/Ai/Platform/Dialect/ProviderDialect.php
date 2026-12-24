@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\Ai\Platform\Dialect;
 
+use App\Enum\ProviderType;
 use Symfony\AI\Platform\ModelCatalog\ModelCatalogInterface;
 use Symfony\AI\Platform\PlatformInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
@@ -28,7 +29,10 @@ interface ProviderDialect
     // task on a model that thinks would otherwise spend its whole cap before writing a word
     public const int THINKING_ROOM = 2048;
 
-    public function platform(string $baseUrl, #[\SensitiveParameter] string $apiKey, HttpClientInterface $httpClient, EventDispatcherInterface $eventDispatcher): PlatformInterface;
+    /**
+     * @param array{type: ProviderType, base_url: string, api_key: string, region: string|null, cache_retention: string|null} $platform an entry of AdaConfig::platforms()
+     */
+    public function platform(#[\SensitiveParameter] array $platform, HttpClientInterface $httpClient, EventDispatcherInterface $eventDispatcher): PlatformInterface;
 
     /**
      * @param array<string, mixed> $options

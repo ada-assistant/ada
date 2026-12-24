@@ -31,9 +31,9 @@ final class GeminiDialect implements ProviderDialect
     // the generations that do not think; every later one does, inside its output cap
     private const string PLAIN_MODELS = '/^(gemini-(1\.|2\.0)|gemma)/';
 
-    public function platform(string $baseUrl, #[\SensitiveParameter] string $apiKey, HttpClientInterface $httpClient, EventDispatcherInterface $eventDispatcher): PlatformInterface
+    public function platform(#[\SensitiveParameter] array $platform, HttpClientInterface $httpClient, EventDispatcherInterface $eventDispatcher): PlatformInterface
     {
-        return Factory::createPlatform($apiKey, $httpClient, new PermissiveModelCatalog($this->catalog(), Gemini::class), eventDispatcher: $eventDispatcher, baseUrl: $baseUrl);
+        return Factory::createPlatform($platform['api_key'], $httpClient, new PermissiveModelCatalog($this->catalog(), Gemini::class), eventDispatcher: $eventDispatcher, baseUrl: $platform['base_url']);
     }
 
     public function adaptOptions(string $model, array $options): array

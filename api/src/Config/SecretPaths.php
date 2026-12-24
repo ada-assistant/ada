@@ -104,6 +104,11 @@ final class SecretPaths
             return 'type';
         }
 
+        // so does the region of the one provider that has some
+        if (($stored['region'] ?? '') !== ($entry['region'] ?? '')) {
+            return 'region';
+        }
+
         foreach (array_keys($stored + $entry) as $key) {
             if (\is_string($key) && preg_match(self::ADDRESS, $key) && self::origin($stored[$key] ?? null) !== self::origin($entry[$key] ?? null)) {
                 return $key;

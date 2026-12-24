@@ -159,6 +159,35 @@ describe('administration: configuration', () => {
     expect(saves()[1].body.value.gpt).toEqual({ type: 'openai', api_key: 'sk-openai' })
   })
 
+  it('offers each provider the settings of its own API, and sends none picked under another type', async () => {
+    const { wrapper } = await setup('platforms')
+    await flushPromises()
+    await wrapper.findAll('button').find((b) => b.text() === 'admin.platforms.add')!.trigger('click')
+
+    await wrapper.find('#platforms-name').setValue('claude')
+    await wrapper.find('#type-claude').setValue('openai')
+    expect(wrapper.find('#cache_retention-claude').exists()).toBe(false)
+    await wrapper.find('#region-claude').setValue('EU')
+
+    // Anthropic has no region, and keeps its cache five minutes unless told otherwise
+    await wrapper.find('#type-claude').setValue('anthropic')
+    expect(wrapper.find('#region-claude').exists()).toBe(false)
+    await wrapper.find('#cache_retention-claude').setValue('long')
+    await wrapper.find('#api_key-claude').setValue('sk-ant')
+    await wrapper.find('[data-testid="entry-form-new"]').trigger('submit')
+    await flushPromises()
+    expect(saves()[0].body.value.claude).toEqual({ type: 'anthropic', cache_retention: 'long', api_key: 'sk-ant' })
+
+    await wrapper.findAll('button').find((b) => b.text() === 'admin.platforms.add')!.trigger('click')
+    await wrapper.find('#platforms-name').setValue('gpt')
+    await wrapper.find('#type-gpt').setValue('openai')
+    await wrapper.find('#region-gpt').setValue('EU')
+    await wrapper.find('#api_key-gpt').setValue('sk-openai')
+    await wrapper.find('[data-testid="entry-form-new"]').trigger('submit')
+    await flushPromises()
+    expect(saves()[1].body.value.gpt).toEqual({ type: 'openai', region: 'EU', api_key: 'sk-openai' })
+  })
+
   it('suggests the known models of a provider and fills in what is known of the one picked', async () => {
     config.document.platforms = { ...config.document.platforms, claude: { type: 'anthropic' } } as never
     const { wrapper } = await setup('models')

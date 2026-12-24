@@ -5330,6 +5330,46 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
                 <source>admin.platforms.base_url_native_help</source>
                 <target>Uniquement pour passer par un proxy ou une passerelle. Laissé vide : {address}.</target>
             </trans-unit>
+            <trans-unit id="admin.platforms.region">
+                <source>admin.platforms.region</source>
+                <target>Région</target>
+            </trans-unit>
+            <trans-unit id="admin.platforms.region_help">
+                <source>admin.platforms.region_help</source>
+                <target>Où OpenAI conserve et traite les données. Votre projet OpenAI doit être configuré pour cette région ; la changer demande de ressaisir la clé.</target>
+            </trans-unit>
+            <trans-unit id="admin.platforms.region_default">
+                <source>admin.platforms.region_default</source>
+                <target>Par défaut (api.openai.com)</target>
+            </trans-unit>
+            <trans-unit id="admin.platforms.region_eu">
+                <source>admin.platforms.region_eu</source>
+                <target>Europe</target>
+            </trans-unit>
+            <trans-unit id="admin.platforms.region_us">
+                <source>admin.platforms.region_us</source>
+                <target>États-Unis</target>
+            </trans-unit>
+            <trans-unit id="admin.platforms.cache_retention">
+                <source>admin.platforms.cache_retention</source>
+                <target>Cache de prompt</target>
+            </trans-unit>
+            <trans-unit id="admin.platforms.cache_retention_help">
+                <source>admin.platforms.cache_retention_help</source>
+                <target>Combien de temps Anthropic garde ce qu’il a mis en cache. Une heure s’écrit au double du prix : utile quand on répond après plus de cinq minutes.</target>
+            </trans-unit>
+            <trans-unit id="admin.platforms.cache_retention_short">
+                <source>admin.platforms.cache_retention_short</source>
+                <target>5 minutes (par défaut)</target>
+            </trans-unit>
+            <trans-unit id="admin.platforms.cache_retention_long">
+                <source>admin.platforms.cache_retention_long</source>
+                <target>1 heure</target>
+            </trans-unit>
+            <trans-unit id="admin.platforms.cache_retention_none">
+                <source>admin.platforms.cache_retention_none</source>
+                <target>Désactivé</target>
+            </trans-unit>
             <trans-unit id="admin.platforms.api_key">
                 <source>admin.platforms.api_key</source>
                 <target>Clé d’API</target>

@@ -25,9 +25,9 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  */
 final class GenericDialect implements ProviderDialect
 {
-    public function platform(string $baseUrl, #[\SensitiveParameter] string $apiKey, HttpClientInterface $httpClient, EventDispatcherInterface $eventDispatcher): PlatformInterface
+    public function platform(#[\SensitiveParameter] array $platform, HttpClientInterface $httpClient, EventDispatcherInterface $eventDispatcher): PlatformInterface
     {
-        return Factory::createPlatform($baseUrl, $apiKey, $httpClient, eventDispatcher: $eventDispatcher);
+        return Factory::createPlatform($platform['base_url'], $platform['api_key'], $httpClient, eventDispatcher: $eventDispatcher);
     }
 
     public function adaptOptions(string $model, array $options): array

@@ -60,7 +60,7 @@ class ConfiguredPlatforms implements ResetInterface
         $dialect = Dialects::of($platform['type']);
         $httpClient = ProviderType::GENERIC === $platform['type'] ? $this->httpClient : $this->nativeHttpClient;
 
-        return $this->platforms[$name] = new DialectPlatform($dialect->platform($platform['base_url'], $platform['api_key'], $httpClient, $this->eventDispatcher), $dialect);
+        return $this->platforms[$name] = new DialectPlatform($dialect->platform($platform, $httpClient, $this->eventDispatcher), $dialect);
     }
 
     public function reset(): void

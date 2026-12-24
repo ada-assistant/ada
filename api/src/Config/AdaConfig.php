@@ -905,7 +905,7 @@ final class AdaConfig
      * The named providers: one of the four with a bridge of its own ("type", an address only to go through a
      * proxy), or any OpenAI-compatible server ("base_url", the host root).
      *
-     * @return array<string, array{type: ProviderType, base_url: string, api_key: string}>
+     * @return array<string, array{type: ProviderType, base_url: string, api_key: string, region: string|null, cache_retention: string|null}>
      */
     public function platforms(): array
     {
@@ -930,7 +930,20 @@ final class AdaConfig
             if ('' !== $baseUrl && !$type->acceptsBaseUrl()) {
                 throw new \RuntimeException(\sprintf('Ada config: platform "%s" is of type "%s", which takes no "base_url". Use the type "generic" for another server speaking its API.', $name, $type->value));
             }
-            $baseUrl = '' !== $baseUrl ? $baseUrl : ($type->defaultBaseUrl() ?? '');
+
+            // where OpenAI keeps and processes the data: the bridge has an address of its own per region
+            $region = $this->str($entry['region'] ?? null);
+            if ('' !== $region && (ProviderType::OPENAI !== $type || !\in_array($region, ProviderType::REGIONS, true))) {
+                throw new \RuntimeException(\sprintf('Ada config: the "region" of platform "%s" must be one of "%s", on a platform of type "openai".', $name, implode('", "', ProviderType::REGIONS)));
+            }
+
+            // how long Anthropic keeps what it cached: five minutes, an hour (written at twice the price), or nothing
+            $cacheRetention = $this->str($entry['cache_retention'] ?? null);
+            if ('' !== $cacheRetention && (ProviderType::ANTHROPIC !== $type || !\in_array($cacheRetention, ProviderType::CACHE_RETENTIONS, true))) {
+                throw new \RuntimeException(\sprintf('Ada config: the "cache_retention" of platform "%s" must be one of "%s", on a platform of type "anthropic".', $name, implode('", "', ProviderType::CACHE_RETENTIONS)));
+            }
+
+            $baseUrl = '' !== $baseUrl ? $baseUrl : ($type->defaultBaseUrl('' !== $region ? $region : null) ?? '');
             if ('' === $baseUrl) {
                 throw new \RuntimeException(\sprintf('Ada config: platform "%s" is missing a "base_url".', $name));
             }
@@ -951,6 +964,8 @@ final class AdaConfig
                 'type' => $type,
                 'base_url' => $baseUrl,
                 'api_key' => $apiKey,
+                'region' => '' !== $region ? $region : null,
+                'cache_retention' => '' !== $cacheRetention ? $cacheRetention : null,
             ];
         }
 
