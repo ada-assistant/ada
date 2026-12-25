@@ -1,0 +1,62 @@
+# The stack the Playwright suite runs on, apart from the development one: its own database, its own var/ and
+# no published port. Always used over compose.yaml, under its own project name (the e2e-* targets of the Makefile):
+#   docker compose -p ada-e2e -f compose.yaml -f compose.e2e.yaml --profile e2e …
+
+x-e2e-environment: &e2e-environment
+    APP_ENV: dev
+    APP_LOCALE: en
+    DEFAULT_URI: https://localhost
+    MAILER_DSN: smtp://mailer:1025
+    # no web push, whatever a developer's .env.local holds: the browser is never asked for the permission
+    VAPID_PUBLIC_KEY: ''
+    VAPID_PRIVATE_KEY: ''
+    # a secret typed in a test is encrypted with this key, never with a developer's own
+    ADA_ENCRYPTION_KEY: 6b1f0c9d3a5e7284f6a1c3e5b7d9f0a2c4e6b8d0f1a3c5e7b9d1f3a5c7e9b0d2
+
+x-e2e-volumes: &e2e-volumes
+    - ./:/srv/app
+    # the cache, the rate limiters, the restart signal and the media are this stack's own
+    - e2e_var:/srv/app/api/var
+
+services:
+    php:
+        environment:
+            <<: *e2e-environment
+            # no Vite server: Caddy serves the built interface with its CSP, as in production
+            SPA_UPSTREAM: ''
+        volumes: *e2e-volumes
+        ports: !reset []
+
+    # the background queue only (titles, e-mails): no clock here, or a task of the fixtures would run by itself
+    worker-scheduler:
+        environment: *e2e-environment
+        volumes: *e2e-volumes
+        command: php bin/console messenger:consume background -vv --time-limit=180 --memory-limit=256M
+
+    worker-chat:
+        environment: *e2e-environment
+        volumes: *e2e-volumes
+
+    # no messaging app is configured, and the interface is built once (make e2e-up), not served by Vite
+    worker-channels:
+        profiles: [unused]
+
+    node:
+        profiles: [build]
+
+    database:
+        ports: !reset []
+
+    mailer:
+        ports: !reset []
+
+    # the provider of every tier of the e2e fixtures: an OpenAI-compatible server with scripted answers
+    llm-mock:
+        image: node:26-alpine
+        restart: on-failure
+        command: node /srv/llm-mock/server.mjs
+        volumes:
+            - ./e2e/llm-mock:/srv/llm-mock:ro
+
+volumes:
+    e2e_var:

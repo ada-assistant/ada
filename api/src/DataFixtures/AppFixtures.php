@@ -27,10 +27,13 @@ use App\Factory\FeedFactory;
 use App\Factory\ProjectFactory;
 use App\Factory\UserFactory;
 use Doctrine\Bundle\FixturesBundle\Fixture;
+use Doctrine\Bundle\FixturesBundle\FixtureGroupInterface;
 use Doctrine\Persistence\ObjectManager;
 
-class AppFixtures extends Fixture
+class AppFixtures extends Fixture implements FixtureGroupInterface
 {
+    public const string GROUP = 'demo';
+
     private const string PAGE = <<<'HTML'
         <!doctype html>
         <html lang="en">
@@ -78,6 +81,11 @@ class AppFixtures extends Fixture
         private readonly ArtifactWriter $artifacts,
         private readonly InstanceConfigStore $configuration,
     ) {
+    }
+
+    public static function getGroups(): array
+    {
+        return [self::GROUP];
     }
 
     public function load(ObjectManager $manager): void
