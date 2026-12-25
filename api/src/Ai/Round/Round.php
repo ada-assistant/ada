@@ -28,6 +28,8 @@ use Symfony\AI\Platform\Tool\Tool;
  */
 final class Round
 {
+    public const string NO_TOOL_CALL = 'none';
+
     /**
      * @param array<string, mixed> $options
      */
@@ -90,5 +92,17 @@ final class Round
     public function withoutTools(): void
     {
         unset($this->options['tools'], $this->options['tool_choice']);
+    }
+
+    /**
+     * Asks for an answer without taking the schemas away: the tools are the head of the prompt a
+     * provider caches on, so removing them mid-turn re-reads the whole request, history included.
+     * "none" is the shared vocabulary, each App\Ai\Platform\Dialect translates it.
+     */
+    public function forbidToolCalls(): void
+    {
+        if (isset($this->options['tools'])) {
+            $this->options['tool_choice'] = self::NO_TOOL_CALL;
+        }
     }
 }

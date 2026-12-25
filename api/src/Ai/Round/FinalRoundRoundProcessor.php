@@ -22,10 +22,13 @@ use Symfony\AI\Platform\Message\UserMessage;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
- * Once the turn has spent advanced.max_tool_calls rounds, the next tool call would make the vendor
- * Runner throw MaxIterationsExceededException and the whole turn (every tokens it re-sent) would
- * end as an error with nothing delivered. Withholding the tools on that round makes the model
- * write its answer from what it has gathered instead. A sub-task has its own budget.
+ * Once the turn has spent advanced.max_tool_calls rounds, it is asked for its answer from what it
+ * has gathered: the tools stay in the request, which is what keeps the provider's cache of
+ * everything read so far, and calling one is forbidden (Round::forbidToolCalls()). A server that
+ * ignores that gets one more round, the spare one the Runner is built with
+ * (App\Config\IncrementEnvVarProcessor), where the tools are really gone; without it the Runner
+ * would throw MaxIterationsExceededException and the turn would end as an error with nothing
+ * delivered. A sub-task has its own budget.
  *
  * Priority -66: after every other tool filter, so it always has the last word; before the context
  * budget (-70) counts the request.
@@ -66,16 +69,16 @@ final readonly class FinalRoundRoundProcessor implements RoundProcessorInterface
             'max_tool_calls' => $this->maxToolCalls,
         ]);
 
-        self::askForFinalAnswer($round);
+        self::askForFinalAnswer($round, withdraw: $rounds > $this->maxToolCalls);
     }
 
     /**
      * Shared with every guard that leaves the model nothing to call; the request is not repeated
      * when the previous guard already made it on this round.
      */
-    public static function askForFinalAnswer(Round $round): void
+    public static function askForFinalAnswer(Round $round, bool $withdraw = false): void
     {
-        $round->withoutTools();
+        $withdraw ? $round->withoutTools() : $round->forbidToolCalls();
 
         $bag = $round->getMessageBag();
         $messages = $bag->getMessages();

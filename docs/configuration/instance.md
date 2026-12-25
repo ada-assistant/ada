@@ -422,7 +422,7 @@ The assistant can hand a research that needs many reads to a sub-task, which ret
 | `max_delegations` | `3` | Delegations one turn may make (1 to 10). |
 | `max_tool_calls` | `5` | Tool rounds one sub-task gets (1 to 20). |
 | `max_output_tokens` | `4096` | Length cap of a report. |
-| `direct_reads` | `3` | Web pages and feeds a scheduled task may read itself before it has to delegate (0 to 20). |
+| `direct_reads` | `3` | Web pages and feeds a scheduled task may read itself; a further read is refused and it has to delegate (0 to 20). |
 | `max_duration` | `600` | Seconds a turn may spend delegating (900 at most). |
 
 ### `advanced.memory`

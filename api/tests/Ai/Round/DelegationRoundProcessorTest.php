@@ -34,40 +34,20 @@ use Symfony\AI\Platform\Tool\Tool;
 
 final class DelegationRoundProcessorTest extends TestCase
 {
-    public function testReadsStayUnderTheBudget(): void
+    private const array ALL = ['calendar_list_events', 'rss_list_entries', 'web_fetch', 'web_search', 'delegate_task'];
+
+    /**
+     * The block of tools is the head of the prompt a provider caches on: a read past the budget is
+     * refused when it is made (DirectReadBudgetListener), its schema stays.
+     */
+    public function testTheBlockIsTheSameOnceTheReadBudgetIsSpent(): void
     {
-        $round = $this->round(['rss_list_entries', 'web_fetch']);
+        $round = $this->round(['rss_list_entries', 'web_fetch', 'web_search', 'web_fetch']);
 
         $this->processor()->process($round);
 
-        self::assertContains('rss_list_entries', $this->names($round));
-    }
-
-    public function testBulkReadsAreWithheldOnceTheBudgetIsSpent(): void
-    {
-        $round = $this->round(['rss_list_entries', 'web_fetch', 'web_search']);
-
-        $this->processor()->process($round);
-
-        self::assertSame(['calendar_list_events', 'delegate_task'], $this->names($round));
-    }
-
-    public function testAZeroBudgetWithholdsTheReadsFromTheFirstRound(): void
-    {
-        $round = $this->round([]);
-
-        $this->processor(directReads: 0)->process($round);
-
-        self::assertSame(['calendar_list_events', 'delegate_task'], $this->names($round));
-    }
-
-    public function testOnlyBulkReadsCount(): void
-    {
-        $round = $this->round(['calendar_list_events', 'calendar_list_events', 'calendar_list_events']);
-
-        $this->processor()->process($round);
-
-        self::assertContains('rss_list_entries', $this->names($round));
+        self::assertSame(self::ALL, $this->names($round));
+        self::assertArrayNotHasKey('tool_choice', $round->getOptions());
     }
 
     public function testDelegationIsWithheldWhereItSavesNothing(): void
@@ -88,44 +68,35 @@ final class DelegationRoundProcessorTest extends TestCase
         self::assertContains('web_fetch', $this->names($round));
     }
 
-    public function testASpentDelegationLimitWithholdsDelegateTask(): void
+    public function testASpentDelegationLimitLeavesTheBlockAsItWas(): void
     {
         $round = $this->round(['web_fetch']);
 
         $this->processor(scope: $this->spentScope())->process($round);
 
-        self::assertNotContains('delegate_task', $this->names($round));
-        self::assertContains('web_fetch', $this->names($round));
+        self::assertSame(self::ALL, $this->names($round));
+        self::assertArrayNotHasKey('tool_choice', $round->getOptions());
     }
 
-    public function testACliTurnKeepsItsReadsWhateverItHasAlreadyRead(): void
-    {
-        $round = $this->round(['web_fetch', 'web_fetch', 'web_fetch', 'web_fetch']);
-
-        $this->processor(limitsReads: false)->process($round);
-
-        self::assertContains('web_fetch', $this->names($round));
-        self::assertContains('delegate_task', $this->names($round));
-    }
-
-    public function testACliTurnLosesDelegateTaskOnceDelegatingIsSpentButKeepsItsReads(): void
+    public function testACliTurnIsNeverAskedToStopReading(): void
     {
         $round = $this->round(['web_fetch', 'web_fetch', 'web_fetch', 'web_fetch']);
 
         $this->processor(limitsReads: false, scope: $this->spentScope())->process($round);
 
-        self::assertNotContains('delegate_task', $this->names($round));
-        self::assertContains('web_fetch', $this->names($round));
+        self::assertSame(self::ALL, $this->names($round));
+        self::assertArrayNotHasKey('tool_choice', $round->getOptions());
     }
 
-    public function testNothingIsLeftToCallOnceReadingAndDelegatingAreSpent(): void
+    public function testTheAnswerIsAskedForOnceReadingAndDelegatingAreSpent(): void
     {
         $round = $this->round(['web_fetch', 'web_fetch', 'web_fetch']);
         $before = \count($round->getMessageBag()->getMessages());
 
         $this->processor(scope: $this->spentScope())->process($round);
 
-        self::assertArrayNotHasKey('tools', $round->getOptions());
+        self::assertSame(self::ALL, $this->names($round));
+        self::assertSame('none', $round->getOptions()['tool_choice']);
         self::assertCount($before + 1, $round->getMessageBag()->getMessages());
         self::assertSame(FinalRoundRoundProcessor::FINAL_ANSWER_REQUEST, $this->lastText($round));
     }
@@ -146,7 +117,7 @@ final class DelegationRoundProcessorTest extends TestCase
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::exactly(2))->method('info');
 
-        $processor = $this->processor(logger: $logger);
+        $processor = $this->processor(logger: $logger, scope: $this->spentScope());
 
         $processor->process($this->round(['web_fetch', 'web_fetch', 'web_fetch']));
         $processor->process($this->round(['web_fetch', 'web_fetch', 'web_fetch']));

@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace App\Ai\Platform\Dialect;
 
 use App\Ai\Platform\PermissiveModelCatalog;
+use App\Ai\Round\Round;
 use Symfony\AI\Platform\Bridge\Gemini\Factory;
 use Symfony\AI\Platform\Bridge\Gemini\Gemini;
 use Symfony\AI\Platform\Bridge\Gemini\ModelCatalog;
@@ -42,7 +43,11 @@ final class GeminiDialect implements ProviderDialect
             $thinks = 1 !== preg_match(self::PLAIN_MODELS, $model);
             $options[PlatformOptions::MAX_OUTPUT_TOKENS] ??= $thinks && \is_int($options['max_tokens']) ? max($options['max_tokens'], self::THINKING_ROOM) : $options['max_tokens'];
         }
-        unset($options['max_tokens'], $options['stream_options'], $options['prompt_cache_key']);
+        // not a field of "generationConfig": the bridge sends "tool_config" beside it
+        if (Round::NO_TOOL_CALL === ($options['tool_choice'] ?? null)) {
+            $options['tool_config'] = ['function_calling_config' => ['mode' => 'NONE']];
+        }
+        unset($options['max_tokens'], $options['stream_options'], $options['prompt_cache_key'], $options['tool_choice']);
 
         return $options;
     }
