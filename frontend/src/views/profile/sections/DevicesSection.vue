@@ -76,7 +76,7 @@ async function saveSettings(id: number, body: Settings): Promise<void> {
 }
 
 async function revoke(id: number): Promise<void> {
-  if (!(await confirm(t('profile.device.revoke_confirm')))) return
+  if (!(await confirm(t('profile.device.revoke_confirm'), { label: t('profile.device.revoke') }))) return
   if (await guarded(() => call(api.POST('/api/web/devices/{id}/revoke', path(id))))) {
     toasts.success(t('profile.device.flash.revoked'))
     await reload()

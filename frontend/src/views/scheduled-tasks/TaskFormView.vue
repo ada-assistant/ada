@@ -229,7 +229,7 @@ async function draft(body: DraftBody, started?: ReturnType<typeof requestDraft>)
 async function prepare(): Promise<void> {
   const text = describe.value.trim()
   if (text === '' || drafting.value) return
-  if (dirty() && !(await confirm(t('scheduled_task.draft_overwrite'), { variant: 'neutral' }))) return
+  if (dirty() && !(await confirm(t('scheduled_task.draft_overwrite'), { variant: 'neutral', label: t('scheduled_task.prepare') }))) return
   await draft({ text })
 }
 

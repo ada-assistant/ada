@@ -108,15 +108,18 @@ async function submit(): Promise<void> {
   if (ok) toasts.success(t('admin.users.flash.saved'))
 }
 
-async function act(action: () => Promise<AdminUser>, flash: string, question?: string): Promise<void> {
-  if (question && !(await confirm(question))) return
+// the question is confirmed with the name of the act: nothing here deletes anything
+async function act(action: () => Promise<AdminUser>, flash: string, question?: { message: string; label: string }): Promise<void> {
+  if (question && !(await confirm(question.message, { label: question.label }))) return
   if (await guarded(async () => show(await withReauth(action)))) toasts.success(flash)
 }
 
-const block = () => act(() => call(api.POST('/api/web/admin/users/{id}/block', path.value)), t('admin.users.flash.blocked'), t('admin.users.block_confirm'))
+const block = () => act(() => call(api.POST('/api/web/admin/users/{id}/block', path.value)), t('admin.users.flash.blocked'), { message: t('admin.users.block_confirm'), label: t('admin.users.block') })
 const unblock = () => act(() => call(api.POST('/api/web/admin/users/{id}/unblock', path.value)), t('admin.users.flash.unblocked'))
-const resetQuota = () => act(() => call(api.POST('/api/web/admin/users/{id}/reset-quota', path.value)), t('admin.users.flash.quota_reset'), t('admin.users.reset_quota_confirm'))
-const disableTotp = () => act(() => call(api.DELETE('/api/web/admin/users/{id}/totp', path.value)), t('admin.users.flash.totp_removed'), t('admin.users.totp_confirm'))
+const resetQuota = () =>
+  act(() => call(api.POST('/api/web/admin/users/{id}/reset-quota', path.value)), t('admin.users.flash.quota_reset'), { message: t('admin.users.reset_quota_confirm'), label: t('admin.users.reset_quota') })
+const disableTotp = () =>
+  act(() => call(api.DELETE('/api/web/admin/users/{id}/totp', path.value)), t('admin.users.flash.totp_removed'), { message: t('admin.users.totp_confirm'), label: t('admin.users.totp_remove') })
 
 async function remove(): Promise<void> {
   if (deleting.value.trim().toLowerCase() !== user.value?.email.toLowerCase()) return

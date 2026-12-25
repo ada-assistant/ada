@@ -152,7 +152,7 @@ const triggerSource = computed(() => {
 const webhookUrl = ref<string | null>(null)
 
 async function generateWebhook(): Promise<void> {
-  if (task.value?.has_webhook_token && !(await confirm(t('scheduled_task.webhook.regenerate_confirm')))) return
+  if (task.value?.has_webhook_token && !(await confirm(t('scheduled_task.webhook.regenerate_confirm'), { label: t('scheduled_task.webhook.regenerate') }))) return
   try {
     webhookUrl.value = (await withReauth(() => call(api.POST('/api/web/scheduled-tasks/{id}/webhook-token', params.value)))).url
   } catch (e) {
@@ -191,7 +191,7 @@ async function run(): Promise<void> {
 }
 
 async function clearNote(): Promise<void> {
-  if (!(await confirm(t('scheduled_task.memory_clear_confirm')))) return
+  if (!(await confirm(t('scheduled_task.memory_clear_confirm'), { label: t('scheduled_task.memory_clear') }))) return
   if (await guarded(() => call(api.DELETE('/api/web/scheduled-tasks/{id}/note', params.value)))) {
     toasts.success(t('scheduled_task.flash.note_cleared'))
     await reload()
