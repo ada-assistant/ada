@@ -218,6 +218,23 @@ final class SkillScopedToolRoundProcessorTest extends TestCase
         self::assertSame(['skill_read', 'weather_forecast', 'news_search'], $this->toolNames($round));
     }
 
+    /**
+     * A skill that needs a setup sorts alphabetically ahead of others: its tools must still come
+     * after theirs, so setting it up appends to the block and two users share all that precedes it.
+     */
+    public function testAStaticToolsetPutsTheToolsOfASetupGatedSkillLast(): void
+    {
+        $this->filesystem->dumpFile($this->skillsDir.'/calendar/SKILL.md', "---\nname: calendar\ndescription: \"Does calendar.\"\nrequires-setup: true\ntools:\n  - calendar_list\n---\n\nBody.\n");
+
+        $without = $this->round(['news_search', 'skill_read', 'weather_forecast'], alwaysOn: ['skill_read']);
+        $this->staticProcessor()->process($without);
+
+        $with = $this->round(['calendar_list', 'news_search', 'skill_read', 'weather_forecast'], alwaysOn: ['skill_read']);
+        $this->staticProcessor()->process($with);
+
+        self::assertSame([...$this->toolNames($without), 'calendar_list'], $this->toolNames($with));
+    }
+
     public function testATierWithoutStaticToolsKeepsTheProgressiveDisclosure(): void
     {
         $round = $this->round(['skill_read', 'weather_forecast', 'news_search'], alwaysOn: ['skill_read']);

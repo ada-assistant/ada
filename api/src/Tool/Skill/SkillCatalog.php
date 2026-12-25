@@ -56,6 +56,24 @@ final readonly class SkillCatalog
     }
 
     /**
+     * The order a prompt lists skills and their tools in: never-gated first, setup-gated after,
+     * runtime-discovered last, each group in catalog order. A user's setup or a connector then only
+     * ever appends, and two users share everything up to the first thing only one of them has.
+     *
+     * @return list<Skill>
+     */
+    public function ordered(): array
+    {
+        $skills = $this->all();
+        // usort is not stable on equal keys: the original index breaks the tie
+        $index = array_flip(array_column($skills, 'skill_id'));
+        usort($skills, static fn (array $a, array $b): int => [$a['runtime'], $a['requires_setup'], $index[$a['skill_id']]]
+            <=> [$b['runtime'], $b['requires_setup'], $index[$b['skill_id']]]);
+
+        return $skills;
+    }
+
+    /**
      * @return array<string, Skill>
      */
     private function loadSkillsFromDir(string $dir): array

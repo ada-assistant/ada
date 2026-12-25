@@ -145,7 +145,8 @@ final readonly class SkillScopedToolRoundProcessor implements RoundProcessorInte
 
     /**
      * The block of a static toolset: each claimed tool takes the 1-based position of the first
-     * catalog skill claiming it, so the order depends on the catalog alone, never on what was read.
+     * skill claiming it in SkillCatalog::ordered(), so the order never depends on what was read, and
+     * a skill somebody set up, or a connector, adds its tools at the end instead of in the middle.
      *
      * @param array<string, list<string>> $claimed
      *
@@ -154,7 +155,7 @@ final readonly class SkillScopedToolRoundProcessor implements RoundProcessorInte
     private function catalogRanks(array $claimed): array
     {
         $position = [];
-        foreach ($this->catalog->all() as $i => $skill) {
+        foreach ($this->catalog->ordered() as $i => $skill) {
             $position[$skill['skill_id']] ??= $i + 1;
         }
 
