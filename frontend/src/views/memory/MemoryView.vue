@@ -136,7 +136,7 @@ watch(
         </template>
       </ListingHeader>
       <p class="-mt-2 mb-6 flex items-start gap-1.5 text-caption text-ink-secondary">
-        <Icon name="lucide:lock" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning-ink" />
+        <Icon name="lucide:lock" class="h-lh w-3.5 shrink-0 text-warning-ink" />
         <SkeletonText class="min-w-0 flex-1" width="w-3/4" />
       </p>
       <MemorySkeleton :desktop="desktop" />
@@ -154,8 +154,8 @@ watch(
           </template>
         </ListingHeader>
         <p class="-mt-2 mb-6 flex items-start gap-1.5 text-caption text-ink-secondary">
-          <Icon name="lucide:lock" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning-ink" />
-          <span>{{ t('memory.privacy_note', { count: privateTotal }) }} {{ t('memory.memory_disclosure', { level: t(`enum.privacy.${store.memoryPrivacy}`) }) }}</span>
+          <Icon name="lucide:lock" class="h-lh w-3.5 shrink-0 text-warning-ink" />
+          <span><template v-if="privateTotal > 0">{{ t('memory.privacy_note', { count: privateTotal }) }} </template>{{ t('memory.memory_disclosure', { level: t(`enum.privacy.${store.memoryPrivacy}`) }) }}</span>
         </p>
       </template>
 
@@ -173,9 +173,10 @@ watch(
         </template>
       </FormSection>
 
-      <div :class="cn('items-start gap-8', desktop && 'grid [grid-template-columns:240px_minmax(0,1fr)]')">
+      <!-- with no theme yet there is no second column to keep room for -->
+      <div :class="cn('items-start gap-8', desktop && store.themes.length > 0 && 'grid [grid-template-columns:240px_minmax(0,1fr)]')">
         <aside v-if="showList" class="flex flex-col gap-6 md:sticky md:top-[calc(var(--app-header-h)+1.5rem)]">
-          <div>
+          <div v-if="store.themes.length > 0">
             <SectionHeading class="mb-2 px-2.5">{{ t('memory.themes') }}</SectionHeading>
             <ul class="flex flex-col gap-0.5">
               <li v-for="theme in store.themes" :key="theme.id ?? theme.name">
@@ -195,7 +196,7 @@ watch(
             </ul>
           </div>
 
-          <div class="rounded-xl bg-fill p-3.5">
+          <div class="rounded-xl bg-fill p-3.5" data-interview>
             <p class="text-body-sm font-semibold text-ink">{{ t('memory.interview.title') }}</p>
             <template v-if="generating">
               <p class="mt-1 mb-3 text-caption text-ink-secondary">{{ t('memory.interview.help') }}</p>
