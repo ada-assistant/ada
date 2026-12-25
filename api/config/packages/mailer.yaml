@@ -4,12 +4,6 @@ framework:
         headers:
             from: '%env(APP_URL_FROM)%'
 
-when@dev:
-    framework:
-        mailer:
-            # this disables delivery of messages entirely
-            dsn: 'null://null'
-
 when@test:
     framework:
         mailer:
