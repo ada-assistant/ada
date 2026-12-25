@@ -40,8 +40,9 @@ final class AdaExtensionTest extends TestCase
         // the tier's own prompt is written by TierSystemPromptInputProcessor, and no vendor memory processor
         self::assertArrayNotHasKey('prompt', $agent);
         self::assertArrayNotHasKey('memory', $agent);
-        // read when the agent is built, never baked in
-        self::assertSame('%env(int:ada:ADA_MAX_TOOL_CALLS)%', $agent['max_tool_calls']);
+        // read when the agent is built, never baked in; one round more than the limit, the one where
+        // FinalRoundRoundProcessor takes the tools from a model that ignored its last request
+        self::assertSame('%env(increment:ada:ADA_MAX_TOOL_CALLS)%', $agent['max_tool_calls']);
         // no provider is declared: a key never reaches the compiled container
         self::assertArrayNotHasKey('platform', $container->getExtensionConfig('ai')[0]);
     }

@@ -60,6 +60,7 @@ final readonly class MemoryResetCommand
         $themes = $this->themeRepository->deleteByOwner($user);
         $inbox = $this->memoryRepository->deleteByOwner($user);
         $conversations = $this->conversationRepository->resetConsolidationMarks($user);
+        $this->conversationRepository->forgetMemorySnapshots($user);
 
         $io->success(\sprintf(
             '%d theme(s) and %d pending souvenir(s) deleted, %d conversation(s) rewound. Run: ada:memory:maintenance --owner=%s --until-done',

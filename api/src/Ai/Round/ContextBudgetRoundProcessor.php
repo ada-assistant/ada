@@ -61,12 +61,15 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  * mutation the rest of the pipeline is built to avoid (the prompt prefix stays byte-identical from turn to turn):
  * a self-hosted backend re-prefills everything after the first elided result. Accepted here, and
  * only here, because this processor does not run until the budget is already blown — and the
- * alternative at that point is a hard 400 from the provider, not a cache hit.
+ * alternative at that point is a hard 400 from the provider, not a cache hit. It then trims down to
+ * TRIM_TARGET of the budget, so the rewrite happens once and the next rounds are cached again.
  */
 #[AsRoundProcessor(priority: -70)]
 final readonly class ContextBudgetRoundProcessor implements RoundProcessorInterface
 {
     private const int STUB_PREVIEW_CHARS = 200;
+
+    private const float TRIM_TARGET = 0.8;
 
     private const string ELIDED_KEY = 'ada_context_elided';
 
@@ -124,6 +127,10 @@ final readonly class ContextBudgetRoundProcessor implements RoundProcessorInterf
             return;
         }
 
+        // one rewrite, then rounds that leave the history alone: trimmed to the budget itself, every
+        // later round would stub one more result and move the point the provider's cache stops at
+        $target = (int) ($budget * self::TRIM_TARGET);
+
         $reasoningDropped = 0;
         foreach ($this->messagesWithOlderReasoning($bag->getMessages()) as $message) {
             $bare = new AssistantMessage(...array_values(array_filter(
@@ -135,7 +142,7 @@ final readonly class ContextBudgetRoundProcessor implements RoundProcessorInterf
             $bag->replace($message->getId(), $bare);
             ++$reasoningDropped;
 
-            if ($total <= $budget) {
+            if ($total <= $target) {
                 $this->report($total, 0, true, $reasoningDropped, $budget);
 
                 return;
@@ -158,7 +165,7 @@ final readonly class ContextBudgetRoundProcessor implements RoundProcessorInterf
             $total += $this->estimator->estimateMessage($stub);
             ++$elided;
 
-            if ($total <= $budget) {
+            if ($total <= $target) {
                 break;
             }
         }

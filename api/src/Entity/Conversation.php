@@ -189,6 +189,15 @@ class Conversation implements OwnedInterface
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $userInstructions = null;
 
+    // what the conversation read of the owner's memory on its first turn, as it was rendered: a
+    // summary rewritten overnight must not move the prompt prefix of the conversations already open
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $memorySnapshot = null;
+
+    // the privacy level the snapshot was rendered for; null while none was taken
+    #[ORM\Column(length: 16, nullable: true)]
+    private ?string $memorySnapshotLevel = null;
+
     public function __construct()
     {
         $this->uuid = Uuid::v7();
@@ -482,6 +491,25 @@ class Conversation implements OwnedInterface
     public function setUserInstructions(?string $userInstructions): static
     {
         $this->userInstructions = $userInstructions;
+
+        return $this;
+    }
+
+    public function getMemorySnapshot(): ?string
+    {
+        return $this->memorySnapshot;
+    }
+
+    public function hasMemorySnapshotFor(PrivacyLevel $level): bool
+    {
+        return $level->value === $this->memorySnapshotLevel;
+    }
+
+    // a null snapshot is one too: nothing was known, and nothing appears mid-conversation
+    public function pinMemory(?string $snapshot, PrivacyLevel $level): static
+    {
+        $this->memorySnapshot = $snapshot;
+        $this->memorySnapshotLevel = $level->value;
 
         return $this;
     }

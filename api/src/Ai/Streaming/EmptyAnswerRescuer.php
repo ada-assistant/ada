@@ -46,7 +46,7 @@ class EmptyAnswerRescuer
         unset($callOptions['stream'], $callOptions['stream_options']);
 
         $round = new Round($tier->model, $transcript, $callOptions);
-        FinalRoundRoundProcessor::askForFinalAnswer($round);
+        FinalRoundRoundProcessor::askForFinalAnswer($round, withdraw: true);
 
         try {
             $text = $this->platforms->get($tier->platform)

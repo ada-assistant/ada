@@ -47,8 +47,9 @@ final readonly class SkillCatalogInputProcessor extends AbstractSystemSectionInp
         $surface = $this->conversationContext->get()?->getSurface() ?? ConversationSurface::WEB;
         $temporary = $this->conversationContext->get()?->isTemporary() ?? false;
 
+        // already in prompt order (SkillCatalog::ordered()): a filter keeps it
         $skills = array_values(array_filter(
-            $this->catalog->all(),
+            $this->catalog->ordered(),
             fn (array $s): bool => (!$cli || $s['runtime'])
                 && !$this->isOffSurface($s['tools'], $surface)
                 && (!$temporary || !$this->isWithheldFromTemporary($s['tools']))
@@ -60,24 +61,11 @@ final readonly class SkillCatalogInputProcessor extends AbstractSystemSectionInp
             return null;
         }
 
-        // never-gated skills first, in catalog order; setup-gated ones after, also in catalog
-        // order; runtime-discovered ones (an MCP server, a CLI device that just came online —
-        // McpCatalog::skills()) last of all — never interleaved. A runtime skill is never gated
-        // by setup, so without its own rank it would land *before* the gated bundled skills and
-        // splice into the prefix instead of appending to it. usort is not stable on equal keys,
-        // so the original index breaks the tie: without it, a user's setup would reorder the
-        // never-gated skills among themselves too, and everything past the first gated line
-        // would diverge from every other user's cached prompt prefix for no reason
-        $index = array_flip(array_column($skills, 'skill_id'));
-        $ranked = $skills;
-        usort($ranked, static fn (array $a, array $b): int => [$a['runtime'], $a['requires_setup'], $index[$a['skill_id']]]
-            <=> [$b['runtime'], $b['requires_setup'], $index[$b['skill_id']]]);
-
         // the skill_id doubles as its own name for every shipped skill (see the "adding a new
         // skill" recipe) — spelling it out twice per line would be pure repetition
         $lines = array_map(
             static fn (array $s): string => \sprintf('- **%s**: %s', $s['skill_id'], $s['description']),
-            $ranked,
+            $skills,
         );
 
         $skillList = implode("\n", $lines);

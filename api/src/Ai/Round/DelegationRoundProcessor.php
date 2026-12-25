@@ -24,13 +24,16 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Contracts\Service\ResetInterface;
 
 /**
- * delegate_task is withheld wherever it would not run on a cheaper tier (DelegationPolicy).
+ * delegate_task is withheld wherever it would not run on a cheaper tier (DelegationPolicy), a fact of
+ * the conversation: the block of tools is the same on every round of every turn.
  *
  * A scheduled turn that reads its sources itself re-sends everything it read on every round, at its
  * own tier's price; asking it to delegate was not enough. Past advanced.subagent.direct_reads heavy
- * reads (ToolMetadata::$bulkRead), those tools are withheld, so the turn can only delegate or answer.
- * Once delegating is spent too, the turn is left with nothing to call: every tool goes and the
- * model is asked for its answer, instead of being sent into a refusal it cannot recover from.
+ * reads (ToolMetadata::$bulkRead) those calls are refused when they are made
+ * (App\EventListener\DirectReadBudgetListener), like a delegation past its limit is by the tool
+ * itself. Neither schema is taken away mid-turn: the tools are the head of the prompt a provider
+ * caches on, and a changed block re-reads the whole request. Once reading and delegating are both
+ * spent the model is asked for its answer, instead of being sent into refusals it cannot recover from.
  *
  * Priority -64: after the sub-task filter (-63), before the final-round guard and the context budget.
  */
@@ -74,21 +77,15 @@ final class DelegationRoundProcessor implements RoundProcessorInterface, ResetIn
             return;
         }
 
+        if (!$this->policy->limitsDirectReads() || !$this->scope->isDelegationExhausted()) {
+            return;
+        }
+
         $bulk = [];
-        foreach ($this->policy->limitsDirectReads() ? $tools : [] as $tool) {
+        foreach ($tools as $tool) {
             if (ToolMetadata::fromTool($tool)->bulkRead) {
                 $bulk[$tool->getName()] = true;
             }
-        }
-
-        $delegationSpent = $this->scope->isDelegationExhausted();
-
-        if ([] === $bulk) {
-            if ($delegationSpent) {
-                $this->withhold($round, ['delegate_task' => true]);
-            }
-
-            return;
         }
 
         $reads = 0;
@@ -98,30 +95,16 @@ final class DelegationRoundProcessor implements RoundProcessorInterface, ResetIn
             }
         }
 
-        if ($reads < $this->directReads) {
-            if ($delegationSpent) {
-                $this->withhold($round, ['delegate_task' => true]);
-            }
-
+        if ([] === $bulk || $reads < $this->directReads) {
             return;
         }
 
         if (!$this->logged) {
             $this->logged = true;
-            $this->logger->info('Direct read budget spent; the scheduled turn can only delegate or answer.', [
-                'reads' => $reads,
-                'direct_reads' => $this->directReads,
-            ]);
+            $this->logger->info('Reading and delegating are both spent; asking the scheduled turn for its answer.', ['reads' => $reads, 'direct_reads' => $this->directReads]);
         }
 
-        if ($delegationSpent) {
-            $this->logger->info('Reading and delegating are both spent; asking the scheduled turn for its answer.', ['reads' => $reads]);
-            FinalRoundRoundProcessor::askForFinalAnswer($round);
-
-            return;
-        }
-
-        $this->withhold($round, $bulk);
+        FinalRoundRoundProcessor::askForFinalAnswer($round);
     }
 
     /**

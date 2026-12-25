@@ -36,15 +36,31 @@ final class FinalRoundRoundProcessorTest extends TestCase
         self::assertArrayHasKey('tools', $round->getOptions());
     }
 
-    public function testToolsAreWithheldOnceTheBudgetIsSpent(): void
+    /**
+     * The block of tools is the head of the prompt a provider caches on: taken away on the round
+     * that re-sends everything the turn has read, it would make that round the dearest of all.
+     */
+    public function testOnceTheBudgetIsSpentTheToolsStayButCallingOneIsForbidden(): void
     {
         $round = $this->round(3);
+        $tools = $round->getOptions()['tools'];
         $before = \count($round->getMessageBag()->getMessages());
 
         $this->processor(3)->process($round);
 
-        self::assertArrayNotHasKey('tools', $round->getOptions());
+        self::assertSame($tools, $round->getOptions()['tools']);
+        self::assertSame('none', $round->getOptions()['tool_choice']);
         self::assertCount($before + 1, $round->getMessageBag()->getMessages());
+    }
+
+    public function testAModelThatCalledAToolAnywayFindsNoneOnTheSpareRound(): void
+    {
+        $round = $this->round(4);
+
+        $this->processor(3)->process($round);
+
+        self::assertArrayNotHasKey('tools', $round->getOptions());
+        self::assertArrayNotHasKey('tool_choice', $round->getOptions());
     }
 
     public function testASubTaskKeepsItsOwnBudget(): void

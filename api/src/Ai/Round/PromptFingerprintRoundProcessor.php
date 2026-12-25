@@ -36,7 +36,7 @@ final readonly class PromptFingerprintRoundProcessor implements RoundProcessorIn
 
     public function process(Round $round): void
     {
-        if ($this->scope->isActive() || $this->collector->has()) {
+        if ($this->scope->isActive()) {
             return;
         }
 

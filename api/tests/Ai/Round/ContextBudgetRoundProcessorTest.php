@@ -162,6 +162,35 @@ final class ContextBudgetRoundProcessorTest extends TestCase
         self::assertSame($msg3, $result[2]);
     }
 
+    /**
+     * Trimmed to the budget itself, every later round would stub one more result and move the point
+     * a provider's cache stops at: one pass makes room for the rounds that follow.
+     */
+    public function testOnceOverBudgetTheNextRoundsAreNotTrimmedAgain(): void
+    {
+        $messages = [Message::forSystem('Base.')];
+        for ($i = 1; $i <= 10; ++$i) {
+            $messages[] = $this->toolCallMessage((string) $i, 'web_fetch', str_repeat('x', 4_000));
+        }
+        $bag = new MessageBag(...$messages);
+
+        $budget = (new TokenEstimator())->estimateBag($bag) - 1;
+        $processor = $this->makeProcessor($budget, keepRecent: 0, maxOutputTokens: 0);
+        $elided = static fn (): int => \count(array_filter(
+            $bag->getMessages(),
+            static fn ($m): bool => $m->getMetadata()->has('ada_context_elided'),
+        ));
+
+        $processor->process(new Round('gpt', $bag));
+        $afterFirstPass = $elided();
+        self::assertGreaterThan(1, $afterFirstPass, 'one stub would have met the budget; the pass goes further');
+
+        $bag->add($this->toolCallMessage('11', 'web_fetch', str_repeat('x', 4_000)));
+        $processor->process(new Round('gpt', $bag));
+
+        self::assertSame($afterFirstPass, $elided());
+    }
+
     public function testToolDefinitionsCountTowardTheBudget(): void
     {
         $toolCall = $this->toolCallMessage('1', 'web_fetch', str_repeat('x', 50));

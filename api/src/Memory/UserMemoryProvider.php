@@ -20,6 +20,7 @@ use App\Entity\MemoryTheme;
 use App\Entity\User;
 use App\Enum\PrivacyLevel;
 use App\Privacy\PrivacyPolicy;
+use App\Repository\ConversationRepository;
 use App\Repository\MemoryFactRepository;
 use App\Repository\MemoryRepository;
 use App\Repository\MemoryThemeRepository;
@@ -67,6 +68,7 @@ final readonly class UserMemoryProvider implements MemoryProviderInterface
         #[Autowire('%env(int:ada:ADA_MEMORY_INLINE_SUMMARY_CHARS)%')]
         private int $inlineSummaryChars = 300,
         private ?LoggerInterface $logger = null,
+        private ?ConversationRepository $conversations = null,
     ) {
     }
 
@@ -120,15 +122,32 @@ final readonly class UserMemoryProvider implements MemoryProviderInterface
             return self::STATIC_BLOCK;
         }
 
+        // MemoryPin freezes which themes and facts a conversation reads, not what they say: a summary
+        // is rewritten overnight, its date moves, a theme is renamed. The block is therefore kept as it
+        // was first rendered, for the level it was rendered for. A scheduled channel has no history to
+        // protect and follows the memory of the day, like the pin
+        $level = $this->privacyPolicy->effectiveLevel();
+        $pinned = null !== $conversation?->getId() && !$conversation->isScheduled();
+        if ($pinned && $conversation->hasMemorySnapshotFor($level)) {
+            return $conversation->getMemorySnapshot();
+        }
+
         $asOf = $this->memoryPin->at($conversation);
         $themes = $this->themeRepository->findByOwner($user, $asOf);
 
         // no theme yet means the nightly consolidation has not reached this user — or this
         // conversation predates its first run — and the block stays the flat list it has always
         // been, byte for byte
-        return [] === $themes
+        $block = [] === $themes
             ? $this->flatBlock($user, $levels, $asOf)
             : $this->themedBlock($user, $levels, $asOf);
+
+        if ($pinned) {
+            $conversation->pinMemory($block, $level);
+            $this->conversations?->persistMemorySnapshot($conversation, $block, $level);
+        }
+
+        return $block;
     }
 
     /**

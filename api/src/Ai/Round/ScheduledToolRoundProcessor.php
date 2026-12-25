@@ -15,6 +15,8 @@ namespace App\Ai\Round;
 
 use App\Ai\Round\Attribute\AsRoundProcessor;
 use App\Schedule\ScheduledRunScope;
+use Symfony\AI\Platform\Message\AssistantMessage;
+use Symfony\AI\Platform\Message\ToolCallMessage;
 use Symfony\AI\Platform\Tool\Tool;
 
 /**
@@ -33,18 +35,33 @@ final readonly class ScheduledToolRoundProcessor implements RoundProcessorInterf
 
     public function process(Round $round): void
     {
-        // staying silent ends the run: with nothing left to call, a model that cannot stop calling tools has to stop
-        if (null !== $this->scope->silentReason()) {
-            $round->withoutTools();
-
-            return;
-        }
-
         $withheld = [
             'task_stay_silent' => !$this->scope->allowsSilence(),
             'task_note_save' => !$this->scope->allowsNote(),
         ];
 
         $round->filterTools(static fn (Tool $tool): bool => !($withheld[$tool->getName()] ?? false));
+
+        if (null === $this->scope->silentReason()) {
+            return;
+        }
+
+        // staying silent ends the run. The block of tools is kept, so that last request is served from
+        // the cache; a model that calls one anyway finds none left on the round after
+        $this->calledAToolAfterStayingSilent($round) ? $round->withoutTools() : $round->forbidToolCalls();
+    }
+
+    private function calledAToolAfterStayingSilent(Round $round): bool
+    {
+        $silent = false;
+        foreach ($round->getMessageBag()->getMessages() as $message) {
+            if ($message instanceof ToolCallMessage && 'task_stay_silent' === $message->getToolCall()->getName()) {
+                $silent = true;
+            } elseif ($silent && $message instanceof AssistantMessage && $message->hasToolCalls()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

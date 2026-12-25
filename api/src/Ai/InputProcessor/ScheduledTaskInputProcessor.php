@@ -33,7 +33,7 @@ final readonly class ScheduledTaskInputProcessor extends AbstractSystemSectionIn
         // the same ceiling DelegateTaskTool enforces, so the instruction never asks for a refused call
         #[Autowire('%env(int:ada:ADA_SUBAGENT_MAX_DELEGATIONS)%')]
         private int $maxDelegations = 3,
-        // what DelegationRoundProcessor allows the turn itself before withholding the reading tools
+        // what App\EventListener\DirectReadBudgetListener allows the turn itself before refusing a read
         #[Autowire('%env(int:ada:ADA_SUBAGENT_DIRECT_READS)%')]
         private int $directReads = 3,
     ) {
@@ -108,7 +108,7 @@ final readonly class ScheduledTaskInputProcessor extends AbstractSystemSectionIn
             sources, all in the same response — with a self-contained brief naming the tool, the
             sources, the period and the digest wanted (title, one line, link). Split the sources
             across those calls, none left out. After {$this->directReads} reading tool calls of your
-            own the reading tools are withdrawn and only `delegate_task` remains, so delegate first.
+            own, further ones are refused and only `delegate_task` still reads, so delegate first.
             Then write the final message from the reports.
             TXT;
 

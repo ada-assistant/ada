@@ -17,6 +17,7 @@ use App\Ai\AgentFactory;
 use App\Ai\ConversationContext;
 use App\Ai\Platform\RoutingPlatform;
 use App\Ai\Tier\ConfiguredTiers;
+use App\Config\InstanceConfigStore;
 use App\Entity\Conversation;
 use Symfony\AI\Platform\Message\Message;
 use Symfony\AI\Platform\Message\MessageBag;
@@ -68,5 +69,44 @@ final class TierRoutingKernelTest extends KernelTestCase
 
         // two tiers, two providers of config.test.json
         self::assertSame(['fast' => 'api.mistral.ai', 'private' => '127.0.0.1'], $hosts);
+    }
+
+    /**
+     * The round that re-sends everything the turn has read keeps the block of tools, the head of the
+     * prompt a provider caches on, and only forbids calling one. A server that ignores that gets one
+     * more round, where the tools are gone, instead of the turn ending on the Runner's own limit.
+     */
+    public function testATurnOutOfToolCallsKeepsItsToolsAndAModelThatInsistsLosesThem(): void
+    {
+        self::bootKernel();
+        /** @var list<array<string, mixed>> $bodies */
+        $bodies = [];
+        self::getContainer()->set('app.ai.http_client', new MockHttpClient(static function (string $method, string $url, array $options) use (&$bodies): MockResponse {
+            $body = json_decode((string) $options['body'], true, flags: \JSON_THROW_ON_ERROR);
+            $bodies[] = $body;
+            $message = isset($body['tools'])
+                ? ['role' => 'assistant', 'content' => null, 'tool_calls' => [['id' => 'call_'.\count($bodies), 'type' => 'function', 'function' => ['name' => 'system_datetime', 'arguments' => '{}']]]]
+                : ['role' => 'assistant', 'content' => 'Done.'];
+
+            return new MockResponse(json_encode([
+                'choices' => [['index' => 0, 'message' => $message, 'finish_reason' => isset($body['tools']) ? 'tool_calls' : 'stop']],
+                'usage' => ['prompt_tokens' => 3, 'completion_tokens' => 2, 'total_tokens' => 5],
+            ], \JSON_THROW_ON_ERROR), ['response_headers' => ['content-type' => 'application/json']]);
+        }));
+
+        $tier = self::getContainer()->get(ConfiguredTiers::class)->get('fast');
+        self::assertNotNull($tier);
+        self::getContainer()->get(ConversationContext::class)->set((new Conversation())->setModel('fast'));
+        $max = (int) self::getContainer()->get(InstanceConfigStore::class)->current()->toEnvVars()['ADA_MAX_TOOL_CALLS'];
+
+        $result = (new AgentFactory(self::getContainer()->get('ai.agent.'.AgentFactory::AGENT)))
+            ->agentFor($tier)->call(new MessageBag(Message::ofUser('Hello')))->getResult();
+
+        self::assertSame('Done.', $result->getContent());
+        self::assertCount($max + 2, $bodies);
+        self::assertSame('auto', $bodies[$max - 1]['tool_choice']);
+        self::assertSame('none', $bodies[$max]['tool_choice']);
+        self::assertSame($bodies[$max - 1]['tools'], $bodies[$max]['tools']);
+        self::assertArrayNotHasKey('tools', $bodies[$max + 1]);
     }
 }

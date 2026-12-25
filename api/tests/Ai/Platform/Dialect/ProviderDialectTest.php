@@ -67,6 +67,10 @@ final class ProviderDialectTest extends TestCase
         yield 'a gemini that thinks' => [ProviderType::GEMINI, 'gemini-3.5-flash', self::NEUTRAL, ['max_output_tokens' => 2048, 'temperature' => 0.2]];
         yield 'a gemini that does not' => [ProviderType::GEMINI, 'gemini-2.0-flash', self::NEUTRAL, ['max_output_tokens' => 512, 'temperature' => 0.2]];
 
+        yield 'claude is forbidden a tool call its own way' => [ProviderType::ANTHROPIC, 'claude-opus-4-8', ['tool_choice' => 'none'] + self::NEUTRAL, ['max_tokens' => 512, 'tool_choice' => ['type' => 'none']]];
+        yield 'gemini is forbidden a tool call beside its generation config' => [ProviderType::GEMINI, 'gemini-2.0-flash', ['tool_choice' => 'none'] + self::NEUTRAL, ['max_output_tokens' => 512, 'temperature' => 0.2, 'tool_config' => ['function_calling_config' => ['mode' => 'NONE']]]];
+        yield 'openai is forbidden a tool call in the shared words' => [ProviderType::OPENAI, 'gpt-4.1-mini', ['tool_choice' => 'none'] + self::NEUTRAL, ['max_output_tokens' => 512, 'prompt_cache_key' => 'k', 'temperature' => 0.2, 'store' => false, 'tool_choice' => 'none']];
+
         yield 'mistral speaks the language of the application' => [ProviderType::MISTRAL, 'mistral-large-latest', self::NEUTRAL, self::NEUTRAL];
         yield 'so does any compatible server' => [ProviderType::GENERIC, 'anything', self::NEUTRAL, self::NEUTRAL];
     }

@@ -48,8 +48,10 @@ final class AdaExtension extends Extension implements PrependExtensionInterface
                     'include_sources' => true,
                     // tools are opt-in since ai-bundle 0.10: without this, an agent gets no toolbox at all
                     'tools' => true,
-                    // "advanced.max_tool_calls", read when the agent is built
-                    'max_tool_calls' => '%env(int:ada:ADA_MAX_TOOL_CALLS)%',
+                    // "advanced.max_tool_calls" plus one, read when the agent is built: the spare round is
+                    // where App\Ai\Round\FinalRoundRoundProcessor takes the tools from a model that was
+                    // asked for its answer and called one anyway
+                    'max_tool_calls' => '%env(increment:ada:ADA_MAX_TOOL_CALLS)%',
                     // App\Ai\Toolbox\ExplainingToolbox takes over, reporting the actual failure
                     'fault_tolerant_toolbox' => false,
                 ],

@@ -59,6 +59,22 @@ Give the provider its `type` and its key, nothing else:
 - Image, audio and video models are served by an `openai` or an OpenAI-compatible provider only (see
   below): Gemini's image endpoint, for instance, is declared as a second provider without a `type`.
 
+## What a provider's cache is kept for
+
+A provider only reuses what it has already read when a request starts with exactly the same bytes: the
+tools, then the system prompt, then the conversation. Ada keeps that start identical inside a
+conversation: the tools never change during a turn, and a conversation keeps the memory it read on its
+first turn, even when a summary is rewritten overnight. What still moves it, once each time:
+
+- the owner changes something the prompt carries: a fact of their memory edited or deleted, an
+  integration set up, a connector added, a project edited, a capability switched off, another model or
+  reasoning level picked;
+- a skill is read on a model left on `tool_disclosure: progressive` (its tools are added at the end);
+- a long conversation is summarised, or a turn goes past `context_budget_tokens`.
+
+The `Assistant turn finished` log line carries `cache_hit_ratio`; a warning names the part of the
+prompt that changed since the previous turn, or between two requests of the same turn.
+
 ## A provider, a model, a tier
 
 What the three pages hold, written as the document they edit:

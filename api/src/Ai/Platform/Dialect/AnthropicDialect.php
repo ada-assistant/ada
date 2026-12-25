@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace App\Ai\Platform\Dialect;
 
 use App\Ai\Platform\PermissiveModelCatalog;
+use App\Ai\Round\Round;
 use Symfony\AI\Platform\Bridge\Anthropic\Claude;
 use Symfony\AI\Platform\Bridge\Anthropic\Factory;
 use Symfony\AI\Platform\Bridge\Anthropic\ModelCatalog;
@@ -62,6 +63,10 @@ final class AnthropicDialect implements ProviderDialect
             $thinking['block_binding']['prefix_mismatch_behavior'] ??= 'drop_block';
             $options['thinking'] = $thinking;
             $options['beta_features'] = array_values(array_unique([...(array) ($options['beta_features'] ?? []), self::BINDING_CONTROLS]));
+        }
+
+        if (Round::NO_TOOL_CALL === ($options['tool_choice'] ?? null)) {
+            $options['tool_choice'] = ['type' => 'none'];
         }
 
         $cap = $options['max_tokens'] ?? $options[PlatformOptions::MAX_OUTPUT_TOKENS] ?? self::DEFAULT_OUTPUT;
