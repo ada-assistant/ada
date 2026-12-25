@@ -42,7 +42,7 @@
         "phpoffice/phpword": "^1.4",
         "phrity/websocket": "^4.1",
         "sabre/vobject": "^5.0",
-        "sentry/sentry-symfony": "~5.18.0",
+        "sentry/sentry-symfony": "~6.0.0",
         "smalot/pdfparser": "^2.15",
         "spomky-labs/otphp": "^11.6",
         "spomky-labs/web-push": "~3.3.0",
