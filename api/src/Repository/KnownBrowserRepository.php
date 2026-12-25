@@ -78,11 +78,15 @@ class KnownBrowserRepository extends ServiceEntityRepository
 
     public function forget(User $owner, ?string $exceptTokenHash): void
     {
-        $this->getEntityManager()->getConnection()->executeStatement(
-            'DELETE FROM known_browser WHERE owner_id = ? AND (? IS NULL OR token_hash <> ?)',
-            [$owner->getId(), $exceptTokenHash, $exceptTokenHash],
-            [Types::INTEGER, Types::STRING, Types::STRING],
-        );
+        $connection = $this->getEntityManager()->getConnection();
+        // two statements, not one with `? IS NULL`: PostgreSQL cannot tell the type of a parameter it is only asked that about
+        if (null === $exceptTokenHash) {
+            $connection->executeStatement('DELETE FROM known_browser WHERE owner_id = ?', [$owner->getId()]);
+
+            return;
+        }
+
+        $connection->executeStatement('DELETE FROM known_browser WHERE owner_id = ? AND token_hash <> ?', [$owner->getId(), $exceptTokenHash]);
     }
 
     public function deleteNotSeenSince(\DateTimeImmutable $threshold): int
