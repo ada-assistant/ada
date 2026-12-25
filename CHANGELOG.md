@@ -32,7 +32,7 @@ The server, the web interface and the `ada` command-line client are released tog
 
 ### Changed
 
-- **Breaking: `config.json` is no longer read.** The configuration lives in the database, encrypted with the key of the stored secrets, so the keys of the providers, the SSO client secrets and the bot tokens are no longer in clear on disk. Nothing is imported: it is entered again in Administration. See [Upgrade to 0.6](UPGRADE.md#upgrade-to-06).
+- **Breaking: `config.json` is no longer read.** The configuration lives in the database, encrypted with the key of the stored secrets, so the keys of the providers, the SSO client secrets and the bot tokens are no longer in clear on disk. `ada:config:import` imports the file once, as the first configuration; this command only exists in 0.6. See [Upgrade to 0.6](UPGRADE.md#upgrade-to-06).
 - A change of configuration applies from the next message, without `docker compose restart`: the workers restart by themselves after their current message.
 - The configuration is part of the backups, and of the rotation of the encryption key.
 - The installation instructions download `compose.yaml` from the latest release, where it is already pinned to that release: no version number to write by hand.
