@@ -22,6 +22,7 @@ use App\Entity\User;
 use App\Entity\UserDevice;
 use App\Enum\ConversationSurface;
 use App\Enum\ConversationType;
+use App\Enum\PrivacyLevel;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\DBAL\Types\Types;
@@ -445,6 +446,39 @@ class ConversationRepository extends ServiceEntityRepository
     // re-stamps that behind our back. It stays because the caller is a GET
     // (ChatController::show()): a flush() there would write out the request's whole UnitOfWork for
     // a single column.
+    // a targeted UPDATE: written by the worker at the start of a turn, whatever that turn then flushes
+    public function persistMemorySnapshot(Conversation $conversation, ?string $snapshot, PrivacyLevel $level): void
+    {
+        $this->createQueryBuilder('c')
+            ->update()
+            ->set('c.memorySnapshot', ':snapshot')
+            ->set('c.memorySnapshotLevel', ':level')
+            ->where('c.id = :id')
+            ->setParameter('snapshot', $snapshot)
+            ->setParameter('level', $level->value)
+            ->setParameter('id', $conversation->getId())
+            ->getQuery()
+            ->execute();
+    }
+
+    /**
+     * What the owner removes, corrects or reclassifies must stop being sent at once: their open
+     * conversations render their memory again on their next turn.
+     */
+    public function forgetMemorySnapshots(User $owner): int
+    {
+        return (int) $this->createQueryBuilder('c')
+            ->update()
+            ->set('c.memorySnapshot', ':none')
+            ->set('c.memorySnapshotLevel', ':none')
+            ->where('c.owner = :owner')
+            ->andWhere('c.memorySnapshotLevel IS NOT NULL')
+            ->setParameter('none', null)
+            ->setParameter('owner', $owner)
+            ->getQuery()
+            ->execute();
+    }
+
     public function persistReadMark(Conversation $conversation): void
     {
         $this->updateColumn((int) $conversation->getId(), 'lastReadAt', $conversation->getLastReadAt());
