@@ -10,6 +10,9 @@ vi.mock('@/api/client', () => ({
 }))
 vi.mock('./sidebar', () => ({ useSidebarStore: () => ({ load: vi.fn() }) }))
 
+const listeners = vi.hoisted(() => [] as Array<(event: unknown) => void>)
+vi.mock('@/composables/useMercure', () => ({ mercure: { subscribe: (listener: (event: unknown) => void) => listeners.push(listener), onReopen: vi.fn() } }))
+
 const post = vi.mocked(api.POST) as unknown as ReturnType<typeof vi.fn>
 
 const file = (name: string, type = 'text/plain') => new File(['hello'], name, { type })
@@ -114,5 +117,26 @@ describe('conversation store: sending files', () => {
     expect(uuid).toBe('u9')
     expect(post.mock.calls[0][0]).toBe('/api/web/conversations')
     expect((post.mock.calls[0][1].bodySerializer() as FormData).get('project_id')).toBe('3')
+  })
+})
+
+describe('conversation store: what changed elsewhere', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    listeners.length = 0
+  })
+
+  it('follows the favourite, the project and the title of the open conversation', () => {
+    const store = useConversationStore()
+    store.detail = { id: 5, uuid: 'u5', title: 'Old', favorite: false, project_id: null, archived: false } as never
+
+    listeners.forEach((listener) => listener({ type: 'conversation_updated', id: 5, uuid: 'u5', title: 'New', favorite: true, project_id: 3, archived: false }))
+    expect(store.detail).toMatchObject({ title: 'New', favorite: true, project_id: 3 })
+
+    listeners.forEach((listener) => listener({ type: 'conversation_updated', id: 5, uuid: 'u5', title: 'New', favorite: true, project_id: null }))
+    expect(store.detail).toMatchObject({ project_id: null })
+
+    listeners.forEach((listener) => listener({ type: 'conversation_updated', id: 6, uuid: 'u6', title: 'Another', favorite: false }))
+    expect(store.detail).toMatchObject({ title: 'New', favorite: true })
   })
 })

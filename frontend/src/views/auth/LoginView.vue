@@ -177,7 +177,7 @@ onMounted(() => {
               <Button type="submit" class="w-full" :disabled="submitting">{{ t('login.submit') }}</Button>
             </form>
 
-            <div class="my-5 flex items-center gap-3 text-xs text-ink-tertiary">
+            <div class="my-5 flex items-center gap-3 text-xs text-ink-secondary">
               <span class="flex-1 h-px bg-line" />
               {{ t('login.or') }}
               <span class="flex-1 h-px bg-line" />

@@ -123,6 +123,21 @@ services:
             MM_SERVICESETTINGS_ENABLEUSERACCESSTOKENS: 'true'
             MM_RATELIMITSETTINGS_ENABLE: 'false'
 
+    # Playwright (make e2e, make e2e-shot): it shares the network of php, so https://localhost is the app as a
+    # browser of the host sees it (same origin, same cookies). The tag is the version of @playwright/test in e2e/.
+    playwright:
+        image: mcr.microsoft.com/playwright:v1.66.1-noble
+        profiles: [e2e]
+        network_mode: service:php
+        ipc: host
+        working_dir: /srv/app/e2e
+        environment:
+            CI: ${CI:-}
+        volumes:
+            - ./:/srv/app
+            # the browsers of the image are built for its own system libraries, like these binaries
+            - e2e_node_modules:/srv/app/e2e/node_modules
+
     database:
         image: postgres:18-alpine
         restart: on-failure
@@ -153,3 +168,4 @@ services:
 volumes:
     postgres_data:
     node_modules:
+    e2e_node_modules:

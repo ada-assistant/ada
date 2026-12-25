@@ -76,7 +76,15 @@ export const useConversationStore = defineStore('conversation', () => {
     if (isConversationEvent(event)) {
       state.value = reduce(state.value, event)
     } else if (event.type === 'conversation_updated' && detail.value?.id === event.id) {
-      detail.value = { ...detail.value, title: event.title, title_pending: false, archived: event.archived ?? detail.value.archived }
+      detail.value = {
+        ...detail.value,
+        title: event.title,
+        title_pending: false,
+        archived: event.archived ?? detail.value.archived,
+        // the menu of the page reads these: what it offers follows what was just chosen
+        favorite: event.favorite ?? detail.value.favorite,
+        project_id: event.project_id === undefined ? detail.value.project_id : event.project_id,
+      }
     }
   })
 

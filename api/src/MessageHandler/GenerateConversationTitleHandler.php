@@ -79,6 +79,12 @@ final readonly class GenerateConversationTitleHandler
             $title = '';
         }
 
+        // the model took its time: a title typed by hand meanwhile is the one that stays
+        $this->entityManager->refresh($conversation);
+        if (null !== $conversation->getTitle() && !$conversation->isTitlePending()) {
+            return;
+        }
+
         if ('' === trim($title)) {
             // LLM unavailable / empty completion (invoke() swallows and returns '' without
             // throwing): keep the provisional title already in place, or derive one fresh

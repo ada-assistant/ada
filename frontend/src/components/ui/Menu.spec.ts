@@ -199,6 +199,24 @@ describe('Menu', () => {
     w.unmount()
   })
 
+  it('keeps a flyout the pointer opened when its row is then clicked, and closes it on a second tap', async () => {
+    for (const [hover, open] of [[true, true], [false, false]] as const) {
+      vi.stubGlobal('matchMedia', (q: string) => ({ matches: hover && q === '(hover: hover)', media: q, addEventListener: () => undefined, removeEventListener: () => undefined }))
+      const w = make()
+      await w.find('button').trigger('click')
+      await flush()
+      const row = w.findAll('[role="menuitem"]').find((i) => i.text() === 'more')!
+      await row.trigger(hover ? 'mouseenter' : 'click')
+      await flush()
+      expect(row.attributes('aria-expanded')).toBe('true')
+
+      await row.trigger('click')
+      await flush()
+      expect(row.attributes('aria-expanded')).toBe(String(open))
+      w.unmount()
+    }
+  })
+
   it('leaves the main panel where it is when a flyout opens, even if the trigger moved meanwhile', async () => {
     vi.stubGlobal('visualViewport', { width: 1000, height: 800, addEventListener: () => undefined, removeEventListener: () => undefined })
     const w = make()

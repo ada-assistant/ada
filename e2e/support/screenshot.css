@@ -1,0 +1,7 @@
+/* applied while a screenshot is taken: what moves on its own is stilled or hidden */
+*,
+*::before,
+*::after {
+  caret-color: transparent !important;
+  scroll-behavior: auto !important;
+}

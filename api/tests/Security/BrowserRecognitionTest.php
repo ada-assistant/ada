@@ -17,10 +17,13 @@ use App\Factory\UserFactory;
 use App\Security\BrowserRecognition;
 use App\Security\BrowserVisit;
 use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\Attributes\Group;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
+// PostgreSQL types its parameters, SQLite does not: forgetting browsers once passed here and failed there
+#[Group('postgres')]
 #[ResetDatabase]
 final class BrowserRecognitionTest extends KernelTestCase
 {

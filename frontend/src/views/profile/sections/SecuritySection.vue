@@ -96,7 +96,7 @@ onMounted(() => {
 })
 
 async function detach(id: number): Promise<void> {
-  if (!(await confirm(t('profile.sso.detach_confirm')))) return
+  if (!(await confirm(t('profile.sso.detach_confirm'), { label: t('profile.sso.detach') }))) return
   let kept = false
   const done = await guarded(async () => {
     try {

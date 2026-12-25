@@ -142,8 +142,9 @@ function hideSub(restoreFocus: boolean): void {
 }
 
 function toggleSub(id: string): void {
-  if (openSub.value === id) hideSub(true)
-  else void showSub(id)
+  if (openSub.value !== id) void showSub(id)
+  // with a mouse the pointer opened it on its way to the row: the click that follows must not put it away
+  else if (!hover()) hideSub(true)
 }
 
 function openSubOnHover(id: string): void {

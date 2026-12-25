@@ -8,7 +8,7 @@ import { setLocale } from '@/composables/useTrans'
 import { loadIcons } from '@/lib/icons'
 import { installPageScroll } from '@/lib/pageScroll'
 import { installPageTransition } from '@/lib/pageTransition'
-import { log } from '@/lib/log'
+import { log, setLogSession } from '@/lib/log'
 import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/stores/theme'
 import App from './App.vue'
@@ -23,6 +23,7 @@ installPageScroll(router)
 installPageTransition(router)
 
 const auth = useAuthStore(pinia)
+setLogSession(() => auth.session !== null)
 setUnauthenticatedHandler(() => {
   auth.clear()
   void router.push({ name: 'login', query: { redirect: router.currentRoute.value.fullPath } })

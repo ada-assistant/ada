@@ -88,7 +88,7 @@ async function created(newUuid: string): Promise<void> {
         :variant="isTemporary ? 'tinted' : 'ghost'"
         size="icon"
         class="header-action"
-        :aria-pressed="isTemporary"
+        :aria-current="isTemporary ? 'true' : undefined"
         :title="t('chat.temporary.toggle')"
         :aria-label="t('chat.temporary.toggle')"
       >
