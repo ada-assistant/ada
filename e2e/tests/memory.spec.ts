@@ -68,8 +68,14 @@ test('a fact is added to a theme, edited and deleted', async ({ page }) => {
 
 test('the memory is searched across themes', async ({ page }) => {
   await page.goto('/memory')
-  await page.getByRole('button', { name: 'Search your memories…' }).click()
-  await page.getByRole('searchbox').fill('train')
+  // the themes first: a search opened while they load is closed again when they arrive
+  await expect(page.getByRole('heading', { name: 'Food', level: 2 })).toBeVisible()
+  const search = page.getByRole('searchbox')
+  await expect(async () => {
+    if (!(await search.isVisible())) await page.getByRole('button', { name: 'Search your memories…' }).click()
+    await expect(search).toBeVisible({ timeout: 2_000 })
+  }).toPass()
+  await search.fill('train')
 
   await expect(page.getByText('Prefers the train to the plane')).toBeVisible()
   await expect(page.getByText('Is allergic to peanuts')).toHaveCount(0)
