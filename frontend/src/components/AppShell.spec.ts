@@ -84,6 +84,29 @@ describe('AppShell', () => {
       document.dispatchEvent(event)
     }
 
+    it('takes the closed drawer of a phone out of reach of the keyboard and of a screen reader', async () => {
+      setActivePinia(createPinia())
+      useSidebarStore().load = vi.fn(async () => undefined)
+      vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => undefined, removeEventListener: () => undefined }))
+      const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<i />' } }] })
+      await router.push('/')
+      const stubs = { Sidebar: true, CommandPalette: true, PasskeyPrompt: true, NotificationPrompt: true, OfflineBanner: true }
+      const wrapper = mount(AppShell, { attachTo: document.body, global: { plugins: [router], stubs } })
+      const panel = wrapper.find('#sidebar-nav')
+      const away = () => panel.element.hasAttribute('inert') || (panel.element as HTMLElement).inert === true
+      expect(away()).toBe(true)
+
+      useShell().openDrawer()
+      await nextTick()
+      expect(away()).toBe(false)
+
+      useShell().closeDrawer()
+      await nextTick()
+      expect(away()).toBe(true)
+      wrapper.unmount()
+      vi.unstubAllGlobals()
+    })
+
     it('keeps the panel under the finger until the open state is applied, so it never snaps closed and replays', async () => {
       setActivePinia(createPinia())
       useSidebarStore().load = vi.fn(async () => undefined)

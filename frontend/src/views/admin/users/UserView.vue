@@ -189,15 +189,15 @@ async function remove(): Promise<void> {
 
     <FormSection v-if="user" :title="t('admin.users.access')" :description="user.last_seen_at ? t('admin.users.last_seen', { when: timeAgo(user.last_seen_at) }) : t('admin.users.never_seen')">
       <p class="text-sm text-ink">{{ signIn.length > 0 ? signIn.join(' · ') : t('admin.users.sign_in.none') }}</p>
-      <div v-if="user.sign_in?.totp" class="flex items-center justify-between gap-4">
-        <div>
+      <div v-if="user.sign_in?.totp" class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div class="min-w-0 flex-1 basis-56">
           <p class="text-sm font-medium text-ink">{{ t('admin.users.totp') }}</p>
           <p class="text-caption text-ink-secondary">{{ t('admin.users.totp_help') }}</p>
         </div>
         <Button type="button" variant="secondary" @click="disableTotp">{{ t('admin.users.totp_remove') }}</Button>
       </div>
-      <div v-if="!isSelf" class="flex items-center justify-between gap-4">
-        <div>
+      <div v-if="!isSelf" class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div class="min-w-0 flex-1 basis-56">
           <p class="text-sm font-medium text-ink">{{ t(user.is_blocked ? 'admin.users.unblock' : 'admin.users.block') }}</p>
           <p class="text-caption text-ink-secondary">{{ t(user.is_blocked ? 'admin.users.unblock_help' : 'admin.users.block_help') }}</p>
         </div>

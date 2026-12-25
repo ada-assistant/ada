@@ -96,8 +96,8 @@ function dismissCodes(): void {
 </script>
 
 <template>
-  <div class="flex items-center justify-between gap-4 pt-4 shadow-[0_-1px_0_var(--color-line)]">
-    <div>
+  <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pt-4 shadow-[0_-1px_0_var(--color-line)]">
+    <div class="min-w-0 flex-1 basis-56">
       <p class="text-sm font-medium text-ink">{{ t('profile.totp.title') }}</p>
       <p class="text-caption text-ink-secondary">{{ summary }}</p>
     </div>

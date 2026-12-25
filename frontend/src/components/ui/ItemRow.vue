@@ -17,7 +17,7 @@ withDefaults(defineProps<{ title: string; meta?: string | null; icon?: string | 
       <Icon v-if="icon" :name="icon" class="h-[18px] w-[18px] shrink-0 text-ink-secondary" />
       <span class="min-w-0 flex-1">
         <span :class="['block truncate text-sm font-medium', muted && 'text-ink-secondary']">{{ title }}</span>
-        <span v-if="meta || $slots.meta" class="block truncate text-xs text-ink-secondary"><slot name="meta">{{ meta }}</slot></span>
+        <span v-if="meta || $slots.meta" class="text-xs text-ink-secondary max-sm:line-clamp-2 sm:block sm:truncate"><slot name="meta">{{ meta }}</slot></span>
       </span>
     </component>
     <!-- a sibling of the interactive element: a menu button must not live inside a link -->
