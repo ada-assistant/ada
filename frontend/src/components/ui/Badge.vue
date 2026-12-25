@@ -14,7 +14,7 @@ const attrs = useAttrs()
 const style = cva('inline-flex shrink-0 items-center h-5 gap-[5px] rounded-md px-[7px] text-xs font-medium', {
   variants: {
     variant: {
-      brand: 'bg-brand-soft text-brand-ink',
+      brand: 'bg-brand-soft text-brand-ink ring-1 ring-inset ring-brand-soft-hover',
       neutral: 'bg-fill text-ink-secondary',
       success: 'bg-success-soft text-success-ink',
       warning: 'bg-warning-soft text-warning-ink',

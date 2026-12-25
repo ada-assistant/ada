@@ -30,7 +30,7 @@ const buttonStyle = cva(
     variants: {
       variant: {
         primary: 'bg-brand text-on-brand shadow-[inset_0_0_0_1px_var(--color-brand-solid-edge),inset_0_1px_0_rgb(255_255_255/0.14)] hover:bg-brand-hover active:bg-brand-active',
-        secondary: 'bg-field text-ink shadow-xs ring-1 ring-line-strong hover:bg-hover',
+        secondary: 'bg-field text-ink shadow-xs ring-1 ring-inset ring-line-strong hover:bg-hover',
         ghost: 'text-ink-secondary hover:bg-hover hover:text-ink',
         tinted: 'bg-brand-soft text-brand-ink hover:bg-brand-soft-hover',
         danger: 'bg-danger-soft text-danger-ink hover:bg-danger-soft-hover',
