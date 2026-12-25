@@ -7,6 +7,8 @@ import { useTiersStore } from '@/stores/tiers'
 import PreferencesSection from './PreferencesSection.vue'
 
 vi.mock('@/lib/statusBarTint', () => ({ refreshStatusBarTint: vi.fn(), rememberStatusBarTint: vi.fn() }))
+// a save reloads the catalogue, a lazy import that flushPromises does not wait for
+vi.mock('@/composables/useTrans', async (original) => ({ ...(await original<typeof import('@/composables/useTrans')>()), setLocale: vi.fn() }))
 
 let respond: (response: Response) => void
 
@@ -15,8 +17,7 @@ const answer = (status: number) =>
 
 async function pickDark() {
   const wrapper = mount(PreferencesSection, { global: { stubs: { Icon: true } } })
-  // system, light, dark: by position, a save loads the catalogue and changes the labels
-  await wrapper.findAll('button')[2].trigger('click')
+  await wrapper.findAll('button').find((button) => button.text() === 'enum.theme.dark')!.trigger('click')
   await flushPromises()
 }
 
