@@ -132,6 +132,9 @@ describe('ConversationsView', () => {
     const { wrapper, rowBoxes } = await setup()
     expect(rowBoxes()).toHaveLength(0)
     expect(wrapper.find('[data-select-all]').exists()).toBe(false)
+    // an icon tool of the header's row, not a row of its own above the list
+    expect(wrapper.find('[role="toolbar"]').exists()).toBe(false)
+    expect(wrapper.find('[data-bulk-start]').attributes('aria-label')).toBe('conversation.bulk.start')
 
     await wrapper.find('[data-bulk-start]').trigger('click')
     expect(rowBoxes()).toHaveLength(3)
