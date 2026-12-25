@@ -169,6 +169,27 @@ final class NotificationDispatcherTest extends TestCase
         self::assertSame(['url' => '/chat/abc', 'unreadCount' => 3], $payload['options']['data']);
     }
 
+    public function testThePushIsDeclarativeSoThatTheSystemMovesTheIconBadge(): void
+    {
+        $this->subscriptions->method('findByUser')->willReturn([$this->subscription()]);
+        $this->notifications->method('countAttentionByOwner')->willReturn(2);
+
+        $this->dispatcher(new MockResponse('', ['http_code' => 201]))->notify($this->user, 'Title', 'Body', url: '/chat/abc');
+
+        $payload = json_decode($this->requests[0]['body'], true, flags: \JSON_THROW_ON_ERROR);
+        self::assertSame(8030, $payload['web_push']);
+        self::assertArrayNotHasKey('mutable', $payload);
+        self::assertSame([
+            'title' => 'Title',
+            'navigate' => 'http://example.com/chat/abc',
+            'app_badge' => '2',
+            'body' => 'Body',
+            'icon' => 'http://example.com/icons/pwa-icon-512.png',
+            'badge' => 'http://example.com/icons/pwa-icon-512.png',
+            'data' => ['url' => '/chat/abc', 'unreadCount' => 2],
+        ], $payload['notification']);
+    }
+
     public function testTheDeliveredPushLogsTheBadgeCountItCarried(): void
     {
         $this->subscriptions->method('findByUser')->willReturn([$this->subscription()]);

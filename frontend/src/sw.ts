@@ -3,7 +3,7 @@ import { ExpirationPlugin } from 'workbox-expiration'
 import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching'
 import { NavigationRoute, registerRoute } from 'workbox-routing'
 import { CacheFirst, NetworkOnly } from 'workbox-strategies'
-import { applyBadge, reportFromWorker } from './lib/swBadge'
+import { applyBadge, readPush, reportFromWorker } from './lib/swBadge'
 import { resolveClickUrl } from './lib/swUrl'
 
 declare const self: ServiceWorkerGlobalScope
@@ -23,17 +23,16 @@ registerRoute(
   new CacheFirst({ cacheName: 'images', plugins: [new ExpirationPlugin({ maxEntries: 60, maxAgeSeconds: 30 * 24 * 3600 })] }),
 )
 
-// payload: { title, options: { body, icon, badge, data: { url, unreadCount } } }
 self.addEventListener('push', (event) => {
-  if (!event.data) return
-  const { title, options } = event.data.json() as { title: string; options?: NotificationOptions & { data?: { unreadCount?: number } } }
+  const push = event.data ? readPush(event.data.json()) : undefined
+  if (!push) return
 
   event.waitUntil(
     (async () => {
-      if (Notification.permission === 'granted') await self.registration.showNotification(title, options ?? {})
+      if (Notification.permission === 'granted') await self.registration.showNotification(push.title, push.options)
 
       // the OS icon badge moves even with the app closed, unlike options.badge (the tray icon)
-      await applyBadge(navigator, options?.data?.unreadCount, reportFromWorker)
+      await applyBadge(navigator, push.unread, reportFromWorker)
     })(),
   )
 })
