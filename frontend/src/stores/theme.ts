@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { refreshStatusBarTint, rememberStatusBarTint } from '@/lib/statusBarTint'
 
 export type ThemeMode = 'light' | 'dark' | 'system'
 
@@ -44,8 +45,15 @@ export const useThemeStore = defineStore('theme', () => {
 
   function init(): void {
     applyTheme(mode.value)
+    rememberStatusBarTint()
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
-      if (mode.value === 'system') applyTheme('system')
+      if (mode.value !== 'system') return
+      applyTheme('system')
+      refreshStatusBarTint()
+    })
+    // what was skipped while hidden or typing is caught up here
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') refreshStatusBarTint()
     })
   }
 

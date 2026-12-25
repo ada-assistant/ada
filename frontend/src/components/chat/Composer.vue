@@ -259,7 +259,7 @@ defineExpose({
       @dragleave="onDragLeave"
       @drop.prevent="onDrop"
     >
-      <ul v-if="chips.length > 0" class="order-1 flex basis-full flex-wrap gap-1.5 px-1 pb-1" :aria-label="t('chat.composer.attach_files')">
+      <ul v-if="chips.length > 0" data-unsent class="order-1 flex basis-full flex-wrap gap-1.5 px-1 pb-1" :aria-label="t('chat.composer.attach_files')">
         <li v-for="chip in chips" :key="chip.file.name + chip.file.size + chip.file.lastModified" class="flex h-9 max-w-full items-center gap-2 rounded-full bg-surface-2 pr-1 pl-2 ring-1 ring-line">
           <img v-if="chip.preview" :src="chip.preview" alt="" class="h-6 w-6 shrink-0 rounded-sm object-cover" />
           <Icon v-else name="lucide:file-text" class="h-4 w-4 shrink-0 text-brand" />
