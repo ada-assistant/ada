@@ -28,6 +28,7 @@ jobs:
       api: ${{ steps.filter.outputs.api }}
       cli: ${{ steps.filter.outputs.cli }}
       frontend: ${{ steps.filter.outputs.frontend }}
+      e2e: ${{ steps.filter.outputs.e2e }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -53,6 +54,17 @@ jobs:
             frontend:
               - 'frontend/**'
               - 'translations/**'
+              - '.github/**'
+            e2e:
+              - 'e2e/**'
+              - 'frontend/**'
+              - 'api/**'
+              - 'skills/**'
+              - 'translations/**'
+              - 'docker/**'
+              - 'compose.yaml'
+              - 'compose.e2e.yaml'
+              - 'Makefile'
               - '.github/**'
 
   # ──────────────────────────────────────────────────────────────────────────
@@ -364,6 +376,52 @@ jobs:
       - run: npm run build
       - run: npm run size
 
+  # ──────────────────────────────────────────────────────────────────────────
+  # e2e/ — the whole application in a browser (Playwright)
+  # ──────────────────────────────────────────────────────────────────────────
+
+  # The stack of compose.e2e.yaml: its own database, deterministic fixtures and a scripted provider.
+  # An ARM runner on purpose: the reference screenshots are made on ARM machines, and a browser does not
+  # draw text the same on another architecture.
+  e2e:
+    name: E2E — Playwright
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.e2e == 'true'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    env:
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Start the e2e stack
+        run: make e2e-up
+
+      - name: Typecheck and lint the suite
+        run: make e2e-quality
+
+      - name: Run the suite
+        run: make e2e
+
+      # the HTML report, with the trace of a failed test and the three images of a screenshot that differs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Logs
+        if: failure()
+        run: make e2e-logs
+
+      - name: Clean up
+        if: always()
+        run: make e2e-down
+
   # the single check to require on main: a skipped job is not a green one for a branch protection
   # the docs install what the release publishes: a version number written by hand there goes stale
   docs:
@@ -382,7 +440,7 @@ jobs:
   ci-ok:
     name: CI OK
     if: always()
-    needs: [ changes, docs, api-security, api-cs, api-stan, api-tests, api-app, api-migrations, backup-image, cli-security, cli-cs, cli-stan, cli-tests, cli-install, cli-sandbox, frontend ]
+    needs: [ changes, docs, api-security, api-cs, api-stan, api-tests, api-app, api-migrations, backup-image, cli-security, cli-cs, cli-stan, cli-tests, cli-install, cli-sandbox, frontend, e2e ]
     runs-on: ubuntu-latest
     steps:
       - name: Fail when a job failed or was cancelled

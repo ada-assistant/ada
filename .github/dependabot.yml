@@ -69,6 +69,37 @@ updates:
       - dependency-name: typescript
         update-types: [version-update:semver-major]
 
+  # @playwright/test is pinned to the version of the Playwright image in compose.yaml: the two move together, by hand
+  - package-ecosystem: npm
+    directory: /e2e
+    schedule:
+      interval: weekly
+      day: monday
+      time: '05:00'
+      timezone: Europe/Paris
+    versioning-strategy: increase
+    open-pull-requests-limit: 5
+    assignees:
+      - loicsapone
+    commit-message:
+      prefix: chore
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ['*']
+      major:
+        applies-to: version-updates
+        patterns: ['*']
+        update-types: [major]
+      dependencies:
+        applies-to: version-updates
+        patterns: ['*']
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: '@playwright/test'
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+
   # the composite actions of .github/actions are not scanned from the root directory
   - package-ecosystem: github-actions
     directories:
@@ -115,3 +146,5 @@ updates:
         update-types: [version-update:semver-major]
       - dependency-name: node
         update-types: [version-update:semver-major]
+      # the version of @playwright/test in e2e/package.json: the two move together, by hand
+      - dependency-name: mcr.microsoft.com/playwright
