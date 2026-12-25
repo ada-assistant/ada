@@ -33,7 +33,7 @@ test('shot', async ({ page }, testInfo) => {
   for (const path of paths) {
     await page.goto(path)
     await page.waitForLoadState('networkidle')
-    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)
+    await expect(page.locator('[aria-busy="true"]:visible')).toHaveCount(0)
     for (const selector of clicks) await page.locator(selector).first().click()
     if (clicks.length > 0) await page.waitForTimeout(400)
 

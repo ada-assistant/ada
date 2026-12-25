@@ -19,6 +19,11 @@ export const accounts = {
 
 export type Account = keyof typeof accounts
 
+// Accounts with nothing in them, for the tests that send messages: the API takes thirty messages a minute from one
+// account, which a suite on a single one would exceed. A test always gets the same one.
+export const WRITERS = 6
+export const writer = (n: number): string => `writer${n}@example.com`
+
 export const conversations = {
   rich: '0195f000-0000-7000-8000-000000000001',
   artifacts: '0195f000-0000-7000-8000-000000000002',
@@ -28,7 +33,7 @@ export const conversations = {
   unread: '0195f000-0000-7000-8000-000000000006',
 } as const
 
-export const authFile = (account: Account): string => `.auth/${account}.json`
+export const authFile = (account: Account | `writer${number}`): string => `.auth/${account}.json`
 
 // document, slides, page, image, diagram
 export const artifacts = {

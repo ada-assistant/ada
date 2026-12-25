@@ -58,7 +58,9 @@ function script(body) {
   // the second round of a turn: the tool answered, the model concludes
   if (last?.role === 'tool') {
     const result = textOf(last)
-    if (marker === 'approval') {
+    // the tool did not run yet: the turn stops here until the user has answered
+    if (result.startsWith('Awaiting user confirmation')) return { text: 'I need your approval before I schedule this.' }
+    if (marker?.startsWith('approval')) {
       return { text: /denied|declined|refused|rejected|not approved/i.test(result) ? 'All right, nothing was scheduled.' : 'The task is scheduled.' }
     }
     if (marker === 'artifact') return { text: 'I wrote the trip plan as a document.' }
@@ -76,6 +78,8 @@ function script(body) {
       return toolCall('artifact_create', { type: 'document', title: 'Trip plan', content: '# Trip plan\n\n1. Book the train\n2. Pack light\n' })
     case 'approval':
       return toolCall('schedule_create', { title: 'Scripted task', prompt: 'Say hello.', cron: '0 9 * * *' })
+    case 'approval-denied':
+      return toolCall('schedule_create', { title: 'Refused task', prompt: 'Say hello.', cron: '0 9 * * *' })
     case 'datetime':
       return toolCall('system_datetime', { format: 'date' })
     case 'error':
@@ -141,7 +145,9 @@ createServer(async (req, res) => {
   for await (const part of req) raw += part
   const body = JSON.parse(raw)
   const answer = script(body)
-  console.log(`${body.model} stream=${Boolean(body.stream)} tools=${(body.tools ?? []).length} -> ${answer.status ?? (answer.toolCalls ? `tool ${answer.toolCalls[0].function.name}` : 'text')}`)
+  const last = body.messages?.at(-1)
+  const after = last?.role === 'tool' ? ` after tool result "${textOf(last).slice(0, 100)}"` : ''
+  console.log(`${body.model} stream=${Boolean(body.stream)} tools=${(body.tools ?? []).length}${after} -> ${answer.status ?? (answer.toolCalls ? `tool ${answer.toolCalls[0].function.name}` : 'text')}`)
 
   if (answer.status) return json(res, answer.status, { error: { message: 'The scripted provider failed.' } })
   if (body.stream) return stream(res, body, answer)

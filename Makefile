@@ -123,7 +123,7 @@ e2e-update: e2e-reset ## Regenerate the reference screenshots (args= to narrow)
 # on the development stack (stack=dev) the account is the demo one, or email= and password=
 e2e-shot: ## Screenshot pages into e2e/shots: path=/profile/security[,/memory] [project=desktop|mobile] [theme=dark] [user=user|admin|empty|none] [click="text=New task"] [full=1] [stack=dev]
 	$(if $(filter dev,$(stack)),$(DOCKER_COMP) --profile e2e run --rm -T -e SHOT_STACK=dev -e SHOT_EMAIL=$(email) -e SHOT_PASSWORD=$(password),$(E2E_COMP) run --rm -T) \
-		-e SHOT_PATH="$(path)" -e SHOT_THEME=$(theme) -e SHOT_USER=$(user) -e SHOT_CLICK="$(click)" -e SHOT_FULL=$(full) \
+		-e 'SHOT_PATH=$(path)' -e SHOT_THEME=$(theme) -e SHOT_USER=$(user) -e 'SHOT_CLICK=$(click)' -e SHOT_FULL=$(full) \
 		playwright sh -c "test -d node_modules/@playwright || npm ci --silent; npx playwright test --config=playwright.shot.config.ts --project=$(or $(project),desktop)"
 
 e2e-quality: ## Typecheck and lint the e2e project

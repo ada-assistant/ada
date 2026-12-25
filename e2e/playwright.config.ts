@@ -10,7 +10,8 @@ export default defineConfig({
   globalSetup: './support/global-setup.ts',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 2 : 0,
+  // a browser short of memory crashes now and then (a small Docker machine): one more try before calling it a failure
+  retries: process.env.CI ? 2 : 1,
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : [['list'], ['html', { open: 'never' }]],
   timeout: 60_000,
   expect: {
@@ -37,7 +38,7 @@ export default defineConfig({
     // the screenshots read the fixtures as they were loaded: they run before any test that writes
     { name: 'visual-desktop', testDir: './tests/visual', dependencies: ['setup'], use: desktop },
     { name: 'visual-mobile', testDir: './tests/visual', dependencies: ['setup'], use: mobile },
-    { name: 'desktop', testIgnore: /visual\//, dependencies: ['visual-desktop', 'visual-mobile'], use: desktop },
+    { name: 'desktop', testIgnore: [/visual\//, /\.mobile\.spec\.ts/], dependencies: ['visual-desktop', 'visual-mobile'], use: desktop },
     { name: 'mobile', testMatch: /.*\.mobile\.spec\.ts/, dependencies: ['visual-desktop', 'visual-mobile'], use: mobile },
   ],
 })

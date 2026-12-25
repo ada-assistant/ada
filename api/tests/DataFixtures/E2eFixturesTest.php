@@ -41,9 +41,15 @@ final class E2eFixturesTest extends KernelTestCase
         self::assertSame($now->modify('-20 minutes')->getTimestamp(), $rich->getLastActivityAt()?->getTimestamp());
 
         // nothing is dated from the day the fixtures were loaded, nor named by a random id
+        $instants = [];
         foreach ($em->getRepository(Conversation::class)->findAll() as $conversation) {
+            $instants[$conversation->getOwner()?->getEmail()][] = $conversation->getLastActivityAt()?->getTimestamp();
             self::assertLessThanOrEqual($now->getTimestamp(), $conversation->getLastActivityAt()?->getTimestamp(), (string) $conversation->getTitle());
             self::assertStringStartsWith('0195f000-0000-7000-8000-', $conversation->getUuid()->toRfc4122(), (string) $conversation->getTitle());
+        }
+        // a listing sorts on the last activity: two conversations at the same instant would swap from one load to the next
+        foreach ($instants as $owner => $times) {
+            self::assertSame($times, array_unique($times), 'Two conversations of '.$owner.' share an instant.');
         }
         self::assertSame(
             array_map(static fn (int $n): string => \sprintf(E2eFixtures::ARTIFACT, $n), [1, 2, 3, 4, 5]),

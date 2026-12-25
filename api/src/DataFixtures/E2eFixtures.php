@@ -37,6 +37,7 @@ use App\Enum\NotificationKind;
 use App\Enum\PrivacyLevel;
 use App\Enum\ScheduledTaskRunStatus;
 use App\Enum\TaskNotifyMode;
+use App\Enum\TaskTrigger;
 use App\Enum\UsageSource;
 use App\Factory\CalendarFactory;
 use App\Factory\ChatMessageFactory;
@@ -68,6 +69,8 @@ class E2eFixtures extends Fixture implements FixtureGroupInterface
     public const string PASSWORD = 'Password-e2e-12345';
     // the base32 secret of totp@example.com: e2e/support/totp.ts computes its codes
     public const string TOTP_SECRET = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
+
+    public const int WRITERS = 6;
 
     public const string CONVERSATION_RICH = '0195f000-0000-7000-8000-000000000001';
     public const string CONVERSATION_ARTIFACTS = '0195f000-0000-7000-8000-000000000002';
@@ -149,23 +152,27 @@ class E2eFixtures extends Fixture implements FixtureGroupInterface
         $this->configuration->reset();
         $this->configuration->save(self::CONFIGURATION, $this->configuration->revision());
 
-        $admin = $this->user('admin@example.com', 'Alice', 'Admin', [User::ROLE_ADMIN]);
-        $user = $this->user('user@example.com', 'Uma', 'User');
-        $totp = $this->user('totp@example.com', 'Tom', 'Totp');
-        $this->user('blocked@example.com', 'Bob', 'Blocked', blocked: true);
+        $admin = $this->user($manager, 'admin@example.com', 'Alice', 'Admin', [User::ROLE_ADMIN]);
+        $user = $this->user($manager, 'user@example.com', 'Uma', 'User');
+        $totp = $this->user($manager, 'totp@example.com', 'Tom', 'Totp');
+        $this->user($manager, 'blocked@example.com', 'Bob', 'Blocked', blocked: true);
         // an account with nothing in it: the empty state of every page
-        $this->user('empty@example.com', 'Emma', 'Empty');
+        $this->user($manager, 'empty@example.com', 'Emma', 'Empty');
         // accounts a test may change for good (password, preferences, deletion) without touching the others
-        $this->user('password@example.com', 'Paul', 'Password');
-        $this->user('preferences@example.com', 'Prue', 'Preferences');
-        $this->user('delete@example.com', 'Dan', 'Delete');
-        $this->user('managed@example.com', 'Mia', 'Managed');
+        $this->user($manager, 'password@example.com', 'Paul', 'Password');
+        $this->user($manager, 'preferences@example.com', 'Prue', 'Preferences');
+        $this->user($manager, 'delete@example.com', 'Dan', 'Delete');
+        $this->user($manager, 'managed@example.com', 'Mia', 'Managed');
+        // the tests that send messages share these: one account alone would meet the limit of messages per minute
+        for ($n = 1; $n <= self::WRITERS; ++$n) {
+            $this->user($manager, \sprintf('writer%d@example.com', $n), 'Wendy', 'Writer '.$n);
+        }
 
         $credential = new TotpCredential($totp, self::TOTP_SECRET);
         $credential->setEnabledAt($this->ago('-10 days'));
         $manager->persist($credential);
 
-        $projects = $this->projects($user);
+        $projects = $this->projects($manager, $user);
         $this->conversations($manager, $user, $projects);
         $this->artifacts($manager, $user);
         $this->tasks($manager, $user);
@@ -184,9 +191,9 @@ class E2eFixtures extends Fixture implements FixtureGroupInterface
     /**
      * @param list<string> $roles
      */
-    private function user(string $email, string $firstName, string $lastName, array $roles = ['ROLE_USER'], bool $blocked = false): User
+    private function user(EntityManagerInterface $manager, string $email, string $firstName, string $lastName, array $roles = ['ROLE_USER'], bool $blocked = false): User
     {
-        return UserFactory::createOne([
+        $user = UserFactory::createOne([
             'email' => $email,
             'password' => self::PASSWORD,
             'firstName' => $firstName,
@@ -196,12 +203,15 @@ class E2eFixtures extends Fixture implements FixtureGroupInterface
             'locale' => 'en',
             'timezone' => 'UTC',
         ]);
+        $this->stamp($manager, $user, ['createdAt' => $this->ago('-90 days'), 'updatedAt' => $this->ago('-90 days')]);
+
+        return $user;
     }
 
     /**
      * @return array<string, Project>
      */
-    private function projects(User $user): array
+    private function projects(EntityManagerInterface $manager, User $user): array
     {
         $rows = [
             'cooking' => ['Home cooking', 'Recipes, shopping lists and weekly menus.', 'Everyday cooking, mostly vegetarian.', null],
@@ -209,13 +219,18 @@ class E2eFixtures extends Fixture implements FixtureGroupInterface
             'watch' => ['Tech watch', 'Follow the news and releases of the tools in use.', null, null],
         ];
 
-        return array_map(static fn (array $row): Project => ProjectFactory::createOne([
+        $projects = array_map(static fn (array $row): Project => ProjectFactory::createOne([
             'owner' => $user,
             'name' => $row[0],
             'description' => $row[1],
             'context' => $row[2],
             'instructions' => $row[3],
         ]), $rows);
+        foreach ($projects as $project) {
+            $this->stamp($manager, $project, ['createdAt' => $this->ago('-45 days'), 'updatedAt' => $this->ago('-45 days')]);
+        }
+
+        return $projects;
     }
 
     /**
@@ -249,7 +264,7 @@ class E2eFixtures extends Fixture implements FixtureGroupInterface
         $unread = $this->conversation($manager, $user, 'Train to Lyon', '-45 minutes', [['user', 'When is the first train to Lyon tomorrow?'], ['assistant', 'The first direct train leaves at 06:04 and arrives at 08:02.']], self::CONVERSATION_UNREAD, read: false);
         $unread->setFavorite(true);
 
-        $approval = $this->conversation($manager, $user, 'Morning briefing', '-2 hours', [['user', 'Send me a briefing every morning at 8.']], self::CONVERSATION_APPROVAL);
+        $approval = $this->conversation($manager, $user, 'Morning briefing', '-150 minutes', [['user', 'Send me a briefing every morning at 8.']], self::CONVERSATION_APPROVAL);
         ToolApprovalRequestFactory::createOne([
             'conversation' => $approval,
             'toolName' => 'schedule_create',
@@ -268,8 +283,9 @@ class E2eFixtures extends Fixture implements FixtureGroupInterface
         $this->conversation($manager, $user, 'Old tax questions', '-40 days', [['user', 'Which receipts should I keep?'], ['assistant', 'Keep them for three years.']])->setArchivedAt($this->ago('-30 days'));
 
         $older = [
-            ['Gift ideas for a gardener', '-3 days'],
-            ['Explain OAuth device flow', '-4 days'],
+            // no two conversations share an instant: the listing sorts on it, and a tie has no order
+            ['Gift ideas for a gardener', '-4 days'],
+            ['Explain OAuth device flow', '-5 days'],
             ['Packing list for the mountains', '-6 days'],
             ['Regex for French postcodes', '-8 days'],
             ['Compare two phone plans', '-12 days'],
@@ -337,7 +353,7 @@ class E2eFixtures extends Fixture implements FixtureGroupInterface
             'nextRunAt' => new \DateTimeImmutable('2026-03-16T09:00:00+00:00')->setTimezone($this->now()->getTimezone()),
             'lastRunAt' => $this->ago('-3 days'),
         ]);
-        ScheduledTaskFactory::createOne([
+        $once = ScheduledTaskFactory::createOne([
             'owner' => $user,
             'title' => 'Renew the passport',
             'description' => 'A one-off reminder.',
@@ -346,7 +362,7 @@ class E2eFixtures extends Fixture implements FixtureGroupInterface
             'runAt' => $this->ago('+20 days'),
             'nextRunAt' => $this->ago('+20 days'),
         ]);
-        ScheduledTaskFactory::new()->daily('18:00')->create([
+        $paused = ScheduledTaskFactory::new()->daily('18:00')->create([
             'owner' => $user,
             'title' => 'Evening recap (paused)',
             'description' => 'Paused for the holidays.',
@@ -355,6 +371,10 @@ class E2eFixtures extends Fixture implements FixtureGroupInterface
             'active' => false,
             'nextRunAt' => null,
         ]);
+
+        foreach ([$daily, $weekly, $once, $paused] as $task) {
+            $this->stamp($manager, $task, ['createdAt' => $this->ago('-30 days'), 'updatedAt' => $this->ago('-30 days')]);
+        }
 
         // a task answers in one conversation of its own, run after run (oldest first)
         $this->runs($manager, $daily, [
@@ -391,6 +411,7 @@ class E2eFixtures extends Fixture implements FixtureGroupInterface
                 'startedAt' => $startedAt,
                 'finishedAt' => $startedAt->modify('+12 seconds'),
                 'scheduledFor' => $startedAt,
+                'triggerType' => TaskTrigger::SCHEDULE,
                 'output' => $output,
                 'errorMessage' => $error,
                 'conversation' => $conversation,
@@ -462,7 +483,7 @@ class E2eFixtures extends Fixture implements FixtureGroupInterface
 
         $calendar = CalendarFactory::createOne(['owner' => $user, 'label' => 'Personal', 'url' => 'https://calendar.example.com/personal.ics']);
         $calendar->recordSync($this->ago('-30 minutes'), null, 8);
-        CalendarFactory::createOne(['owner' => $user, 'label' => 'Team', 'url' => 'https://calendar.example.com/team.ics']);
+        $team = CalendarFactory::createOne(['owner' => $user, 'label' => 'Team', 'url' => 'https://calendar.example.com/team.ics']);
 
         McpConnectorFactory::createOne([
             'owner' => $user,
@@ -471,13 +492,15 @@ class E2eFixtures extends Fixture implements FixtureGroupInterface
             'url' => 'https://mcp.example.com/tracker',
             'instructions' => 'Read and file issues of the team tracker.',
             'toolsSnapshot' => [
-                ['name' => 'search_issues', 'description' => 'Search the issues of a project.', 'inputSchema' => ['type' => 'object', 'properties' => ['query' => ['type' => 'string']]], 'annotations' => ['readOnlyHint' => true]],
-                ['name' => 'create_issue', 'description' => 'File a new issue.', 'inputSchema' => ['type' => 'object', 'properties' => ['title' => ['type' => 'string']]]],
+                ['name' => 'create_issue', 'title' => 'Create an issue', 'description' => 'File a new issue.', 'input_schema' => ['type' => 'object', 'properties' => ['title' => ['type' => 'string']]], 'read_only' => false],
+                ['name' => 'search_issues', 'title' => 'Search issues', 'description' => 'Search the issues of a project.', 'input_schema' => ['type' => 'object', 'properties' => ['query' => ['type' => 'string']]], 'read_only' => true],
             ],
         ]);
 
-        foreach ([$feed, $broken, $calendar] as $source) {
-            $this->stamp($manager, $source, ['createdAt' => $this->ago('-20 days'), 'updatedAt' => $this->ago('-20 days')]);
+        // one day apart: a listing sorted on the date never has to choose between two of them
+        foreach ([$feed, $broken, $calendar, $team] as $index => $source) {
+            $addedAt = $this->ago(\sprintf('-%d days', 20 - $index));
+            $this->stamp($manager, $source, ['createdAt' => $addedAt, 'updatedAt' => $addedAt]);
         }
     }
 
@@ -610,7 +633,10 @@ class E2eFixtures extends Fixture implements FixtureGroupInterface
         }
         $types = array_fill_keys(array_keys($columns), Types::DATETIME_IMMUTABLE);
 
-        $manager->getConnection()->update($metadata->getTableName(), $columns, ['id' => $metadata->getIdentifierValues($entity)['id']], $types);
+        $connection = $manager->getConnection();
+        // `user` is a reserved word: the table is named as the mapping quotes it
+        $table = $manager->getConfiguration()->getQuoteStrategy()->getTableName($metadata, $connection->getDatabasePlatform());
+        $connection->update($table, $columns, ['id' => $metadata->getIdentifierValues($entity)['id']], $types);
         $manager->refresh($entity);
     }
 

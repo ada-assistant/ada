@@ -5,7 +5,7 @@ export default defineConfig({
   testDir: './tools',
   outputDir: './test-results/shot',
   reporter: [['line']],
-  timeout: 120_000,
+  timeout: 600_000,
   use: {
     baseURL: 'https://localhost',
     ignoreHTTPSErrors: true,
