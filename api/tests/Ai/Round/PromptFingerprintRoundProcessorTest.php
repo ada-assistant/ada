@@ -26,7 +26,7 @@ use Symfony\AI\Platform\Tool\Tool;
 
 final class PromptFingerprintRoundProcessorTest extends TestCase
 {
-    public function testTheFirstRoundIsRecordedAndLaterRoundsAreIgnored(): void
+    public function testTheFirstRoundIsTheTurnsFingerprintAndASkillUnlockIsNotARewrite(): void
     {
         $collector = new PromptFingerprintCollector();
         $processor = new PromptFingerprintRoundProcessor($collector, new SubagentScope());
@@ -39,6 +39,23 @@ final class PromptFingerprintRoundProcessorTest extends TestCase
         self::assertNotNull($fingerprint);
         self::assertSame(['a'], $fingerprint->toolNames);
         self::assertNull($collector->take());
+        self::assertSame([], $collector->takeRewritten());
+    }
+
+    /**
+     * Between two rounds of a turn nothing ahead of the new tool results has a reason to move: a block
+     * of tools that shrank, or a section that changed, cost the cache of everything read so far.
+     */
+    public function testWhatARoundRewroteIsNamed(): void
+    {
+        $collector = new PromptFingerprintCollector();
+        $processor = new PromptFingerprintRoundProcessor($collector, new SubagentScope());
+
+        $processor->process(new Round('gpt', new MessageBag(Message::forSystem('# S'), Message::ofUser('Hi')), ['tools' => [self::tool('a'), self::tool('b')]]));
+        $processor->process(new Round('gpt', new MessageBag(Message::forSystem("# S\n\nmoved"), Message::ofUser('Hi')), ['tools' => [self::tool('b')]]));
+
+        self::assertSame(['S', 'tools'], $collector->takeRewritten());
+        self::assertSame([], $collector->takeRewritten());
     }
 
     public function testADelegatedSubtaskRoundIsNeverRecorded(): void

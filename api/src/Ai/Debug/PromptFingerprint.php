@@ -101,6 +101,19 @@ final readonly class PromptFingerprint
     }
 
     /**
+     * diff() without the one change that costs a cache nothing before it: a block of tools that only
+     * grew, which is what reading a skill does.
+     *
+     * @return list<string>
+     */
+    public function rewrites(self $previous): array
+    {
+        $grew = \array_slice($this->toolNames, 0, \count($previous->toolNames)) === $previous->toolNames;
+
+        return array_values(array_filter($this->diff($previous), static fn (string $part): bool => self::TOOLS !== $part || !$grew));
+    }
+
+    /**
      * Short hashes, enough to eyeball two log lines side by side.
      *
      * @return array<string, string>

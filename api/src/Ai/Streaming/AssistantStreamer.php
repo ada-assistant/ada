@@ -536,6 +536,18 @@ final readonly class AssistantStreamer
                     ]);
                 }
 
+                $rewritten = $this->fingerprints->takeRewritten();
+                if ([] !== $rewritten) {
+                    // nothing ahead of a round's new tool results should move: the tools taken from a
+                    // model that ignored the final-answer request show up as ['tools']
+                    $this->logger->warning('Prompt prefix changed between two rounds of the turn.', [
+                        'conversation_id' => $conversationId,
+                        'model_tier' => $tier->name,
+                        'changed' => $rewritten,
+                        'cache_hit_ratio' => $streamResult->cacheHitRatio(),
+                    ]);
+                }
+
                 return $streamResult;
             } catch (MaxIterationsExceededException $e) {
                 $errorMsg = 'I got stuck repeating an action and stopped to avoid overloading the service. Please rephrase your request or try again.';
