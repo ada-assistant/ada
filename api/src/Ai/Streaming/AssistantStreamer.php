@@ -31,7 +31,9 @@ use Symfony\AI\Agent\Exception\MaxIterationsExceededException;
 use Symfony\AI\Agent\Execution\Update\Progress;
 use Symfony\AI\Agent\Execution\Update\Result as UpdateResult;
 use Symfony\AI\Agent\Toolbox\Source\SourceCollection;
+use Symfony\AI\Platform\Exception\ExceedContextSizeException;
 use Symfony\AI\Platform\Exception\IncompleteStreamException;
+use Symfony\AI\Platform\Exception\MaxOutputTokensException;
 use Symfony\AI\Platform\Exception\RateLimitExceededException;
 use Symfony\AI\Platform\FinishReason\FinishReason;
 use Symfony\AI\Platform\Message\MessageBag;
@@ -353,10 +355,12 @@ final readonly class AssistantStreamer
                             $lastPublishedAt = $now;
                         }
                     }
-                } catch (IncompleteStreamException|MaxIterationsExceededException|\JsonException $e) {
-                    // the provider dropped the connection before its terminal event, or
+                } catch (IncompleteStreamException|MaxIterationsExceededException|MaxOutputTokensException|\JsonException $e) {
+                    // the provider dropped the connection before its terminal event,
                     // Execution\Runner hit its tool-call ceiling mid-turn (the configuration's
-                    // advanced.max_tool_calls, enforced in streaming too since ai-agent 0.13).
+                    // advanced.max_tool_calls, enforced in streaming too since ai-agent 0.13), or
+                    // a native bridge reports the output cap as an exception where the generic
+                    // one ends the stream on a "length" finish reason.
                     // With nothing usable accumulated, let the outer catch replay or report it;
                     // otherwise keep what was streamed rather than throwing a complete-enough
                     // answer away.
@@ -370,6 +374,7 @@ final readonly class AssistantStreamer
                         match (true) {
                             $toolCallLimitHit => 'Assistant turn stopped: tool-call limit reached; keeping the partial answer.',
                             $e instanceof \JsonException => 'AI stream sent a malformed chunk; keeping the partial answer.',
+                            $e instanceof MaxOutputTokensException => 'AI answer reached its output cap; keeping the partial answer.',
                             default => 'AI stream ended without a finish reason; keeping the partial answer.',
                         },
                         [
@@ -557,6 +562,22 @@ final readonly class AssistantStreamer
                     'conversation_id' => $conversationId,
                     'model_tier' => $tier->name,
                     'retry_after' => $e->getRetryAfter(),
+                    'error' => $e->getMessage(),
+                    'exception' => $e,
+                ]);
+                $this->errorRecorder->record($conversation, $errorMsg);
+                $this->streamPublisher->publishError($userId, $conversationId, $errorMsg, $streamId, tierName: $tier->name);
+
+                return null;
+            } catch (MaxOutputTokensException|ExceedContextSizeException $e) {
+                // neither is the service failing: the same request would end the same way
+                $errorMsg = $e instanceof MaxOutputTokensException
+                    ? 'The answer reached its length limit before any of it was written. Try a lighter reasoning level, or ask for less at once.'
+                    : 'This conversation has grown too long for the model. Start a new one, or pick a model with a larger context.';
+                $this->logger->warning($e instanceof MaxOutputTokensException ? 'AI answer reached its output cap before any text.' : 'AI request exceeded the context window of the model.', [
+                    'conversation_id' => $conversationId,
+                    'model_tier' => $tier->name,
+                    'max_tokens' => $callOptions['max_tokens'] ?? null,
                     'error' => $e->getMessage(),
                     'exception' => $e,
                 ]);

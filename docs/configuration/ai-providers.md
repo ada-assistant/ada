@@ -1,8 +1,63 @@
 # AI providers and agent tiers
 
-Ada talks to any OpenAI-compatible endpoint (`/v1/chat/completions`): Mistral, OpenAI, Scaleway,
-OVHcloud, OpenRouter, a local Ollama or llama.cpp. You declare the endpoints, the models they serve
-and the tiers users choose from, in [Administration](instance.md): the Providers, Models and Tiers pages.
+Ada talks to Anthropic, OpenAI, Google Gemini and Mistral through their own API, and to any other
+server through the OpenAI-compatible one (`/v1/chat/completions`): Scaleway, OVHcloud, OpenRouter, a
+local Ollama or llama.cpp. You declare the providers, the models they serve and the tiers users choose
+from, in [Administration](instance.md): the Providers, Models and Tiers pages.
+
+## Anthropic, OpenAI, Gemini and Mistral
+
+Give the provider its `type` and its key, nothing else:
+
+```json
+{
+    "platforms": {
+        "claude": { "type": "anthropic", "api_key": "…" },
+        "gemini": { "type": "gemini", "api_key": "…" }
+    },
+    "models": {
+        "opus": { "platform": "claude", "model": "claude-opus-5-5" }
+    }
+}
+```
+
+- The Models page suggests the models each of them is known to serve, and fills in what is known of
+  the one you pick: whether it reads images, and reasoning levels in the provider's own options. The
+  list comes with the release of Ada you run. **A model released since is typed by its name**: it is
+  never refused for being unknown.
+- The price of a model is not filled in: type it to get [estimated costs](../administration.md).
+- `base_url` is only for a proxy or a gateway speaking the same API (`anthropic`, `gemini`, `mistral`).
+  The `openai` type takes none: declare an OpenAI-compatible gateway without a `type`.
+- The key is required, and checked when you save: an `openai` key starts with `sk-`.
+- Changing the `type` of a saved provider, like changing its address, asks for its key again.
+- A few options are adapted for you: the output cap goes under the provider's own name, and a sampling
+  option (`temperature`) is left out for the models that refuse it (Claude since 4.6, OpenAI's
+  reasoning models).
+- **The output cap counts the thinking** on Claude, OpenAI's reasoning models and Gemini. The suggested
+  reasoning levels therefore carry their own `max_tokens` (16 000 for the middle one, 32 000 for the
+  deepest), which wins over `advanced.max_output_tokens`; a level you write yourself should do the same.
+  A cap below 2 048 tokens is raised to it on a model that thinks, so a short internal task (a title, a
+  memory fold) is not spent entirely on thinking. An answer that still reaches its cap is kept as far
+  as it got.
+- **OpenAI stores nothing.** Its Responses API keeps every response for thirty days unless told not to:
+  Ada sends `store: false` and has the reasoning returned encrypted, to replay it itself during a tool
+  round. Put `"store": true` in a model's `options` to have OpenAI keep them.
+- On the Claude models that think by themselves, Ada asks Anthropic to drop a reasoning that no longer
+  matches the turn rather than refuse the request. This uses the
+  `thinking-binding-controls-2026-08-01` beta: a gateway in front of Anthropic has to let it through.
+- **Show a Claude model all its tools** (`tool_disclosure: static`, which the Models page proposes for
+  them). Anthropic's cache covers the tools first, then the prompt, then the conversation: a tool list
+  that grows each time a skill is read would empty the cache, and outdate the reasoning, on every unlock.
+- Anthropic's prompt cache is used without any setting, for five minutes. What it served is counted in
+  the input tokens of the usage history, as for the other providers. `"cache_retention": "long"` on the
+  provider keeps it an hour: a write then costs twice the input price instead of 1.25 times, which pays
+  off when people usually answer after more than five minutes, and not when they chat without a pause.
+  `"none"` turns the cache off. A gateway in front of Anthropic may not serve the one-hour cache.
+- `"region": "EU"` (or `"US"`) on an `openai` provider sends everything to that region of OpenAI
+  (`eu.api.openai.com`), media models included. The OpenAI project behind the key has to be set up for
+  it. Changing the region asks for the key again.
+- Image, audio and video models are served by an `openai` or an OpenAI-compatible provider only (see
+  below): Gemini's image endpoint, for instance, is declared as a second provider without a `type`.
 
 ## A provider, a model, a tier
 
@@ -27,7 +82,8 @@ What the three pages hold, written as the document they edit:
 }
 ```
 
-- `base_url` is the host root, **without** `/v1`. A trailing `/v1` gives a doubled segment and a 404.
+- For an OpenAI-compatible server, `base_url` is the host root, **without** `/v1`. A trailing `/v1` gives a
+  doubled segment and a 404.
 - A server on the Docker host or the local network is reached by an address the `php` and worker
   containers can resolve, not `127.0.0.1`.
 - With several tiers, the chat and each scheduled task let the user pick one. `default` marks the tier

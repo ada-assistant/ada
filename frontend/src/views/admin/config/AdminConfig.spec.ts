@@ -22,6 +22,22 @@ const stored = () => ({
   report: report(),
 })
 
+// what the server knows of each type of provider before anything is configured
+const catalog = () => ({
+  types: [
+    { type: 'generic', label: 'OpenAI-compatible', base_url: null, accepts_base_url: true, serves_media: true, models: [] },
+    {
+      type: 'anthropic',
+      label: 'Anthropic',
+      base_url: 'https://api.anthropic.com',
+      accepts_base_url: true,
+      serves_media: false,
+      models: [{ model: 'claude-opus-5-5', vision: true, tool_disclosure: 'static', reasoning: { light: { label: 'Light', options: { output_config: { effort: 'low' } }, internal: true } } }],
+    },
+    { type: 'openai', label: 'OpenAI', base_url: 'https://api.openai.com', accepts_base_url: false, serves_media: true, models: [] },
+  ],
+})
+
 let calls: Array<{ method: string; path: string; body: { revision: number; value: Record<string, unknown> } }>
 let saveStatus = 200
 let config: ReturnType<typeof stored>
@@ -40,7 +56,8 @@ function stubFetch(): void {
         status = saveStatus
         if (status === 200) config = { ...config, revision: config.revision + 1, document: { ...config.document, [path.split('/').pop() as string]: body.value } }
         payload = status === 200 ? config : { status, code: status === 409 ? 'config_conflict' : 'invalid_config', detail: 'model "small" references unknown platform "mistral".' }
-      } else if (path.endsWith('/test')) payload = { ok: true, status: 200, duration_ms: 42, models: 3 }
+      } else if (path.endsWith('/provider-catalog')) payload = catalog()
+      else if (path.endsWith('/test')) payload = { ok: true, status: 200, duration_ms: 42, models: 3 }
       const response = new Response(JSON.stringify(payload), { status, headers: { 'Content-Type': status === 200 ? 'application/json' : 'application/problem+json' } })
       Object.defineProperty(response, 'url', { value: request.url })
       return response
@@ -113,6 +130,100 @@ describe('administration: configuration', () => {
     await flushPromises()
     expect(Object.keys(saves()[0].body.value)).toEqual(['mistral', 'local', 'scaleway'])
     expect(saves()[0].body.value.scaleway).toEqual({ base_url: 'https://elsewhere.example', api_key: 'sk-new' })
+  })
+
+  it('asks a provider with its own API for its key alone', async () => {
+    const { wrapper } = await setup('platforms')
+    await flushPromises()
+    await wrapper.findAll('button').find((b) => b.text() === 'admin.platforms.add')!.trigger('click')
+
+    await wrapper.find('#platforms-name').setValue('claude')
+    await wrapper.find('#type-claude').setValue('anthropic')
+    // its own address is the default: the field is there for a proxy, and asks for nothing
+    expect(wrapper.find('#base_url-claude').attributes('required')).toBeUndefined()
+    expect(wrapper.find('#base_url-claude').attributes('placeholder')).toBe('https://api.anthropic.com')
+    await wrapper.find('#api_key-claude').setValue('sk-ant')
+    await wrapper.find('[data-testid="entry-form-new"]').trigger('submit')
+    await flushPromises()
+    expect(saves()[0].body.value.claude).toEqual({ type: 'anthropic', api_key: 'sk-ant' })
+
+    // OpenAI's bridge knows one address: none is asked, and one typed before is not sent
+    await wrapper.findAll('button').find((b) => b.text() === 'admin.platforms.add')!.trigger('click')
+    await wrapper.find('#platforms-name').setValue('gpt')
+    await wrapper.find('#base_url-gpt').setValue('https://typed.example')
+    await wrapper.find('#type-gpt').setValue('openai')
+    expect(wrapper.find('#base_url-gpt').exists()).toBe(false)
+    await wrapper.find('#api_key-gpt').setValue('sk-openai')
+    await wrapper.find('[data-testid="entry-form-new"]').trigger('submit')
+    await flushPromises()
+    expect(saves()[1].body.value.gpt).toEqual({ type: 'openai', api_key: 'sk-openai' })
+  })
+
+  it('offers each provider the settings of its own API, and sends none picked under another type', async () => {
+    const { wrapper } = await setup('platforms')
+    await flushPromises()
+    await wrapper.findAll('button').find((b) => b.text() === 'admin.platforms.add')!.trigger('click')
+
+    await wrapper.find('#platforms-name').setValue('claude')
+    await wrapper.find('#type-claude').setValue('openai')
+    expect(wrapper.find('#cache_retention-claude').exists()).toBe(false)
+    await wrapper.find('#region-claude').setValue('EU')
+
+    // Anthropic has no region, and keeps its cache five minutes unless told otherwise
+    await wrapper.find('#type-claude').setValue('anthropic')
+    expect(wrapper.find('#region-claude').exists()).toBe(false)
+    await wrapper.find('#cache_retention-claude').setValue('long')
+    await wrapper.find('#api_key-claude').setValue('sk-ant')
+    await wrapper.find('[data-testid="entry-form-new"]').trigger('submit')
+    await flushPromises()
+    expect(saves()[0].body.value.claude).toEqual({ type: 'anthropic', cache_retention: 'long', api_key: 'sk-ant' })
+
+    await wrapper.findAll('button').find((b) => b.text() === 'admin.platforms.add')!.trigger('click')
+    await wrapper.find('#platforms-name').setValue('gpt')
+    await wrapper.find('#type-gpt').setValue('openai')
+    await wrapper.find('#region-gpt').setValue('EU')
+    await wrapper.find('#api_key-gpt').setValue('sk-openai')
+    await wrapper.find('[data-testid="entry-form-new"]').trigger('submit')
+    await flushPromises()
+    expect(saves()[1].body.value.gpt).toEqual({ type: 'openai', region: 'EU', api_key: 'sk-openai' })
+  })
+
+  it('suggests the known models of a provider and fills in what is known of the one picked', async () => {
+    config.document.platforms = { ...config.document.platforms, claude: { type: 'anthropic' } } as never
+    const { wrapper } = await setup('models')
+    await flushPromises()
+    await wrapper.findAll('button').find((b) => b.text() === 'admin.models.add')!.trigger('click')
+    await wrapper.find('#models-name').setValue('opus')
+
+    // an OpenAI-compatible server knows no model in advance
+    expect(wrapper.findAll('#model-known-opus option')).toHaveLength(0)
+    await wrapper.find('#platform-opus').setValue('claude')
+    expect(wrapper.findAll('#model-known-opus option').map((o) => o.attributes('value'))).toEqual(['claude-opus-5-5'])
+    // no image, audio or video model on a provider that serves none
+    expect(wrapper.findAll('#output-opus option').map((o) => o.attributes('value'))).toEqual(['text'])
+
+    await wrapper.find('#model-opus').setValue('claude-opus-5-5')
+    await wrapper.find('#model-opus').trigger('change')
+    await wrapper.find('[data-testid="entry-form-new"]').trigger('submit')
+    await flushPromises()
+    expect(saves()[0].body.value.opus).toEqual({
+      platform: 'claude',
+      model: 'claude-opus-5-5',
+      privacy: 'public',
+      modalities: { input: ['text', 'image'] },
+      tool_disclosure: 'static',
+      reasoning: { light: { label: 'Light', internal: true, options: { output_config: { effort: 'low' } } } },
+    })
+
+    // a model released since is typed by its name, and saved as it is
+    await wrapper.findAll('button').find((b) => b.text() === 'admin.models.add')!.trigger('click')
+    await wrapper.find('#models-name').setValue('next')
+    await wrapper.find('#platform-next').setValue('claude')
+    await wrapper.find('#model-next').setValue('claude-opus-9')
+    await wrapper.find('#model-next').trigger('change')
+    await wrapper.find('[data-testid="entry-form-new"]').trigger('submit')
+    await flushPromises()
+    expect(saves()[1].body.value.next).toEqual({ platform: 'claude', model: 'claude-opus-9', privacy: 'public' })
   })
 
   it('shows what the server refuses on the form, and keeps it open', async () => {

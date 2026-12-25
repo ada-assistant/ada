@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace App\Config;
 
 use App\Enum\PrivacyLevel;
+use App\Enum\ProviderType;
 use Cron\CronExpression;
 
 /**
@@ -425,6 +426,9 @@ final class AdaConfig
             }
 
             if (self::OUTPUT_TEXT !== $output) {
+                if (!$platforms[$platform]['type']->servesMedia()) {
+                    throw new \RuntimeException(\sprintf('Ada config: model "%s" has "modalities.output": "%s", which a platform of type "%s" does not serve. Declare its server as a "generic" platform, with the model\'s "path".', $name, $output, $platforms[$platform]['type']->value));
+                }
                 if (isset($outputNames[$output])) {
                     throw new \RuntimeException(\sprintf('Ada config: models "%s" and "%s" both have "modalities.output": "%s". At most one model may produce each kind of output.', $outputNames[$output], $name, $output));
                 }
@@ -898,9 +902,10 @@ final class AdaConfig
     }
 
     /**
-     * Named generic (OpenAI-compatible) endpoints — each just a base_url + api_key pair.
+     * The named providers: one of the four with a bridge of its own ("type", an address only to go through a
+     * proxy), or any OpenAI-compatible server ("base_url", the host root).
      *
-     * @return array<string, array{base_url: string, api_key: string}>
+     * @return array<string, array{type: ProviderType, base_url: string, api_key: string, region: string|null, cache_retention: string|null}>
      */
     public function platforms(): array
     {
@@ -916,7 +921,29 @@ final class AdaConfig
                 throw new \RuntimeException(\sprintf('Ada config: platform "%s" must be a JSON object.', $name));
             }
 
+            $type = \is_string($entry['type'] ?? ProviderType::GENERIC->value) ? ProviderType::tryFrom($entry['type'] ?? ProviderType::GENERIC->value) : null;
+            if (null === $type) {
+                throw new \RuntimeException(\sprintf('Ada config: the "type" of platform "%s" must be one of "%s".', $name, implode('", "', array_column(ProviderType::cases(), 'value'))));
+            }
+
             $baseUrl = $this->str($entry['base_url'] ?? null);
+            if ('' !== $baseUrl && !$type->acceptsBaseUrl()) {
+                throw new \RuntimeException(\sprintf('Ada config: platform "%s" is of type "%s", which takes no "base_url". Use the type "generic" for another server speaking its API.', $name, $type->value));
+            }
+
+            // where OpenAI keeps and processes the data: the bridge has an address of its own per region
+            $region = $this->str($entry['region'] ?? null);
+            if ('' !== $region && (ProviderType::OPENAI !== $type || !\in_array($region, ProviderType::REGIONS, true))) {
+                throw new \RuntimeException(\sprintf('Ada config: the "region" of platform "%s" must be one of "%s", on a platform of type "openai".', $name, implode('", "', ProviderType::REGIONS)));
+            }
+
+            // how long Anthropic keeps what it cached: five minutes, an hour (written at twice the price), or nothing
+            $cacheRetention = $this->str($entry['cache_retention'] ?? null);
+            if ('' !== $cacheRetention && (ProviderType::ANTHROPIC !== $type || !\in_array($cacheRetention, ProviderType::CACHE_RETENTIONS, true))) {
+                throw new \RuntimeException(\sprintf('Ada config: the "cache_retention" of platform "%s" must be one of "%s", on a platform of type "anthropic".', $name, implode('", "', ProviderType::CACHE_RETENTIONS)));
+            }
+
+            $baseUrl = '' !== $baseUrl ? $baseUrl : ($type->defaultBaseUrl('' !== $region ? $region : null) ?? '');
             if ('' === $baseUrl) {
                 throw new \RuntimeException(\sprintf('Ada config: platform "%s" is missing a "base_url".', $name));
             }
@@ -924,9 +951,21 @@ final class AdaConfig
                 throw new \RuntimeException(\sprintf('Ada config: the "base_url" of platform "%s" must be an http(s) address.', $name));
             }
 
+            // a bridge of its own refuses to be built without its key: said here, not on someone's first message
+            $apiKey = $this->str($entry['api_key'] ?? null);
+            if (ProviderType::GENERIC !== $type && '' === $apiKey) {
+                throw new \RuntimeException(\sprintf('Ada config: platform "%s" is of type "%s" and needs an "api_key".', $name, $type->value));
+            }
+            if (ProviderType::OPENAI === $type && !str_starts_with($apiKey, 'sk-')) {
+                throw new \RuntimeException(\sprintf('Ada config: the "api_key" of platform "%s" must start with "sk-", as every OpenAI key does. Use the type "generic" for another server speaking its API.', $name));
+            }
+
             $platforms[$name] = [
+                'type' => $type,
                 'base_url' => $baseUrl,
-                'api_key' => $this->str($entry['api_key'] ?? null),
+                'api_key' => $apiKey,
+                'region' => '' !== $region ? $region : null,
+                'cache_retention' => '' !== $cacheRetention ? $cacheRetention : null,
             ];
         }
 

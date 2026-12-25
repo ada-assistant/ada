@@ -6,6 +6,7 @@ import { withReauth } from '@/lib/reauth'
 import { useTiersStore } from './tiers'
 
 export type AdminConfig = components['schemas']['AdminConfigResource']
+export type ProviderType = components['schemas']['AdminProviderTypeResource']
 export type ConfigSection = 'platforms' | 'models' | 'agents' | 'sso' | 'channels' | 'web_search' | 'advanced'
 // a section is a JSON object the server validates: the forms know its keys, the types do not need to
 export type ConfigObject = Record<string, unknown>
@@ -14,6 +15,8 @@ export type ConfigObject = Record<string, unknown>
 export const useAdminConfigStore = defineStore('adminConfig', () => {
   const config = ref<AdminConfig | null>(null)
   const error = ref<ApiError | null>(null)
+  // the types a provider can be of and the models each is known to serve: it never changes while the app runs
+  const providerTypes = ref<ProviderType[]>([])
 
   async function load(): Promise<void> {
     try {
@@ -23,6 +26,16 @@ export const useAdminConfigStore = defineStore('adminConfig', () => {
       if (!(e instanceof ApiError)) throw e
       error.value = e
     }
+  }
+
+  async function loadProviderTypes(): Promise<void> {
+    if (providerTypes.value.length === 0) providerTypes.value = (await call(api.GET('/api/web/admin/config/provider-catalog'))).types
+  }
+
+  /** What is known of the type of a saved provider; one without a type is an OpenAI-compatible server. */
+  function providerType(platform: string): ProviderType | undefined {
+    const type = asObject(section('platforms')[platform]).type ?? 'generic'
+    return providerTypes.value.find((known) => known.type === type)
   }
 
   // PHP writes an empty object as []: a section is always read as an object
@@ -48,7 +61,7 @@ export const useAdminConfigStore = defineStore('adminConfig', () => {
     useTiersStore().loaded = false
   }
 
-  return { config, error, load, section, isSet, save }
+  return { config, error, providerTypes, load, loadProviderTypes, providerType, section, isSet, save }
 })
 
 /** `{}` for anything that is not a JSON object, an empty one written by PHP as [] included. */

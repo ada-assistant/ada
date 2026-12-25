@@ -52,6 +52,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/web/admin/config/provider-catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_api_web_admin_config_provider_catalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/web/admin/config/{section}": {
         parameters: {
             query?: never;
@@ -2566,6 +2582,25 @@ export interface components {
             secrets: string[];
             report: components["schemas"]["AdminConfigReportResource"];
         };
+        AdminProviderModelResource: {
+            model: string;
+            vision: boolean;
+            tool_disclosure?: string | null;
+            reasoning: {
+                [key: string]: unknown;
+            };
+        };
+        AdminProviderTypeResource: {
+            type: string;
+            label: string;
+            base_url?: string | null;
+            accepts_base_url: boolean;
+            serves_media: boolean;
+            models: components["schemas"]["AdminProviderModelResource"][];
+        };
+        AdminProviderCatalogResource: {
+            types: components["schemas"]["AdminProviderTypeResource"][];
+        };
         AdminPlatformTestResource: {
             ok: boolean;
             status?: number | null;
@@ -3603,6 +3638,35 @@ export interface operations {
             };
         };
     };
+    get_api_web_admin_config_provider_catalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The types a provider can be of, and the chat models each is known to serve: suggestions, a model may be named freely */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminProviderCatalogResource"];
+                };
+            };
+            /** @description `forbidden`: not an administrator; `reauth_required` on a write: the last sign-in with a password or a passkey is too old */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+        };
+    };
     put_api_web_admin_config_save: {
         parameters: {
             query?: never;
@@ -3667,7 +3731,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Whether the saved provider answers `GET /v1/models` with its key */
+            /** @description Whether the saved provider lists its models when asked with its key */
             200: {
                 headers: {
                     [name: string]: unknown;

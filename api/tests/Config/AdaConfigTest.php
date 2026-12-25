@@ -15,6 +15,7 @@ namespace App\Tests\Config;
 
 use App\Config\AdaConfig;
 use App\Config\InvalidConfigException;
+use App\Enum\ProviderType;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -1112,8 +1113,67 @@ final class AdaConfigTest extends TestCase
         $config = $this->config('{"platforms": {"scaleway": {"base_url": "https://api.scaleway.ai/v1", "api_key": "sk"}}}');
 
         self::assertSame([
-            'scaleway' => ['base_url' => 'https://api.scaleway.ai/v1', 'api_key' => 'sk'],
+            'scaleway' => ['type' => ProviderType::GENERIC, 'base_url' => 'https://api.scaleway.ai/v1', 'api_key' => 'sk', 'region' => null, 'cache_retention' => null],
         ], $config->platforms());
+    }
+
+    public function testAProviderWithABridgeOfItsOwnNeedsOnlyItsKey(): void
+    {
+        $platforms = $this->config('{"platforms": {
+            "claude": {"type": "anthropic", "api_key": "k"},
+            "proxied": {"type": "gemini", "base_url": "https://gateway.example", "api_key": "k"},
+            "openai": {"type": "openai", "api_key": "sk-k"}
+        }}')->platforms();
+
+        self::assertSame(['type' => ProviderType::ANTHROPIC, 'base_url' => 'https://api.anthropic.com', 'api_key' => 'k', 'region' => null, 'cache_retention' => null], $platforms['claude']);
+        self::assertSame('https://gateway.example', $platforms['proxied']['base_url']);
+        self::assertSame('https://api.openai.com', $platforms['openai']['base_url']);
+    }
+
+    public function testOpenAiIsReachedInItsRegionAndAnthropicKeepsItsCacheAsLongAsAsked(): void
+    {
+        $platforms = $this->config('{"platforms": {
+            "claude": {"type": "anthropic", "api_key": "k", "cache_retention": "long"},
+            "gpt": {"type": "openai", "api_key": "sk-k", "region": "EU"}
+        }}')->platforms();
+
+        self::assertSame('long', $platforms['claude']['cache_retention']);
+        // the address the Test button and the media calls go to, like the bridge's own
+        self::assertSame(['EU', 'https://eu.api.openai.com'], [$platforms['gpt']['region'], $platforms['gpt']['base_url']]);
+    }
+
+    #[DataProvider('provideRefusedPlatforms')]
+    public function testAProviderOfAnUnknownOrMisusedTypeIsRefused(string $platforms, string $message): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage($message);
+
+        $this->config('{"platforms": '.$platforms.', "models": {"draw": {"platform": "p", "model": "imagen", "modalities": {"output": ["image"]}}}}')->models();
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function provideRefusedPlatforms(): iterable
+    {
+        yield 'a type nobody knows' => ['{"p": {"type": "cohere", "api_key": "k"}}', 'must be one of "generic", "anthropic", "openai", "gemini", "mistral"'];
+        yield 'a type that is not a string' => ['{"p": {"type": 3}}', 'must be one of'];
+        yield 'a bridge of its own without its key' => ['{"p": {"type": "mistral"}}', 'needs an "api_key"'];
+        yield 'an OpenAI key that is not one' => ['{"p": {"type": "openai", "api_key": "gsk_other"}}', 'must start with "sk-"'];
+        yield 'a region nobody serves' => ['{"p": {"type": "openai", "api_key": "sk-k", "region": "ASIA"}}', 'the "region" of platform "p" must be one of "EU", "US"'];
+        yield 'a region on a provider that has none' => ['{"p": {"type": "mistral", "api_key": "k", "region": "EU"}}', 'on a platform of type "openai"'];
+        yield 'a cache retention nobody offers' => ['{"p": {"type": "anthropic", "api_key": "k", "cache_retention": "day"}}', 'must be one of "none", "short", "long"'];
+        yield 'a cache retention on a provider that caches by itself' => ['{"p": {"type": "openai", "api_key": "sk-k", "cache_retention": "long"}}', 'on a platform of type "anthropic"'];
+        yield 'an address for the one bridge that takes none' => ['{"p": {"type": "openai", "base_url": "https://gateway.example"}}', 'takes no "base_url"'];
+        // the image, audio and video calls are OpenAI's: another API has to be declared as a generic server
+        yield 'a media model on a provider that does not serve them' => ['{"p": {"type": "gemini", "api_key": "k"}}', 'which a platform of type "gemini" does not serve'];
+    }
+
+    public function testAMediaModelIsServedByOpenAiItself(): void
+    {
+        $config = $this->config('{"platforms": {"p": {"type": "openai", "api_key": "sk-k"}}, "models": {"draw": {"platform": "p", "model": "gpt-image-1", "modalities": {"output": ["image"]}}}}');
+
+        self::assertSame('gpt-image-1', $config->mediaModel(AdaConfig::OUTPUT_IMAGE)['model'] ?? null);
     }
 
     public function testPlatformsDefaultsApiKeyToEmptyString(): void

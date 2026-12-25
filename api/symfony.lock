@@ -110,6 +110,15 @@
     "spomky-labs/web-push": {
         "version": "3.2.1"
     },
+    "symfony/ai-anthropic-platform": {
+        "version": "0.15",
+        "recipe": {
+            "repo": "github.com/symfony/recipes",
+            "branch": "main",
+            "version": "0.1",
+            "ref": "055b125ba7a6090b155b8b9dcbfabc881460863d"
+        }
+    },
     "symfony/ai-bundle": {
         "version": "0.9",
         "recipe": {
@@ -122,6 +131,15 @@
             "config/packages/ai.yaml"
         ]
     },
+    "symfony/ai-gemini-platform": {
+        "version": "0.15",
+        "recipe": {
+            "repo": "github.com/symfony/recipes",
+            "branch": "main",
+            "version": "0.1",
+            "ref": "b703dbcb053eb9f41b2de73c5334a5214d4fcb57"
+        }
+    },
     "symfony/ai-generic-platform": {
         "version": "0.7",
         "recipe": {
@@ -133,6 +151,24 @@
         "files": [
             "config/packages/ai_generic_platform.yaml"
         ]
+    },
+    "symfony/ai-mistral-platform": {
+        "version": "0.15",
+        "recipe": {
+            "repo": "github.com/symfony/recipes",
+            "branch": "main",
+            "version": "0.1",
+            "ref": "900e107b11b561a6cffb55d4e43c5b1e123aaa63"
+        }
+    },
+    "symfony/ai-open-ai-platform": {
+        "version": "0.15",
+        "recipe": {
+            "repo": "github.com/symfony/recipes",
+            "branch": "main",
+            "version": "0.1",
+            "ref": "1815c0412f5ef5da5f924ea5fe84ebd6a5422476"
+        }
     },
     "symfony/console": {
         "version": "8.0",

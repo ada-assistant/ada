@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
 import Field from '@/components/ui/Field.vue'
 import Input from '@/components/ui/Input.vue'
 import Select from '@/components/ui/Select.vue'
 import SwitchField from '@/components/ui/SwitchField.vue'
 import Textarea from '@/components/ui/Textarea.vue'
+import { guarded } from '@/composables/useRequest'
 import { useTrans } from '@/composables/useTrans'
 import { asObject, parseJsonObject, toJson, useAdminConfigStore, type ConfigObject } from '@/stores/adminConfig'
 import ConfigEntries from './ConfigEntries.vue'
@@ -46,6 +47,21 @@ const { t } = useTrans()
 const store = useAdminConfigStore()
 const platforms = computed(() => Object.keys(store.section('platforms')))
 const knownTools = computed(() => store.config?.report.known_tools ?? [])
+
+onMounted(() => guarded(store.loadProviderTypes))
+
+// the models the provider's type is known to serve: suggestions, a newer one is typed by its name
+const suggestions = (draft: Draft) => (draft.output === 'text' ? (store.providerType(draft.platform)?.models ?? []) : [])
+const outputs = (draft: Draft) => (store.providerType(draft.platform)?.serves_media === false && draft.output === 'text' ? ['text'] : ['text', 'image', 'audio', 'video'])
+
+// a known model brings what is known of it; what is already written is the administrator's
+function applySuggestion(draft: Draft): void {
+  const suggestion = suggestions(draft).find((known) => known.model === draft.model.trim())
+  if (!suggestion) return
+  draft.vision = suggestion.vision
+  if (draft.tool_disclosure === '') draft.tool_disclosure = suggestion.tool_disclosure ?? ''
+  if (draft.reasoning.length === 0) draft.reasoning = toModes(suggestion.reasoning)
+}
 
 const toChoice = (value: unknown): Choice => (value === true ? 'yes' : value === false ? 'no' : '')
 const number = (value: unknown): string => (typeof value === 'number' ? String(value) : '')
@@ -157,8 +173,11 @@ const summary = (entry: ConfigObject) => [entry.platform, entry.model, t(`enum.p
             <option v-for="platform in platforms" :key="platform" :value="platform">{{ platform }}</option>
           </Select>
         </Field>
-        <Field :label="t('admin.models.model')" :for="`model-${name}`" required :help="t('admin.models.model_help')">
-          <Input :id="`model-${name}`" v-model="draft.model" required autocomplete="off" spellcheck="false" />
+        <Field :label="t('admin.models.model')" :for="`model-${name}`" required :help="t(suggestions(draft).length > 0 ? 'admin.models.model_known_help' : 'admin.models.model_help')">
+          <Input :id="`model-${name}`" v-model="draft.model" required autocomplete="off" spellcheck="false" :list="`model-known-${name}`" @change="applySuggestion(draft)" />
+          <datalist :id="`model-known-${name}`">
+            <option v-for="known in suggestions(draft)" :key="known.model" :value="known.model" />
+          </datalist>
         </Field>
       </div>
       <div class="field-grid">
@@ -170,7 +189,7 @@ const summary = (entry: ConfigObject) => [entry.platform, entry.model, t(`enum.p
         </Field>
         <Field :label="t('admin.models.output')" :for="`output-${name}`" :help="t('admin.models.output_help')">
           <Select :id="`output-${name}`" v-model="draft.output">
-            <option v-for="output in ['text', 'image', 'audio', 'video']" :key="output" :value="output">{{ t(`admin.models.output_kind.${output}`) }}</option>
+            <option v-for="output in outputs(draft)" :key="output" :value="output">{{ t(`admin.models.output_kind.${output}`) }}</option>
           </Select>
         </Field>
       </div>

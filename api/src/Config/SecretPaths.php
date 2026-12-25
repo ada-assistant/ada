@@ -13,6 +13,8 @@ declare(strict_types=1);
 
 namespace App\Config;
 
+use App\Enum\ProviderType;
+
 /**
  * Where the secrets of the configuration live. They never leave the API: masked when the document
  * is read, kept when a save leaves them out or empty. A kept secret stays with the host it was
@@ -97,6 +99,16 @@ final class SecretPaths
      */
     private static function movedAddress(#[\SensitiveParameter] array $stored, #[\SensitiveParameter] array $entry): ?string
     {
+        // a provider's type decides its address when it gives none
+        if (($stored['type'] ?? ProviderType::GENERIC->value) !== ($entry['type'] ?? ProviderType::GENERIC->value)) {
+            return 'type';
+        }
+
+        // so does the region of the one provider that has some
+        if (($stored['region'] ?? '') !== ($entry['region'] ?? '')) {
+            return 'region';
+        }
+
         foreach (array_keys($stored + $entry) as $key) {
             if (\is_string($key) && preg_match(self::ADDRESS, $key) && self::origin($stored[$key] ?? null) !== self::origin($entry[$key] ?? null)) {
                 return $key;

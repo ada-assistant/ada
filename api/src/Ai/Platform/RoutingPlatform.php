@@ -56,7 +56,7 @@ final readonly class RoutingPlatform implements PlatformInterface
 
     public function getModelCatalog(): ModelCatalogInterface
     {
-        // every provider is the generic bridge: a model name is taken as it is written
+        // nobody routes on it: the tier names the provider, whose own catalogue resolves the model
         return new FallbackModelCatalog();
     }
 }
