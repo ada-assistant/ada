@@ -30,12 +30,21 @@ let sent = 0
 let timer: ReturnType<typeof setTimeout> | undefined
 const recent = new Map<string, number>()
 let where: () => { route?: string; path: string } = () => ({ path: location.pathname })
+let signedIn: () => boolean = () => true
 
 const clip = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max - 1)}…` : text)
 
 /** Where the user is, asked when an entry is written: the router is not known to this module. */
 export function setLogLocation(provider: () => { route?: string; path: string }): void {
   where = provider
+}
+
+/**
+ * Whether somebody is signed in, asked before a post: the endpoint refuses anyone else, and a refusal that
+ * comes back after a sign-in carries the cookie of the session it replaced, which signs the user out again.
+ */
+export function setLogSession(provider: () => boolean): void {
+  signedIn = provider
 }
 
 /** A line of the trail sent along with the next warning or error; never leaves the browser on its own. */
@@ -109,7 +118,8 @@ function enqueue(entry: Entry): void {
 export function flush(beacon = false): void {
   clearTimeout(timer)
   timer = undefined
-  if (queue.length === 0) return
+  // what is queued while signed out waits for the next flush
+  if (queue.length === 0 || !signedIn()) return
 
   const batch = queue.splice(0, MAX_BATCH)
   sent += batch.length
@@ -166,4 +176,5 @@ export function resetLog(): void {
   sent = 0
   recent.clear()
   where = () => ({ path: location.pathname })
+  signedIn = () => true
 }

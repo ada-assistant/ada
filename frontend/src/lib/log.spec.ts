@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { crumb, flush, log, resetLog, setLogLocation } from './log'
+import { crumb, flush, log, resetLog, setLogLocation, setLogSession } from './log'
 import { capture } from './sentry'
 
 // the SDK is a lazy chunk, replaced here: what matters is what log.ts hands it, and what it does when the chunk fails
@@ -56,6 +56,22 @@ describe('log', () => {
     expect(warning).toMatchObject({ level: 'warning', message: 'slow answer', context: { status: '200' } })
     expect(error).toMatchObject({ level: 'warning', message: 'boom: TypeError: x is undefined', context: { where: 'composer' } })
     expect(error.stack).toContain('TypeError')
+  })
+
+  it('posts nothing while nobody is signed in, and sends what waited once somebody is', () => {
+    let signedIn = false
+    setLogSession(() => signedIn)
+
+    log.warn('The service worker could not be registered')
+    vi.advanceTimersByTime(10_000)
+    flush(true)
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    signedIn = true
+    log.warn('The stream closed')
+    vi.advanceTimersByTime(2_000)
+
+    expect(bodies()[0].entries.map((entry) => entry.message)).toEqual(['The service worker could not be registered', 'The stream closed'])
   })
 
   it('sends the trail that led to an entry, never the entry itself', () => {
