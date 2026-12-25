@@ -152,7 +152,7 @@ readonly class NotificationDispatcher
         };
     }
 
-    // payload shape must match what frontend/src/sw.ts reads (options.data.url for click-through)
+    // payload shape must match what frontend/src/lib/swBadge.ts reads (data.url for click-through)
     // true when at least one subscription accepted the push
     private function deliverWebPush(User $user, string $subject, ?string $content = null, ?string $url = null): bool
     {
@@ -165,20 +165,25 @@ readonly class NotificationDispatcher
 
         $unreadCount = $this->notificationRepository->countAttentionByOwner($user);
 
+        // icon/badge dropped (not sent as null) when the asset can't be resolved
+        $options = array_filter([
+            'body' => $content,
+            'icon' => $icon,
+            'badge' => $icon,
+            'data' => [
+                'url' => $url ?? '/',
+                // the count frontend/src/sw.ts gives navigator.setAppBadge(), distinct from options.badge (the tray icon)
+                'unreadCount' => $unreadCount,
+            ],
+        ]);
+
         $payload = json_encode([
+            // a declarative push (RFC 8030 marker): iOS shows it and moves the icon badge itself, without the worker
+            'web_push' => 8030,
+            'notification' => ['title' => $subject, 'navigate' => $this->appUrl->absolute($url ?? '/'), 'app_badge' => (string) $unreadCount] + $options,
+            // what a worker installed before the declarative format reads; to drop once none is left
             'title' => $subject,
-            // icon/badge dropped (not sent as null) when the asset can't be resolved
-            'options' => array_filter([
-                'body' => $content,
-                'icon' => $icon,
-                'badge' => $icon,
-                'data' => [
-                    'url' => $url ?? '/',
-                    // read by frontend/src/sw.ts to call navigator.setAppBadge() —
-                    // distinct from options.badge above (the notification-tray icon)
-                    'unreadCount' => $unreadCount,
-                ],
-            ]),
+            'options' => $options,
         ], \JSON_THROW_ON_ERROR);
 
         $notification = PushNotification::create()
