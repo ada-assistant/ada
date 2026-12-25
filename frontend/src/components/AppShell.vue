@@ -1,10 +1,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import CommandPalette from '@/components/CommandPalette.vue'
-import NotificationPrompt from '@/components/prompts/NotificationPrompt.vue'
 import OfflineBanner from '@/components/OfflineBanner.vue'
-import PasskeyPrompt from '@/components/prompts/PasskeyPrompt.vue'
 import Sidebar from '@/components/sidebar/Sidebar.vue'
 import { useMediaQuery } from '@/composables/useMediaQuery'
 import { useMercure, mercure } from '@/composables/useMercure'
@@ -21,6 +18,11 @@ import { goUp } from '@/lib/pageScroll'
 import { useAuthStore } from '@/stores/auth'
 import { useInboxStore } from '@/stores/inbox'
 import { useSidebarStore } from '@/stores/sidebar'
+
+// outside the entry bundle but mounted with the shell: ios only opens the keyboard on a palette that is already there
+const CommandPalette = defineAsyncComponent(() => import('@/components/CommandPalette.vue'))
+const PasskeyPrompt = defineAsyncComponent(() => import('@/components/prompts/PasskeyPrompt.vue'))
+const NotificationPrompt = defineAsyncComponent(() => import('@/components/prompts/NotificationPrompt.vue'))
 
 const EDGE_ZONE = 24
 const VELOCITY_THRESHOLD = 0.3
