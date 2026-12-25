@@ -96,6 +96,28 @@ final class GenerateConversationTitleHandlerTest extends TestCase
         $this->assertSame('Cooking rice', $conversation->getTitle());
     }
 
+    public function testATitleTypedWhileTheModelWasWritingOneIsKept(): void
+    {
+        $conversation = self::makeConversation(1, 'How do I cook rice?', titlePending: true);
+        self::addMessage($conversation, 'user', 'How do I cook rice?');
+        self::addMessage($conversation, 'assistant', 'Boil water, add rice…');
+
+        $tierLlm = $this->createStub(TierLlm::class);
+        // what the web process wrote during the call, as the refresh reads it back
+        $tierLlm->method('invoke')->willReturnCallback(static function () use ($conversation): string {
+            $conversation->setTitle('Sunday lunch')->setTitlePending(false);
+
+            return 'Cooking rice';
+        });
+
+        $userEventPublisher = $this->createMock(UserEventPublisher::class);
+        $userEventPublisher->expects($this->never())->method('conversationUpdated');
+
+        $this->buildHandler($conversation, $tierLlm, $userEventPublisher)(new GenerateConversationTitle(1));
+
+        $this->assertSame('Sunday lunch', $conversation->getTitle());
+    }
+
     public function testTheTitleIsWrittenByTheModelOfTheConversation(): void
     {
         $conversation = self::makeConversation(1);
