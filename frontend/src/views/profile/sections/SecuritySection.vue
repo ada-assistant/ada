@@ -180,8 +180,8 @@ function meta(passkey: { created_at?: string | null; last_used_at?: string | nul
 
 <template>
   <FormSection id="security" :title="t('profile.tab.security')">
-    <div class="flex items-center justify-between gap-4">
-      <div>
+    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div class="min-w-0 flex-1 basis-56">
         <p class="text-sm font-medium text-ink">{{ t('profile.security.password') }}</p>
         <p class="text-caption text-ink-secondary">{{ changed }}</p>
       </div>
@@ -209,8 +209,8 @@ function meta(passkey: { created_at?: string | null; last_used_at?: string | nul
 
     <TotpSection />
 
-    <div class="flex items-center justify-between gap-4 pt-4 shadow-[0_-1px_0_var(--color-line)]">
-      <div>
+    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pt-4 shadow-[0_-1px_0_var(--color-line)]">
+      <div class="min-w-0 flex-1 basis-56">
         <p class="text-sm font-medium text-ink">{{ t('profile.section.passkeys') }}</p>
         <p class="text-caption text-ink-secondary">{{ t('profile.security.passkeys_help') }}</p>
       </div>

@@ -82,10 +82,7 @@ async function remove(id: number): Promise<void> {
       </template>
       <template #meta>
         <span>{{ t('project.conversation_count', { count: project.conversation_count }) }}</span>
-        <template v-if="project.last_activity_at">
-          <span aria-hidden="true">·</span>
-          <time :datetime="project.last_activity_at">{{ timeAgo(project.last_activity_at) }}</time>
-        </template>
+        <time v-if="project.last_activity_at" class="dot-sep" :datetime="project.last_activity_at">{{ timeAgo(project.last_activity_at) }}</time>
       </template>
     </ResourceCard>
   </ListingPage>

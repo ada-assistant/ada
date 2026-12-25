@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import CommandPalette from '@/components/CommandPalette.vue'
 import NotificationPrompt from '@/components/prompts/NotificationPrompt.vue'
 import OfflineBanner from '@/components/OfflineBanner.vue'
 import PasskeyPrompt from '@/components/prompts/PasskeyPrompt.vue'
 import Sidebar from '@/components/sidebar/Sidebar.vue'
+import { useMediaQuery } from '@/composables/useMediaQuery'
 import { useMercure, mercure } from '@/composables/useMercure'
 import { usePush } from '@/composables/usePush'
 import { log } from '@/lib/log'
@@ -102,6 +103,9 @@ watch(
 )
 
 // ---- drawer ----
+// closed, the panel is only moved off the screen: without this the keyboard and a screen reader still walk through it
+const narrow = useMediaQuery('(max-width: 767px)', false)
+const drawerAway = computed(() => narrow.value && !shell.drawerOpen.value && !dragging.value)
 const focusables = () =>
   Array.from(panel.value?.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])') ?? []).filter(
     (el) => el.offsetParent !== null,
@@ -262,7 +266,7 @@ onBeforeUnmount(() => {
 <template>
   <a href="#main-content" class="skip-link">{{ t('accessibility.skip_to_main') }}</a>
   <div class="app-shell flex overflow-hidden h-app">
-    <div id="sidebar-nav" ref="panel" :class="['drawer-panel', { 'drawer-open': shell.drawerOpen.value, 'drawer-dragging': dragging }]">
+    <div id="sidebar-nav" ref="panel" :inert="drawerAway" :class="['drawer-panel', { 'drawer-open': shell.drawerOpen.value, 'drawer-dragging': dragging }]">
       <Sidebar />
     </div>
     <div id="main-content" class="relative flex flex-1 overflow-hidden min-h-0 flex-col">

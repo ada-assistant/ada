@@ -7,8 +7,9 @@ import { setLocale } from '@/composables/useTrans'
 import { useToastStore } from '@/stores/toasts'
 import MemoryView from './MemoryView.vue'
 
+let empty = false
 const memory = () => ({
-  themes: [
+  themes: empty ? [] : [
     { id: 1, name: 'Work', summary: null, updated_at: null, catch_all: false, facts: [{ id: 10, content: 'Builds Symfony apps', privacy: 'public' }, { id: 11, content: 'Hates meetings', privacy: 'private' }] },
     { id: 2, name: 'Family', summary: null, updated_at: null, catch_all: false, facts: [{ id: 20, content: 'Has a daughter', privacy: 'public' }] },
   ],
@@ -59,6 +60,7 @@ describe('MemoryView', () => {
   beforeAll(() => setLocale('en'))
   beforeEach(() => {
     calls = []
+    empty = false
     interviewReply = { status: 201, body: { uuid: 'new' } }
     setActivePinia(createPinia())
     stubFetch()
@@ -75,6 +77,15 @@ describe('MemoryView', () => {
     await flushPromises()
     expect(wrapper.find('[data-skeleton-theme]').exists()).toBe(false)
     expect(wrapper.find('h2').text()).toBe('Work')
+  })
+
+  it('with nothing remembered yet, shows neither an empty themes list nor a count of zero private facts', async () => {
+    empty = true
+    const { wrapper } = await setup()
+    expect(wrapper.find('aside').text()).not.toContain('Themes')
+    expect(wrapper.find('[data-interview]').exists()).toBe(true)
+    expect(wrapper.text()).not.toContain('0 private fact')
+    expect(wrapper.text()).toContain('Memory consolidation')
   })
 
   it('on a phone the placeholder is the list alone, as the page is', async () => {

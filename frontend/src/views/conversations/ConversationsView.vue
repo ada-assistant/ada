@@ -226,7 +226,12 @@ const titleOf = (c: ConversationSummary): string => c.title || t('sidebar.conver
   <PageBody width="wide">
     <ListingHeader :title="t('conversation.listing.heading')">
       <template #tabs><Tabs :model-value="archived ? 'archived' : 'active'" :label="t('common.filter')" :options="tabs" @update:model-value="setTab($event === 'archived')" /></template>
-      <template #tools><ListingSearch v-model="query" :placeholder="t('conversation.listing.search')" /></template>
+      <template #tools>
+        <ListingSearch v-model="query" :placeholder="t('conversation.listing.search')" />
+        <Button v-if="rows.length > 0 && !selecting" variant="ghost" size="icon" :aria-label="t('conversation.bulk.start')" :title="t('conversation.bulk.start')" data-bulk-start @click="selecting = true">
+          <Icon name="lucide:list-checks" class="h-[18px] w-[18px]" />
+        </Button>
+      </template>
       <template #action>
         <!-- the full label leaves the tab menu no room on a narrow phone -->
         <Button :as="RouterLink" :to="{ name: 'new' }" :aria-label="t('sidebar.new_conversation')">
@@ -247,17 +252,13 @@ const titleOf = (c: ConversationSummary): string => c.title || t('sidebar.conver
       :description="archived ? t('conversation.listing.empty_archived_help') : null"
     />
     <template v-else>
-      <div class="mb-3 flex min-h-9 flex-wrap items-center gap-2" role="toolbar" :aria-label="t('conversation.bulk.toolbar')">
-        <Button v-if="!selecting" variant="secondary" class="ml-auto" data-bulk-start @click="selecting = true">
-          <Icon name="lucide:list-checks" />
-          {{ t('conversation.bulk.start') }}
-        </Button>
-        <label v-if="selecting" class="mr-auto flex cursor-pointer items-center gap-3 pl-4 text-sm text-ink-secondary">
+      <div v-if="selecting" class="mb-3 flex min-h-9 flex-wrap items-center gap-2" role="toolbar" :aria-label="t('conversation.bulk.toolbar')">
+        <label class="mr-auto flex cursor-pointer items-center gap-3 pl-4 text-sm text-ink-secondary">
           <input type="checkbox" class="h-4 w-4 cursor-pointer" data-select-all :checked="allSelected" :indeterminate="selected.size > 0 && !allSelected" @change="toggleAll" />
           <span v-if="selected.size > 0" class="font-medium text-ink">{{ t('conversation.bulk.selected', { count: selected.size }) }}</span>
           <span v-else>{{ t('conversation.bulk.select_all') }}</span>
         </label>
-        <template v-if="selecting && selected.size > 0">
+        <template v-if="selected.size > 0">
           <Button variant="secondary" :disabled="busy" data-bulk="archive" @click="bulk(archived ? 'unarchive' : 'archive')">
             <Icon :name="archived ? 'lucide:archive-restore' : 'lucide:archive'" />
             {{ archived ? t('sidebar.conversation.unarchive') : t('sidebar.conversation.archive') }}
@@ -286,7 +287,7 @@ const titleOf = (c: ConversationSummary): string => c.title || t('sidebar.conver
             {{ t('common.delete') }}
           </Button>
         </template>
-        <Button v-if="selecting" variant="ghost" data-bulk-cancel @click="stopSelecting">{{ t('conversation.bulk.cancel') }}</Button>
+        <Button variant="ghost" data-bulk-cancel @click="stopSelecting">{{ t('conversation.bulk.cancel') }}</Button>
       </div>
 
       <ItemList>

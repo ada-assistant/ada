@@ -355,9 +355,9 @@ async function submit(): Promise<void> {
     <Banner v-if="drafting" data-drafting tone="info" icon="lucide:loader-circle">{{ t(draftingMessage ? 'scheduled_task.drafting_message' : 'scheduled_task.drafting_text') }}</Banner>
     <div v-if="!id && !draftingMessage" data-describe class="flex flex-col gap-2 rounded-xl bg-fill px-3.5 py-3">
       <label for="describe" class="flex items-center gap-1.5 text-meta font-medium text-ink-secondary"><Icon name="lucide:wand-sparkles" class="h-3.5 w-3.5" />{{ t('scheduled_task.describe_label') }}</label>
-      <div class="flex items-start gap-2">
+      <div class="flex flex-col gap-2 sm:flex-row sm:items-start">
         <Textarea id="describe" v-model="describe" class="min-w-0 flex-1" :rows="2" maxlength="2000" :placeholder="t('scheduled_task.describe_placeholder')" />
-        <Button type="button" data-prepare :disabled="describe.trim() === '' || drafting" @click="prepare">{{ t('scheduled_task.prepare') }}</Button>
+        <Button type="button" data-prepare class="max-sm:self-end" :disabled="describe.trim() === '' || drafting" @click="prepare">{{ t('scheduled_task.prepare') }}</Button>
       </div>
     </div>
     <Banner v-if="draftedBlind" data-draft-blind tone="info" icon="lucide:info">{{ t('scheduled_task.draft_fallback') }}</Banner>
@@ -452,7 +452,7 @@ async function submit(): Promise<void> {
         </SegmentedControl>
       </Field>
       <div class="flex items-start justify-between gap-4">
-        <div>
+        <div class="min-w-0">
           <label for="remember" class="text-sm font-medium text-ink">{{ t('form.scheduled_task.remember') }}</label>
           <p class="text-caption text-ink-secondary">{{ t('form.scheduled_task.remember_help') }}</p>
         </div>

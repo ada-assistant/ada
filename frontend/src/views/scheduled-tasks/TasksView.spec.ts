@@ -169,6 +169,8 @@ describe('TasksView', () => {
   it('with no task at all, leaves the tabs and the search out and offers to create one', async () => {
     const { wrapper } = await setup('/scheduled-tasks', [])
     expect(wrapper.text()).toContain('scheduled_task.empty.title')
+    // the header's action stays the one way to start from a blank task
+    expect(wrapper.findAll('a[href="/scheduled-tasks/new"]')).toHaveLength(1)
     expect(wrapper.find('[role="tab"]').exists()).toBe(false)
     expect(wrapper.find('[data-search-open]').exists()).toBe(false)
   })

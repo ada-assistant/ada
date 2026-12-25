@@ -74,7 +74,7 @@ async function created(newUuid: string): Promise<void> {
 </script>
 
 <template>
-  <PageHeader class="pr-3 pl-4 sm:pr-3 sm:pl-4" :style="headerRoom">
+  <PageHeader class="pr-3 pl-4 sm:pr-3 sm:pl-4" :style="headerRoom" :title="uuid && detail?.uuid === uuid ? detail.title : null" title-on-scroll>
     <template v-if="loading && uuid" #actions>
       <Button variant="ghost" size="icon" disabled class="header-action" :aria-label="t('sidebar.conversation.options')">
         <Icon name="lucide:ellipsis" class="h-[18px] w-[18px]" />

@@ -22,7 +22,10 @@ defineProps<{ title: string; to?: string | null; href?: string | null; download?
         <template v-else>{{ title }}</template>
       </p>
       <p v-if="description" class="truncate text-meta leading-[1.45] text-ink-secondary">{{ description }}</p>
-      <div v-if="$slots.meta" class="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs tabular-nums text-ink-secondary"><slot name="meta" /></div>
+      <!-- clipped: a separator that would open a wrapped line falls outside (.meta-row) -->
+      <div v-if="$slots.meta" class="mt-1.5 overflow-x-clip">
+        <div class="meta-row flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs tabular-nums text-ink-secondary"><slot name="meta" /></div>
+      </div>
     </div>
 
     <div class="relative flex shrink-0 items-center gap-0.5"><slot name="actions" /></div>

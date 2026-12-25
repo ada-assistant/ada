@@ -130,10 +130,7 @@ async function remove(row: Row): Promise<void> {
         <Badge v-else-if="row.sync.status === 'error'" variant="danger">{{ t('source.error') }}</Badge>
         <Badge v-else variant="neutral">{{ t('source.pending') }}</Badge>
         <span v-if="row.sync.status !== 'unknown' && row.sync.item_count != null">{{ t(meta.items, { count: row.sync.item_count }) }}</span>
-        <template v-if="row.sync.checked_at">
-          <span aria-hidden="true">·</span>
-          <span>{{ timeAgo(row.sync.checked_at) }}</span>
-        </template>
+        <span v-if="row.sync.checked_at" class="dot-sep">{{ timeAgo(row.sync.checked_at) }}</span>
       </template>
     </ResourceCard>
   </ListingPage>

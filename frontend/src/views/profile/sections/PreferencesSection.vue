@@ -54,7 +54,7 @@ const row = 'grid items-center gap-x-6 gap-y-2 py-3.5 [grid-template-columns:rep
         <p class="text-sm font-medium text-ink">{{ t('form.user.theme') }}</p>
         <p class="text-caption text-ink-secondary">{{ t('profile.preferences.theme_help') }}</p>
       </div>
-      <SegmentedControl inline>
+      <SegmentedControl>
         <SegmentedOption v-for="mode in (['system', 'light', 'dark'] as ThemeMode[])" :key="mode" :active="values.theme === mode" @click="pickTheme(mode)">
           {{ t(`enum.theme.${mode}`) }}
         </SegmentedOption>

@@ -123,7 +123,6 @@ async function remove(id: number): Promise<void> {
             <Button v-for="preset in presets" :key="preset.id" :as="RouterLink" :to="presetLink(preset.id)" variant="secondary">
               <Icon :name="preset.icon" class="h-4 w-4" />{{ preset.title }}
             </Button>
-            <Button :as="RouterLink" :to="{ name: 'scheduled-task-new' }">{{ t('scheduled_task.new') }}</Button>
           </div>
         </template>
       </EmptyState>

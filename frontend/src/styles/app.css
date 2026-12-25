@@ -803,6 +803,26 @@ button, a, [role="button"], input, textarea, select, label { touch-action: manip
     text-overflow: ellipsis;
 }
 
+/* a phone docks the new conversation's composer at the bottom, where the thumb and the keyboard are, and centres
+   the greeting in what is left above it */
+@media (max-width: 767px) {
+    .chat-empty-state {
+        justify-content: flex-end;
+        padding-bottom: max(14px, env(safe-area-inset-bottom));
+    }
+    .chat-empty-inner {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        min-height: 0;
+    }
+    /* the composer centres itself with auto margins, which in a column would shrink it to its content */
+    .chat-empty-inner > * { width: 100%; }
+    .chat-empty-intro { margin-block: auto; }
+    /* back to its own height, so the overflow goes past the top edge (see below) */
+    .keyboard-open .chat-empty-inner { flex: none; }
+}
+
 /* The empty state centres its composer, so a growing textarea pushes upward into a wall of dead
    space below it. Pin it to the bottom instead — flush with the top of the keyboard — and give back
    the room pb-safe reserves for a home bar the keyboard now covers (env(safe-area-inset-*) is a
@@ -1353,6 +1373,9 @@ form:has(> .form-section) + .form-section { margin-top: 1.25rem; }
     justify-content: space-between;
     gap: 0.75rem;
 }
+/* a described head gives its text the line: the action drops under it rather than squeezing it into a column */
+.form-section-head:has(.form-section-description) { flex-wrap: wrap; }
+.form-section-head:has(.form-section-description) > :first-child { flex: 1 1 16rem; }
 .form-section-title {
     font-size: var(--text-body);
     font-weight: 600;
@@ -1537,6 +1560,19 @@ input[type="radio"] { accent-color: var(--color-brand); }
     box-shadow: var(--shadow-1);
     color: var(--color-ink);
 }
+/* ---- Meta row separators ----
+   `.dot-sep` draws the "·" before an item, in the row's own spacing; the row is pulled left by that spacing inside
+   a clipping parent, so the dot of an item that wrapped to a new line is cut off instead of dangling */
+.meta-row:has(> .dot-sep) { margin-left: -1rem; column-gap: 0; }
+.meta-row:has(> .dot-sep) > * { margin-left: 1rem; }
+.dot-sep { position: relative; }
+.dot-sep::before {
+    content: '·';
+    position: absolute;
+    left: -0.5rem;
+    transform: translateX(-50%);
+}
+
 /* ---- Progress bar (quota meters — profile, admin, sidebar) ----
    Extracted from the repeated "overflow-hidden h-* w-full rounded-full bg-black/10
    dark:bg-white/10" string; the fill's status color (brand/amber/red) stays inline per call

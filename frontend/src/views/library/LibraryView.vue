@@ -111,10 +111,8 @@ async function remove(item: Item): Promise<void> {
       </template>
       <template #meta>
         <span>{{ typeLabel(item) }}</span>
-        <span aria-hidden="true">·</span>
-        <span>{{ formatBytes(item.size) }}</span>
-        <span aria-hidden="true">·</span>
-        <time :datetime="item.updated_at">{{ timeAgo(item.updated_at) }}</time>
+        <span class="dot-sep">{{ formatBytes(item.size) }}</span>
+        <time class="dot-sep" :datetime="item.updated_at">{{ timeAgo(item.updated_at) }}</time>
       </template>
     </ResourceCard>
   </ListingPage>
