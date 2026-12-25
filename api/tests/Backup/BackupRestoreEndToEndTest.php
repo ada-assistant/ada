@@ -21,6 +21,7 @@ use App\Backup\BackupDatabase;
 use App\Backup\BackupException;
 use App\Backup\BackupRestorer;
 use App\Backup\TableClassification;
+use App\DataFixtures\AppFixtures;
 use App\Security\SecretCipher;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
@@ -74,7 +75,7 @@ final class BackupRestoreEndToEndTest extends KernelTestCase
         $this->scratch = DriverManager::getConnection([...$params, 'dbname' => $this->dbName]);
 
         $url = \sprintf('postgresql://%s:%s@%s:%s/%s?serverVersion=%s&charset=utf8', rawurlencode((string) $params['user']), rawurlencode((string) $params['password']), $params['host'], $params['port'] ?? 5432, $this->dbName, $params['serverVersion'] ?? '18');
-        foreach ([['doctrine:migrations:migrate', '--no-interaction'], ['doctrine:fixtures:load', '--no-interaction']] as $command) {
+        foreach ([['doctrine:migrations:migrate', '--no-interaction'], ['doctrine:fixtures:load', '--no-interaction', '--group='.AppFixtures::GROUP]] as $command) {
             $process = new Process([\PHP_BINARY, 'bin/console', ...$command], self::getContainer()->getParameter('kernel.project_dir'), ['APP_ENV' => 'dev', 'APP_DEBUG' => '0', 'DATABASE_URL' => $url], timeout: 300);
             $process->mustRun();
         }
