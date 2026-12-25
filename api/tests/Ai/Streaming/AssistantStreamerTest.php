@@ -22,6 +22,7 @@ use App\Ai\Debug\PromptFingerprintStore;
 use App\Ai\Streaming\AssistantStreamer;
 use App\Ai\Streaming\ChatCancellation;
 use App\Ai\Streaming\EmptyAnswerRescuer;
+use App\Ai\Streaming\RunningTurnStore;
 use App\Ai\Streaming\TurnStepCollector;
 use App\Ai\Tier\ConfiguredTiers;
 use App\Ai\Tier\Tier;
@@ -248,6 +249,7 @@ final class AssistantStreamerTest extends TestCase
         ?CitationRegistry $citations = null,
         ?EmptyAnswerRescuer $rescuer = null,
         ?ChatTurnLock $turnLock = null,
+        ?RunningTurnStore $runningTurns = null,
     ): array {
         $agentFactory = $this->createStub(AgentFactory::class);
         $agentFactory->method('agentFor')->willReturn($agent);
@@ -266,6 +268,7 @@ final class AssistantStreamerTest extends TestCase
             $fingerprints ?? new PromptFingerprintCollector(),
             new PromptFingerprintStore($fingerprintCache ?? new ArrayAdapter()),
             $steps ?? new TurnStepCollector(new MockClock()),
+            $runningTurns ?? new RunningTurnStore(new ArrayAdapter()),
             $citations ?? new CitationRegistry(),
             $rescuer ?? $this->createStub(EmptyAnswerRescuer::class),
             $turnLock ?? $this->createStub(ChatTurnLock::class),
@@ -855,6 +858,63 @@ final class AssistantStreamerTest extends TestCase
     // -------------------------------------------------------------------------
     // Reasoning channel
     // -------------------------------------------------------------------------
+
+    public function testEachStretchOfThinkingIsAStepBetweenTheToolCalls(): void
+    {
+        $steps = new TurnStepCollector(new MockClock());
+        [$streamer] = $this->buildStreamer(self::agentYielding(
+            new ThinkingDelta('Which city?'),
+            new ToolCallStart('call_1', 'weather'),
+            new ThinkingDelta('It will rain.'),
+            new TextDelta('Take an umbrella.'),
+        ), steps: $steps);
+
+        $result = $streamer->stream(self::makeConversation(1), 1, new MessageBag(), 's1');
+
+        self::assertNotNull($result);
+        self::assertSame(['reasoning', 'reasoning'], array_column($result->steps, 'tool'));
+        self::assertNotContains(null, array_column($result->steps, 'ended_at'));
+        self::assertStringNotContainsString('umbrella', json_encode($result->steps, \JSON_THROW_ON_ERROR));
+        self::assertStringNotContainsString('rain', json_encode($result->steps, \JSON_THROW_ON_ERROR));
+    }
+
+    public function testInlineThinkTagsAreAStepToo(): void
+    {
+        [$streamer] = $this->buildStreamer(self::agentYielding(new TextDelta('<think>Hmm.</think>'), new TextDelta('Hello.')));
+
+        $result = $streamer->stream(self::makeConversation(1), 1, new MessageBag(), 's1');
+
+        self::assertSame(['reasoning'], array_column($result->steps ?? [], 'tool'));
+    }
+
+    public function testABlockThatNeverStreamedIsAStepOnce(): void
+    {
+        [$streamer] = $this->buildStreamer(self::agentYielding(new ThinkingComplete('All at once.'), new TextDelta('Hello.')));
+
+        $result = $streamer->stream(self::makeConversation(1), 1, new MessageBag(), 's1');
+
+        self::assertSame(['reasoning'], array_column($result->steps ?? [], 'tool'));
+    }
+
+    public function testAClientThatReloadsWhileTheModelThinksFindsTheStep(): void
+    {
+        $runningTurns = new RunningTurnStore(new ArrayAdapter());
+        $seen = null;
+        [$streamer] = $this->buildStreamer(self::agentYieldingWithSideEffect(
+            static function () use ($runningTurns, &$seen): void {
+                $seen = $runningTurns->get(1);
+            },
+            new ThinkingDelta('Hmm.'),
+            new ThinkingDelta(' Still.'),
+        ), runningTurns: $runningTurns);
+
+        $streamer->stream(self::makeConversation(1), 1, new MessageBag(), 's1');
+
+        self::assertNotNull($seen);
+        self::assertSame('s1', $seen['stream_id']);
+        self::assertSame(['reasoning'], array_column($seen['steps'], 'tool'));
+        self::assertNull($seen['steps'][0]['ended_at']);
+    }
 
     public function testAccumulatesReasoningSeparatelyFromContent(): void
     {

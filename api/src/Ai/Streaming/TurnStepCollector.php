@@ -25,12 +25,15 @@ use Symfony\Contracts\Service\ResetInterface;
  * messages.
  *
  * A call made by a sub-task (delegate_task) is a child of the delegation's own step, one level deep.
+ * A stretch of the model's thinking is a step too, with its times only: never a word of it.
  *
  * @phpstan-type Call array{tool: string, detail: string|null, started_at: string, ended_at: string|null, ok: bool|null, sources?: list<array{type: string, id: int}>, media?: list<array{id: string, kind: string, filename?: string, size?: int}>, hosts?: list<string>, artifact?: array{id: string, version: int, type: string, title: string}, arguments?: list<array{name: string, value: string|null}>}
  * @phpstan-type Step array{tool: string, detail: string|null, started_at: string, ended_at: string|null, ok: bool|null, sources?: list<array{type: string, id: int}>, media?: list<array{id: string, kind: string, filename?: string, size?: int}>, hosts?: list<string>, artifact?: array{id: string, version: int, type: string, title: string}, arguments?: list<array{name: string, value: string|null}>, children?: list<Call>}
  */
 class TurnStepCollector implements ResetInterface
 {
+    public const string REASONING = 'reasoning';
+
     private const int MAX_HOSTS = 8;
 
     private ?int $userId = null;
@@ -78,6 +81,9 @@ class TurnStepCollector implements ResetInterface
      */
     public function open(string $tool, ?string $detail, bool $nested = false, array $arguments = []): void
     {
+        // the call would otherwise go under the thinking that led to it
+        $this->closeReasoning();
+
         $call = [
             'tool' => $tool,
             'detail' => $detail,
@@ -95,6 +101,42 @@ class TurnStepCollector implements ResetInterface
         } else {
             $this->steps[$parent]['children'][] = $call;
         }
+    }
+
+    /**
+     * @return bool false when a call is still running: what the model thinks then is not a step of its own
+     */
+    public function openReasoning(): bool
+    {
+        if (null !== $this->openStep()) {
+            return false;
+        }
+
+        $this->open(self::REASONING, null);
+
+        return true;
+    }
+
+    public function closeReasoning(): bool
+    {
+        $step = $this->openStep();
+        if (null === $step || self::REASONING !== $this->steps[$step]['tool']) {
+            return false;
+        }
+
+        $this->close(true);
+
+        return true;
+    }
+
+    /**
+     * @param list<Step> $steps
+     *
+     * @return list<Step> the tool calls, without the thinking between them
+     */
+    public static function toolCalls(array $steps): array
+    {
+        return array_values(array_filter($steps, static fn (array $step): bool => self::REASONING !== $step['tool']));
     }
 
     /**

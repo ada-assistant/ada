@@ -34,6 +34,13 @@ final class StreamedAssistantResultTest extends TestCase
         self::assertFalse($result->endedWithTool('weather'));
     }
 
+    public function testThinkingAfterTheLastToolDoesNotCount(): void
+    {
+        $result = new StreamedAssistantResult('x', steps: [self::step('task_stay_silent'), self::step('reasoning')]);
+
+        self::assertTrue($result->endedWithTool('task_stay_silent'));
+    }
+
     public function testAToolFollowedByMoreWorkIsNotTheEnd(): void
     {
         self::assertFalse((new StreamedAssistantResult('x', steps: [self::step('task_stay_silent'), self::step('weather')]))->endedWithTool('task_stay_silent'));

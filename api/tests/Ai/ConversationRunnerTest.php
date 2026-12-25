@@ -227,6 +227,7 @@ final class ConversationRunnerTest extends TestCase
             new PromptFingerprintCollector(),
             new PromptFingerprintStore(new ArrayAdapter()),
             new TurnStepCollector(new MockClock()),
+            new RunningTurnStore(new ArrayAdapter()),
             new CitationRegistry(),
             $this->createStub(EmptyAnswerRescuer::class),
             $this->createStub(ChatTurnLock::class),

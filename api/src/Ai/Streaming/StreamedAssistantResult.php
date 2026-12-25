@@ -64,7 +64,9 @@ final readonly class StreamedAssistantResult
     // the last thing the turn did before its final text was this tool: whatever it wrote after is a closing remark
     public function endedWithTool(string $tool): bool
     {
-        return [] !== $this->steps && $tool === $this->steps[array_key_last($this->steps)]['tool'];
+        $calls = TurnStepCollector::toolCalls($this->steps);
+
+        return [] !== $calls && $tool === $calls[array_key_last($calls)]['tool'];
     }
 
     public function hasReasoning(): bool

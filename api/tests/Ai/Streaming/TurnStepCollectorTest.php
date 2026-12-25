@@ -32,6 +32,51 @@ final class TurnStepCollectorTest extends TestCase
         self::assertSame([1, 2, '2-0'], [$collector->userId(), $collector->conversationId(), $collector->streamId()]);
     }
 
+    public function testAStretchOfThinkingIsAStepWithItsTimesOnly(): void
+    {
+        $clock = new MockClock('2026-10-05T10:00:00+00:00');
+        $collector = new TurnStepCollector($clock);
+        $collector->begin(1, 2, '2-0');
+
+        self::assertTrue($collector->openReasoning());
+        self::assertFalse($collector->openReasoning());
+        $clock->modify('+3 seconds');
+        self::assertTrue($collector->closeReasoning());
+        self::assertFalse($collector->closeReasoning());
+
+        self::assertSame([[
+            'tool' => 'reasoning',
+            'detail' => null,
+            'started_at' => '2026-10-05T10:00:00+00:00',
+            'ended_at' => '2026-10-05T10:00:03+00:00',
+            'ok' => true,
+        ]], $collector->steps());
+    }
+
+    public function testAToolCallEndsTheThinkingRatherThanGoingUnderIt(): void
+    {
+        $collector = new TurnStepCollector(new MockClock());
+        $collector->begin(1, 2, '2-0');
+
+        $collector->openReasoning();
+        $collector->open('web_search', null, true);
+
+        self::assertSame(['reasoning', 'web_search'], array_column($collector->steps(), 'tool'));
+        self::assertNotNull($collector->steps()[0]['ended_at']);
+        self::assertSame(['web_search'], array_column(TurnStepCollector::toolCalls($collector->steps()), 'tool'));
+    }
+
+    public function testARunningCallIsNeitherClosedNorInterruptedByThinking(): void
+    {
+        $collector = new TurnStepCollector(new MockClock());
+        $collector->begin(1, 2, '2-0');
+        $collector->open('delegate_task', null);
+
+        self::assertFalse($collector->openReasoning());
+        self::assertFalse($collector->closeReasoning());
+        self::assertNull($collector->steps()[0]['ended_at']);
+    }
+
     public function testACallIsOpenedThenClosed(): void
     {
         $clock = new MockClock('2026-10-05T10:00:00+00:00');

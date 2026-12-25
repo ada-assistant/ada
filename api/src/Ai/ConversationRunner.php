@@ -19,6 +19,7 @@ use App\Ai\Multimodal\UserMessageComposer;
 use App\Ai\Streaming\AssistantStreamer;
 use App\Ai\Streaming\RunningTurnStore;
 use App\Ai\Streaming\StreamedAssistantResult;
+use App\Ai\Streaming\TurnStepCollector;
 use App\Ai\Subagent\SubagentScope;
 use App\Ai\Tier\ConfiguredTiers;
 use App\Entity\ChatMessage;
@@ -351,15 +352,16 @@ readonly class ConversationRunner
     {
         // an error, not a warning: a task that silently stops delivering must reach Sentry, and the
         // tools it called are the only trace of where the turn stopped (no row is persisted for it)
+        $calls = TurnStepCollector::toolCalls($streamResult->steps);
         $this->logger->error('A scheduled turn ended without a visible answer.', [
             'conversation_id' => $channelId,
             'owner_id' => $userId,
             'model_tier' => $streamResult->tierName,
             'finish_reason' => $streamResult->finishReason,
             'has_reasoning' => $streamResult->hasReasoning(),
-            'tool_calls' => \count($streamResult->steps),
-            'tools' => array_column($streamResult->steps, 'tool'),
-            'failed_tools' => \count(array_filter($streamResult->steps, static fn (array $step): bool => false === $step['ok'])),
+            'tool_calls' => \count($calls),
+            'tools' => array_column($calls, 'tool'),
+            'failed_tools' => \count(array_filter($calls, static fn (array $step): bool => false === $step['ok'])),
             'preamble_count' => \count($streamResult->preambles),
             'prompt_tokens' => $streamResult->promptTokens,
             'completion_tokens' => $streamResult->completionTokens,
