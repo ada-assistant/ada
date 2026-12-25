@@ -172,7 +172,7 @@ defineExpose({ focus: () => composer.value?.focus() })
 <template>
   <div class="flex flex-1 min-h-0 flex-col bg-surface text-ink antialiased">
     <div v-if="isEmpty && !readOnly" class="chat-empty-state flex flex-1 min-h-0 flex-col items-center justify-center px-4 pt-6 pb-[72px]">
-      <div class="w-full max-w-3xl">
+      <div class="chat-empty-inner w-full max-w-3xl">
         <div class="chat-empty-intro mb-5 text-center">
           <Transition name="swap" mode="out-in">
             <div v-if="temporary" key="temporary">

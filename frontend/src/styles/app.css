@@ -803,6 +803,26 @@ button, a, [role="button"], input, textarea, select, label { touch-action: manip
     text-overflow: ellipsis;
 }
 
+/* a phone docks the new conversation's composer at the bottom, where the thumb and the keyboard are, and centres
+   the greeting in what is left above it */
+@media (max-width: 767px) {
+    .chat-empty-state {
+        justify-content: flex-end;
+        padding-bottom: max(14px, env(safe-area-inset-bottom));
+    }
+    .chat-empty-inner {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        min-height: 0;
+    }
+    /* the composer centres itself with auto margins, which in a column would shrink it to its content */
+    .chat-empty-inner > * { width: 100%; }
+    .chat-empty-intro { margin-block: auto; }
+    /* back to its own height, so the overflow goes past the top edge (see below) */
+    .keyboard-open .chat-empty-inner { flex: none; }
+}
+
 /* The empty state centres its composer, so a growing textarea pushes upward into a wall of dead
    space below it. Pin it to the bottom instead — flush with the top of the keyboard — and give back
    the room pb-safe reserves for a home bar the keyboard now covers (env(safe-area-inset-*) is a
