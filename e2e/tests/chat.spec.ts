@@ -65,7 +65,11 @@ test('the thinking of a model is not shown, only its answer', async ({ page }) =
   await ask(page, 'Think first e2e:think')
 
   await expect(main(page)).toContainText('After thinking, the answer is 42.')
-  await expect(main(page)).not.toContainText('step by step')
+
+  await page.getByRole('button', { name: /1 step/ }).click()
+  const steps = page.getByRole('dialog', { name: 'Steps' })
+  await expect(steps.getByRole('listitem')).toContainText('Thinking')
+  await expect(page.locator('body')).not.toContainText('Let me think about this')
 })
 
 test('a tool that needs no approval runs and its step is listed', async ({ page }) => {

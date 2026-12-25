@@ -3677,6 +3677,10 @@ Collez l’URL se terminant par .ics, ou un lien webcal://.</target>
                 <source>chat.assistant.sources_count</source>
                 <target>{count, plural, one {# source} other {# sources}}</target>
             </trans-unit>
+            <trans-unit id="chat.steps.title">
+                <source>chat.steps.title</source>
+                <target>Étapes</target>
+            </trans-unit>
             <trans-unit id="chat.sources.title">
                 <source>chat.sources.title</source>
                 <target>Sources</target>

@@ -14,6 +14,8 @@ function message(over: Partial<ChatMessage> = {}): ChatMessage {
 const render = (m: ChatMessage, props: Record<string, unknown> = {}) =>
   mount(AssistantMessage, { props: { message: m, isLast: true, scheduled: false, ...props }, global: { plugins: [createPinia()], stubs: { Markdown: true, Icon: true, CopyButton: true } } })
 
+const trigger = 'button[aria-haspopup="dialog"]'
+
 const src = (index: number) => ({ name: `S${index}`, reference: `https://s${index}.test`, snippet: '', index, host: `s${index}.test` })
 
 describe('AssistantMessage', () => {
@@ -64,31 +66,31 @@ describe('AssistantMessage', () => {
   })
 
   it('has no steps button when the turn used no tool', () => {
-    expect(render(message()).find('button[aria-expanded]').exists()).toBe(false)
+    expect(render(message()).find(trigger).exists()).toBe(false)
   })
 
-  it('folds the steps by default and unfolds them on click', async () => {
+  it('opens the steps in a sheet, only on click', async () => {
     const w = render(message({ steps: [step(), step()], durationMs: 6000 }))
-    const button = w.find('button[aria-expanded]')
-    expect(button.text()).toContain('chat.assistant.steps_timed')
-    expect(button.attributes('aria-expanded')).toBe('false')
+    expect(w.find(trigger).text()).toContain('chat.assistant.steps_timed')
+    expect(w.findComponent({ name: 'StepsSheet' }).props('open')).toBe(false)
     expect(w.find('ol').exists()).toBe(false)
-    await button.trigger('click')
-    expect(button.attributes('aria-expanded')).toBe('true')
+    await w.find(trigger).trigger('click')
+    expect(w.findComponent({ name: 'StepsSheet' }).props('open')).toBe(true)
     expect(w.findAll('li')).toHaveLength(2)
   })
 
-  it('unfolds by itself while a tool runs and names the running step in the button only', () => {
+  it('never opens by itself while steps are added, and names the running one', async () => {
     const w = render(message({ streaming: true, steps: [step({ ended_at: null })] }))
-    expect(w.find('button[aria-expanded]').attributes('aria-expanded')).toBe('true')
-    expect(w.find('button[aria-expanded]').text()).toContain('Searching…')
-    expect(w.text().split('Searching…')).toHaveLength(2)
-    expect(w.find('ol [data-status="running"] .shimmer').exists()).toBe(true)
+    expect(w.findComponent({ name: 'StepsSheet' }).props('open')).toBe(false)
+    expect(w.find(trigger).text()).toContain('Searching…')
+    await w.setProps({ message: message({ streaming: true, steps: [step(), step({ label: 'Reading', ended_at: null })] }) })
+    expect(w.findComponent({ name: 'StepsSheet' }).props('open')).toBe(false)
+    expect(w.find(trigger).text()).toContain('Reading…')
   })
 
   it('says the model is thinking while nothing has streamed yet, with nothing to unfold', () => {
     const w = render(message({ streaming: true, content: '', steps: [] }))
-    expect(w.find('button[aria-expanded]').exists()).toBe(false)
+    expect(w.find(trigger).exists()).toBe(false)
     const line = w.find('[data-status="running"]')
     expect(line.text()).toContain('tool.activity.reasoning…')
     expect(line.find('icon-stub').attributes('name')).toBe('lucide:loader-circle')
@@ -96,11 +98,11 @@ describe('AssistantMessage', () => {
   })
 
   it('has no button while text streams without any tool', () => {
-    expect(render(message({ streaming: true, content: 'Hel', steps: [] })).find('button[aria-expanded]').exists()).toBe(false)
+    expect(render(message({ streaming: true, content: 'Hel', steps: [] })).find(trigger).exists()).toBe(false)
   })
 
   it('spins the loader of the running steps button instead of fading it', () => {
-    const icon = render(message({ streaming: true, steps: [step({ ended_at: null })] })).find('button[aria-expanded] icon-stub')
+    const icon = render(message({ streaming: true, steps: [step({ ended_at: null })] })).find(`${trigger} icon-stub`)
     expect(icon.attributes('name')).toBe('lucide:loader-circle')
     expect(icon.classes()).toContain('animate-spin')
     expect(icon.classes()).not.toContain('animate-pulse')
@@ -114,11 +116,11 @@ describe('AssistantMessage', () => {
 
   it('shows only the count while streaming, no duration', () => {
     const w = render(message({ streaming: true, steps: [step()], durationMs: 3000 }))
-    expect(w.find('button[aria-expanded]').text()).not.toContain('_timed')
+    expect(w.find(trigger).text()).not.toContain('_timed')
   })
 
   it('falls back to the bare count when the duration is unknown', () => {
-    const text = render(message({ steps: [step()], durationMs: null })).find('button[aria-expanded]').text()
+    const text = render(message({ steps: [step()], durationMs: null })).find(trigger).text()
     expect(text).toContain('chat.assistant.steps')
     expect(text).not.toContain('_timed')
   })
@@ -131,7 +133,7 @@ describe('AssistantMessage', () => {
 
   it('counts the failed steps in the summary and marks their line', async () => {
     const w = render(message({ steps: [step(), step({ ok: false })], durationMs: 2000 }))
-    const button = w.find('button[aria-expanded]')
+    const button = w.find(trigger)
     expect(button.text()).toContain('chat.assistant.steps_failed_timed')
     await button.trigger('click')
     expect(w.findAll('li [data-status="error"]')).toHaveLength(1)
@@ -140,7 +142,7 @@ describe('AssistantMessage', () => {
   it('times a step that took a second or more, and unfolds a detail too long for the line', async () => {
     const long = 'x'.repeat(80)
     const w = render(message({ steps: [step({ started_at: '2026-10-06T07:30:00Z', ended_at: '2026-10-06T07:30:04Z' }), step({ detail: long })] }))
-    await w.find('button[aria-expanded]').trigger('click')
+    await w.find(trigger).trigger('click')
     const [timed, wordy] = w.findAll('li')
     expect(timed.text()).toMatch(/4\s?s/)
     expect(timed.find('button').exists()).toBe(false)
@@ -152,7 +154,7 @@ describe('AssistantMessage', () => {
   it('unfolds a step on what the tool was given, and hides what must not be shown', async () => {
     const w = render(message({ steps: [step({ detail: '“a souvenir”', arguments: [{ name: 'content', value: 'a souvenir' }, { name: 'headers', value: null }] })] }))
     expect(w.find('dl').exists()).toBe(false)
-    await w.find('button[aria-expanded]').trigger('click')
+    await w.find(trigger).trigger('click')
     await w.find('li button').trigger('click')
     const terms = w.findAll('dt').map((n) => n.text())
     expect(terms).toEqual(['content', 'headers'])
@@ -166,11 +168,12 @@ describe('AssistantMessage', () => {
   it('unfolds a delegation on the calls of its sub-task while it runs, and lets it be opened afterwards', async () => {
     const call = step({ tool: 'web_fetch', label: 'Reading', detail: 'example.org' })
     const running = render(message({ streaming: true, steps: [step({ tool: 'delegate_task', label: 'Delegating', ended_at: null, children: [call, { ...call, ended_at: null }] })] }))
+    await running.find(trigger).trigger('click')
     expect(running.findAll('ol ol li')).toHaveLength(2)
     expect(running.findAll('ol ol [data-status="running"]')).toHaveLength(1)
 
     const done = render(message({ steps: [step({ tool: 'delegate_task', label: 'Delegating', children: [call] })] }))
-    await done.find('button[aria-expanded]').trigger('click')
+    await done.find(trigger).trigger('click')
     expect(done.find('ol ol').exists()).toBe(false)
     await done.find('ol button[aria-expanded]').trigger('click')
     expect(done.find('ol ol li').text()).toContain('Reading')
@@ -178,13 +181,13 @@ describe('AssistantMessage', () => {
 
   it('does not show as running a step that a finished turn left open', async () => {
     const w = render(message({ steps: [step({ ended_at: null, ok: null })] }))
-    await w.find('button[aria-expanded]').trigger('click')
+    await w.find(trigger).trigger('click')
     expect(w.find('ol [data-status="running"]').exists()).toBe(false)
   })
 
   it('lists under a search the sites it brought back, but not the one site of a page that was read', async () => {
     const w = render(message({ steps: [step({ hosts: ['a.test', 'b.test'] }), step({ tool: 'web_fetch', hosts: ['a.test'] })] }))
-    await w.find('button[aria-expanded]').trigger('click')
+    await w.find(trigger).trigger('click')
     const [search, read] = w.findAll('ol > li')
     expect(read.find('button').exists()).toBe(false)
     await search.find('button').trigger('click')
