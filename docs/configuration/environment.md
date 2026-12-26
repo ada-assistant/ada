@@ -21,7 +21,6 @@ The `.env` next to `compose.yaml` holds the deployment settings; the
 | `ADA_VERSION` | the release of your `compose.yaml` | The release to run, e.g. `x.y.z`. The compose file you download is already pinned to its release, so that an update is your decision; set this to move to another one. |
 | `ADA_LOG_LEVEL` | `info` | The lowest level the [logs](../operations.md#logs) keep: `debug`, `info`, `notice`, `warning` or `error`. |
 | `ADA_BACKUP_PASSPHRASE` | empty | Encrypts the archives of [`ada:backup:create`](../backup.md#encrypt-the-archive), and is needed to verify or restore them. Not the key of the stored secrets. |
-| `ADA_BACKUP_DIR` | `/srv/app/backups` | Where the archives are written: the `backups` volume of `compose.yaml`. |
 | `ADA_PORT` | `127.0.0.1:8080` | The host address and port Ada listens on in plain HTTP, for the [reverse proxy](../installation.md#reverse-proxy). A port alone (`8080`) publishes it on every interface, for a proxy on another host: close it in the firewall. |
 | `TRUSTED_PROXIES` | `private_ranges` | The addresses whose `X-Forwarded-*` headers Ada believes, comma-separated IPs or CIDRs. The default covers a proxy on the host or the Docker network. |
 | `MAILER_DSN` | `null://null` | How e-mails are sent, as a [Symfony Mailer DSN](https://symfony.com/doc/current/mailer.html), e.g. `smtp://user:pass@smtp.example.com:587`. The default sends nothing: no password reset, no welcome e-mail. |
@@ -33,12 +32,12 @@ The `.env` next to `compose.yaml` holds the deployment settings; the
 
 ### Readable stack traces for the web interface
 
-The bundles of a release are minified. Each release carries `ada-sourcemaps.tar.gz` (the source maps and the bundles they belong to, tied together by debug IDs, so no release name or URL has to match). To get readable frames for the errors of the web interface, send it to your tracker once per release, for example with [`sentry-cli`](https://docs.sentry.io/cli/):
+The bundles of a release are minified. Each release carries `ada-sourcemaps.tar.gz` (the source maps and the bundles they belong to, tied together by debug IDs, so no release name or URL has to match). To get readable frames for the errors of the web interface, send it to your tracker once per release (`x.y.z` below is the one you run), for example with [`sentry-cli`](https://docs.sentry.io/cli/):
 
 ```bash
 mkdir maps && tar -xzf ada-sourcemaps.tar.gz -C maps
 SENTRY_URL=https://sentry.example.com SENTRY_AUTH_TOKEN=... SENTRY_ORG=... SENTRY_PROJECT=... \
-  sentry-cli sourcemaps upload --release 0.5.1 maps
+  sentry-cli sourcemaps upload --release x.y.z maps
 ```
 
 The source maps are never served by Ada.

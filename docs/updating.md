@@ -12,6 +12,9 @@ docker compose pull
 docker compose up -d
 ```
 
+An `ADA_VERSION` set in `.env` wins over the version of the compose file: after downloading the new one, change
+that line or remove it.
+
 The `php` service applies the migrations before it serves anything; the workers wait for it. Going
 back to an older release after its migrations ran is not supported: [restore the backup](backup.md#restore-on-a-new-server) instead.
 

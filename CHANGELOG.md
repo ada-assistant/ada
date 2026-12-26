@@ -9,8 +9,11 @@ The server, the web interface and the `ada` command-line client are released tog
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-26
+
 ### Added
 
+- Anthropic, OpenAI, Google Gemini and Mistral are served through their own API: give a provider its `type` and its key. It brings Anthropic's prompt cache and signed thinking, OpenAI's Responses API (which Ada tells to store nothing) and Gemini's native API, and the Models page suggests the models each is known to serve. Any other OpenAI-compatible server works as before. See [AI providers](docs/configuration/ai-providers.md).
 - A script or a program Ada writes is now a **code** artifact: it opens in the panel beside the conversation with syntax highlighting, can be edited by hand, keeps its versions and downloads under its file name.
 - The first administrator can be created from the browser: while the instance has no account, the `php` service prints a one-time address at start. `ada:admin:create` still works. See [Installation](docs/installation.md#start).
 - **Administration → Diagnostics** lists what is silently missing (e-mail, push, encryption key, web search, error reporting) and tries an e-mail, a push notification or a model on demand. See [Operations](docs/operations.md).
@@ -30,16 +33,22 @@ The server, the web interface and the `ada` command-line client are released tog
 - A usage history: who consumed what, on which model and from where, with a cost estimated from a price written on each model. **Administration → Usage** groups and exports it, and each account reads its previous months under **Profile → Usage**. Kept 24 months by default (`advanced.usage`). See [Usage and costs](docs/administration.md#usage-and-costs).
 - A warning, once a month, when an account passes 80% of its monthly quota.
 - The quota a new account starts with is a setting (`advanced.quota`).
+- An account is told, in its inbox and by e-mail, when it signs in from a browser it has never used.
+- The thinking of a model is listed among the steps of an answer, with its duration; its text is still never shown.
+- In the app installed on an iPhone or iPad, a notification that iOS brought back without opening is offered when you return.
 
 ### Changed
 
-- With Sentry enabled, the SDK is now version 6: an exception that is logged and then thrown makes one event instead of two, and the `code` and `state` query parameters are filtered out.
 - **Breaking: `config.json` is no longer read.** The configuration lives in the database, encrypted with the key of the stored secrets, so the keys of the providers, the SSO client secrets and the bot tokens are no longer in clear on disk. `ada:config:import` imports the file once, as the first configuration; this command only exists in 0.6. See [Upgrade to 0.6](UPGRADE.md#upgrade-to-06).
+- With Sentry enabled, the SDK is now version 6: an exception that is logged and then thrown makes one event instead of two, and the `code` and `state` query parameters are filtered out.
 - A change of configuration applies from the next message, without `docker compose restart`: the workers restart by themselves after their current message.
 - The configuration is part of the backups, and of the rotation of the encryption key.
 - The installation instructions download `compose.yaml` from the latest release, where it is already pinned to that release: no version number to write by hand.
 - The healthcheck of the `php` service asks the application, not only the web server, and the three workers have a healthcheck of their own. The compose file of an installation has to be updated: see [UPGRADE.md](UPGRADE.md).
 - In production the logs are JSON lines on stderr (`docker compose logs`), not `var/log/prod.log`.
+- The start of a request stays identical from one turn to the next, and during a turn, so that the prompt cache of a provider serves more of it. A conversation keeps the memory it first read until a fact is edited.
+- The steps of an answer open in a panel (a sheet on a phone) instead of unfolding in the conversation.
+- The web interface is tidier on a desktop and on a phone: listing headers, empty states, rows that wrap instead of being cut, and a composer docked at the bottom of a new conversation on a phone.
 
 ### Removed
 
@@ -52,6 +61,10 @@ The server, the web interface and the `ada` command-line client are released tog
 - In the app installed on an iPhone or iPad, a download no longer leaves Ada for a system page with no way back: the file is handed to the share sheet.
 - The administration guide gave 1,000,000 tokens each as the default monthly quota; it is 5,000,000 in and 1,000,000 out.
 - The address of a feed is encrypted in the database, like those of calendars and connectors. The migration encrypts the existing ones.
+- In the app installed on an iPhone or iPad, a push notification moves the badge of the icon while the app is closed, and the area behind the status bar follows a change of theme.
+- A fact of the memory is no longer dropped as a duplicate when its theme is created in the same maintenance pass.
+- With the `ada` CLI, `/undo` restores the files of a permanent batch deletion.
+- A change of a scheduled task refused by Ada (an invalid time zone or recurrence) is no longer saved in part.
 
 ### Security
 
@@ -60,6 +73,8 @@ The server, the web interface and the `ada` command-line client are released tog
 - An SSO identity is bound to the issuer it was made under. After the `issuer` of a provider changes, the accounts linked to it sign in another way and link the provider again from their profile.
 - For 24 hours after an administrator changed the address of an account, no password reset link is sent to it: the owner, told at the previous address, has that long to react.
 - With Sentry enabled, the addresses of outbound requests (feeds, calendars, connectors) no longer travel as breadcrumbs of an error.
+- The dependencies with a published advisory are updated.
+- The production logs no longer carry the query string of a request (search text, the address of a feed, the codes of a single sign-on).
 
 ## [0.5.1] - 2026-12-21
 
@@ -280,7 +295,8 @@ First public release.
 - A production image and `compose.prod.yaml`, database migrations, and the guides to install, update
   and back up an installation.
 
-[Unreleased]: https://github.com/ada-assistant/ada/compare/0.5.1...HEAD
+[Unreleased]: https://github.com/ada-assistant/ada/compare/0.6.0...HEAD
+[0.6.0]: https://github.com/ada-assistant/ada/compare/0.5.1...0.6.0
 [0.5.1]: https://github.com/ada-assistant/ada/compare/0.5.0...0.5.1
 [0.5.0]: https://github.com/ada-assistant/ada/compare/0.4.0...0.5.0
 [0.4.0]: https://github.com/ada-assistant/ada/compare/0.3.0...0.4.0

@@ -6,16 +6,17 @@
 **Ada is a self-hostable, configurable AI agent** — with tools, memory, skills and real-time chat — built on
 Symfony.
 
-Point it at the LLM provider of your choice (any OpenAI-compatible endpoint — Mistral, OpenAI,
-Scaleway, OVHcloud, a local Ollama, …), give it the tools you need, and extend it with MCP connectors.
+Point it at the LLM provider of your choice (Anthropic, OpenAI, Google Gemini, Mistral, or any
+OpenAI-compatible server — Scaleway, OVHcloud, a local Ollama, …), give it the tools you need, and extend it
+with MCP connectors.
 
 ---
 
 ## Features
 
-- **Bring your own model** — any OpenAI-compatible API (Mistral, OpenAI, Scaleway, OVHcloud, a
-  local Ollama, …), selected per *tier* — configure as many tiers as you want, name them and
-  describe them freely, and pick which one is the default.
+- **Bring your own model** — Anthropic, OpenAI, Google Gemini and Mistral through their own API, and any
+  OpenAI-compatible server (Scaleway, OVHcloud, a local Ollama, …), selected per *tier*: configure as many
+  tiers as you want, name them and describe them freely, and pick which one is the default.
 - **Real-time streaming chat** — a single response bubble that morphs from "thinking" to
   "Using {tool}…" to streamed text, over Mercure (SSE).
 - **Tools & skills** — the assistant calls tools (web search, weather, news, calendars, RSS,
@@ -32,7 +33,10 @@ Scaleway, OVHcloud, a local Ollama, …), give it the tools you need, and extend
 - **Scheduling & notifications** — scheduled tasks started by the clock (hourly to monthly, any time zone), a
   feed, a calendar or a webhook, drafted from a sentence, able to stay silent until there is news and to
   remember from one run to the next, with web-push notifications.
-- **Several accounts** — created from the console, with per-user calendars and feeds and monthly token quotas.
+- **Administration** — providers, models, tiers, accounts and quotas are set in the web interface, with
+  usage and estimated costs, an audit journal, status and diagnostics pages.
+- **Several accounts** — each with its own conversations, memory, calendars and feeds, and monthly token quotas.
+- **Backup and restore** — one command archives the database and the files, on a schedule if you like.
 - **Secrets encrypted at rest** — calendar URLs, connector secrets and device tokens are encrypted in the database.
 
 ## Tech stack
@@ -42,7 +46,7 @@ Scaleway, OVHcloud, a local Ollama, …), give it the tools you need, and extend
 | Backend | PHP 8.6, Symfony 8.2 |
 | Database | PostgreSQL 18 (dev/prod, also the message queue) — SQLite for the test suite |
 | Frontend | Vue 3 single-page app (Vite, TypeScript, Pinia, Tailwind CSS) over a JSON API |
-| AI | `symfony/ai-bundle` — generic OpenAI-compatible platform only |
+| AI | `symfony/ai-bundle` — Anthropic, OpenAI, Gemini, Mistral and generic OpenAI-compatible bridges |
 | Messaging | Symfony Messenger + Mercure (SSE) |
 | Server | FrankenPHP (Caddy + PHP + built-in Mercure hub) |
 
@@ -76,11 +80,13 @@ The [installation guide](docs/installation.md) explains each step and shows the 
 
 ## Documentation
 
-- **[Installation](docs/installation.md)**, **[updating](docs/updating.md)** (with the [upgrade notes](UPGRADE.md)) and backup.
+- **[Installation](docs/installation.md)**, **[updating](docs/updating.md)** (with the [upgrade notes](UPGRADE.md)),
+  **[backup and restore](docs/backup.md)** and **[operations](docs/operations.md)**.
 - **[Configuration](docs/configuration/README.md)**: [the instance](docs/configuration/instance.md),
   [AI providers and tiers](docs/configuration/ai-providers.md),
+  [messaging apps](docs/configuration/messaging-apps.md),
   [environment variables](docs/configuration/environment.md).
-- **[Administration](docs/administration.md)**: administrators, accounts and token quotas.
+- **[Administration](docs/administration.md)**: administrators, accounts, quotas, usage and costs, audit journal.
 - **[Ada CLI](docs/cli.md)**: connect a machine with the `ada` command-line client.
 
 ## Contributing
