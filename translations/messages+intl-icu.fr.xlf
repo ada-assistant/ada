@@ -7214,6 +7214,22 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
                 <source>setup.error.closed</source>
                 <target>Cette instance a déjà un compte.</target>
             </trans-unit>
+            <trans-unit id="download.ready">
+                <source>download.ready</source>
+                <target>{name} est prêt.</target>
+            </trans-unit>
+            <trans-unit id="download.share">
+                <source>download.share</source>
+                <target>Enregistrer ou partager</target>
+            </trans-unit>
+            <trans-unit id="download.failed">
+                <source>download.failed</source>
+                <target>Le fichier n’a pas pu être téléchargé.</target>
+            </trans-unit>
+            <trans-unit id="download.unsupported">
+                <source>download.unsupported</source>
+                <target>Cet appareil ne peut pas partager ce fichier.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>
