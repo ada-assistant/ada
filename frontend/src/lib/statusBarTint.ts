@@ -1,3 +1,5 @@
+import { installedIos } from '@/lib/installedIos'
+
 // webkit samples the status bar colour of an installed ios app once per document: only a reload changes it
 const SETTLE_MS = 300
 const BUSY = 'dialog[open], [aria-modal="true"], [contenteditable="true"], [data-unsent]'
@@ -23,7 +25,6 @@ export function refreshStatusBarTint(): void {
   // ios flips the theme back and forth in the background to take its app switcher snapshots
   timer = setTimeout(() => {
     if (sampled === null || sampled === isDark() || document.visibilityState !== 'visible') return
-    const installedIos = matchMedia('(display-mode: standalone)').matches && CSS.supports('-webkit-touch-callout', 'none')
-    if (installedIos && !hasUnsentInput()) location.reload()
+    if (installedIos() && !hasUnsentInput()) location.reload()
   }, SETTLE_MS)
 }
