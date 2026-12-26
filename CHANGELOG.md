@@ -47,6 +47,7 @@ The server, the web interface and the `ada` command-line client are released tog
 
 ### Fixed
 
+- Ada no longer fails to start when the id of its encryption key is made of digits only, which happens to about 2% of keys.
 - In the app installed on an iPhone or iPad, a download no longer leaves Ada for a system page with no way back: the file is handed to the share sheet.
 - The administration guide gave 1,000,000 tokens each as the default monthly quota; it is 5,000,000 in and 1,000,000 out.
 - The address of a feed is encrypted in the database, like those of calendars and connectors. The migration encrypts the existing ones.

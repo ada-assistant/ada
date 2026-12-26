@@ -30,7 +30,7 @@ final readonly class SecretCipher
 
     private bool $appSecretFallback;
 
-    /** @var array<string, string> derived keys by id, the current one first */
+    /** @var array<array-key, string> derived keys by id, the current one first; php makes an int of an id made of digits */
     private array $keys;
 
     public function __construct(
@@ -68,7 +68,7 @@ final readonly class SecretCipher
         }
 
         $this->keys = $keys;
-        $this->currentId = array_key_first($keys);
+        $this->currentId = (string) array_key_first($keys);
     }
 
     public function encrypt(string $plaintext): string
@@ -127,7 +127,7 @@ final readonly class SecretCipher
     /** @return list<string> */
     public function previousKeyIds(): array
     {
-        return \array_slice(array_keys($this->keys), 1);
+        return array_map(strval(...), \array_slice(array_keys($this->keys), 1));
     }
 
     public function usesAppSecretFallback(): bool

@@ -153,6 +153,22 @@ final class SecretCipherTest extends TestCase
         new SecretCipher('app-secret', 'key-a', 'key-b,key-a');
     }
 
+    // PHP turns an array key made of digits into an int; "numeric-id-64" derives the key id 10218857
+    public function testAKeyWhoseIdIsOnlyDigitsWorksAsAnyOther(): void
+    {
+        $current = new SecretCipher('app-secret', 'numeric-id-64');
+        $encrypted = $current->encrypt('secret');
+
+        self::assertSame('10218857', $current->currentKeyId());
+        self::assertSame('secret', $current->decrypt($encrypted));
+        self::assertFalse($current->needsRotation($encrypted));
+
+        $rotated = new SecretCipher('app-secret', 'newer', 'numeric-id-64');
+
+        self::assertSame(['10218857'], $rotated->previousKeyIds());
+        self::assertSame('secret', $rotated->decrypt($encrypted));
+    }
+
     public function testTheFallbackOnAppSecretIsReported(): void
     {
         self::assertTrue((new SecretCipher('app-secret'))->usesAppSecretFallback());

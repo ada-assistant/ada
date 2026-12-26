@@ -79,6 +79,15 @@ final class SecretsRotateCommandTest extends KernelTestCase
         return [$calendar, $feed];
     }
 
+    public function testTheStatusMarksACurrentKeyWhoseIdIsOnlyDigits(): void
+    {
+        $cipher = new SecretCipher('app', 'numeric-id-64');
+        $this->store('calendar', (int) CalendarFactory::createOne()->getId(), $cipher->encrypt('https://cal.example/secret.ics'));
+
+        self::assertSame(Command::SUCCESS, $this->runStatus($cipher));
+        self::assertStringContainsString('10218857 (current)', $this->output->fetch());
+    }
+
     public function testADryRunCountsAndWritesNothing(): void
     {
         [$calendar, $feed] = $this->seed();
