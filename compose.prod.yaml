@@ -39,6 +39,8 @@ x-ada: &ada
         VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
         VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
         SENTRY_DSN: ${SENTRY_DSN:-}
+        # the lowest level the logs keep
+        ADA_LOG_LEVEL: ${ADA_LOG_LEVEL:-info}
         # the reverse proxy in front of the stack reaches it from the host or the Docker network
         SYMFONY_TRUSTED_PROXIES: ${TRUSTED_PROXIES:-private_ranges}
     volumes:

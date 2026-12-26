@@ -8,19 +8,38 @@ The changes themselves are in the [changelog](CHANGELOG.md).
 
 ## Upgrade to 0.6
 
-From 0.5.x. **`config.json` is no longer read**: step 4 is required, and until it is done the assistant answers
-nobody (one command imports the file). The other steps are about your `compose.yaml`: the release's one already has them, so the simplest is to
-download it again (see [Updating](docs/updating.md)) and re-apply what you changed in it. The database migrations run
-by themselves.
+From 0.5.x. **`config.json` is no longer read**: after the update the assistant answers nobody until the file is
+imported (step 4, one command). Follow the steps in order. The database migrations run by themselves.
 
-### 1. Healthchecks
+### 1. Back up (before the update)
 
-The `php` service now asks the application whether it can serve, and the three workers are checked by their heartbeat.
-In your `compose.yaml`:
+`ada:backup:create` arrives with 0.6, so back up the way 0.5 did, from the directory of `compose.yaml`:
+
+```bash
+day=$(date +%F)
+
+docker compose exec -T database pg_dump -U ada ada | gzip > "ada-db-$day.sql.gz"
+docker compose exec -T php tar czf - -C /srv/app/media . > "ada-media-$day.tar.gz"
+cp .env "ada-env-$day" && cp config.json "ada-config-$day.json" && cp compose.yaml "ada-compose-$day.yaml"
+```
+
+### 2. Get the compose file of 0.6
+
+The simplest is to download it again and re-apply what you had changed in yours:
+
+```bash
+curl -fsSL https://github.com/ada-assistant/ada/releases/download/0.6.0/compose.yaml -o compose.yaml
+```
+
+**Check `ADA_VERSION` in `.env`**: the installation guide of 0.5 wrote it there, and it wins over the version of
+the compose file. Set it to `0.6.0`, or remove the line.
+
+If you would rather edit your own `compose.yaml`:
 
 - `php`: the test of its `healthcheck` becomes `curl -fsS http://localhost/api/health/ready > /dev/null || exit 1`
-  (it asked `localhost:2019/metrics`);
-- `worker-chat`, `worker-scheduler`, `worker-channels`: replace `healthcheck: { disable: true }` with
+  (it asked `localhost:2019/metrics`): the application now says whether it can serve.
+- `worker-chat`, `worker-scheduler`, `worker-channels`, now checked by their heartbeat: replace
+  `healthcheck: { disable: true }` with
 
   ```yaml
   healthcheck:
@@ -31,27 +50,36 @@ In your `compose.yaml`:
       start_period: 60s
   ```
 
-### 2. Logs
+- In the `x-ada` block, add the rotation of the logs:
 
-The production logs are JSON lines on stderr: `docker compose logs php worker-chat` shows them, and
-`var/log/prod.log` is no longer written (you can delete it). Docker rotates them: add
+  ```yaml
+  logging:
+      driver: json-file
+      options:
+          max-size: 50m
+          max-file: "5"
+  ```
 
-```yaml
-logging:
-    driver: json-file
-    options:
-        max-size: 50m
-        max-file: "5"
+  or keep the logging driver you already have.
+- In the `environment` of `x-ada`, add the variables 0.6 reads from `.env`; without them, what you write there is
+  ignored:
+
+  ```yaml
+  ADA_LOG_LEVEL: ${ADA_LOG_LEVEL:-info}
+  ADA_BACKUP_PASSPHRASE: ${ADA_BACKUP_PASSPHRASE:-}
+  ADA_ENCRYPTION_KEY_PREVIOUS: ${ADA_ENCRYPTION_KEY_PREVIOUS:-}
+  ```
+
+- Add `- backups:/srv/app/backups` to the volumes of the `x-ada` block **and** of `php`, and `backups:` to the
+  top-level `volumes`.
+- Remove the two `config.json` lines under `volumes` (`- ${ADA_CONFIG_FILE:-./config.json}:/srv/app/config.json:ro`,
+  in the `x-ada` block and in `php`).
+
+### 3. Update
+
+```bash
+docker compose pull && docker compose up -d
 ```
-
-to the `x-ada` block of your `compose.yaml`, or use the logging driver you already have. `ADA_LOG_LEVEL` in `.env`
-sets the lowest level kept (default `info`).
-
-### 3. Add the `backups` volume (to use the backup commands)
-
-`ada:backup:create` writes to `/srv/app/backups`. In your `compose.yaml`, add `- backups:/srv/app/backups` to the
-volumes of the `x-ada` block **and** of `php`, and `backups:` to the top-level `volumes`. Bind the volume to a directory
-of the host that you copy elsewhere, and read [Backup and restore](docs/backup.md).
 
 ### 4. Import `config.json` (required)
 
@@ -59,8 +87,7 @@ The providers, models, tiers, web search key, single sign-on, messaging apps and
 encrypted, and are edited in the web interface by an administrator. Your `config.json` is imported once, as the
 first configuration of the instance.
 
-1. [Back up](docs/backup.md), then update as usual (`docker compose pull && docker compose up -d`).
-2. Import the file, from the directory that holds it (`-T` is what lets the command read it):
+1. Import the file, from the directory that holds it (`-T` is what lets the command read it):
 
    ```bash
    docker compose exec -T php php bin/console ada:config:import < config.json
@@ -70,29 +97,52 @@ first configuration of the instance.
    tiers and the SSO providers by name. A file this version refuses is not imported: the command names the key,
    fix it in the file and run the command again. It only writes the first configuration, and refuses once the
    instance has one.
-3. Check what the instance now runs on:
+2. Check what the instance now runs on:
 
    ```bash
    docker compose exec php php bin/console ada:config:show
    ```
 
-4. Make your account an administrator (it keeps its password), then sign in again with it: the configuration is
+3. Make your account an administrator (it keeps its password), then sign in again with it: the configuration is
    edited in **Administration**, in the account menu, from now on.
 
    ```bash
    docker compose exec php php bin/console ada:admin:create you@example.com
    ```
 
-5. In your `compose.yaml`, remove the two `config.json` lines under `volumes` (`- ${ADA_CONFIG_FILE:-./config.json}:/srv/app/config.json:ro`,
-   in the `x-ada` block and in `php`), remove `ADA_CONFIG_FILE` from `.env` if you had set it, run
-   `docker compose up -d`, and **delete `config.json`**: it holds your keys in clear.
+4. **Delete `config.json`**, which holds your keys in clear, and remove `ADA_CONFIG_FILE` from `.env` if you had
+   set it.
 
-From now on a change made in Administration applies from the next message: no `docker compose restart`.
 `ada:config:import` only exists in 0.6: coming from 0.5, update to 0.6 before any later version (you can also skip
 the import and enter the configuration by hand in Administration, the [reference](docs/configuration/instance.md)
-maps each page to its section). `ada:config:validate` is gone, `ada:config:show` replaces it. The `ada:user:*` commands are gone too: accounts
-are created, edited, blocked and deleted on the Users page, and a script that called them has to be dropped. The configuration is part of the
-[backups](docs/backup.md), encrypted with `ADA_ENCRYPTION_KEY`: keep `.env` with them.
+maps each page to its section).
+
+From now on a change made in Administration applies from the next message: no `docker compose restart`.
+The configuration is part of the backups, encrypted with `ADA_ENCRYPTION_KEY`: keep `.env` with them.
+
+### 5. What else changes
+
+- `ada:config:validate` is gone, `ada:config:show` replaces it.
+- The `ada:user:*` commands are gone: accounts are created, edited, blocked and deleted on the Users page. Drop
+  the scripts that called them.
+- The production logs are JSON lines on stderr: `docker compose logs php worker-chat` shows them, and
+  `var/log/prod.log` is no longer written (you can delete it). `ADA_LOG_LEVEL` in `.env` sets the lowest level
+  kept (default `info`).
+
+### 6. Back up with the new commands (recommended)
+
+`ada:backup:create` writes to the `backups` volume. Bind it to a directory of the host that you copy elsewhere,
+and read [Backup and restore](docs/backup.md).
+
+### 7. Use the providers' own API (optional)
+
+The import keeps every provider as an OpenAI-compatible one, which still works. For Anthropic, OpenAI, Gemini or
+Mistral, open **Administration → Providers**, pick the type, empty the address, type the key again, save, then
+**Test**. See [AI providers](docs/configuration/ai-providers.md).
+
+### 8. Update the `ada` CLI
+
+The client is released with the server: run `ada --update` on every machine that uses it.
 
 ## Upgrade to 0.5
 

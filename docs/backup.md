@@ -28,7 +28,7 @@ docker compose exec php php bin/console ada:backup:list
 ```
 
 The archive is `ada-backup-<date>Z-<version>.tar` in the backup directory (`/srv/app/backups`, the `backups` volume of
-`compose.yaml`; `ADA_BACKUP_DIR` changes it). It is written under a temporary name and only takes its final name once
+`compose.yaml`). It is written under a temporary name and only takes its final name once
 complete. Its mode is `0600`. The peak of disk space is the archive plus a dump of the database.
 
 A copy on the disk it protects protects nothing: **bind the volume to a directory of the host that you copy

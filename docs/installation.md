@@ -8,7 +8,8 @@ PostgreSQL for the data and the message queue, all described by one compose file
 - A server with Docker and the compose plugin.
 - A reverse proxy that terminates TLS for your host name (Caddy, nginx, Traefik, …): Ada serves
   plain HTTP and leaves the certificates to it. See [Reverse proxy](#reverse-proxy).
-- An API key for an OpenAI-compatible model provider.
+- A model to talk to: an API key for Anthropic, OpenAI, Google Gemini, Mistral or any OpenAI-compatible provider,
+  or a server you host (Ollama, llama.cpp, vLLM).
 
 ## Get the files
 
@@ -80,9 +81,9 @@ instance up and manages the others, from the web interface.
 Until it has a model, the chat says the assistant is not configured yet. In the account menu, open
 **Administration** and add, in this order:
 
-1. **Providers**: a name (`mistral`), the address of the API and your key. The address is the host
-   root, **without** `/v1`: `https://api.mistral.ai`. Save, then **Test**: the provider is asked for
-   its models with the key you typed.
+1. **Providers**: a name (`mistral`), the type (Mistral) and your key. For any other OpenAI-compatible server,
+   leave the type generic and give the address of the API, which is the host root, **without** `/v1`. Save, then
+   **Test**: the provider is asked for its models with the key you typed.
 2. **Models**: a name (`small`), the provider, and the model as the provider names it
    (`mistral-small-latest`).
 3. **Model picker**: a name (`fast`), a label people will read (`Fast`) and the model.

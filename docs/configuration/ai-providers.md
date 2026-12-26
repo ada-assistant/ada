@@ -3,7 +3,7 @@
 Ada talks to Anthropic, OpenAI, Google Gemini and Mistral through their own API, and to any other
 server through the OpenAI-compatible one (`/v1/chat/completions`): Scaleway, OVHcloud, OpenRouter, a
 local Ollama or llama.cpp. You declare the providers, the models they serve and the tiers users choose
-from, in [Administration](instance.md): the Providers, Models and Tiers pages.
+from, in [Administration](instance.md): the Providers, Models and Model picker pages.
 
 ## Anthropic, OpenAI, Gemini and Mistral
 
