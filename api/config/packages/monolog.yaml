@@ -7,7 +7,7 @@ when@dev:
         handlers:
             # info and warning lines become breadcrumbs of the next Sentry event (no quota spent);
             # declared first so an error finds the lines that led to it already in the scope
-            # "http_client" stays out of both Sentry handlers for the reason it stays out of "main"
+            # "http_client" stays out of the Sentry handlers for the reason it stays out of "main"
             # "http_client" logs the whole URL of every outbound request, and a feed, calendar or
             # connector URL is a secret: it reaches neither Sentry nor the log file
             sentry_breadcrumbs:
@@ -16,9 +16,13 @@ when@dev:
                 channels: ["!event", "!request", "!messenger", "!deprecation", "!http_client"]
             # inert unless SENTRY_DSN is set. Level and bubble come from the service definition
             # in sentry.yaml — a "service" handler ignores the ones spelled here.
-            sentry:
+            sentry_messages:
                 type: service
-                id: Sentry\Monolog\Handler
+                id: Sentry\Monolog\LogToSentryIssueHandler
+                channels: ["!event", "!request", "!messenger", "!deprecation", "!http_client"]
+            sentry_exceptions:
+                type: service
+                id: Sentry\Monolog\ExceptionToSentryIssueHandler
                 channels: ["!event", "!request", "!messenger", "!deprecation", "!http_client"]
             main:
                 type: stream
@@ -49,7 +53,7 @@ when@prod:
         handlers:
             # info and warning lines become breadcrumbs of the next Sentry event (no quota spent);
             # declared first so an error finds the lines that led to it already in the scope
-            # "http_client" stays out of both Sentry handlers for the reason it stays out of "main"
+            # "http_client" stays out of the Sentry handlers for the reason it stays out of "main"
             sentry_breadcrumbs:
                 type: service
                 id: Sentry\Monolog\BreadcrumbHandler
@@ -59,9 +63,13 @@ when@prod:
             # because nothing in sentry-symfony captures a console exception (the Console
             # Application catches it, so it is never fatal) — and Ada's commands are exactly what
             # runs with nobody watching.
-            sentry:
+            sentry_messages:
                 type: service
-                id: Sentry\Monolog\Handler
+                id: Sentry\Monolog\LogToSentryIssueHandler
+                channels: ["!event", "!request", "!messenger", "!deprecation", "!http_client"]
+            sentry_exceptions:
+                type: service
+                id: Sentry\Monolog\ExceptionToSentryIssueHandler
                 channels: ["!event", "!request", "!messenger", "!deprecation", "!http_client"]
             # one JSON line per record on stderr, for `docker compose logs` and whatever collects the logs of the
             # containers; rotation is the log driver's. "http_client" logs the whole URL of every outbound request
