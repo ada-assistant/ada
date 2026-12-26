@@ -9,6 +9,10 @@ import { useSidebarStore } from '@/stores/sidebar'
 import { goUp } from '@/lib/pageScroll'
 import AppShell from './AppShell.vue'
 
+// lazy chunks of the shell: a stub by name misses an async component, and a late import outlives the environment
+vi.mock('@/components/CommandPalette.vue', () => ({ __esModule: true, default: { template: '<i />' } }))
+vi.mock('@/components/prompts/PasskeyPrompt.vue', () => ({ __esModule: true, default: { template: '<i />' } }))
+vi.mock('@/components/prompts/NotificationPrompt.vue', () => ({ __esModule: true, default: { template: '<i />' } }))
 vi.mock('@/lib/pageScroll', async (original) => ({ ...(await original<typeof import('@/lib/pageScroll')>()), goUp: vi.fn(async () => undefined) }))
 
 describe('AppShell', () => {
@@ -18,7 +22,7 @@ describe('AppShell', () => {
     sidebar.load = vi.fn(async () => undefined)
     const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<i />' } }] })
     await router.push('/')
-    const stubs = { Sidebar: true, CommandPalette: true, PasskeyPrompt: true, NotificationPrompt: true, OfflineBanner: true }
+    const stubs = { Sidebar: true, OfflineBanner: true }
     const wrapper = mount(AppShell, { global: { plugins: [router], stubs } })
     await flushPromises()
     expect(sidebar.load).toHaveBeenCalledTimes(1)
@@ -34,7 +38,7 @@ describe('AppShell', () => {
     sidebar.load = vi.fn(async () => undefined)
     const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<i />' } }] })
     await router.push('/')
-    const stubs = { Sidebar: true, CommandPalette: true, PasskeyPrompt: true, NotificationPrompt: true, OfflineBanner: true }
+    const stubs = { Sidebar: true, OfflineBanner: true }
     const wrapper = mount(AppShell, { global: { plugins: [router], stubs } })
     sidebar.unreadTotal = 1
     useInboxStore().set(1)
@@ -60,7 +64,7 @@ describe('AppShell', () => {
       const page = { template: '<i />' }
       const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/chat/:uuid', component: page }] })
       await router.push('/chat/a')
-      const stubs = { Sidebar: true, CommandPalette: true, PasskeyPrompt: true, NotificationPrompt: true, OfflineBanner: true }
+      const stubs = { Sidebar: true, OfflineBanner: true }
       const wrapper = mount(AppShell, { global: { plugins: [router], stubs } })
       const shell = useShell()
       shell.openDrawer()
@@ -90,7 +94,7 @@ describe('AppShell', () => {
       vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => undefined, removeEventListener: () => undefined }))
       const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<i />' } }] })
       await router.push('/')
-      const stubs = { Sidebar: true, CommandPalette: true, PasskeyPrompt: true, NotificationPrompt: true, OfflineBanner: true }
+      const stubs = { Sidebar: true, OfflineBanner: true }
       const wrapper = mount(AppShell, { attachTo: document.body, global: { plugins: [router], stubs } })
       const panel = wrapper.find('#sidebar-nav')
       const away = () => panel.element.hasAttribute('inert') || (panel.element as HTMLElement).inert === true
@@ -113,7 +117,7 @@ describe('AppShell', () => {
       vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => undefined, removeEventListener: () => undefined }))
       const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<i />' } }] })
       await router.push('/')
-      const stubs = { Sidebar: true, CommandPalette: true, PasskeyPrompt: true, NotificationPrompt: true, OfflineBanner: true }
+      const stubs = { Sidebar: true, OfflineBanner: true }
       const wrapper = mount(AppShell, { attachTo: document.body, global: { plugins: [router], stubs } })
       const panel = wrapper.find('#sidebar-nav')
       Object.defineProperty(panel.element, 'offsetWidth', { value: 300 })
@@ -145,7 +149,7 @@ describe('AppShell', () => {
       vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => undefined, removeEventListener: () => undefined }))
       const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<i />' } }] })
       await router.push('/')
-      const stubs = { Sidebar: true, CommandPalette: true, PasskeyPrompt: true, NotificationPrompt: true, OfflineBanner: true }
+      const stubs = { Sidebar: true, OfflineBanner: true }
       const wrapper = mount(AppShell, { attachTo: document.body, global: { plugins: [router], stubs } })
       const panel = wrapper.find('#sidebar-nav')
       Object.defineProperty(panel.element, 'offsetWidth', { value: 300 })
@@ -174,7 +178,7 @@ describe('AppShell', () => {
       vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => undefined, removeEventListener: () => undefined }))
       const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<i />' } }] })
       await router.push('/')
-      const stubs = { Sidebar: true, CommandPalette: true, PasskeyPrompt: true, NotificationPrompt: true, OfflineBanner: true }
+      const stubs = { Sidebar: true, OfflineBanner: true }
       const wrapper = mount(AppShell, { attachTo: document.body, global: { plugins: [router], stubs } })
       Object.defineProperty(wrapper.find('#sidebar-nav').element, 'offsetWidth', { value: 300 })
       const shell = useShell()
@@ -196,7 +200,7 @@ describe('AppShell', () => {
       vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => undefined, removeEventListener: () => undefined }))
       const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<i />' } }] })
       await router.push('/')
-      const stubs = { Sidebar: true, CommandPalette: true, PasskeyPrompt: true, NotificationPrompt: true, OfflineBanner: true }
+      const stubs = { Sidebar: true, OfflineBanner: true }
       const wrapper = mount(AppShell, { attachTo: document.body, global: { plugins: [router], stubs } })
       const shell = useShell()
       shell.backTo.value = '/list'

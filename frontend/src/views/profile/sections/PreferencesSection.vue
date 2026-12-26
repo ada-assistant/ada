@@ -9,6 +9,7 @@ import SwitchField from '@/components/ui/SwitchField.vue'
 import { usePreferencesForm } from '@/composables/usePreferencesForm'
 import { useShortcuts } from '@/composables/useShortcuts'
 import { useTrans } from '@/composables/useTrans'
+import { refreshStatusBarTint } from '@/lib/statusBarTint'
 import { useAuthStore } from '@/stores/auth'
 import { type ThemeMode, useThemeStore } from '@/stores/theme'
 import { useTiersStore } from '@/stores/tiers'
@@ -38,10 +39,12 @@ const timezones = [...new Set(['UTC', ...(Intl.supportedValuesOf?.('timeZone') ?
 onMounted(() => void tiers.load())
 
 // the theme applies the moment it is picked, and is saved with the rest
-function pickTheme(mode: ThemeMode): void {
+async function pickTheme(mode: ThemeMode): Promise<void> {
   values.theme = mode
   theme.set(mode)
-  save()
+  const result = await save()
+  // a reload would cut a save still on its way
+  if ((result === 'saved' || result === 'unchanged') && theme.mode === mode) refreshStatusBarTint()
 }
 
 const row = 'grid items-center gap-x-6 gap-y-2 py-3.5 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))] shadow-[0_-1px_0_var(--color-line)] first:shadow-none first:pt-0'

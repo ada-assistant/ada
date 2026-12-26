@@ -709,7 +709,8 @@ button, a, [role="button"], input, textarea, select, label { touch-action: manip
    each point *ignoring pointer-events* and drops the sample when any of them carries an image
    (a CSS gradient counts), a running transition or animation, a drawn canvas or an iframe. Points
    too different from each other → no colour → the Liquid Glass wash. A valid sample is cached, so
-   a backdrop sampled while open stays on the bar after it closed.
+   a backdrop sampled while open stays on the bar after it closed. It is kept for the document: a theme
+   change reloads the app (lib/statusBarTint.ts).
    Two things follow. The stack: nothing scrolls through the top 5px — the shell reserves them, so
    the scrollport and the overlay header start below (an image or a pulsing icon
    passing under y=4 would void the sample, whatever is painted over it). The pixels: a real

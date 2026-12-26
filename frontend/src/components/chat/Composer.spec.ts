@@ -288,6 +288,8 @@ describe('Composer attachments', () => {
     await pick(w, file('notes.md'))
 
     expect(chips(w)).toHaveLength(1)
+    // what keeps a reload away from files not sent yet
+    expect(w.find('[data-unsent]').exists()).toBe(true)
     expect(chips(w)[0].text()).toContain('notes.md')
     expect(w.find('button[type="submit"]').attributes('disabled')).toBeUndefined()
     w.unmount()

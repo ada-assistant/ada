@@ -24,7 +24,7 @@ export function usePreferencesForm<T extends object>(initial: T, onRevert?: (pre
     },
   })
   // after the tick, so a v-model on the same event has already written the new value
-  const save = () => void nextTick(() => autosave.commit({ ...values }))
+  const save = () => nextTick().then(() => autosave.commit({ ...values }))
 
   return { values, save }
 }
