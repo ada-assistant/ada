@@ -4,7 +4,6 @@ import { RouterLink } from 'vue-router'
 import ArtifactCard from '@/components/artifact/ArtifactCard.vue'
 import Icon from '@/components/ui/Icon.vue'
 import Markdown from '@/components/Markdown.vue'
-import TraceCollapsible from '@/components/ui/TraceCollapsible.vue'
 import TraceLine from '@/components/ui/TraceLine.vue'
 import { useTrans } from '@/composables/useTrans'
 import { ARTIFACT_PANEL, artifactsOf } from '@/lib/artifacts'
@@ -14,12 +13,12 @@ import { formatDayTime, formatDuration, formatTime } from '@/lib/dates'
 import { type CitationSource, citedSources } from '@/lib/markdownCitations'
 import { safeHttpUrl, siteOf } from '@/lib/url'
 import { useTiersStore } from '@/stores/tiers'
-import AssistantSteps from './AssistantSteps.vue'
 import CitationCard from './CitationCard.vue'
 import CopyButton from './CopyButton.vue'
 import MediaGallery from './MediaGallery.vue'
 import SourcesSheet from './SourcesSheet.vue'
 import SourceStack from './SourceStack.vue'
+import StepsSheet from './StepsSheet.vue'
 
 const props = withDefaults(defineProps<{ message: ChatMessage; isLast: boolean; scheduled: boolean; schedulable?: boolean }>(), { schedulable: false })
 const emit = defineEmits<{ regenerate: [] }>()
@@ -31,9 +30,8 @@ const running = computed(() => current.value !== null)
 // nothing streamed yet and no tool running: the model is thinking
 const thinking = computed(() => props.message.streaming && !running.value && !props.message.content)
 const active = computed(() => running.value || thinking.value)
-// local and per answer: unfolded by default only while a tool runs
-const manual = ref<boolean | null>(null)
-const expanded = computed(() => manual.value ?? running.value)
+// only ever opened by hand: a step being added never brings the list back
+const stepsOpen = ref(false)
 
 const media = computed(() => props.message.steps.flatMap((s) => s.media ?? []))
 const artifacts = computed(() => artifactsOf(props.message.steps))
@@ -85,12 +83,20 @@ const time = (iso: string) => formatTime(iso, locale.value)
 
 <template>
   <div class="min-w-0" :id="message.id ? `message-${message.id}` : message.streamId ? `assistant-stream-${message.streamId}` : undefined">
-    <TraceCollapsible v-if="message.steps.length > 0 || active" class="mb-3" :open="expanded" :collapsible="message.steps.length > 0" @update:open="(open) => (manual = open)">
-      <template #trigger>
+    <div v-if="message.steps.length > 0 || active" class="mb-3 min-w-0">
+      <component
+        :is="message.steps.length > 0 ? 'button' : 'div'"
+        :type="message.steps.length > 0 ? 'button' : undefined"
+        :data-haptic="message.steps.length > 0 ? '' : undefined"
+        :aria-haspopup="message.steps.length > 0 ? 'dialog' : undefined"
+        :class="message.steps.length > 0 && 'group/trace flex max-w-full items-center gap-1 rounded-md text-left pointer-coarse:min-h-11'"
+        @click="stepsOpen = message.steps.length > 0"
+      >
         <TraceLine :icon="active ? 'lucide:loader-circle' : undefined" :spin="active" :status="active ? 'running' : undefined">{{ summary }}</TraceLine>
-      </template>
-      <AssistantSteps :steps="message.steps" :streaming="message.streaming" />
-    </TraceCollapsible>
+        <Icon v-if="message.steps.length > 0" name="lucide:chevron-right" class="h-3 w-3 shrink-0 text-ink-secondary" />
+      </component>
+      <StepsSheet v-if="message.steps.length > 0" v-model:open="stepsOpen" :steps="message.steps" :streaming="message.streaming" />
+    </div>
 
     <Markdown v-if="message.content" :source="message.content" :streaming="message.streaming" :sources="citationSources" @cite="openSources" @preview="previewCitation" />
     <!-- reasoning-only turn: the trace itself is never shown, but the turn must not silently vanish -->

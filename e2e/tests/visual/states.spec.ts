@@ -21,7 +21,7 @@ shoot([
   } },
   { name: 'state-steps', path: `/chat/${conversations.rich}`, ready: async (page) => {
     await atLastMessage(page, LAST_OF_RICH)
-    await page.getByRole('button', { name: /2 steps/ }).click()
+    await page.getByRole('button', { name: /3 steps/ }).click()
   } },
   { name: 'state-sources', path: `/chat/${conversations.rich}`, ready: async (page) => {
     await atLastMessage(page, LAST_OF_RICH)

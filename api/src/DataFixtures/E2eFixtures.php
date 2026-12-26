@@ -248,6 +248,7 @@ class E2eFixtures extends Fixture implements FixtureGroupInterface
                 ['name' => 'King Arthur Baking', 'reference' => 'https://www.kingarthurbaking.com/blog/hydration', 'snippet' => 'What hydration changes.', 'index' => 2, 'host' => 'kingarthurbaking.com'],
             ],
             'steps' => [
+                ['detail' => null] + $this->step('reasoning', '', '-20 minutes'),
                 $this->step('web_search', 'sourdough weekend schedule', '-20 minutes'),
                 $this->step('web_fetch', 'theperfectloaf.com', '-20 minutes'),
             ],

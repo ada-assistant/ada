@@ -47,6 +47,9 @@ use Symfony\AI\Platform\TokenUsage\TokenUsageInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 
+/**
+ * @phpstan-import-type Step from TurnStepCollector
+ */
 final readonly class AssistantStreamer
 {
     // a transport error (e.g. Scaleway's "Idle timeout reached") or a malformed SSE chunk (JsonException)
@@ -69,6 +72,7 @@ final readonly class AssistantStreamer
         private PromptFingerprintCollector $fingerprints,
         private PromptFingerprintStore $fingerprintStore,
         private TurnStepCollector $steps,
+        private RunningTurnStore $runningTurns,
         private CitationRegistry $citations,
         private EmptyAnswerRescuer $rescuer,
         private ChatTurnLock $turnLock,
@@ -111,6 +115,17 @@ final readonly class AssistantStreamer
         $options['stream_options'] = ['include_usage' => true];
 
         return $options;
+    }
+
+    /**
+     * @return list<Step> the steps so far, kept for a client that reloads while the turn runs
+     */
+    private function keepRunningSteps(int $conversationId, string $streamId): array
+    {
+        $steps = $this->steps->steps();
+        $this->runningTurns->save($conversationId, $streamId, $steps);
+
+        return $steps;
     }
 
     /**
@@ -172,6 +187,8 @@ final readonly class AssistantStreamer
             $cancelled = false;
             $toolCallLimitHit = false;
             $reasoningIndicatorShown = false;
+            // a ThinkingDelta not yet followed by its ThinkingComplete
+            $thinkingStreamed = false;
             // reasoning progress deliberately excluded: a replay may discard it, but must never
             // risk duplicating tokens the user has already seen
             $visibleStreamed = false;
@@ -188,12 +205,13 @@ final readonly class AssistantStreamer
                     return;
                 }
                 $reasoningIndicatorShown = true;
+                $steps = $this->steps->openReasoning() ? $this->keepRunningSteps($conversationId, $streamId) : null;
 
                 if (!$bubbleOpen) {
-                    $this->streamPublisher->startAssistantStream($userId, $conversationId, $streamId, $accumulatedText, 'reasoning', true, $tier->name, $reasoningMode);
+                    $this->streamPublisher->startAssistantStream($userId, $conversationId, $streamId, $accumulatedText, 'reasoning', true, $tier->name, $reasoningMode, $steps);
                     $bubbleOpen = true;
                 } else {
-                    $this->streamPublisher->updateAssistantStream($userId, $conversationId, $streamId, $accumulatedText, false, 'reasoning', [], true);
+                    $this->streamPublisher->updateAssistantStream($userId, $conversationId, $streamId, $accumulatedText, false, 'reasoning', [], true, null, $steps);
                 }
 
                 // makes the first visible token force a publish, clearing the indicator
@@ -265,14 +283,15 @@ final readonly class AssistantStreamer
 
                             $toolNames[] = $delta->getName();
                             ++$toolCallCount;
+                            $steps = $this->steps->closeReasoning() ? $this->keepRunningSteps($conversationId, $streamId) : null;
                             // application-log trace only; the Mercure bubble morphs past this state, so nothing else records it
                             $this->logger->debug('Tool call started.', ['tool' => $delta->getName(), 'conversation_id' => $conversationId]);
 
                             if (!$bubbleOpen) {
-                                $this->streamPublisher->startAssistantStream($userId, $conversationId, $streamId, $accumulatedText, $delta->getName(), '' !== $reasoningText, $tier->name, $reasoningMode);
+                                $this->streamPublisher->startAssistantStream($userId, $conversationId, $streamId, $accumulatedText, $delta->getName(), '' !== $reasoningText, $tier->name, $reasoningMode, $steps);
                                 $bubbleOpen = true;
                             } else {
-                                $this->streamPublisher->updateAssistantStream($userId, $conversationId, $streamId, $accumulatedText, false, $delta->getName(), [], '' !== $reasoningText);
+                                $this->streamPublisher->updateAssistantStream($userId, $conversationId, $streamId, $accumulatedText, false, $delta->getName(), [], '' !== $reasoningText, null, $steps);
                             }
                             $toolActive = true;
                             $reasoningIndicatorShown = false;
@@ -283,6 +302,7 @@ final readonly class AssistantStreamer
 
                         if ($delta instanceof ThinkingDelta) {
                             $reasoningText .= $delta->getThinking();
+                            $thinkingStreamed = true;
                             $publishReasoning();
 
                             continue;
@@ -293,6 +313,11 @@ final readonly class AssistantStreamer
                             if ('' === $reasoningText) {
                                 $reasoningText = $delta->getThinking();
                             }
+                            // a block that never streamed still happened: a step with no duration
+                            if (!$thinkingStreamed && $this->steps->openReasoning()) {
+                                $this->steps->closeReasoning();
+                            }
+                            $thinkingStreamed = false;
 
                             // deliberately no publish: the content is still empty here, so the
                             // bubble would blank out; the tool→text transition or the finalization
@@ -328,17 +353,18 @@ final readonly class AssistantStreamer
                         $accumulatedText .= $text;
                         $visibleStreamed = true;
                         $reasoningIndicatorShown = false;
+                        $steps = $this->steps->closeReasoning() ? $this->keepRunningSteps($conversationId, $streamId) : null;
 
                         if (!$bubbleOpen) {
-                            $this->streamPublisher->startAssistantStream($userId, $conversationId, $streamId, $accumulatedText, null, '' !== $reasoningText, $tier->name, $reasoningMode);
+                            $this->streamPublisher->startAssistantStream($userId, $conversationId, $streamId, $accumulatedText, null, '' !== $reasoningText, $tier->name, $reasoningMode, $steps);
                             $bubbleOpen = true;
                             $lastPublishedAt = microtime(true);
 
                             continue;
                         }
 
-                        if ($toolActive) {
-                            $this->streamPublisher->updateAssistantStream($userId, $conversationId, $streamId, $accumulatedText, false, null, [], '' !== $reasoningText);
+                        if ($toolActive || null !== $steps) {
+                            $this->streamPublisher->updateAssistantStream($userId, $conversationId, $streamId, $accumulatedText, false, null, [], '' !== $reasoningText, null, $steps);
                             $toolActive = false;
                             $lastPublishedAt = microtime(true);
 
@@ -422,6 +448,7 @@ final readonly class AssistantStreamer
                 // Execution\Runner finishes every round — a cancelled/partial turn never gets
                 // one, and extractSources() degrades to [] on null; only what the answer cites is kept
                 $sources = CitedSources::filter($accumulatedText, $this->extractSources($finalResult));
+                $this->steps->closeReasoning();
                 $steps = $this->steps->steps();
                 $durationMs = (int) round((hrtime(true) - $turnStartedAt) / 1_000_000);
 
@@ -551,7 +578,7 @@ final readonly class AssistantStreamer
                 return $streamResult;
             } catch (MaxIterationsExceededException $e) {
                 $errorMsg = 'I got stuck repeating an action and stopped to avoid overloading the service. Please rephrase your request or try again.';
-                $steps = $this->steps->steps();
+                $steps = TurnStepCollector::toolCalls($this->steps->steps());
                 $this->logger->warning('Agent tool-call loop exceeded max iterations.', [
                     'conversation_id' => $conversationId,
                     'model_tier' => $tier->name,
