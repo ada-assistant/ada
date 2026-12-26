@@ -15,7 +15,7 @@ namespace App\Tests\Sentry;
 
 use Sentry\Client;
 use Sentry\Event;
-use Sentry\State\HubInterface;
+use Sentry\SentryBundle\Sentry;
 use Sentry\Transport\ResultStatus;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
@@ -23,19 +23,16 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
  * Sentry is opt-in: Ada ships with an empty SENTRY_DSN and must behave exactly as if the bundle
  * were not installed until someone fills it in. This pins that contract down — the kernel boots,
  * the SDK is wired, and capturing is a no-op rather than an error.
- *
- * Note Sentry\State\HubInterface is not Symfony\Component\Mercure\HubInterface, which
- * config/services.yaml swaps for a test double: same short name, unrelated services.
  */
 final class SentryDisabledWithoutDsnTest extends KernelTestCase
 {
-    public function testHubIsWiredWithoutADsn(): void
+    public function testTheSdkIsWiredWithoutADsn(): void
     {
         self::bootKernel();
 
-        $client = $this->hub()->getClient();
+        $client = $this->sentry()->getClient();
 
-        self::assertNotNull($client, 'The SDK is always wired; only the DSN decides whether it sends.');
+        self::assertInstanceOf(Client::class, $client, 'The SDK is always wired; only the DSN decides whether it sends.');
         self::assertNull($client->getOptions()->getDsn(), 'An absent or empty DSN normalizes to null.');
     }
 
@@ -47,7 +44,7 @@ final class SentryDisabledWithoutDsnTest extends KernelTestCase
     {
         self::bootKernel();
 
-        $client = $this->hub()->getClient();
+        $client = $this->sentry()->getClient();
         self::assertInstanceOf(Client::class, $client);
 
         $result = $client->getTransport()->send(Event::createEvent());
@@ -59,14 +56,14 @@ final class SentryDisabledWithoutDsnTest extends KernelTestCase
     {
         self::bootKernel();
 
-        $hub = $this->hub();
+        $sentry = $this->sentry();
 
         // both entry points the app can reach: the Monolog handler captures events, the
         // ErrorListener captures exceptions.
-        $hub->captureMessage('ada test message');
-        $hub->captureException(new \RuntimeException('ada test exception'));
+        $sentry->captureMessage('ada test message');
+        $sentry->captureException(new \RuntimeException('ada test exception'));
 
-        self::assertNotNull($hub->getClient());
+        self::assertNull($sentry->getClient()->getOptions()->getDsn());
     }
 
     public function testTheReleaseFallsBackToTheImageVersion(): void
@@ -77,12 +74,12 @@ final class SentryDisabledWithoutDsnTest extends KernelTestCase
 
         try {
             self::bootKernel();
-            self::assertSame('9.8.7', $this->hub()->getClient()?->getOptions()->getRelease());
+            self::assertSame('9.8.7', $this->sentry()->getClient()->getOptions()->getRelease());
             self::ensureKernelShutdown();
 
             $_SERVER['SENTRY_RELEASE'] = 'custom';
             self::bootKernel();
-            self::assertSame('custom', $this->hub()->getClient()->getOptions()->getRelease());
+            self::assertSame('custom', $this->sentry()->getClient()->getOptions()->getRelease());
         } finally {
             self::ensureKernelShutdown();
             foreach (['SENTRY_RELEASE', 'ADA_VERSION'] as $i => $name) {
@@ -95,11 +92,11 @@ final class SentryDisabledWithoutDsnTest extends KernelTestCase
         }
     }
 
-    private function hub(): HubInterface
+    private function sentry(): Sentry
     {
-        $hub = self::getContainer()->get(HubInterface::class);
-        self::assertInstanceOf(HubInterface::class, $hub);
+        $sentry = self::getContainer()->get(Sentry::class);
+        self::assertInstanceOf(Sentry::class, $sentry);
 
-        return $hub;
+        return $sentry;
     }
 }

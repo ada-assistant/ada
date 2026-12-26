@@ -14,8 +14,23 @@ sentry:
         # a task's webhook URL is its credential, and an event carries the URL of its request
         before_send: App\Logging\SentryWebhookScrubber
 
-        send_default_pii: false
-        max_request_body_size: none
+        max_request_body_size: never
+        max_value_length: 1024
+
+        # every category is opted out of: the SDK's defaults collect the client IP, the user,
+        # cookies, bodies and more
+        data_collection:
+            user_info: false
+            cookies: { mode: 'off' }
+            http_headers:
+                request: { mode: denyList, terms: [x-forwarded-for, x-real-ip] }
+            http_bodies: []
+            # OAuth and SSO callbacks carry their grant in the query string
+            url_query_params: { mode: denyList, terms: [code, state] }
+            stack_frame_variables: false
+            gen_ai: { inputs: false, outputs: false }
+            database_query_data: false
+            queues: false
 
         ignore_exceptions:
             - 'Symfony\Component\HttpKernel\Exception\NotFoundHttpException'
@@ -30,7 +45,6 @@ sentry:
         capture_soft_fails: true
         # worker-chat and worker-scheduler are long-running: without isolation one message's
         # breadcrumbs and context leak into the next message's event.
-        isolate_breadcrumbs_by_message: true
         isolate_context_by_message: true
 
     # errors only. `tracing` is canBeDisabled(), i.e. on by default, and it wires DBAL/Twig/cache
@@ -43,17 +57,21 @@ services:
     # failure of a chat turn, ConversationErrorRecorder persists it and ToolCallFailureListener
     # logs it. Sentry's ErrorListener alone would therefore see next to nothing of the AI
     # pipeline — this handler is what makes the interesting failures visible.
-    Sentry\Monolog\Handler:
+    Sentry\Monolog\LogToSentryIssueHandler:
         arguments:
-            $hub: '@Sentry\State\HubInterface'
             $level: !php/const Monolog\Level::Error
             $bubble: true
             $fillExtraContext: true
 
+    # the handler above skips a record that carries a throwable: without this one it would be lost
+    Sentry\Monolog\ExceptionToSentryIssueHandler:
+        arguments:
+            $level: !php/const Monolog\Level::Error
+            $bubble: true
+
     # the lines below Error, kept as breadcrumbs on the event an error finally sends
     Sentry\Monolog\BreadcrumbHandler:
         arguments:
-            $hub: '@Sentry\State\HubInterface'
             $level: !php/const Monolog\Level::Info
             $bubble: true
 
