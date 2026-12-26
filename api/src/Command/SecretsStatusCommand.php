@@ -33,7 +33,7 @@ final readonly class SecretsStatusCommand
 
     public function __invoke(SymfonyStyle $io): int
     {
-        /** @var array<string, int> $perKey */
+        /** @var array<array-key, int> $perKey */
         $perKey = [];
 
         foreach ($this->columns->all() as $column) {
@@ -47,7 +47,7 @@ final readonly class SecretsStatusCommand
 
         $table = [];
         foreach ($perKey as $key => $count) {
-            $table[] = [$key.($key === $this->cipher->currentKeyId() ? ' (current)' : ''), $count];
+            $table[] = [$key.((string) $key === $this->cipher->currentKeyId() ? ' (current)' : ''), $count];
         }
         $io->table(['Key', 'Values'], $table);
 
