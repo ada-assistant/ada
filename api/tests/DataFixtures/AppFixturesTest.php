@@ -34,7 +34,7 @@ final class AppFixturesTest extends KernelTestCase
         $em->clear();
 
         $artifacts = $em->getRepository(Artifact::class)->findBy([], ['id' => 'ASC']);
-        self::assertSame(['document', 'slides', 'html', 'svg', 'diagram'], array_map(static fn (Artifact $a): string => $a->getType()->value, $artifacts));
+        self::assertSame(['document', 'slides', 'html', 'svg', 'diagram', 'code'], array_map(static fn (Artifact $a): string => $a->getType()->value, $artifacts));
 
         $versions = self::getContainer()->get(ArtifactVersionRepository::class);
         // the document was edited by hand once: there is a history to browse and to restore

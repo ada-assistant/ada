@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import ArtifactView from './ArtifactView.vue'
 
 vi.mock('@/composables/useTrans', () => ({ useTrans: () => ({ t: (key: string) => key }) }))
-vi.mock('./CodeEditor.vue', () => ({ default: { name: 'CodeEditor', props: { content: String, type: String, readonly: Boolean }, template: '<pre class="code">{{ content }}</pre>' } }))
+vi.mock('./CodeEditor.vue', () => ({ default: { name: 'CodeEditor', props: { content: String, type: String, name: String, readonly: Boolean }, template: '<pre class="code">{{ content }}</pre>' } }))
 
 const render = (props: { type: string; content?: string; mode?: 'preview' | 'source'; dark?: boolean }) =>
   mount(ArtifactView, { props: { id: 'a-1', title: 'Budget', version: 2, content: '<p>hi</p>', mode: 'preview', dark: false, ...props }, global: { stubs: { Markdown: true, Icon: true } } })
@@ -35,6 +35,14 @@ describe('ArtifactView', () => {
     const w = render({ type: 'document', content: '# Plan' })
     expect(w.find('.doc-sheet').exists()).toBe(true)
     expect(w.findComponent({ name: 'Markdown' }).props('source')).toBe('# Plan')
+  })
+
+  it('shows code as its source only, highlighted by its file name', async () => {
+    const w = render({ type: 'code', content: 'echo ok' })
+    await flushPromises()
+
+    expect(w.findComponent({ name: 'CodeEditor' }).props()).toMatchObject({ content: 'echo ok', type: 'code', name: 'Budget', readonly: true })
+    expect(w.find('iframe').exists()).toBe(false)
   })
 
   it('shows any source as text that cannot be edited, and nothing of the preview', async () => {

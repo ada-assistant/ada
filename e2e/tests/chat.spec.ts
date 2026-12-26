@@ -92,6 +92,18 @@ test('an artifact written by the assistant shows as a card and opens in the pane
   await expect(panel.getByRole('listitem').filter({ hasText: 'Book the train' })).toBeVisible()
 })
 
+test('a script written by the assistant opens in the panel as its source', async ({ page }) => {
+  await page.goto('/')
+  await ask(page, 'Back up my data e2e:script')
+
+  await expect(main(page)).toContainText('I wrote the backup script.')
+  await page.getByRole('button', { name: 'Open backup.sh' }).click()
+
+  const panel = page.getByRole('region', { name: 'backup.sh' })
+  await expect(panel).toContainText('echo "backing up"')
+  await expect(panel.getByRole('button', { name: 'Source' })).toHaveCount(0)
+})
+
 test('a tool that changes something waits for an approval, then runs', async ({ page }) => {
   await page.goto('/')
   await send(page, 'Schedule it e2e:approval')

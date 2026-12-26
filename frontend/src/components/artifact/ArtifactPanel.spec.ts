@@ -217,6 +217,13 @@ describe('ArtifactPanel', () => {
     expect(wrapper.find('[aria-label="artifact.view.source"]').attributes('aria-pressed')).toBe('true')
   })
 
+  it('has no preview to switch to for code', async () => {
+    const { wrapper } = await setup({ type: 'code', title: 'backup.sh', content: 'echo ok' })
+
+    expect(wrapper.find('[aria-label="artifact.view.preview"]').exists()).toBe(false)
+    expect(wrapper.find('[aria-label="artifact.view.source"]').exists()).toBe(false)
+  })
+
   it('offers the whole window only where it is docked, and asks for it', async () => {
     const { wrapper } = await setup()
     expect(wrapper.find('[aria-label="artifact.expand"]').exists()).toBe(false)

@@ -1,6 +1,6 @@
 ---
 name: artifacts
-description: "Make or change an artifact beside the chat: a document, slides, an HTML page, an SVG, a diagram."
+description: "Make or change an artifact beside the chat: document, slides, HTML page, SVG, diagram or code."
 tools:
   - artifact_create
   - artifact_update
@@ -15,7 +15,8 @@ An artifact opens in a panel beside the conversation. The user reads it there, e
 to it later and finds it in their library; every change is a version they can restore. Use one for work
 that stands on its own and is worth keeping or reworking: a report, a plan, a letter, a deck, a page, a
 visual. A short answer, a snippet, a list of a few lines stay in the conversation. A file the user wants to
-**download** (PDF, Word, Excel, CSV, a script) is the `files` skill instead.
+**download** (PDF, Word, Excel, CSV) is the `files` skill instead. A script, a program or a configuration
+file is a `code` artifact: the user reads it there and downloads it from the panel.
 
 | `type` | `content` is | Use it for |
 |---|---|---|
@@ -24,6 +25,7 @@ visual. A short answer, a snippet, a list of a few lines stay in the conversatio
 | `html` | one complete HTML page | anything interactive or laid out: a small app, a dashboard, a mock-up, a calculator |
 | `svg` | one `<svg>` element | an illustration, a logo, a simple drawing |
 | `diagram` | Mermaid source | a flowchart, sequence, class, state, Gantt or entity diagram |
+| `code` | the source of one file | a script, a program, a configuration file; the `title` is its file name (`backup.sh`) |
 
 ## Changing an artifact
 
@@ -50,6 +52,8 @@ visual. A short answer, a snippet, a list of a few lines stay in the conversatio
   - `<script src="/artifact-lib/chart.js"></script>`: Chart.js 4, global `Chart`
 - **svg**: a `viewBox`, no fixed pixel size, no script, no external reference.
 - **diagram**: Mermaid source only, no code fence around it.
+- **code**: the file exactly as it must be saved, no code fence around it. The extension of the `title` picks
+  the highlighting. It is shown, never run.
 
 ## After the call
 

@@ -4528,6 +4528,10 @@ The link works once, for {minutes} minutes.</target>
                 <source>artifact.type.diagram</source>
                 <target>Diagram</target>
             </trans-unit>
+            <trans-unit id="artifact.type.code">
+                <source>artifact.type.code</source>
+                <target>Code</target>
+            </trans-unit>
             <trans-unit id="artifact.version">
                 <source>artifact.version</source>
                 <target>Version {number}</target>

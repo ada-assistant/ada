@@ -28,7 +28,7 @@ use Symfony\AI\Agent\Toolbox\Attribute\AsTool;
     metadata: [ToolMetadata::KEY => new ToolMetadata('tool.activity.csv_create', 'lucide:table', PolicyDecision::ALLOW, ToolDisclosure::SKILL, ToolMetadata::WEB_ONLY, subagent: false)])]
 #[AsTool('docx_create', description: 'Create a downloadable Word document (.docx) from Markdown, attached under your answer.', method: 'docx',
     metadata: [ToolMetadata::KEY => new ToolMetadata('tool.activity.docx_create', 'lucide:file-text', PolicyDecision::ALLOW, ToolDisclosure::SKILL, ToolMetadata::WEB_ONLY, subagent: false)])]
-#[AsTool('file_create', description: 'Create a downloadable text or code file (script, config, Markdown, JSON, HTML…) attached under your answer.', method: 'text',
+#[AsTool('file_create', description: 'Create a downloadable text or data file (Markdown, JSON, log…) attached under your answer. Code and scripts are code artifacts instead.', method: 'text',
     metadata: [ToolMetadata::KEY => new ToolMetadata('tool.activity.file_create', 'lucide:file-code', PolicyDecision::ALLOW, ToolDisclosure::SKILL, ToolMetadata::WEB_ONLY, subagent: false)])]
 #[AsTool('pdf_create', description: 'Create a downloadable PDF document from Markdown, attached under your answer.', method: 'pdf',
     metadata: [ToolMetadata::KEY => new ToolMetadata('tool.activity.pdf_create', 'lucide:file-text', PolicyDecision::ALLOW, ToolDisclosure::SKILL, ToolMetadata::WEB_ONLY, subagent: false)])]

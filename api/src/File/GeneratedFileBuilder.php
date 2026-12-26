@@ -28,7 +28,7 @@ final readonly class GeneratedFileBuilder
 
     // plain text only: svg, html and scripts are listed because they are source code, and are served as an inert download
     public const array TEXT_EXTENSIONS = [
-        'txt', 'md', 'json', 'yaml', 'yml', 'toml', 'ini', 'xml', 'html', 'css', 'sql', 'sh', 'log',
+        'txt', 'md', 'json', 'yaml', 'yml', 'toml', 'ini', 'xml', 'html', 'css', 'sql', 'sh', 'bash', 'zsh', 'ps1', 'scss', 'log',
         'js', 'ts', 'jsx', 'tsx', 'vue', 'py', 'php', 'rb', 'go', 'rs', 'java', 'kt', 'swift', 'c', 'h', 'cpp', 'cs',
     ];
 
@@ -40,12 +40,16 @@ final readonly class GeneratedFileBuilder
     public function text(string $filename, string $content): array
     {
         $name = $this->cleanName($filename);
-        $extension = strtolower(pathinfo($name, \PATHINFO_EXTENSION));
-        if (!\in_array($extension, self::TEXT_EXTENSIONS, true)) {
+        if (!self::isTextName($name)) {
             throw new \InvalidArgumentException(\sprintf('Parameter "filename" must end with one of: .%s. For a table use csv_create.', implode(', .', self::TEXT_EXTENSIONS)));
         }
 
         return $this->file($name, $content, 'text/plain');
+    }
+
+    public static function isTextName(string $filename): bool
+    {
+        return \in_array(strtolower(pathinfo($filename, \PATHINFO_EXTENSION)), self::TEXT_EXTENSIONS, true);
     }
 
     /**

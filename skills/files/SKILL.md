@@ -1,6 +1,6 @@
 ---
 name: files
-description: "Create a downloadable file: a PDF, a Word or Excel document, a CSV table, a text or code file."
+description: "Create a downloadable file: a PDF, a Word or Excel document, a CSV table, a text file."
 tools:
   - file_create
   - csv_create
@@ -12,13 +12,14 @@ tools:
 # Files Skill
 
 A file is attached under your answer as a download card. Use it when the user asks for a **file** or when
-the result is meant to be saved or opened elsewhere (a script, a config, an export). A short snippet the
+the result is meant to be saved or opened elsewhere (an export, a document). A script, a program or a config
+is a `code` artifact (the `artifacts` skill), which the user can read before saving it. A short snippet the
 user only needs to read stays in the answer.
 
 | Need | Tool |
 |---|---|
 | A table, export, list of records | `csv_create` — pass `rows` as a list of lists, **header row first**; never write CSV text yourself |
-| Code, config, Markdown, JSON, HTML… | `file_create` — the whole content, name with its extension |
+| Data or text to only save (Markdown, JSON, log…) | `file_create` — the whole content, name with its extension |
 | A document to read, print or send (report, letter, summary) | `pdf_create` — the whole document as `markdown` |
 | A document the user will edit in Word | `docx_create` — the whole document as `markdown` |
 | A workbook: several sheets, or numbers to compute with in Excel | `xlsx_create` — `sheets` is a list of sheets, each a list of rows (**header row first**), and `names` their names in the same order |

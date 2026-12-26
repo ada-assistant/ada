@@ -28,6 +28,8 @@ use App\Entity\ArtifactVersion;
 use App\Enum\ArtifactAuthor;
 use App\Enum\ArtifactType;
 use App\Enum\PrivacyLevel;
+use App\File\FilenameCleaner;
+use App\File\GeneratedFileBuilder;
 use App\File\OfficeFileBuilder;
 use App\File\PresentationFileBuilder;
 use App\File\SlideDeck;
@@ -52,6 +54,7 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Requirement\Requirement;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Symfony\Component\String\Slugger\AsciiSlugger;
+use Symfony\Component\String\UnicodeString;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 #[Route('/api/web/artifacts/{uuid}', name: 'api_web_artifacts_', requirements: ['uuid' => Requirement::UUID])]
@@ -150,9 +153,12 @@ final class ArtifactController extends AbstractController
         $response = new Response($this->version($artifact, $version)->getContent());
         $response->headers->set('Content-Type', $image ? 'image/svg+xml' : 'text/plain; charset=utf-8');
 
+        $name = ArtifactType::CODE === $type ? self::codeFilename($artifact) : $this->filename($artifact).'.'.$type->extension();
         $response->headers->set('Content-Disposition', HeaderUtils::makeDisposition(
             $image ? HeaderUtils::DISPOSITION_INLINE : HeaderUtils::DISPOSITION_ATTACHMENT,
-            $this->filename($artifact).'.'.$type->extension(),
+            $name,
+            // the header needs an ascii name beside the real one
+            (string) preg_replace('/[^\x20-\x7e]/', '_', new UnicodeString($name)->ascii()->toString()),
         ));
         InertFile::neutralize($response);
         if ($image) {
@@ -204,6 +210,14 @@ final class ArtifactController extends AbstractController
         $response->headers->addCacheControlDirective('no-store');
 
         return $response;
+    }
+
+    // the title is the file name the assistant chose; a rename by hand may have lost its extension
+    private static function codeFilename(Artifact $artifact): string
+    {
+        $name = new FilenameCleaner()->clean($artifact->getTitle(), 'artifact');
+
+        return GeneratedFileBuilder::isTextName($name) ? $name : $name.'.'.$artifact->getType()->extension();
     }
 
     private function filename(Artifact $artifact): string

@@ -40,7 +40,7 @@ const GROUPS: Record<(typeof VIEWS)[number], string[] | null> = {
   slides: ['slides'],
   html: ['html'],
   visual: ['svg', 'diagram', 'image'],
-  file: ['file', 'audio', 'video'],
+  file: ['code', 'file', 'audio', 'video'],
 }
 const view = useQueryChoice('view', VIEWS)
 const views = computed(() => VIEWS.map((value) => ({ value, label: t(`library.view.${value}`) })))

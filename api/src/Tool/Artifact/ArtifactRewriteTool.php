@@ -46,13 +46,15 @@ final readonly class ArtifactRewriteTool
     public function __invoke(string $id, string $content, string $title = ''): string
     {
         $artifact = $this->turn->find($this->requireString(trim($id), 'id'));
+        // checked before anything is written: a refused name must not leave a new version behind
+        $title = '' === trim($title) ? '' : $this->turn->title($artifact->getType(), trim($title));
 
         try {
             $version = $this->writer->revise($artifact, $content, ArtifactAuthor::ASSISTANT);
         } catch (ArtifactRefused $e) {
             throw new \InvalidArgumentException($e->getMessage(), previous: $e);
         }
-        if ('' !== trim($title)) {
+        if ('' !== $title) {
             $artifact->setTitle($title);
         }
         $this->turn->written($artifact);

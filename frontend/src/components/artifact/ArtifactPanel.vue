@@ -222,7 +222,7 @@ defineExpose({ reload: () => load() })
           <div v-if="versions.length === 0" class="px-2 py-2"><Skeleton class="h-4 w-32" /></div>
         </Menu>
 
-        <SegmentedControl inline class="mx-1 shrink-0" role="group" :aria-label="t('artifact.view.label')">
+        <SegmentedControl v-if="artifact.type !== 'code'" inline class="mx-1 shrink-0" role="group" :aria-label="t('artifact.view.label')">
           <SegmentedOption v-for="option in MODES" :key="option.value" :active="mode === option.value" :aria-pressed="mode === option.value" :title="t(`artifact.view.${option.value}`)" :aria-label="t(`artifact.view.${option.value}`)" class="px-2.5" @click="mode = option.value">
             <Icon :name="option.icon" class="h-4 w-4" />
           </SegmentedOption>
@@ -283,7 +283,7 @@ defineExpose({ reload: () => load() })
 
     <template v-if="artifact && editing">
       <RichEditor v-if="isRich" ref="rich" :content="editable" :slides="artifact.type === 'slides'" @change="dirty = true" />
-      <CodeEditor v-else ref="code" :content="artifact.content" :type="artifact.type" @change="dirty = true" />
+      <CodeEditor v-else ref="code" :content="artifact.content" :type="artifact.type" :name="artifact.title" @change="dirty = true" />
     </template>
     <ArtifactView
       v-else-if="artifact"

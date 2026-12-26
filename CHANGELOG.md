@@ -11,6 +11,7 @@ The server, the web interface and the `ada` command-line client are released tog
 
 ### Added
 
+- A script or a program Ada writes is now a **code** artifact: it opens in the panel beside the conversation with syntax highlighting, can be edited by hand, keeps its versions and downloads under its file name.
 - The first administrator can be created from the browser: while the instance has no account, the `php` service prints a one-time address at start. `ada:admin:create` still works. See [Installation](docs/installation.md#start).
 - **Administration → Diagnostics** lists what is silently missing (e-mail, push, encryption key, web search, error reporting) and tries an e-mail, a push notification or a model on demand. See [Operations](docs/operations.md).
 - **Administration → Status** shows the checks, the workers, the queues and the recurring jobs, and lists the failed messages without their content: maintenance and e-mails can be sent again, anything can be deleted. Failed messages are now deleted after 30 days, and a chat turn that ends up there leaves an error line in its conversation. See [Operations](docs/operations.md).
