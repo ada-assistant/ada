@@ -97,6 +97,14 @@
                 <source>sidebar.unread_count</source>
                 <target>{count, plural, one {# unread} other {# unread}}</target>
             </trans-unit>
+            <trans-unit id="inbox.missed.label">
+                <source>inbox.missed.label</source>
+                <target>New notification</target>
+            </trans-unit>
+            <trans-unit id="inbox.missed.open">
+                <source>inbox.missed.open</source>
+                <target>Open</target>
+            </trans-unit>
             <trans-unit id="inbox.heading">
                 <source>inbox.heading</source>
                 <target>Notifications</target>
