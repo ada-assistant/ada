@@ -40,7 +40,7 @@
         "openspout/openspout": "^5.16.2",
         "phpoffice/phppresentation": "^1.2",
         "phpoffice/phpword": "^1.4",
-        "phrity/websocket": "^4.1",
+        "phrity/websocket": "^4.1.1",
         "sabre/vobject": "^5.0",
         "sentry/sentry-symfony": "~5.18.0",
         "smalot/pdfparser": "^2.15",
