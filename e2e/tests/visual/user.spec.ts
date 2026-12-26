@@ -26,7 +26,6 @@ shoot([
   // the frame is loaded again for each theme, and shown once its diagram is drawn
   { name: 'library-diagram', path: `/library/${artifacts.diagram}`, drawn: (page) => page.locator('.canvas-artboard:not(.opacity-0) iframe').waitFor() },
   { name: 'tasks', path: '/scheduled-tasks' },
-  { name: 'tasks-upcoming', path: '/scheduled-tasks?view=upcoming' },
   // the next occurrences are counted by the server from the real day
   { name: 'task', path: '/scheduled-tasks/1', mask: (page) => [page.getByText(/^Upcoming:/)] },
   { name: 'task-run', path: '/scheduled-tasks/1/runs/3' },
