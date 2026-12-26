@@ -64,6 +64,7 @@ function script(body) {
       return { text: /denied|declined|refused|rejected|not approved/i.test(result) ? 'All right, nothing was scheduled.' : 'The task is scheduled.' }
     }
     if (marker === 'artifact') return { text: 'I wrote the trip plan as a document.' }
+    if (marker === 'script') return { text: 'I wrote the backup script.' }
     return { text: 'The tool answered, and this is the conclusion.' }
   }
 
@@ -76,6 +77,8 @@ function script(body) {
       return { reasoning: 'Let me think about this step by step.', text: 'After thinking, the answer is 42.' }
     case 'artifact':
       return toolCall('artifact_create', { type: 'document', title: 'Trip plan', content: '# Trip plan\n\n1. Book the train\n2. Pack light\n' })
+    case 'script':
+      return toolCall('artifact_create', { type: 'code', title: 'backup.sh', content: '#!/bin/sh\necho "backing up"\n' })
     case 'approval':
       return toolCall('schedule_create', { title: 'Scripted task', prompt: 'Say hello.', cron: '0 9 * * *' })
     case 'approval-denied':

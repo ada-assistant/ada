@@ -1,19 +1,19 @@
 <script setup lang="ts">
-import { html } from '@codemirror/lang-html'
-import { xml } from '@codemirror/lang-xml'
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
-import { EditorState } from '@codemirror/state'
+import { Compartment, EditorState } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
 import { basicSetup } from 'codemirror'
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue'
 import { useTrans } from '@/composables/useTrans'
+import { codeLanguage } from '@/lib/codeLanguage'
+import { log } from '@/lib/log'
 
 /**
- * The source of an artifact, edited when it is code (a page, an svg, a diagram) or only read (`readonly`).
+ * The source of an artifact, edited when it is code (a script, a page, an svg, a diagram) or only read (`readonly`).
  * It only ever holds text: what is typed here runs nowhere but in the isolated frame, once saved.
  */
-const props = defineProps<{ content: string; type: string; readonly?: boolean }>()
+const props = defineProps<{ content: string; type: string; name?: string; readonly?: boolean }>()
 const emit = defineEmits<{ change: [] }>()
 const { t } = useTrans()
 const host = useTemplateRef<HTMLElement>('host')
@@ -37,7 +37,19 @@ const highlight = HighlightStyle.define([
   { tag: [tags.comment], color: 'var(--color-ink-tertiary)', fontStyle: 'italic' },
   { tag: [tags.number, tags.bool, tags.atom], color: 'var(--color-warning-ink)' },
 ])
-const language = () => (props.type === 'html' ? [html()] : props.type === 'svg' ? [xml()] : [])
+// code says its language by its file name, the other sources by their type
+const filename = () => (props.type === 'code' ? (props.name ?? '') : `source.${props.type}`)
+const language = new Compartment()
+
+async function highlightAs(name: string): Promise<void> {
+  try {
+    const extension = await codeLanguage(name)
+    if (name === filename()) view?.dispatch({ effects: language.reconfigure(extension) })
+  } catch (error) {
+    // the source stays readable as plain text
+    log.warn('Loading a code grammar failed', {}, error)
+  }
+}
 
 onMounted(() => {
   view = new EditorView({
@@ -46,7 +58,7 @@ onMounted(() => {
       doc: props.content,
       extensions: [
         basicSetup,
-        ...language(),
+        language.of([]),
         theme,
         syntaxHighlighting(highlight),
         EditorView.lineWrapping,
@@ -57,8 +69,13 @@ onMounted(() => {
       ],
     }),
   })
+  void highlightAs(filename())
 })
-onBeforeUnmount(() => view?.destroy())
+onBeforeUnmount(() => {
+  view?.destroy()
+  view = null
+})
+watch(filename, (name) => void highlightAs(name))
 
 // a source being read follows the version shown; one being edited is the user's until it is saved
 watch(

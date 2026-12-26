@@ -4,7 +4,7 @@ import type { ArtifactRef, Step } from '@/lib/events'
 /** How a message opens an artifact, provided by whatever shows the panel around it. */
 export const ARTIFACT_PANEL: InjectionKey<{ openId: ComputedRef<string | null>; open: (id: string) => Promise<void> }> = Symbol('artifact-panel')
 
-export type ArtifactType = 'document' | 'slides' | 'html' | 'svg' | 'diagram'
+export type ArtifactType = 'document' | 'slides' | 'html' | 'svg' | 'diagram' | 'code'
 
 const ICONS: Record<string, string> = {
   document: 'lucide:file-text',
@@ -12,6 +12,7 @@ const ICONS: Record<string, string> = {
   html: 'lucide:app-window',
   svg: 'lucide:image',
   diagram: 'lucide:workflow',
+  code: 'lucide:file-code',
   // what the library lists beside artifacts: the kinds of a generated file
   image: 'lucide:image',
   audio: 'lucide:audio-lines',

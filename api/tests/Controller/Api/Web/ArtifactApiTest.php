@@ -26,6 +26,7 @@ use App\MessageHandler\PurgeTemporaryConversationsHandler;
 use App\Repository\ArtifactRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\HttpFoundation\HeaderUtils;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
 #[ResetDatabase]
@@ -41,6 +42,39 @@ final class ArtifactApiTest extends WebTestCase
     private static function url(Artifact $artifact, string $suffix = ''): string
     {
         return '/api/web/artifacts/'.$artifact->getUuid()->toRfc4122().$suffix;
+    }
+
+    public function testACodeArtifactDownloadsUnderItsFileName(): void
+    {
+        $client = self::createClient();
+        $user = UserFactory::createOne();
+        $client->loginUser($user);
+        $writer = self::getContainer()->get(ArtifactWriter::class);
+
+        // written before the first request: the reboot between two requests detaches the user
+        $downloads = [];
+        foreach (['backup.sh' => 'backup.sh', 'relevé.py' => 'relevé.py', 'The backup' => 'The backup.txt', 'run.exe' => 'run.exe.txt'] as $title => $filename) {
+            $downloads[$filename] = self::url($writer->create($user, ArtifactType::CODE, $title, 'echo ok', ArtifactAuthor::ASSISTANT), '/source').'?download=1';
+        }
+
+        foreach ($downloads as $filename => $url) {
+            $client->request('GET', $url);
+
+            self::assertResponseIsSuccessful();
+            self::assertResponseHeaderSame('Content-Type', 'text/plain; charset=utf-8');
+            self::assertSame(HeaderUtils::makeDisposition('attachment', $filename, str_replace('é', 'e', $filename)), $client->getResponse()->headers->get('Content-Disposition'));
+        }
+    }
+
+    public function testACodeArtifactHasNoFrame(): void
+    {
+        $client = self::createClient();
+        $user = UserFactory::createOne();
+        $client->loginUser($user);
+
+        $this->api($client, 'GET', self::url($this->artifact($user, ArtifactType::CODE, '<script>1</script>'), '/frame'));
+
+        self::assertResponseStatusCodeSame(404);
     }
 
     public function testItRequiresAuthentication(): void

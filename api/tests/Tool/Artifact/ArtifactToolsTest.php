@@ -83,9 +83,9 @@ final class ArtifactToolsTest extends KernelTestCase
     /**
      * @return array<string, mixed>
      */
-    private function create(string $type = 'document', string $content = "# Plan\n\nFirst line.\nSecond line.\n", string $privacy = 'private', ?Conversation $conversation = null): array
+    private function create(string $type = 'document', string $content = "# Plan\n\nFirst line.\nSecond line.\n", string $privacy = 'private', ?Conversation $conversation = null, string $title = 'Plan'): array
     {
-        return json_decode(new ArtifactCreateTool($this->turn($privacy, $conversation), $this->writer(), $this->em)->__invoke($type, 'Plan', $content), true, flags: \JSON_THROW_ON_ERROR);
+        return json_decode(new ArtifactCreateTool($this->turn($privacy, $conversation), $this->writer(), $this->em)->__invoke($type, $title, $content), true, flags: \JSON_THROW_ON_ERROR);
     }
 
     private function stored(string $id): Artifact
@@ -122,6 +122,46 @@ final class ArtifactToolsTest extends KernelTestCase
         }
 
         self::assertCount(0, self::getContainer()->get(ArtifactRepository::class)->findAll());
+    }
+
+    public function testACodeArtifactIsTitledByItsFileName(): void
+    {
+        $output = $this->create('code', "#!/bin/sh\necho ok\n", title: '../scripts/backup.sh');
+
+        $artifact = $this->stored($output['id']);
+        self::assertSame(ArtifactType::CODE, $artifact->getType());
+        self::assertSame('backup.sh', $artifact->getTitle());
+    }
+
+    public function testACodeArtifactWithoutAKnownExtensionIsRefused(): void
+    {
+        foreach (['Backup script', 'backup.exe'] as $title) {
+            try {
+                $this->create('code', 'echo ok', title: $title);
+                self::fail('refused');
+            } catch (\InvalidArgumentException $e) {
+                self::assertStringContainsString('.sh', $e->getMessage());
+            }
+        }
+
+        self::assertCount(0, self::getContainer()->get(ArtifactRepository::class)->findAll());
+    }
+
+    public function testARewriteCannotRenameACodeArtifactToSomethingElseThanAFile(): void
+    {
+        $id = $this->create('code', 'echo one', title: 'run.sh')['id'];
+        $tool = new ArtifactRewriteTool($this->turn(), $this->writer(), $this->em);
+
+        try {
+            $tool->__invoke($id, 'echo two', 'The runner');
+            self::fail('refused');
+        } catch (\InvalidArgumentException) {
+        }
+        self::assertSame(1, $this->stored($id)->getCurrentVersion());
+
+        $tool = new ArtifactRewriteTool($this->turn(), $this->writer(), $this->em);
+        $tool->__invoke($id, 'echo two', 'start.sh');
+        self::assertSame('start.sh', $this->stored($id)->getTitle());
     }
 
     public function testAnSvgArtifactIsOneSvgElement(): void

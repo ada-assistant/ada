@@ -1,6 +1,7 @@
 import { createPinia } from 'pinia'
 import { createApp } from 'vue'
 import { setUnauthenticatedHandler } from '@/api/client'
+import { installDownloads } from '@/lib/downloads'
 import { installErrorReporting } from '@/lib/errorReporting'
 import { installHaptics } from '@/lib/haptics'
 import { useSwUpdate } from '@/composables/useSwUpdate'
@@ -32,6 +33,7 @@ setUnauthenticatedHandler(() => {
 useThemeStore(pinia).init()
 loadIcons()
 installHaptics()
+installDownloads()
 
 // the browser's language until /me says otherwise, so signed-out pages are translated too
 void setLocale(null)

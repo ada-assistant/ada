@@ -18,7 +18,10 @@ use App\Ai\Streaming\TurnStepCollector;
 use App\Entity\Artifact;
 use App\Entity\Conversation;
 use App\Entity\User;
+use App\Enum\ArtifactType;
 use App\Enum\PrivacyLevel;
+use App\File\FilenameCleaner;
+use App\File\GeneratedFileBuilder;
 use App\Privacy\PrivacyPolicy;
 use App\Repository\ArtifactRepository;
 
@@ -68,6 +71,25 @@ final readonly class TurnArtifacts
     public function search(string $query, int $limit): array
     {
         return $this->artifacts->searchReadable($this->owner(), $this->privacyPolicy->readableLevels(), trim($query), $limit, $this->scope());
+    }
+
+    /**
+     * The title a tool may give: a code artifact is downloaded under it, so there it is a file name.
+     *
+     * @throws \InvalidArgumentException
+     */
+    public function title(ArtifactType $type, string $title): string
+    {
+        if (ArtifactType::CODE !== $type) {
+            return $title;
+        }
+
+        $name = new FilenameCleaner()->clean($title);
+        if (!GeneratedFileBuilder::isTextName($name)) {
+            throw new \InvalidArgumentException(\sprintf('The title of a code artifact is its file name: end it with one of .%s.', implode(', .', GeneratedFileBuilder::TEXT_EXTENSIONS)));
+        }
+
+        return $name;
     }
 
     /**

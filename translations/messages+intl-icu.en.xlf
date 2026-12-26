@@ -4528,6 +4528,10 @@ The link works once, for {minutes} minutes.</target>
                 <source>artifact.type.diagram</source>
                 <target>Diagram</target>
             </trans-unit>
+            <trans-unit id="artifact.type.code">
+                <source>artifact.type.code</source>
+                <target>Code</target>
+            </trans-unit>
             <trans-unit id="artifact.version">
                 <source>artifact.version</source>
                 <target>Version {number}</target>
@@ -7211,6 +7215,22 @@ The link works once, for {minutes} minutes.</target>
             <trans-unit id="setup.error.closed">
                 <source>setup.error.closed</source>
                 <target>This instance already has an account.</target>
+            </trans-unit>
+            <trans-unit id="download.ready">
+                <source>download.ready</source>
+                <target>{name} is ready.</target>
+            </trans-unit>
+            <trans-unit id="download.share">
+                <source>download.share</source>
+                <target>Save or share</target>
+            </trans-unit>
+            <trans-unit id="download.failed">
+                <source>download.failed</source>
+                <target>The file could not be downloaded.</target>
+            </trans-unit>
+            <trans-unit id="download.unsupported">
+                <source>download.unsupported</source>
+                <target>This device cannot share this file.</target>
             </trans-unit>
         </body>
     </file>

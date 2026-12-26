@@ -34,6 +34,18 @@ class AppFixtures extends Fixture implements FixtureGroupInterface
 {
     public const string GROUP = 'demo';
 
+    private const string SCRIPT = <<<'BASH'
+        #!/usr/bin/env bash
+        set -euo pipefail
+
+        # keep the last seven dumps
+        target="${1:-./backups}"
+        mkdir -p "$target"
+        pg_dump ada > "$target/ada-$(date +%F).sql"
+        ls -1t "$target"/*.sql | tail -n +8 | xargs -r rm --
+
+        BASH;
+
     private const string PAGE = <<<'HTML'
         <!doctype html>
         <html lang="en">
@@ -152,6 +164,7 @@ class AppFixtures extends Fixture implements FixtureGroupInterface
             [ArtifactType::HTML, 'Monthly budget', self::PAGE],
             [ArtifactType::SVG, 'Logo draft', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240"><rect width="240" height="240" rx="48" fill="#0f766e"/><circle cx="120" cy="104" r="46" fill="none" stroke="#fff" stroke-width="14"/><path d="M60 188c14-30 36-44 60-44s46 14 60 44" fill="none" stroke="#b6e8e0" stroke-width="14" stroke-linecap="round"/></svg>'],
             [ArtifactType::DIAGRAM, 'Release flow', "flowchart TD\n    A[Pull request] --> B{CI green?}\n    B -- yes --> C[Review]\n    B -- no --> A\n    C --> D[Merge]\n    D --> E[Release]\n"],
+            [ArtifactType::CODE, 'backup.sh', self::SCRIPT],
         ];
 
         $made = array_map(
@@ -163,7 +176,7 @@ class AppFixtures extends Fixture implements FixtureGroupInterface
         ChatMessageFactory::new()->user()->create(['conversation' => $conversation, 'content' => 'Show me one artifact of each kind.']);
         ChatMessageFactory::new()->assistant()->create([
             'conversation' => $conversation,
-            'content' => 'Here is one artifact of each kind: a document, a slide deck, an interactive page, an image and a diagram.',
+            'content' => 'Here is one artifact of each kind: a document, a slide deck, an interactive page, an image, a diagram and a script.',
             'steps' => array_map(static fn (Artifact $artifact): array => [
                 'tool' => 'artifact_create',
                 'detail' => $artifact->getTitle(),

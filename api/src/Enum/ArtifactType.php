@@ -15,7 +15,8 @@ namespace App\Enum;
 
 /**
  * What an artifact is made of, which decides how the web app shows it: Markdown it renders itself
- * (document, slides), or markup that only ever runs inside the isolated frame (html, diagram) or as an image (svg).
+ * (document, slides), markup that only ever runs inside the isolated frame (html, diagram) or as an image (svg),
+ * or source it only ever shows as text (code), whose title is its file name.
  */
 enum ArtifactType: string
 {
@@ -24,6 +25,7 @@ enum ArtifactType: string
     case HTML = 'html';
     case SVG = 'svg';
     case DIAGRAM = 'diagram';
+    case CODE = 'code';
 
     public function extension(): string
     {
@@ -32,6 +34,7 @@ enum ArtifactType: string
             self::HTML => 'html',
             self::SVG => 'svg',
             self::DIAGRAM => 'mmd',
+            self::CODE => 'txt',
         };
     }
 
