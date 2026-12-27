@@ -19,6 +19,7 @@ use App\Ai\Citation\CitedSources;
 use App\Ai\ConversationErrorRecorder;
 use App\Ai\Debug\PromptFingerprintCollector;
 use App\Ai\Debug\PromptFingerprintStore;
+use App\Ai\History\ToolRounds;
 use App\Ai\PromptCacheKey;
 use App\Ai\Reasoning\ThinkTagFilter;
 use App\Ai\Tier\ConfiguredTiers;
@@ -530,7 +531,11 @@ final readonly class AssistantStreamer
                     ]);
                 }
 
-                $streamResult = new StreamedAssistantResult($accumulatedText, $promptTokens, $completionTokens, $sources, $reasoningText, $preambles, $finishReason, $cachedTokens, $tier->name, $reasoningMode, $steps, $durationMs, $contextTokens);
+                // what the turn read goes back with its answer on the next ones
+                $asked = array_last($messages->getMessages());
+                $toolRounds = null === $asked ? [] : ToolRounds::fromTranscript($transcript, $asked);
+
+                $streamResult = new StreamedAssistantResult($accumulatedText, $promptTokens, $completionTokens, $sources, $reasoningText, $preambles, $finishReason, $cachedTokens, $tier->name, $reasoningMode, $steps, $durationMs, $contextTokens, $toolRounds);
 
                 // recorded by PromptFingerprintRoundProcessor on this turn's first round; null
                 // when the turn never reached a completion with resolved tools

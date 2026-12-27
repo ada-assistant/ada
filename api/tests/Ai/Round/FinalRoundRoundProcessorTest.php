@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Ai\Round;
 
+use App\Ai\History\ToolRounds;
 use App\Ai\Round\FinalRoundRoundProcessor;
 use App\Ai\Round\Round;
 use App\Ai\Subagent\SubagentScope;
@@ -60,6 +61,22 @@ final class FinalRoundRoundProcessorTest extends TestCase
         $this->processor(3)->process($round);
 
         self::assertArrayNotHasKey('tools', $round->getOptions());
+        self::assertArrayNotHasKey('tool_choice', $round->getOptions());
+    }
+
+    // an earlier turn's rounds come back with its answer: they spent that turn's budget, not this one's
+    public function testTheRoundsOfAnEarlierTurnDoNotCount(): void
+    {
+        $replayed = ToolRounds::toMessages(array_map(
+            static fn (int $i): array => ['calls' => [['id' => 'old'.$i, 'name' => 'rss_list_entries', 'arguments' => []]], 'results' => [['id' => 'old'.$i, 'content' => '{}']]],
+            range(1, 5),
+        ));
+        $live = $this->round(2);
+        $bag = new MessageBag(Message::ofUser('earlier'), ...$replayed, ...[Message::ofAssistant('earlier answer')], ...$live->getMessageBag()->getMessages());
+        $round = new Round('gpt', $bag, $live->getOptions());
+
+        $this->processor(3)->process($round);
+
         self::assertArrayNotHasKey('tool_choice', $round->getOptions());
     }
 

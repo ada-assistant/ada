@@ -60,6 +60,8 @@ use Symfony\AI\Platform\Result\Stream\Delta\ThinkingComplete;
 use Symfony\AI\Platform\Result\Stream\Delta\ThinkingDelta;
 use Symfony\AI\Platform\Result\Stream\Delta\ToolCallStart;
 use Symfony\AI\Platform\Result\TextResult;
+use Symfony\AI\Platform\Result\ToolCall;
+use Symfony\AI\Platform\Result\ToolCallResult;
 use Symfony\AI\Platform\TokenUsage\TokenUsage;
 use Symfony\AI\Platform\TokenUsage\TokenUsageAggregation;
 use Symfony\AI\Platform\TokenUsage\TokenUsageInterface;
@@ -858,6 +860,43 @@ final class AssistantStreamerTest extends TestCase
     // -------------------------------------------------------------------------
     // Reasoning channel
     // -------------------------------------------------------------------------
+
+    // the Runner appends each round to the bag it is called with: the result carries them for the next turns
+    public function testTheToolRoundsOfTheTurnComeBackWithItsResult(): void
+    {
+        $agent = new class implements AgentInterface {
+            public function call(string|MessageBag|UserMessage $input, array $options = []): Execution
+            {
+                return new Execution(static function () use ($input): \Generator {
+                    \assert($input instanceof MessageBag);
+                    $call = new ToolCall('call_1', 'web_fetch', ['url' => 'https://example.org']);
+                    $input->add(Message::ofAssistant(new ToolCallResult([$call])));
+                    $input->add(Message::ofToolCall($call, 'The page.'));
+
+                    yield new Progress('delta', 'Received a streamed delta.', new TextDelta('It says hello.'));
+                    yield new UpdateResult(new TextResult(''));
+                }, true);
+            }
+
+            public function getName(): string
+            {
+                return 'fake';
+            }
+        };
+        [$streamer] = $this->buildStreamer($agent);
+        $messages = new MessageBag(Message::ofUser('Read https://example.org'));
+
+        $result = $streamer->stream(self::makeConversation(1), 1, $messages, 's1');
+
+        self::assertNotNull($result);
+        self::assertSame([[
+            'calls' => [['id' => 'call_1', 'name' => 'web_fetch', 'arguments' => ['url' => 'https://example.org']]],
+            'results' => [['id' => 'call_1', 'content' => 'The page.']],
+        ]], $result->toolRounds);
+        self::assertSame($result->toolRounds, $result->withText('Other.')->toolRounds);
+        // the bag the caller keeps is not the one the turn wrote in
+        self::assertCount(1, $messages->getMessages());
+    }
 
     public function testEachStretchOfThinkingIsAStepBetweenTheToolCalls(): void
     {

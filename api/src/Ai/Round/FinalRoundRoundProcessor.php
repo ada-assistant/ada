@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\Ai\Round;
 
+use App\Ai\History\ToolRounds;
 use App\Ai\Round\Attribute\AsRoundProcessor;
 use App\Ai\Subagent\SubagentScope;
 use Psr\Log\LoggerInterface;
@@ -55,7 +56,8 @@ final readonly class FinalRoundRoundProcessor implements RoundProcessorInterface
         $bag = $round->getMessageBag();
         $rounds = 0;
         foreach ($bag->getMessages() as $message) {
-            if ($message instanceof AssistantMessage && $message->hasToolCalls()) {
+            // the rounds of this turn: an earlier turn's, replayed with its answer, spent its own budget
+            if ($message instanceof AssistantMessage && $message->hasToolCalls() && !ToolRounds::isReplayed($message)) {
                 ++$rounds;
             }
         }

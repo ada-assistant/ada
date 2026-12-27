@@ -23,6 +23,7 @@ use App\Ai\Debug\PromptFingerprintCollector;
 use App\Ai\Debug\PromptFingerprintStore;
 use App\Ai\Event\ConversationTurnEnded;
 use App\Ai\History\ConversationHistoryBuilder;
+use App\Ai\History\ToolRounds;
 use App\Ai\Multimodal\UserMessageComposer;
 use App\Ai\Streaming\AssistantStreamer;
 use App\Ai\Streaming\ChatCancellation;
@@ -35,6 +36,7 @@ use App\Attachment\AttachmentStorage;
 use App\Entity\ChatMessage;
 use App\Entity\Conversation;
 use App\Entity\User;
+use App\Enum\ConversationType;
 use App\Memory\MemoryLlm;
 use App\Memory\WorkingMemoryRefresher;
 use App\Mercure\ConversationEventPublisher;
@@ -53,13 +55,23 @@ use Psr\Log\AbstractLogger;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
 use Psr\Log\NullLogger;
+use Symfony\AI\Agent\AgentInterface;
+use Symfony\AI\Agent\Execution\Execution;
+use Symfony\AI\Agent\Execution\Update\Progress;
+use Symfony\AI\Agent\Execution\Update\Result as UpdateResult;
 use Symfony\AI\Agent\MockAgent;
 use Symfony\AI\Platform\FinishReason\FinishReason;
 use Symfony\AI\Platform\FinishReason\FinishReasonCase;
+use Symfony\AI\Platform\Message\Message;
+use Symfony\AI\Platform\Message\MessageBag;
+use Symfony\AI\Platform\Message\UserMessage as AiUserMessage;
 use Symfony\AI\Platform\Result\Stream\Delta\TextDelta;
 use Symfony\AI\Platform\Result\Stream\Delta\ThinkingDelta;
 use Symfony\AI\Platform\Result\Stream\Delta\ToolCallStart;
 use Symfony\AI\Platform\Result\StreamResult;
+use Symfony\AI\Platform\Result\TextResult;
+use Symfony\AI\Platform\Result\ToolCall;
+use Symfony\AI\Platform\Result\ToolCallResult;
 use Symfony\AI\Platform\TokenUsage\TokenUsage;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Clock\MockClock;
@@ -130,7 +142,7 @@ final class ConversationRunnerTest extends TestCase
      * @param list<object>|null $persisted filled with every entity handed to EntityManager::persist()
      */
     private function buildRunner(
-        MockAgent $agent,
+        AgentInterface $agent,
         ?Conversation $existingConversation = null,
         ?ConversationEventPublisher $streamPublisher = null,
         ?MessageBusInterface $messageBus = null,
@@ -397,6 +409,42 @@ final class ConversationRunnerTest extends TestCase
         self::assertSame($before, $conversation->getLastActivityAt());
     }
 
+    public function testTheToolRoundsOfATurnAreKeptWithItsAnswerExceptOnAScheduledChannel(): void
+    {
+        $agent = static fn (): AgentInterface => new class implements AgentInterface {
+            public function call(string|MessageBag|AiUserMessage $input, array $options = []): Execution
+            {
+                return new Execution(static function () use ($input): \Generator {
+                    \assert($input instanceof MessageBag);
+                    $call = new ToolCall('call_1', 'web_fetch', ['url' => 'https://example.org']);
+                    $input->add(Message::ofAssistant(new ToolCallResult([$call])));
+                    $input->add(Message::ofToolCall($call, 'The page.'));
+
+                    yield new Progress('delta', 'Received a streamed delta.', new TextDelta('It says hello.'));
+                    yield new UpdateResult(new TextResult(''));
+                }, true);
+            }
+
+            public function getName(): string
+            {
+                return 'fake';
+            }
+        };
+
+        $persisted = [];
+        $this->buildRunner($agent(), self::makeConversation(1, self::makeUser(1)), persisted: $persisted)->run(new UserMessage('Hello', 1), self::makeUser(1));
+        $rounds = ToolRounds::decode(self::persistedAssistantMessage($persisted)?->getToolRounds());
+        self::assertSame('web_fetch', $rounds[0]['calls'][0]['name'] ?? null);
+        self::assertSame('The page.', $rounds[0]['results'][0]['content'] ?? null);
+
+        $persisted = [];
+        $channel = self::makeConversation(1, self::makeUser(1))->setType(ConversationType::SCHEDULED);
+        $this->buildRunner($agent(), $channel, persisted: $persisted)->runScheduledTask($channel, 'Watch', 'Do it', self::makeUser(1));
+        $message = self::persistedAssistantMessage($persisted);
+        self::assertSame('It says hello.', $message?->getContent());
+        self::assertNull($message->getToolRounds());
+    }
+
     public function testRunPersistsContentAndLeavesReasoningNullWhenEmpty(): void
     {
         $agent = new MockAgent(['Hello' => self::makeStreamResult('Hello there.')]);
@@ -589,7 +637,7 @@ final class ConversationRunnerTest extends TestCase
         $after = static fn (int $watermark): array => array_values(array_filter($rows, static fn (ChatMessage $m): bool => $m->getId() > $watermark));
         $chatRepository = $this->createStub(ChatMessageRepository::class);
         $chatRepository->method('findNonErrorAfterId')->willReturnCallback(static fn (Conversation $c, int $watermark): array => $after($watermark));
-        $chatRepository->method('sumContentLengthAfterId')->willReturnCallback(static fn (Conversation $c, int $watermark): int => 300 * \count($after($watermark)));
+        $chatRepository->method('sumReplayLengthAfterId')->willReturnCallback(static fn (Conversation $c, int $watermark): int => 300 * \count($after($watermark)));
 
         /** @var list<object> $persisted */
         $persisted = [];

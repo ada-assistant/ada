@@ -15,6 +15,7 @@ namespace App\Ai;
 
 use App\Ai\Event\ConversationTurnEnded;
 use App\Ai\History\ConversationHistoryBuilder;
+use App\Ai\History\ToolRounds;
 use App\Ai\Multimodal\UserMessageComposer;
 use App\Ai\Streaming\AssistantStreamer;
 use App\Ai\Streaming\RunningTurnStore;
@@ -414,6 +415,8 @@ readonly class ConversationRunner
             ->setReasoning($result->hasReasoning() ? $result->reasoning : null)
             ->setSources($result->hasSources() ? $result->sources : null)
             ->setSteps([] !== $result->steps ? $result->steps : null)
+            // a scheduled channel never replays them (ToolRoundReplayPolicy): not worth months of rows
+            ->setToolRounds($conversation->isScheduled() ? null : ToolRounds::encode($result->toolRounds))
             ->setDurationMs($result->durationMs)
             ->setModel($result->tierName)
             ->setReasoningMode($result->reasoningMode);

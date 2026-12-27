@@ -62,6 +62,14 @@ class ChatMessage
     #[ORM\Column(type: Types::JSON, nullable: true)]
     private ?array $steps = null;
 
+    /**
+     * The tool calls of the turn and what they returned, replayed with the answer on later turns
+     * (App\Ai\History\ToolRounds). Text and not JSON: the same bytes go back to the model at every
+     * turn, and its size is counted by a plain LENGTH().
+     */
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $toolRounds = null;
+
     // a line for the model only, about something that happened outside the conversation (see getModelContent())
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $modelNote = null;
@@ -258,6 +266,24 @@ class ChatMessage
         $this->reasoningMode = $reasoningMode;
 
         return $this;
+    }
+
+    public function getToolRounds(): ?string
+    {
+        return $this->toolRounds;
+    }
+
+    public function setToolRounds(?string $toolRounds): static
+    {
+        $this->toolRounds = $toolRounds;
+
+        return $this;
+    }
+
+    // what the row weighs once replayed: its text and its tool rounds
+    public function replayLength(): int
+    {
+        return mb_strlen((string) $this->content) + mb_strlen((string) $this->toolRounds);
     }
 
     /**

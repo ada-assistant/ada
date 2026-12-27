@@ -99,7 +99,7 @@ final class WorkingMemoryRefresherTest extends TestCase
             $chatMessageRepo->method('countNonErrorAfterId')->willReturn($unsummarizedCount);
             $chatMessageRepo->method('findNonErrorAfterId')->willReturn($allMessages);
         }
-        $chatMessageRepo->method('sumContentLengthAfterId')->willReturn($unsummarizedChars);
+        $chatMessageRepo->method('sumReplayLengthAfterId')->willReturn($unsummarizedChars);
 
         $memoryLlm = $this->createMock(MemoryLlm::class);
         $memoryLlm->method('foldWorkingSummary')->willReturn($foldedSummary);
@@ -442,7 +442,7 @@ final class WorkingMemoryRefresherTest extends TestCase
         $repository = $this->createStub(ChatMessageRepository::class);
         $repository->method('countNonErrorAfterId')->willReturnCallback(static fn (Conversation $c, int $watermark): int => \count($after($watermark)));
         $repository->method('findNonErrorAfterId')->willReturnCallback(static fn (Conversation $c, int $watermark): array => $after($watermark));
-        $repository->method('sumContentLengthAfterId')->willReturnCallback(static fn (Conversation $c, int $watermark): int => array_sum(array_map(static fn (ChatMessage $m): int => mb_strlen((string) $m->getContent()), $after($watermark))));
+        $repository->method('sumReplayLengthAfterId')->willReturnCallback(static fn (Conversation $c, int $watermark): int => array_sum(array_map(static fn (ChatMessage $m): int => mb_strlen((string) $m->getContent()), $after($watermark))));
 
         $conversations = $this->createStub(ConversationRepository::class);
         $conversations->method('persistFold')->willReturn(true);

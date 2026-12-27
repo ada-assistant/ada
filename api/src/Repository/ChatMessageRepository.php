@@ -96,6 +96,24 @@ class ChatMessageRepository extends ServiceEntityRepository
      * Total content length of the unsummarized window, for a token-based compaction trigger —
      * measuring it without hydrating every message just to call mb_strlen() on it.
      */
+    /**
+     * What the rows after the watermark weigh once replayed: their text and their tool rounds.
+     */
+    public function sumReplayLengthAfterId(Conversation $conversation, int $afterId): int
+    {
+        $qb = $this->createQueryBuilder('m')
+            ->select('COALESCE(SUM(LENGTH(m.content) + COALESCE(LENGTH(m.toolRounds), 0)), 0)')
+            ->andWhere('m.conversation = :conversation')
+            ->andWhere('m.error = false')
+            ->setParameter('conversation', $conversation);
+
+        if ($afterId > 0) {
+            $qb->andWhere('m.id > :afterId')->setParameter('afterId', $afterId);
+        }
+
+        return (int) $qb->getQuery()->getSingleScalarResult();
+    }
+
     public function sumContentLengthAfterId(Conversation $conversation, int $afterId): int
     {
         $qb = $this->createQueryBuilder('m')

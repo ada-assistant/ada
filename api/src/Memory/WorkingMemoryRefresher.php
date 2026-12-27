@@ -123,7 +123,7 @@ final readonly class WorkingMemoryRefresher
 
         $count = 0;
         for ($removed = 0; $count < $foldable && $removed < $excess; ++$count) {
-            $removed += $this->tokenEstimator->fromChars(mb_strlen((string) $rows[$count]->getContent()));
+            $removed += $this->tokenEstimator->fromChars($rows[$count]->replayLength());
         }
 
         $folded = 0;
@@ -203,7 +203,7 @@ final readonly class WorkingMemoryRefresher
     private function estimatedTokens(Conversation $conversation, int $watermark): int
     {
         return $this->tokenEstimator->fromChars(
-            $this->chatMessageRepository->sumContentLengthAfterId($conversation, $watermark),
+            $this->chatMessageRepository->sumReplayLengthAfterId($conversation, $watermark),
         );
     }
 

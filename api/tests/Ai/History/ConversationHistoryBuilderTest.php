@@ -14,6 +14,8 @@ declare(strict_types=1);
 namespace App\Tests\Ai\History;
 
 use App\Ai\History\ConversationHistoryBuilder;
+use App\Ai\History\ToolRoundReplayPolicy;
+use App\Ai\History\ToolRounds;
 use App\Entity\ChatMessage;
 use App\Entity\Conversation;
 use App\Entity\MessageAttachment;
@@ -22,8 +24,11 @@ use App\Enum\AttachmentKind;
 use App\Repository\ChatMessageRepository;
 use App\Repository\MessageAttachmentRepository;
 use PHPUnit\Framework\TestCase;
+use Symfony\AI\Platform\Message\AssistantMessage;
 use Symfony\AI\Platform\Message\Content\Text;
+use Symfony\AI\Platform\Message\MessageInterface;
 use Symfony\AI\Platform\Message\Role;
+use Symfony\AI\Platform\Message\ToolCallMessage;
 
 final class ConversationHistoryBuilderTest extends TestCase
 {
@@ -40,6 +45,16 @@ final class ConversationHistoryBuilderTest extends TestCase
         return $this->builderWithAttachments([], ...$messages);
     }
 
+    private function builderWithPolicy(ToolRoundReplayPolicy $policy, ChatMessage ...$messages): ConversationHistoryBuilder
+    {
+        $repository = $this->createStub(ChatMessageRepository::class);
+        $repository->method('findNonErrorAfterId')->willReturn($messages);
+        $attachments = $this->createStub(MessageAttachmentRepository::class);
+        $attachments->method('findByMessages')->willReturn([]);
+
+        return new ConversationHistoryBuilder($repository, $attachments, $policy);
+    }
+
     /**
      * @param array<int, list<MessageAttachment>> $byMessage
      */
@@ -52,6 +67,55 @@ final class ConversationHistoryBuilderTest extends TestCase
         $attachments->method('findByMessages')->willReturn($byMessage);
 
         return new ConversationHistoryBuilder($repository, $attachments);
+    }
+
+    public function testAnAnswerIsReplayedWithTheToolRoundsItWasBuiltOn(): void
+    {
+        $conversation = new Conversation();
+        $rounds = ToolRounds::encode([['calls' => [['id' => 'c1', 'name' => 'web_fetch', 'arguments' => ['url' => 'https://example.org']]], 'results' => [['id' => 'c1', 'content' => 'The page.']]]]);
+        $rows = [
+            self::makeMessage($conversation, Role::User, 'Read this page'),
+            self::makeMessage($conversation, Role::Assistant, 'It says…')->setToolRounds($rounds),
+            self::makeMessage($conversation, Role::User, 'And its second paragraph?'),
+        ];
+        $allowing = $this->createStub(ToolRoundReplayPolicy::class);
+        $allowing->method('allows')->willReturn(true);
+        $refusing = $this->createStub(ToolRoundReplayPolicy::class);
+        $refusing->method('allows')->willReturn(false);
+
+        $history = $this->builderWithPolicy($allowing, ...$rows)->buildWindow($conversation);
+
+        self::assertSame([Role::User, Role::Assistant, Role::ToolCall, Role::Assistant], array_map(static fn (MessageInterface $m): Role => $m->getRole(), $history));
+        self::assertInstanceOf(AssistantMessage::class, $history[1]);
+        self::assertSame('web_fetch', $history[1]->getToolCalls()[0]->getName());
+        self::assertInstanceOf(ToolCallMessage::class, $history[2]);
+        self::assertSame('The page.', $history[2]->asText());
+        self::assertInstanceOf(AssistantMessage::class, $history[3]);
+        self::assertSame('It says…', $history[3]->asText());
+
+        // refused, or no policy at all: the text alone, as before
+        foreach ([$this->builderWithPolicy($refusing, ...$rows), $this->builderReturning(...$rows)] as $builder) {
+            self::assertSame([Role::User, Role::Assistant], array_map(static fn (MessageInterface $m): Role => $m->getRole(), $builder->buildWindow($conversation)));
+        }
+    }
+
+    // a tool result without the call before it makes the provider refuse the request
+    public function testALeadingAnswerIsDroppedWithItsToolRounds(): void
+    {
+        $conversation = new Conversation();
+        $rounds = ToolRounds::encode([['calls' => [['id' => 'c1', 'name' => 'web_fetch', 'arguments' => []]], 'results' => [['id' => 'c1', 'content' => 'The page.']]]]);
+        $policy = $this->createStub(ToolRoundReplayPolicy::class);
+        $policy->method('allows')->willReturn(true);
+
+        $history = $this->builderWithPolicy(
+            $policy,
+            self::makeMessage($conversation, Role::Assistant, 'Left over from the folded part')->setToolRounds($rounds),
+            self::makeMessage($conversation, Role::User, 'Next'),
+            self::makeMessage($conversation, Role::Assistant, 'Answer'),
+            self::makeMessage($conversation, Role::User, 'current turn'),
+        )->buildWindow($conversation);
+
+        self::assertSame([Role::User, Role::Assistant], array_map(static fn (MessageInterface $m): Role => $m->getRole(), $history));
     }
 
     public function testAnAuthoredMessageIsReplayedWithItsAuthor(): void
