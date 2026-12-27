@@ -28,7 +28,7 @@ use Symfony\AI\Platform\Contract\JsonSchema\Attribute\Schema;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
-#[AsTool('web_search', description: 'Search the web. Only when no skill covers the request; skills take precedence.',
+#[AsTool('web_search', description: 'Search the web for recent, uncertain or checkable facts. Results carry refs to cite.',
     metadata: [ToolMetadata::KEY => new ToolMetadata('tool.activity.web_search', 'lucide:globe', PolicyDecision::ALLOW, ToolDisclosure::ALWAYS, ToolMetadata::EVERYWHERE, bulkRead: true, capability: UserCapability::WEB_ACCESS)])]
 final class WebSearchTool implements HasSourcesInterface, SetupAwareToolInterface
 {

@@ -80,7 +80,7 @@ final readonly class SkillCatalogInputProcessor extends AbstractSystemSectionInp
             # Available Skills
 
             When a request matches one of these, call `skill_read` with its **bold** id and follow
-            what it returns, rather than falling back to `web_search` or `web_fetch`. {$toolsNote}
+            what it returns: a matching skill comes before a generic tool. {$toolsNote}
 
             {$skillList}
             TXT;

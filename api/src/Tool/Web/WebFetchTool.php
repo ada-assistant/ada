@@ -30,7 +30,7 @@ use Symfony\AI\Platform\Contract\JsonSchema\Attribute\Schema;
 use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
-#[AsTool('web_fetch', description: 'Fetch an HTTPS URL. Last resort when no higher-level tool covers it. HTML comes back as article text.',
+#[AsTool('web_fetch', description: 'Read an HTTPS page in full: a URL the user gave, or a search result worth more than its excerpt.',
     metadata: [ToolMetadata::KEY => new ToolMetadata('tool.activity.web_fetch', 'lucide:link', PolicyDecision::ALLOW, ToolDisclosure::ALWAYS, ToolMetadata::EVERYWHERE, bulkRead: true, capability: UserCapability::WEB_ACCESS)])]
 final class WebFetchTool implements HasSourcesInterface
 {
