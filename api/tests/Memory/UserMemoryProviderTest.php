@@ -100,19 +100,19 @@ final class UserMemoryProviderTest extends TestCase
         self::assertSame([], $provider->load(new Input('gpt', new MessageBag())));
     }
 
-    public function testIncludesTheConversationSummaryAlongsideSouvenirs(): void
+    // the summary of a folded conversation is its own section (ConversationSummaryInputProcessor)
+    public function testTheConversationSummaryIsNotPartOfTheMemory(): void
     {
         $owner = new User();
 
-        $conversation = (new Conversation())->setOwner($owner)->setSummary('Discussed the Q3 roadmap.');
         $context = new ConversationContext();
-        $context->set($conversation);
+        $context->set((new Conversation())->setOwner($owner)->setSummary('Discussed the Q3 roadmap.'));
 
-        $provider = $this->provider($this->createStub(Security::class), $context, $this->souvenirs($owner, []), $this->noThemes(), $this->noFacts());
+        $provider = $this->provider($this->createStub(Security::class), $context, $this->souvenirs($owner, ['Likes bikes']), $this->noThemes(), $this->noFacts());
         $result = $provider->load(new Input('gpt', new MessageBag()));
 
         self::assertCount(1, $result);
-        self::assertStringContainsString('Discussed the Q3 roadmap.', $result[0]->getContent());
+        self::assertStringNotContainsString('Q3 roadmap', $result[0]->getContent());
     }
 
     public function testTheSouvenirCountCapIsPushedDownToTheQuery(): void
@@ -427,20 +427,6 @@ final class UserMemoryProviderTest extends TestCase
         self::assertStringContainsString('More in memory — call `memory_read` to see everything.', $result[0]->getContent());
     }
 
-    public function testTheConversationSummaryIsTruncated(): void
-    {
-        $owner = new User();
-
-        $context = new ConversationContext();
-        $context->set((new Conversation())->setOwner($owner)->setSummary(str_repeat('y', 5_000)));
-
-        $provider = $this->provider($this->createStub(Security::class), $context, $this->souvenirs($owner, []), $this->noThemes(), $this->noFacts());
-        $result = $provider->load(new Input('gpt', new MessageBag()));
-
-        self::assertCount(1, $result);
-        self::assertLessThan(2_100, mb_strlen($result[0]->getContent()));
-    }
-
     /**
      * A tier with inline_memory: false never reads a fact for the section — not even to count
      * them: the block has to be the same bytes whatever the store holds, or a self-hosted backend
@@ -466,19 +452,6 @@ final class UserMemoryProviderTest extends TestCase
 
         self::assertCount(1, $result);
         self::assertSame(UserMemoryProvider::STATIC_BLOCK, $result[0]->getContent());
-    }
-
-    public function testTheStaticBlockStillCarriesTheConversationSummary(): void
-    {
-        $owner = new User();
-
-        $context = new ConversationContext();
-        $context->set((new Conversation())->setOwner($owner)->setSummary('We talked about bikes.'));
-
-        $provider = $this->provider($this->createStub(Security::class), $context, $this->souvenirs($owner, ['Likes bikes']), $this->noThemes(), $this->noFacts(), inlineMemory: false);
-        $result = $provider->load(new Input('gpt', new MessageBag()));
-
-        self::assertSame(UserMemoryProvider::STATIC_BLOCK."\n\n## Summary of the current conversation\nWe talked about bikes.", $result[0]->getContent());
     }
 
     /**
