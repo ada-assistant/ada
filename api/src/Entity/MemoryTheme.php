@@ -59,6 +59,15 @@ class MemoryTheme implements OwnedInterface
     #[ORM\Column(options: ['default' => true])]
     private bool $summaryStale = true;
 
+    // factsToken changes with the facts, writtenToken is the one the notes were written from. Unlike a
+    // flag, a new value is always written, even by a request that read the theme while it was stale,
+    // and a note written from facts that changed meanwhile never matches.
+    #[ORM\Column(length: 16, nullable: true)]
+    private ?string $factsToken = null;
+
+    #[ORM\Column(length: 16, nullable: true)]
+    private ?string $writtenToken = null;
+
     // the theme written as a page of prose, regenerated from its facts: one for tiers that may read
     // everything, one from the public facts only. Never the source of truth, never served stale.
     #[ORM\Column(type: Types::TEXT, nullable: true)]
@@ -128,13 +137,13 @@ class MemoryTheme implements OwnedInterface
 
     public function getPublicSummary(): ?string
     {
-        return $this->publicSummary;
+        return $this->isOutdated() ? null : $this->publicSummary;
     }
 
     /** the summary matching what the given level may read */
     public function summaryFor(PrivacyLevel $level): ?string
     {
-        return PrivacyLevel::PRIVATE === $level ? $this->summary : $this->publicSummary;
+        return PrivacyLevel::PRIVATE === $level ? $this->summary : $this->getPublicSummary();
     }
 
     public function writeSummaries(?string $summary, ?string $publicSummary): static
@@ -142,13 +151,16 @@ class MemoryTheme implements OwnedInterface
         $this->summary = $summary;
         $this->publicSummary = $publicSummary;
         $this->summaryStale = false;
+        // until writeSynthesis() follows, whatever page is stored belongs to other facts
+        $this->synthesisStale = true;
+        $this->writtenToken = $this->factsToken;
 
         return $this;
     }
 
     public function isSummaryStale(): bool
     {
-        return $this->summaryStale;
+        return $this->summaryStale || $this->isOutdated();
     }
 
     public function getSynthesis(): ?string
@@ -164,7 +176,7 @@ class MemoryTheme implements OwnedInterface
     /** the page matching what the given level may read; a stale one is served to nobody */
     public function synthesisFor(PrivacyLevel $level): ?string
     {
-        if ($this->synthesisStale) {
+        if ($this->isSynthesisStale()) {
             return null;
         }
 
@@ -183,7 +195,7 @@ class MemoryTheme implements OwnedInterface
 
     public function isSynthesisStale(): bool
     {
-        return $this->synthesisStale;
+        return $this->synthesisStale || $this->isOutdated();
     }
 
     public function getSynthesisUpdatedAt(): ?\DateTimeImmutable
@@ -194,7 +206,7 @@ class MemoryTheme implements OwnedInterface
     /** whether anything this theme shows of its facts (the index, the page) is out of date */
     public function needsWriting(): bool
     {
-        return $this->summaryStale || $this->synthesisStale;
+        return $this->isSummaryStale() || $this->isSynthesisStale();
     }
 
     /**
@@ -205,6 +217,7 @@ class MemoryTheme implements OwnedInterface
      */
     public function factsChanged(bool $content = true): static
     {
+        $this->factsToken = bin2hex(random_bytes(8));
         $this->summaryStale = true;
         $this->publicSummary = null;
         $this->synthesisStale = true;
@@ -220,6 +233,11 @@ class MemoryTheme implements OwnedInterface
     public function getContentUpdatedAt(): ?\DateTimeImmutable
     {
         return $this->contentUpdatedAt;
+    }
+
+    private function isOutdated(): bool
+    {
+        return $this->factsToken !== $this->writtenToken;
     }
 
     public function isCatchAll(): bool

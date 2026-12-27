@@ -21,6 +21,7 @@ use App\Factory\UserFactory;
 use App\Memory\MemoryLlm;
 use App\Memory\ThemeSynthesizer;
 use App\Repository\MemoryThemeRepository;
+use Doctrine\ORM\EntityManager;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
@@ -30,6 +31,8 @@ final class ThemeSynthesizerTest extends KernelTestCase
 {
     private EntityManagerInterface $em;
     private User $user;
+    /** @var array<int, EntityManager> */
+    private array $requests = [];
 
     protected function setUp(): void
     {
@@ -274,5 +277,79 @@ final class ThemeSynthesizerTest extends KernelTestCase
         self::assertSame('Page.', $this->reload()->getSynthesis());
         // fresh now: nothing to do
         self::assertFalse($synthesizer->synthesizeTheme($this->reload()));
+    }
+
+    public function testAFactMadePrivateWhileTheModelWritesIsNotPublished(): void
+    {
+        $theme = $this->theme([['Possède une Golf', PrivacyLevel::PUBLIC, null], ['Possède une Seat', PrivacyLevel::PUBLIC, null]]);
+        $llm = $this->createStub(MemoryLlm::class);
+        $llm->method('writeTheme')->willReturnCallback(function () use ($theme): array {
+            $this->makePrivateElsewhere($this->anotherRequest($theme));
+
+            return ['index' => 'Golf et Seat.', 'synthesis' => 'Golf et Seat.'];
+        });
+
+        (new ThemeSynthesizer(self::getContainer()->get(MemoryThemeRepository::class), $llm, $this->em))->synthesizeTheme($theme);
+
+        $this->assertNothingPublicIsServed();
+    }
+
+    public function testARequestThatReadTheThemeBeforeItWasWrittenStillDropsWhatIsPublic(): void
+    {
+        $theme = $this->theme([['Possède une Golf', PrivacyLevel::PUBLIC, null], ['Possède une Seat', PrivacyLevel::PUBLIC, null]]);
+        $request = $this->anotherRequest($theme);
+
+        $this->synthesizer(['index' => 'Golf et Seat.', 'synthesis' => 'Golf et Seat.'])->synthesizeTheme($theme);
+        $this->makePrivateElsewhere($request);
+
+        $this->assertNothingPublicIsServed();
+    }
+
+    public function testAPageOfEarlierFactsStaysUnservedWhenTheNextOneIsRefused(): void
+    {
+        $theme = $this->theme([['Possède une Golf', PrivacyLevel::PUBLIC, null], ['Possède une Seat', PrivacyLevel::PUBLIC, null]]);
+        $request = $this->anotherRequest($theme);
+        $this->synthesizer(['index' => 'Golf et Seat.', 'synthesis' => 'Golf et Seat.'])->synthesizeTheme($theme);
+        $this->makePrivateElsewhere($request);
+
+        // a number none of the facts holds: the page is refused, the index entry is written
+        $this->synthesizer(['index' => 'Voitures.', 'synthesis' => 'Depuis 1999.'])->synthesizeTheme($this->reload());
+
+        $written = $this->reload();
+        self::assertFalse($written->isSummaryStale());
+        self::assertTrue($written->isSynthesisStale());
+        self::assertNull($written->synthesisFor(PrivacyLevel::PRIVATE));
+        self::assertNull($written->synthesisFor(PrivacyLevel::PUBLIC));
+    }
+
+    /** a second unit of work holding the theme as it is now, like a request running beside the worker */
+    private function anotherRequest(MemoryTheme $written): MemoryTheme
+    {
+        $manager = new EntityManager($this->em->getConnection(), $this->em->getConfiguration());
+        // find() and not the repository, which is a service bound to the main entity manager
+        $theme = $manager->find(MemoryTheme::class, $written->getId()) ?? throw new \LogicException('No such theme.');
+        self::assertNotSame($written, $theme);
+        $theme->getFacts()->toArray();
+        $this->requests[spl_object_id($theme)] = $manager;
+
+        return $theme;
+    }
+
+    private function makePrivateElsewhere(MemoryTheme $theme): void
+    {
+        $theme->getFacts()->first()->setPrivacy(PrivacyLevel::PRIVATE);
+        $theme->factsChanged(false);
+        $this->requests[spl_object_id($theme)]->flush();
+    }
+
+    private function assertNothingPublicIsServed(): void
+    {
+        $theme = $this->reload();
+
+        self::assertNull($theme->summaryFor(PrivacyLevel::PUBLIC));
+        self::assertNull($theme->getPublicSummary());
+        self::assertNull($theme->synthesisFor(PrivacyLevel::PUBLIC));
+        self::assertNull($theme->synthesisFor(PrivacyLevel::PRIVATE));
+        self::assertTrue($theme->needsWriting());
     }
 }
