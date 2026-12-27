@@ -18,10 +18,13 @@ use App\Mcp\Exception\McpException;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
 use Symfony\AI\Agent\Toolbox\Event\ToolCallFailed;
+use Symfony\AI\Agent\Toolbox\Exception\InvalidToolCallArgumentsException;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
+use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 
 // logs at error level: the vendor Toolbox only warns, which fingers_crossed discards in prod.
-// a bad argument from the model is the exception: ExplainingToolbox hands the reason back to it.
+// what is not ours to fix is the exception, and ExplainingToolbox hands the reason back to the model:
+// a bad argument (refused by the tool, or by the vendor against its schema) and a site that does not answer.
 #[AsEventListener]
 final readonly class ToolCallFailureListener
 {
@@ -39,7 +42,9 @@ final readonly class ToolCallFailureListener
         $level = match (true) {
             // a connector asking the user to sign in is an expected state, not a fault
             $exception instanceof McpException && $exception->isAuthRequired() => LogLevel::INFO,
-            $exception instanceof \InvalidArgumentException => LogLevel::WARNING,
+            $exception instanceof \InvalidArgumentException,
+            $exception instanceof InvalidToolCallArgumentsException,
+            $exception instanceof TransportExceptionInterface => LogLevel::WARNING,
             default => LogLevel::ERROR,
         };
 
