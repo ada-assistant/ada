@@ -39,12 +39,19 @@ final readonly class MemoryPresenter
             $theme->synthesisFor(PrivacyLevel::PUBLIC),
             !$theme->isCatchAll() && $theme->isSynthesisStale() && !$theme->getFacts()->isEmpty(),
             $theme->getSynthesisUpdatedAt()?->format(\DATE_ATOM),
+            $theme->getPublicSummary(),
         );
     }
 
     public function fact(MemoryFact $fact): MemoryFactResource
     {
-        return new MemoryFactResource($fact->getId(), (string) $fact->getContent(), $fact->getPrivacy()->value, $fact->isDerived());
+        return new MemoryFactResource(
+            $fact->getId(),
+            (string) $fact->getContent(),
+            $fact->getPrivacy()->value,
+            $fact->isDerived(),
+            ($fact->getObservedAt() ?? $fact->getCreatedAt())?->format(\DATE_ATOM),
+        );
     }
 
     public function archived(MemoryFactArchive $archived): MemoryArchiveResource

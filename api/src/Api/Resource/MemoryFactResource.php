@@ -13,6 +13,8 @@ declare(strict_types=1);
 
 namespace App\Api\Resource;
 
+use Symfony\Component\Serializer\Attribute\SerializedName;
+
 final readonly class MemoryFactResource
 {
     public function __construct(
@@ -21,6 +23,9 @@ final readonly class MemoryFactResource
         public string $privacy,
         // inferred from several conversations, not said by the user
         public bool $derived = false,
+        // when the user said it, else when it was stored
+        #[SerializedName('learned_at')]
+        public ?string $learnedAt = null,
     ) {
     }
 }

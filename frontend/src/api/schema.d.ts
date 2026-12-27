@@ -3158,6 +3158,8 @@ export interface components {
             privacy: string;
             /** @default false */
             derived: boolean;
+            /** @default null */
+            learned_at: string | null;
         };
         MemoryThemeResource: {
             id?: number | null;
@@ -3177,6 +3179,8 @@ export interface components {
             synthesis_stale: boolean;
             /** @default null */
             synthesis_updated_at: string | null;
+            /** @default null */
+            public_summary: string | null;
         };
         MemoryResource: {
             themes: components["schemas"]["MemoryThemeResource"][];
