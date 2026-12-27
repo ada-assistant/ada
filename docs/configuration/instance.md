@@ -387,7 +387,7 @@ each one.
 | `max_output_tokens` | `4096` | Length cap of an answer (`max_tokens`). |
 | `http_timeout` | `90` | Seconds to wait for the model provider. |
 | `streaming_flush_interval` | `0.08` | Seconds between two updates of a streamed answer. |
-| `context_budget_tokens` | `128000` | Size of a request above which the oldest tool results are shortened. Set it to 60-70% of the context window of your **smallest** model, and give a larger model its own value under `models`. `0` disables the guard. |
+| `context_budget_tokens` | `128000` | What one request may weigh. It is the number the context gauge of a conversation counts against, and it drives two things: a conversation is summarized once its messages take 60% of it (see `memory.buffer_tokens`), and a request that goes past it has its oldest tool results shortened. Its ceiling is technical, 60-70% of the context window of the model; below that it is a choice between how much of a conversation the model keeps word for word and what each turn costs. Set it for your **smallest** model here and give a larger one its own value under `models`: a model with a window of a million tokens left at the default folds its conversations as early as a small one. `0` disables the guard. |
 | `context_keep_tool_results` | `3` | The most recent tool results that are never shortened. |
 | `attachments.max_file_size_mb` | `10` | Largest file a user can attach. The image accepts 12 MB a file at most. |
 | `attachments.max_per_message` | `5` | Files in one message (10 at most). |
@@ -429,9 +429,10 @@ The assistant can hand a research that needs many reads to a sub-task, which ret
 
 | Key | Default | |
 |---|---|---|
-| `keep_recent` | `5` | Messages of a conversation kept as they are; older ones are folded into a summary. |
+| `keep_recent` | `5` | Messages of a conversation a fold always leaves as they are; older ones are folded into a summary that the model reads in their place. |
 | `buffer_threshold` | `10` | Messages not yet summarized below which nothing is folded. |
-| `buffer_tokens` | `0` | Estimated size of those messages above which they are folded. `0` leaves the count above decide. |
+| `buffer_tokens` | `0` | `0` follows the model: a conversation is folded once its messages take 60% of the `context_budget_tokens` of its model, down to 30%, so a model with a large budget keeps a long conversation whole. Any other value is a fixed size above which they are folded, with the count above as a floor. Without a context budget either, the count decides. |
+| `fold_chars` | `40000` | Characters of the folded messages the memory model reads in one call; a larger fold takes several calls. Lower it when the memory model has a small window. |
 | `max_chars` | `4000` | Characters of long-term memory put in the system prompt. The rest is read on demand. |
 | `inline_summary_chars` | `300` | Characters of each theme's summary put in the system prompt. `0` puts it whole. |
 | `max_souvenirs` | `40` | Facts put in the system prompt while no theme exists yet. |
