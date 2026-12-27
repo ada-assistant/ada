@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import Button from '@/components/ui/Button.vue'
 import Badge from '@/components/ui/Badge.vue'
 import CardMenu from '@/components/ui/CardMenu.vue'
@@ -31,6 +31,13 @@ const written = computed(() => (props.theme.synthesis_updated_at ? formatDate(pr
 // when the filter asks for private facts (which a note does not list)
 const expanded = ref<boolean | null>(null)
 const detailsVisible = computed(() => expanded.value ?? (!props.theme.synthesis || props.onlyPrivate))
+// a note that arrives must not fold the list away under the one editing it
+watch(
+  () => !!props.theme.synthesis,
+  (written) => {
+    if (written) expanded.value ??= true
+  },
+)
 const showsPublicNote = computed(() => !!props.theme.public_synthesis && props.theme.public_synthesis !== props.theme.synthesis)
 const viewing = ref<'facts' | 'archive'>('facts')
 

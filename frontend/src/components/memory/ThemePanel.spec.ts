@@ -74,6 +74,26 @@ describe('ThemePanel', () => {
       expect(w.findAllComponents({ name: 'FactRow' })).toHaveLength(1)
     })
 
+    it('keeps the facts open when the note arrives', async () => {
+      const w = panel([publicFact], false, { synthesis_stale: true })
+
+      await w.setProps({ theme: theme([publicFact], note) })
+
+      expect(w.text()).toContain(note.synthesis)
+      expect(w.findAllComponents({ name: 'FactRow' })).toHaveLength(1)
+    })
+
+    it('leaves the facts folded when they were folded on purpose', async () => {
+      const w = panel([publicFact], false, note)
+      await w.find('button[aria-expanded]').trigger('click')
+      await w.find('button[aria-expanded]').trigger('click')
+
+      await w.setProps({ theme: theme([publicFact]) })
+      await w.setProps({ theme: theme([publicFact], note) })
+
+      expect(w.findAllComponents({ name: 'FactRow' })).toHaveLength(0)
+    })
+
     it('opens the facts from the start when there is no note, and offers no toggle', () => {
       const w = panel([publicFact], false)
 

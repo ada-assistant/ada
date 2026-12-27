@@ -1,8 +1,9 @@
-import { flushPromises, mount } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import Breadcrumb from '@/components/ui/Breadcrumb.vue'
+import { mercure } from '@/composables/useMercure'
 import { setLocale } from '@/composables/useTrans'
 import { useToastStore } from '@/stores/toasts'
 import MemoryView from './MemoryView.vue'
@@ -65,6 +66,7 @@ describe('MemoryView', () => {
     setActivePinia(createPinia())
     stubFetch()
   })
+  enableAutoUnmount(afterEach)
   afterEach(() => vi.unstubAllGlobals())
 
   it('while the memory loads, keeps the real header and the themes heading, and draws the two columns as placeholders', async () => {
@@ -203,5 +205,28 @@ describe('MemoryView', () => {
     await wrapper.find('input[type="search"]').setValue('meetings')
     expect(wrapper.find('aside').exists()).toBe(false)
     expect(wrapper.find('h2').text()).toBe('1 result')
+  })
+
+  it('reads the notes again when one is written and after a resync, until it is left', async () => {
+    let listener: Parameters<typeof mercure.subscribe>[0] = () => undefined
+    const unsubscribe = vi.fn()
+    vi.spyOn(mercure, 'subscribe').mockImplementation((fn) => {
+      listener = fn
+      return unsubscribe
+    })
+    const { wrapper } = await setup()
+    const reads = () => calls.filter((c) => c.path === '/api/web/memory').length
+
+    listener({ type: 'notification', unread: 1, badge: 1 })
+    expect(reads()).toBe(1)
+    listener({ type: 'memory_theme', id: 1 })
+    window.dispatchEvent(new CustomEvent('ada:resync'))
+    await flushPromises()
+    expect(reads()).toBe(3)
+
+    wrapper.unmount()
+    window.dispatchEvent(new CustomEvent('ada:resync'))
+    expect(unsubscribe).toHaveBeenCalled()
+    expect(reads()).toBe(3)
   })
 })

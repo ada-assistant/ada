@@ -185,4 +185,67 @@ describe('memory store', () => {
     expect(store.themes).toHaveLength(2)
     expect(store.theme(1)?.archived_count).toBe(1)
   })
+
+  describe('the written note', () => {
+    const written = { synthesis: 'Note.', public_synthesis: 'Public.', synthesis_stale: false }
+    const noted = () => ({ ...memory(), themes: memory().themes.map((t) => ({ ...t, ...written })) })
+
+    beforeEach(() => {
+      respond = (path, method) => {
+        if (method === 'DELETE') return { status: 204, body: null }
+        if (path === '/api/web/memory') return { status: 200, body: noted() }
+        if (method === 'POST' && path.endsWith('/facts')) return { status: 201, body: { id: 12, content: 'New', privacy: 'private' } }
+        return null
+      }
+    })
+
+    it.each([
+      ['a privacy toggle', (s: ReturnType<typeof useMemoryStore>) => s.toggleFactPrivacy(10)],
+      ['a new fact', (s: ReturnType<typeof useMemoryStore>) => s.addFact(1, 'New')],
+      ['a new wording', (s: ReturnType<typeof useMemoryStore>) => s.updateFact(10, 'Changed')],
+      ['a deletion', (s: ReturnType<typeof useMemoryStore>) => s.deleteFact(10)],
+    ])('is being rewritten after %s', async (_, edit) => {
+      const store = await loaded()
+      await edit(store)
+      expect(store.themes[0]).toMatchObject({ synthesis: null, public_synthesis: null, synthesis_stale: true })
+      expect(store.themes[1]).toMatchObject(written)
+    })
+
+    it('stays when the edit fails', async () => {
+      const store = await loaded()
+      failing = true
+      await expect(store.toggleFactPrivacy(10)).rejects.toBeInstanceOf(ApiError)
+      expect(store.themes[0]).toMatchObject(written)
+    })
+
+    it('is not awaited for a theme left without facts, nor for the catch-all', async () => {
+      const store = await loaded()
+      await store.deleteFact(20)
+      expect(store.themes[1].synthesis_stale).toBe(false)
+      store.themes[0].catch_all = true
+      await store.toggleFactPrivacy(10)
+      expect(store.themes[0].synthesis_stale).toBe(false)
+    })
+
+    it('is read again without touching the facts', async () => {
+      const store = await loaded()
+      await store.toggleFactPrivacy(10)
+      await store.refreshNotes()
+      expect(store.themes[0]).toMatchObject(written)
+      expect(store.themes[0].facts[0].privacy).toBe('private')
+    })
+
+    it('ignores a re-read that started before an edit', async () => {
+      const store = await loaded()
+      const reading = store.refreshNotes()
+      await store.toggleFactPrivacy(10)
+      await reading
+      expect(store.themes[0].synthesis).toBeNull()
+    })
+
+    it('is not read before the memory is loaded', async () => {
+      await useMemoryStore().refreshNotes()
+      expect(calls).toHaveLength(0)
+    })
+  })
 })

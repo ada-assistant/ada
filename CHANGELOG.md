@@ -13,6 +13,7 @@ The server, the web interface and the `ada` command-line client are released tog
 
 - A connector tool that takes no argument no longer makes Mistral refuse every message of the conversation that uses it, and the scheduled-tasks skill no longer does either.
 - **Retry** and **Try another model** stay under an assistant error for as long as it answers the last message, also after the page is reloaded or a retry fails again.
+- The **Memories** page shows a theme's note being rewritten as soon as a fact is changed, then the new note without a reload.
 
 ## [0.6.0] - 2026-12-26
 

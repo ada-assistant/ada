@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { api, ApiError, call } from '@/api/client'
 import FactRow from '@/components/memory/FactRow.vue'
@@ -24,6 +24,7 @@ import Textarea from '@/components/ui/Textarea.vue'
 import { guarded } from '@/composables/useRequest'
 import { useForm } from '@/composables/useForm'
 import { useMediaQuery } from '@/composables/useMediaQuery'
+import { useMercure } from '@/composables/useMercure'
 import { useTrans } from '@/composables/useTrans'
 import { cn } from '@/lib/cn'
 import { useAuthStore } from '@/stores/auth'
@@ -51,6 +52,17 @@ async function load(): Promise<void> {
   }
 }
 onMounted(load)
+
+// a note is written a minute after an edit; a failed re-read is silent, the next load has it
+const refreshNotes = () => void store.refreshNotes().catch(() => undefined)
+const unsubscribe = useMercure().subscribe((event) => {
+  if (event.type === 'memory_theme') refreshNotes()
+})
+onMounted(() => window.addEventListener('ada:resync', refreshNotes))
+onBeforeUnmount(() => {
+  unsubscribe()
+  window.removeEventListener('ada:resync', refreshNotes)
+})
 
 const query = ref('')
 const filter = ref<'all' | 'private'>('all')

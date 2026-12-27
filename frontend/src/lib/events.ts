@@ -113,6 +113,8 @@ export type UserEvent =
   | { type: 'conversation_removed'; id: number }
   | { type: 'conversation_turn'; id: number; running: boolean }
   | { type: 'notification'; unread: number; badge: number }
+  // a memory theme's note was written again; the page reads it back from the API
+  | { type: 'memory_theme'; id: number }
   // a scheduled run started or ended; ids and a status only
   | { type: 'task_run'; task_id: number; run_id: number; status: string; conversation_id: number | null }
 
@@ -139,6 +141,7 @@ const KNOWN = new Set([
   'conversation_turn',
   'notification',
   'task_run',
+  'memory_theme',
 ])
 
 /** Parses one SSE `data` field; anything that is not JSON, and unknown types, yield null. */
