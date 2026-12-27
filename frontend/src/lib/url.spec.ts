@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { safeHttpUrl, siteName } from './url'
+import { safeHttpUrl, siteName, siteOf } from './url'
 
 describe('siteName', () => {
   it.each([
@@ -12,6 +12,14 @@ describe('siteName', () => {
     ['service-public.gouv.fr', 'service-public'],
     ['localhost', 'localhost'],
   ])('%s is %s', (host, name) => expect(siteName(host)).toBe(name))
+})
+
+describe('siteOf', () => {
+  it('names a source by its site, and a document of this instance by its own name', () => {
+    expect(siteOf({ host: 'fr.wikipedia.org', reference: 'https://fr.wikipedia.org/wiki/Ada', name: 'Ada Lovelace' })).toBe('wikipedia')
+    expect(siteOf({ reference: 'https://www.lemonde.fr/une' })).toBe('lemonde')
+    expect(siteOf({ host: location.hostname, reference: `${location.origin}/library/abc`, name: 'contract.pdf' })).toBe('contract.pdf')
+  })
 })
 
 describe('safeHttpUrl', () => {

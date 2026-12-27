@@ -20,7 +20,7 @@ import { confirm } from '@/composables/useConfirm'
 import { useMediaQuery } from '@/composables/useMediaQuery'
 import { guarded } from '@/composables/useRequest'
 import { useTrans } from '@/composables/useTrans'
-import { artifactIcon, exportFormats, exportUrl, sourceUrl } from '@/lib/artifacts'
+import { artifactIcon, downloadUrl, exportFormats, exportUrl } from '@/lib/artifacts'
 import { formatDayTime } from '@/lib/dates'
 import { log } from '@/lib/log'
 import { parseDeck, serializeDeck, serializeSlides, SLIDE_THEMES, type SlideTheme } from '@/lib/slides'
@@ -54,6 +54,8 @@ const MODES = [
 ] as const
 
 const outdated = computed(() => artifact.value !== null && artifact.value.version !== artifact.value.current_version)
+// an imported document is the text of its file: one version, nothing to edit, and the download is the file
+const imported = computed(() => artifact.value?.type === 'upload')
 
 // ---- editing by hand ----
 // each editor is its own chunk: reading an artifact loads neither
@@ -203,7 +205,7 @@ defineExpose({ reload: () => load() })
           <Button :disabled="saving || !dirty" @click="save">{{ t('common.save') }}</Button>
         </template>
         <template v-else>
-        <Menu :label="t('artifact.versions')" panel-width="w-[260px]">
+        <Menu v-if="!imported" :label="t('artifact.versions')" panel-width="w-[260px]">
           <template #trigger>
             <MenuTrigger class="flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-meta font-medium whitespace-nowrap text-ink-secondary transition-colors hover:bg-hover hover:text-ink pointer-coarse:h-11" @click="versions.length === 0 && loadVersions()">
               <span class="artifact-panel__wide">{{ t('artifact.version', { number: artifact.version }) }}</span>
@@ -222,13 +224,13 @@ defineExpose({ reload: () => load() })
           <div v-if="versions.length === 0" class="px-2 py-2"><Skeleton class="h-4 w-32" /></div>
         </Menu>
 
-        <SegmentedControl v-if="artifact.type !== 'code'" inline class="mx-1 shrink-0" role="group" :aria-label="t('artifact.view.label')">
+        <SegmentedControl v-if="artifact.type !== 'code' && !imported" inline class="mx-1 shrink-0" role="group" :aria-label="t('artifact.view.label')">
           <SegmentedOption v-for="option in MODES" :key="option.value" :active="mode === option.value" :aria-pressed="mode === option.value" :title="t(`artifact.view.${option.value}`)" :aria-label="t(`artifact.view.${option.value}`)" class="px-2.5" @click="mode = option.value">
             <Icon :name="option.icon" class="h-4 w-4" />
           </SegmentedOption>
         </SegmentedControl>
         <div class="flex shrink-0 items-center">
-          <Button v-if="!outdated" variant="ghost" size="icon" :title="t('common.edit')" :aria-label="t('common.edit')" @click="editing = true">
+          <Button v-if="!outdated && !imported" variant="ghost" size="icon" :title="t('common.edit')" :aria-label="t('common.edit')" @click="editing = true">
             <Icon name="lucide:pencil" class="h-[18px] w-[18px]" />
           </Button>
         </div>
@@ -252,7 +254,7 @@ defineExpose({ reload: () => load() })
             <Icon :name="artifact.privacy === 'private' ? 'lucide:lock-open' : 'lucide:lock'" class="h-4 w-4 text-ink-secondary" />{{ t(artifact.privacy === 'private' ? 'artifact.privacy.make_public' : 'artifact.privacy.make_private') }}
           </MenuItem>
           <MenuItem @click="copy"><Icon name="lucide:copy" class="h-4 w-4 text-ink-secondary" />{{ t('artifact.copy') }}</MenuItem>
-          <MenuItem as="a" :href="sourceUrl(artifact.id, artifact.version, true)" download><Icon name="lucide:download" class="h-4 w-4 text-ink-secondary" />{{ t('artifact.download') }}</MenuItem>
+          <MenuItem as="a" :href="downloadUrl(artifact)" download><Icon name="lucide:download" class="h-4 w-4 text-ink-secondary" />{{ t('artifact.download') }}</MenuItem>
           <MenuItem v-for="format in exportFormats(artifact.type)" :key="format" as="a" :href="exportUrl(artifact.id, artifact.version, format)" download>
             <Icon name="lucide:file-output" class="h-4 w-4 text-ink-secondary" />{{ t(`artifact.export.${format}`) }}
           </MenuItem>
@@ -280,6 +282,8 @@ defineExpose({ reload: () => load() })
         </span>
       </template>
     </Banner>
+
+    <Banner v-if="artifact?.truncated" tone="info" icon="lucide:scissors" class="mx-3 mt-3 shrink-0 text-meta">{{ t('artifact.upload.truncated') }}</Banner>
 
     <template v-if="artifact && editing">
       <RichEditor v-if="isRich" ref="rich" :content="editable" :slides="artifact.type === 'slides'" @change="dirty = true" />

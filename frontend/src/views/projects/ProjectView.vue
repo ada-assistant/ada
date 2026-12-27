@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { api, ApiError, call } from '@/api/client'
+import ImportButton from '@/components/artifact/ImportButton.vue'
 import Composer from '@/components/chat/Composer.vue'
 import DetailMenu from '@/components/layout/DetailMenu.vue'
 import DetailPage from '@/components/layout/DetailPage.vue'
@@ -10,7 +11,9 @@ import Button from '@/components/ui/Button.vue'
 import Icon from '@/components/ui/Icon.vue'
 import ItemRow from '@/components/ui/ItemRow.vue'
 import ItemList from '@/components/ui/ItemList.vue'
+import CardMenu from '@/components/ui/CardMenu.vue'
 import MenuItem from '@/components/ui/menu/MenuItem.vue'
+import MenuSeparator from '@/components/ui/menu/MenuSeparator.vue'
 import PanelSection from '@/components/ui/PanelSection.vue'
 import SectionHeading from '@/components/ui/SectionHeading.vue'
 import RowListSkeleton from '@/components/ui/skeleton/RowListSkeleton.vue'
@@ -20,8 +23,10 @@ import { confirm } from '@/composables/useConfirm'
 import { useModelChoice } from '@/composables/useModelChoice'
 import { guarded, useRequest } from '@/composables/useRequest'
 import { useTrans } from '@/composables/useTrans'
+import { fileUrl } from '@/lib/artifacts'
 import { formatDate } from '@/lib/dates'
 import { monogram } from '@/lib/monogram'
+import { formatBytes } from '@/lib/playback'
 import { timeAgo } from '@/lib/timeAgo'
 import { useConversationStore } from '@/stores/conversation'
 import { useSidebarStore } from '@/stores/sidebar'
@@ -46,6 +51,7 @@ const id = computed(() => String(route.params.id))
 const { data, loading, error, reload, retry } = useRequest(() => call(api.GET('/api/web/projects/{id}', { params: { path: { id: id.value } } })))
 const project = computed(() => data.value?.project)
 const conversations = computed(() => data.value?.conversations ?? [])
+const files = computed(() => data.value?.files ?? [])
 const showAll = ref(false)
 const visible = computed(() => (showAll.value ? conversations.value : conversations.value.slice(0, VISIBLE)))
 
@@ -86,6 +92,13 @@ async function commitRename(uuid: string): Promise<void> {
     await sidebar.rename(uuid, value)
     await reload()
   }
+}
+
+async function removeFile(uuid: string): Promise<void> {
+  if (!(await confirm(t('artifact.delete_confirm')))) return
+  if (!(await guarded(() => call(api.DELETE('/api/web/artifacts/{uuid}', { params: { path: { uuid } } }))))) return
+  toasts.success(t('artifact.deleted'))
+  await reload()
 }
 
 async function remove(): Promise<void> {
@@ -164,6 +177,26 @@ async function remove(): Promise<void> {
         <Button v-if="!showAll && conversations.length > VISIBLE" variant="ghost" size="sm" class="mt-2" @click="showAll = true">
           {{ t('project.show_more', { count: conversations.length - VISIBLE }) }}<Icon name="lucide:chevron-down" class="h-3.5 w-3.5" />
         </Button>
+      </div>
+
+      <div data-project-files>
+        <div class="mb-2 flex items-center justify-between gap-2 px-1">
+          <SectionHeading as="h2">{{ t('project.files') }}</SectionHeading>
+          <ImportButton v-if="project?.id" variant="ghost" size="sm" :label="t('project.files.add')" :project-id="project.id" @imported="reload" />
+        </div>
+        <div v-if="files.length === 0" class="rounded-xl px-4 py-6 text-center text-sm text-ink-tertiary ring-1 ring-line">{{ t('project.files.empty') }}</div>
+        <ItemList v-else>
+          <ItemRow v-for="file in files" :key="file.id" :as="RouterLink" :to="`/library/${file.id}`" icon="lucide:file-up" :title="file.title">
+            <template #meta>{{ formatBytes(file.size) }} · <time :datetime="file.updated_at">{{ timeAgo(file.updated_at) }}</time></template>
+            <template #actions>
+              <CardMenu :title="t('library.options')">
+                <MenuItem as="a" :href="fileUrl(file.id)" :download="file.title"><Icon name="lucide:download" class="h-4 w-4 shrink-0" />{{ t('library.download') }}</MenuItem>
+                <MenuSeparator />
+                <MenuItem destructive @click="removeFile(file.id)"><Icon name="lucide:trash-2" class="h-4 w-4 shrink-0" />{{ t('common.delete') }}</MenuItem>
+              </CardMenu>
+            </template>
+          </ItemRow>
+        </ItemList>
       </div>
     </template>
 

@@ -62,6 +62,20 @@ describe('ProjectView', () => {
     expect(wrapper.findAll('li')).toHaveLength(7)
   })
 
+  it('lists the documents imported into the project, each opening in the library, and offers to add more', async () => {
+    const file = { id: 'f-1', kind: 'artifact', type: 'upload', title: 'contract.pdf', size: 2048, updated_at: '2026-10-02T10:00:00+00:00', url: null, version: 1, conversation_id: null }
+    const empty = await setup(routes())
+    expect(empty.wrapper.find('[data-project-files]').text()).toContain('project.files.empty')
+
+    const withFile = { ...detail, conversations: [], files: [file] }
+    const { wrapper } = await setup(vi.fn((input: RequestInfo | URL) => Promise.resolve(json(String(input instanceof Request ? input.url : input).includes('/tiers') ? { tiers: [] } : withFile, 'https://localhost/api/web/projects/3'))))
+    const section = wrapper.find('[data-project-files]')
+
+    expect(section.find('a').attributes('href')).toBe('/library/f-1')
+    expect(section.text()).toContain('contract.pdf')
+    expect(section.find('[data-import-input]').exists()).toBe(true)
+  })
+
   it('starts a conversation in the project from the composer and opens it', async () => {
     const created = { id: 9, uuid: 'new-uuid', title: null, messages: [], pending_approvals: [], awaiting_reply: true, read_only: false, scheduled: false, has_more_messages: false }
     const fetchMock = routes({ 'POST /api/web/conversations': () => json(created, 'https://localhost/api/web/conversations', 201) })

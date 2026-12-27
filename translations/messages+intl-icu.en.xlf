@@ -289,6 +289,10 @@
                 <source>artifact.refused.artifact_version_not_found</source>
                 <target>This version is not kept any more.</target>
             </trans-unit>
+            <trans-unit id="artifact.refused.artifact_read_only">
+                <source>artifact.refused.artifact_read_only</source>
+                <target>An imported document cannot be edited.</target>
+            </trans-unit>
             <trans-unit id="tool.activity.artifact_create">
                 <source>tool.activity.artifact_create</source>
                 <target>Creating an artifact</target>
@@ -308,6 +312,10 @@
             <trans-unit id="tool.activity.artifact_read">
                 <source>tool.activity.artifact_read</source>
                 <target>Reading an artifact</target>
+            </trans-unit>
+            <trans-unit id="tool.activity.artifact_search">
+                <source>tool.activity.artifact_search</source>
+                <target>Searching the library</target>
             </trans-unit>
             <trans-unit id="tool.activity.csv_create">
                 <source>tool.activity.csv_create</source>
@@ -2671,6 +2679,18 @@ Paste the URL ending in .ics, or a webcal:// link.</target>
                 <source>project.no_conversations</source>
                 <target>No conversations yet</target>
             </trans-unit>
+            <trans-unit id="project.files">
+                <source>project.files</source>
+                <target>Files</target>
+            </trans-unit>
+            <trans-unit id="project.files.add">
+                <source>project.files.add</source>
+                <target>Add files</target>
+            </trans-unit>
+            <trans-unit id="project.files.empty">
+                <source>project.files.empty</source>
+                <target>No file yet. Ada reads the documents you add here in the conversations of this project.</target>
+            </trans-unit>
             <trans-unit id="project.context">
                 <source>project.context</source>
                 <target>Context</target>
@@ -4584,6 +4604,22 @@ The link works once, for {minutes} minutes.</target>
                 <source>artifact.type.code</source>
                 <target>Code</target>
             </trans-unit>
+            <trans-unit id="artifact.type.upload">
+                <source>artifact.type.upload</source>
+                <target>Imported document</target>
+            </trans-unit>
+            <trans-unit id="artifact.upload.truncated">
+                <source>artifact.upload.truncated</source>
+                <target>This file is longer than what Ada keeps of a document: only its beginning is read and searched.</target>
+            </trans-unit>
+            <trans-unit id="artifact.import.none">
+                <source>artifact.import.none</source>
+                <target>Choose at least one file.</target>
+            </trans-unit>
+            <trans-unit id="artifact.import.no_text">
+                <source>artifact.import.no_text</source>
+                <target>{name} holds no text Ada can read. A scanned document has to go through text recognition first.</target>
+            </trans-unit>
             <trans-unit id="artifact.version">
                 <source>artifact.version</source>
                 <target>Version {number}</target>
@@ -4712,6 +4748,10 @@ The link works once, for {minutes} minutes.</target>
                 <source>library.view.all</source>
                 <target>All</target>
             </trans-unit>
+            <trans-unit id="library.view.imported">
+                <source>library.view.imported</source>
+                <target>Imported</target>
+            </trans-unit>
             <trans-unit id="library.view.document">
                 <source>library.view.document</source>
                 <target>Documents</target>
@@ -4754,7 +4794,7 @@ The link works once, for {minutes} minutes.</target>
             </trans-unit>
             <trans-unit id="library.empty.help">
                 <source>library.empty.help</source>
-                <target>The documents, pages, presentations, visuals and files Ada makes for you are kept here.</target>
+                <target>The documents, pages, presentations, visuals and files Ada makes for you are kept here, with the documents you import for Ada to read.</target>
             </trans-unit>
             <trans-unit id="library.storage">
                 <source>library.storage</source>
@@ -4771,6 +4811,14 @@ The link works once, for {minutes} minutes.</target>
             <trans-unit id="library.download">
                 <source>library.download</source>
                 <target>Download</target>
+            </trans-unit>
+            <trans-unit id="library.import">
+                <source>library.import</source>
+                <target>Import</target>
+            </trans-unit>
+            <trans-unit id="library.imported">
+                <source>library.imported</source>
+                <target>{count, plural, one {# document imported} other {# documents imported}}</target>
             </trans-unit>
             <trans-unit id="library.delete_file_confirm">
                 <source>library.delete_file_confirm</source>
@@ -6163,6 +6211,10 @@ The link works once, for {minutes} minutes.</target>
             <trans-unit id="admin.advanced.field.artifacts.max_versions">
                 <source>admin.advanced.field.artifacts.max_versions</source>
                 <target>Versions kept per artifact</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.artifacts.max_file_chars">
+                <source>admin.advanced.field.artifacts.max_file_chars</source>
+                <target>Characters kept from an imported document</target>
             </trans-unit>
             <trans-unit id="admin.advanced.field.artifacts.max_storage_mb">
                 <source>admin.advanced.field.artifacts.max_storage_mb</source>
