@@ -19,11 +19,16 @@ function onWindowError(event: ErrorEvent): void {
   log.error('Uncaught error', { source: 'window', file: event.filename ? event.filename.split('/').pop() : undefined, line: event.lineno }, event.error ?? event.message)
 }
 
+// an answer of the API nobody caught is never a crash: a 5xx was already reported by the API middleware, with
+// its route, and a 401 is the session ending, which the client is already acting on
+function onApiError(error: ApiError): void {
+  if (error.status < 500 && error.status !== 401) log.warn('Unhandled API error', { status: error.status, code: error.code })
+}
+
 function onRejection(event: PromiseRejectionEvent): void {
   const reason: unknown = event.reason
-  // a 5xx was already reported by the API middleware, with its route
   if (reason instanceof ApiError) {
-    if (reason.status < 500) log.warn('Unhandled API error', { status: reason.status, code: reason.code })
+    onApiError(reason)
     return
   }
   if (reason instanceof Error && STALE_CHUNK.test(reason.message)) {
@@ -46,6 +51,11 @@ export function installErrorReporting(app: App, router: Router): void {
   })
 
   app.config.errorHandler = (error, instance, info) => {
+    // thrown from a component's own async hook, it comes here instead of the rejection handler
+    if (error instanceof ApiError) {
+      onApiError(error)
+      return
+    }
     log.error('Vue error', { source: 'vue', info, component: instance?.$options.name }, error)
   }
   window.addEventListener('error', onWindowError)
