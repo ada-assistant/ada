@@ -106,6 +106,18 @@ describe('error reporting', () => {
     expect(entries[0]).toMatchObject({ level: 'warning', message: 'Unhandled API error', context: { status: '409', code: 'turn_in_progress' } })
   })
 
+  it('does not call a lost network a bug: the api middleware has reported the call', async () => {
+    await install()
+
+    for (const message of ['Failed to fetch', 'Load failed', 'NetworkError when attempting to fetch resource.']) {
+      window.dispatchEvent(rejection(new TypeError(message)))
+    }
+    expect(await sent()).toEqual([])
+
+    window.dispatchEvent(rejection(new Error('later')))
+    expect((await sent())[0].breadcrumbs).toContain('a request failed for want of a network and nothing caught it')
+  })
+
   it('names a stale deploy instead of calling it a bug', async () => {
     await install()
 

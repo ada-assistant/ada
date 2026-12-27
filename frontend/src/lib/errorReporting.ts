@@ -6,6 +6,9 @@ import { crumb, log, setLogLocation, startLogFlush } from '@/lib/log'
 // a stale deploy: the page still asks for a chunk the new build no longer ships
 const STALE_CHUNK = /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i
 
+// what fetch() rejects with when the network is gone, in Chromium, WebKit and Firefox
+const NETWORK_FAILURE = /^(Failed to fetch|Load failed|NetworkError when attempting to fetch resource\.?)$/
+
 // the browser's own noise: harmless, and no frame of ours to fix
 const IGNORED = /ResizeObserver loop|^Script error\.?$/
 
@@ -25,6 +28,11 @@ function onRejection(event: PromiseRejectionEvent): void {
   }
   if (reason instanceof Error && STALE_CHUNK.test(reason.message)) {
     log.warn('A lazy chunk failed to load; the SPA is probably older than the deploy', {}, reason)
+    return
+  }
+  // the API middleware already said which call could not reach the server
+  if (reason instanceof TypeError && NETWORK_FAILURE.test(reason.message)) {
+    crumb('a request failed for want of a network and nothing caught it')
     return
   }
   log.error('Unhandled promise rejection', { source: 'promise' }, reason)
