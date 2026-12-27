@@ -67,7 +67,7 @@ docker compose exec php php bin/console ada:config:show
     },
     "advanced": {
         "memory": { "model": "qwen4b" },
-        "max_tool_calls": 10,
+        "max_tool_calls": 20,
         "context_budget_tokens": 128000
     }
 }
@@ -383,8 +383,8 @@ each one.
 
 | Key | Default | |
 |---|---|---|
-| `max_tool_calls` | `10` | Tool rounds one turn may make. |
-| `max_output_tokens` | `4096` | Length cap of an answer (`max_tokens`). |
+| `max_tool_calls` | `20` | Tool rounds one turn of a chat may make: past it, the model is asked for its answer and says where it stopped. A terminal has its own (`device.max_tool_calls`). |
+| `max_output_tokens` | `8192` | Length cap of an answer (`max_tokens`). What a model thinks before answering counts in it. |
 | `http_timeout` | `90` | Seconds to wait for the model provider. |
 | `streaming_flush_interval` | `0.08` | Seconds between two updates of a streamed answer. |
 | `context_budget_tokens` | `128000` | What one request may weigh. It is the number the context gauge of a conversation counts against, and it drives two things: a conversation is summarized once its messages take 60% of it (see `memory.buffer_tokens`), and a request that goes past it has its oldest tool results shortened. Its ceiling is technical, 60-70% of the context window of the model; below that it is a choice between how much of a conversation the model keeps word for word and what each turn costs. Set it for your **smallest** model here and give a larger one its own value under `models`: a model with a window of a million tokens left at the default folds its conversations as early as a small one. `0` disables the guard. |
@@ -420,7 +420,7 @@ The assistant can hand a research that needs many reads to a sub-task, which ret
 |---|---|---|
 | `tier` | the default tier | The tier sub-tasks run on. Pick a cheap one: its `quota_multiplier` is what a delegation costs. |
 | `max_delegations` | `3` | Delegations one turn may make (1 to 10). |
-| `max_tool_calls` | `5` | Tool rounds one sub-task gets (1 to 20). |
+| `max_tool_calls` | `10` | Tool rounds one sub-task gets (1 to 20). |
 | `max_output_tokens` | `4096` | Length cap of a report. |
 | `direct_reads` | `3` | Web pages and feeds a scheduled task may read itself; a further read is refused and it has to delegate (0 to 20). |
 | `max_duration` | `600` | Seconds a turn may spend delegating (900 at most). |
@@ -455,5 +455,6 @@ Machines connected with the [`ada` CLI](../cli.md).
 | Key | Default | |
 |---|---|---|
 | `call_timeout` | `60` | Seconds a machine gets to answer one tool call. |
-| `turn_budget` | `300` | Seconds one turn may spend waiting on a machine's tool calls, all together. |
+| `turn_budget` | `600` | Seconds one turn may spend waiting on a machine's tool calls, all together. |
 | `online_grace` | `45` | Seconds without a sign of life before a machine is treated as offline. |
+| `max_tool_calls` | `60` | Tool rounds one turn of a terminal may make: reading, editing and checking a change takes many more than a chat answer. |
