@@ -101,15 +101,16 @@ final readonly class DebugPromptCompareCommand
             $section = \sprintf("## %s\n\n> %s\n", $entry['id'], str_replace("\n", "\n> ", $entry['question']));
 
             foreach ($variants as $name => [$system, $tools]) {
-                [$text, $called, $failure] = $rounds
+                [$text, $called, $failure, $roundCount] = $rounds
                     ? $this->turn($resolved, $prompts[$name], $entry['question'], $maxTokens)
                     : $this->answer($resolved, $system, $tools, $entry['question'], $maxTokens);
                 if (null !== $failure) {
                     $failures[] = $failure;
                 }
                 $row[] = mb_strlen($text);
-                $row[] = [] === $called ? '-' : implode(', ', $called);
-                $section .= \sprintf("\n### %s (%d chars%s)\n\n%s\n", $name, mb_strlen($text), [] === $called ? '' : ', asks for '.implode(', ', $called), '' === $text ? '_No text._' : $text);
+                $tools = $this->tally($called, $roundCount);
+                $row[] = $tools ?? '-';
+                $section .= \sprintf("\n### %s (%d chars%s)\n\n%s\n", $name, mb_strlen($text), null === $tools ? '' : ', asks for '.$tools, '' === $text ? '_No text._' : $text);
             }
 
             $rows[] = $row;
@@ -138,7 +139,7 @@ final readonly class DebugPromptCompareCommand
     /**
      * @param list<Tool> $tools
      *
-     * @return array{0: string, 1: list<string>, 2: ?string} the text of the answer, the tools it asked for, and why the call failed
+     * @return array{0: string, 1: list<string>, 2: ?string, 3: null} the text of the answer, the tools it asked for, and why the call failed
      */
     private function answer(Tier $tier, string $system, array $tools, string $question, int $maxTokens): array
     {
@@ -153,18 +154,18 @@ final readonly class DebugPromptCompareCommand
                 ->invoke($tier->model, new MessageBag(Message::forSystem($system), Message::ofUser($question)), $options)
                 ->getResult();
         } catch (\Throwable $e) {
-            return ['', [], $e->getMessage()];
+            return ['', [], $e->getMessage(), null];
         }
 
         if ($result instanceof ToolCallResult) {
-            return ['', array_map(static fn (ToolCall $call): string => $call->getName(), $result->getContent()), null];
+            return ['', array_map(static fn (ToolCall $call): string => $call->getName(), $result->getContent()), null, null];
         }
 
-        return [$result instanceof TextResult ? trim($result->getContent()) : \sprintf('_Unreadable result (%s)._', $result::class), [], null];
+        return [$result instanceof TextResult ? trim($result->getContent()) : \sprintf('_Unreadable result (%s)._', $result::class), [], null, null];
     }
 
     /**
-     * @return array{0: string, 1: list<string>, 2: ?string} the answer of the whole turn, the tools it ran, and why it failed
+     * @return array{0: string, 1: list<string>, 2: ?string, 3: ?int} the answer of the whole turn, the tools it ran, why it failed, and its tool rounds
      */
     private function turn(Tier $tier, string $prompt, string $question, int $maxTokens): array
     {
@@ -181,17 +182,35 @@ final readonly class DebugPromptCompareCommand
         try {
             $result = $this->agents->agentFor($tier)->call($transcript, $options)->getResult();
         } catch (\Throwable $e) {
-            return ['', [], $e->getMessage()];
+            return ['', [], $e->getMessage(), null];
         } finally {
             null === $previous ? $this->conversationContext->reset() : $this->conversationContext->set($previous);
         }
 
         $called = [];
-        foreach (ToolRounds::fromTranscript($transcript, $asked) as $round) {
+        $toolRounds = ToolRounds::fromTranscript($transcript, $asked);
+        foreach ($toolRounds as $round) {
             array_push($called, ...array_column($round['calls'], 'name'));
         }
 
-        return [$result instanceof TextResult ? trim($result->getContent()) : '', $called, null];
+        return [$result instanceof TextResult ? trim($result->getContent()) : '', $called, null, \count($toolRounds)];
+    }
+
+    /**
+     * @param list<string> $called
+     */
+    private function tally(array $called, ?int $rounds): ?string
+    {
+        if ([] === $called) {
+            return null;
+        }
+
+        $names = [];
+        foreach (array_count_values($called) as $name => $count) {
+            $names[] = 1 === $count ? $name : \sprintf('%s ×%d', $name, $count);
+        }
+
+        return implode(', ', $names).(null === $rounds ? '' : \sprintf(' in %d rounds', $rounds));
     }
 
     /**

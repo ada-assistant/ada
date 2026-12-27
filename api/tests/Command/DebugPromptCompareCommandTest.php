@@ -54,7 +54,11 @@ final class DebugPromptCompareCommandTest extends KernelTestCase
             $bodies[] = $body;
             $earlier = str_contains((string) $body['messages'][0]['content'], 'The earlier prompt.');
             $message = !$earlier && str_contains((string) $body['messages'][1]['content'], 'today')
-                ? ['role' => 'assistant', 'content' => null, 'tool_calls' => [['id' => 'call_1', 'type' => 'function', 'function' => ['name' => 'web_search', 'arguments' => '{"query":"news"}']]]]
+                ? ['role' => 'assistant', 'content' => null, 'tool_calls' => [
+                    ['id' => 'call_1', 'type' => 'function', 'function' => ['name' => 'web_search', 'arguments' => '{"query":"news"}']],
+                    ['id' => 'call_2', 'type' => 'function', 'function' => ['name' => 'web_search', 'arguments' => '{"query":"headlines"}']],
+                    ['id' => 'call_3', 'type' => 'function', 'function' => ['name' => 'system_datetime', 'arguments' => '{}']],
+                ]]
                 : ['role' => 'assistant', 'content' => $earlier ? 'Short.' : 'A developed answer.'];
 
             return new MockResponse(json_encode([
@@ -75,9 +79,9 @@ final class DebugPromptCompareCommandTest extends KernelTestCase
 
         $document = (string) file_get_contents($this->dir.'/out.md');
         self::assertStringContainsString('| sky | 6 | - | 19 | - |', $document);
-        self::assertStringContainsString('| news | 6 | - | 0 | web_search |', $document);
+        self::assertStringContainsString('| news | 6 | - | 0 | web_search ×2, system_datetime |', $document);
         self::assertStringContainsString("### Baseline (6 chars)\n\nShort.", $document);
-        self::assertStringContainsString('### Current (0 chars, asks for web_search)', $document);
+        self::assertStringContainsString('### Current (0 chars, asks for web_search ×2, system_datetime)', $document);
     }
 
     public function testAProviderThatRefusesEveryCallIsAFailureAndWritesNothing(): void
