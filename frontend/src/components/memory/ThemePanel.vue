@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import Button from '@/components/ui/Button.vue'
 import Badge from '@/components/ui/Badge.vue'
 import CardMenu from '@/components/ui/CardMenu.vue'
@@ -11,34 +11,26 @@ import { confirm } from '@/composables/useConfirm'
 import { guarded } from '@/composables/useRequest'
 import { useTrans } from '@/composables/useTrans'
 import { formatDate } from '@/lib/dates'
-import { type MemoryTheme, useMemoryStore } from '@/stores/memory'
+import { type Audience, type FactFilter, matchesFilter, type MemoryTheme, useMemoryStore } from '@/stores/memory'
 import { useToastStore } from '@/stores/toasts'
 import ArchiveList from './ArchiveList.vue'
 import FactRow from './FactRow.vue'
+import ThemeSummary from './ThemeSummary.vue'
 
-const props = defineProps<{ theme: MemoryTheme; onlyPrivate: boolean }>()
+const props = defineProps<{ theme: MemoryTheme; filter: FactFilter }>()
+const audience = defineModel<Audience>('audience', { default: 'private' })
 const emit = defineEmits<{ deleted: [] }>()
 const { t, locale } = useTrans()
 const store = useMemoryStore()
 const toasts = useToastStore()
 
-const facts = computed(() => (props.onlyPrivate ? props.theme.facts.filter((f) => f.privacy === 'private') : props.theme.facts))
-const privateCount = computed(() => store.privateCount([props.theme]))
-const updated = computed(() => (props.theme.updated_at ? formatDate(props.theme.updated_at, locale.value) : null))
-const written = computed(() => (props.theme.synthesis_updated_at ? formatDate(props.theme.synthesis_updated_at, locale.value) : null))
-
-// the facts sit under the note, folded; open from the start when there is no note to read instead, or
-// when the filter asks for private facts (which a note does not list)
-const expanded = ref<boolean | null>(null)
-const detailsVisible = computed(() => expanded.value ?? (!props.theme.synthesis || props.onlyPrivate))
-// a note that arrives must not fold the list away under the one editing it
-watch(
-  () => !!props.theme.synthesis,
-  (written) => {
-    if (written) expanded.value ??= true
-  },
+const learned = (value: string | null | undefined) => (value ? Date.parse(value) : 0)
+const facts = computed(() =>
+  props.theme.facts.filter((f) => matchesFilter(f, props.filter)).sort((a, b) => learned(b.learned_at) - learned(a.learned_at) || (b.id ?? 0) - (a.id ?? 0)),
 )
-const showsPublicNote = computed(() => !!props.theme.public_synthesis && props.theme.public_synthesis !== props.theme.synthesis)
+const privateCount = computed(() => store.privateCount([props.theme]))
+const newCount = computed(() => store.newCount([props.theme]))
+const updated = computed(() => (props.theme.updated_at ? formatDate(props.theme.updated_at, locale.value) : null))
 const viewing = ref<'facts' | 'archive'>('facts')
 
 const renaming = ref(false)
@@ -107,29 +99,22 @@ async function addFact(): Promise<void> {
     </template>
     <template v-else>
       <p v-if="theme.catch_all" class="mb-3 text-body-sm text-ink-secondary">{{ t('memory.catch_all_hint') }}</p>
-      <template v-else-if="theme.synthesis">
-        <p class="whitespace-pre-line text-body leading-[1.6] text-ink">{{ theme.synthesis }}</p>
-        <p v-if="written" class="mt-2 text-caption text-ink-secondary">{{ t('memory.synthesis.written', { date: written }) }}</p>
-        <p v-if="showsPublicNote" class="mt-3 rounded-lg bg-field px-3 py-2 text-body-sm text-ink-secondary ring-1 ring-line"><span class="font-medium text-ink">{{ t('memory.synthesis.public_label') }}</span> {{ theme.public_synthesis }}</p>
-      </template>
-      <template v-else>
-        <p v-if="theme.summary" class="mb-2 text-body-sm text-ink">{{ theme.summary }}</p>
-        <p v-if="theme.synthesis_stale" class="mb-4 text-caption text-ink-secondary">{{ t('memory.synthesis.updating') }}</p>
-        <p v-else-if="!theme.summary && theme.facts.length > 0" class="mb-4 text-caption text-ink-tertiary">{{ t('memory.theme.summary_pending') }}</p>
-      </template>
+      <ThemeSummary v-else-if="theme.facts.length > 0" v-model:audience="audience" class="mb-6" :theme="theme" />
 
-      <button
-        v-if="theme.synthesis && !theme.catch_all"
-        type="button"
-        class="mt-4 mb-2 flex items-center gap-1.5 text-meta font-medium text-ink-secondary hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-        :aria-expanded="detailsVisible"
-        @click="expanded = !detailsVisible"
-      >
-        <Icon :name="detailsVisible ? 'lucide:chevron-down' : 'lucide:chevron-right'" class="h-4 w-4 shrink-0" />{{ t('memory.details', { count: theme.facts.length }) }}
-      </button>
+      <h3 class="text-body-sm font-semibold text-ink">
+        {{ t('memory.details', { count: theme.facts.length }) }}<span v-if="newCount > 0" class="font-medium text-brand-ink"> · {{ t('memory.facts_new', { count: newCount }) }}</span>
+      </h3>
+      <p class="mt-1 mb-3 text-caption text-ink-secondary">{{ t('memory.lock_hint') }}</p>
 
-      <ul v-if="detailsVisible || !theme.synthesis" class="divide-y divide-line overflow-hidden rounded-xl bg-field shadow-xs ring-1 ring-line">
-        <li v-if="facts.length === 0 && onlyPrivate" class="px-4 py-6 text-center text-sm text-ink-secondary">{{ t('memory.no_private') }}</li>
+      <ul class="divide-y divide-line overflow-hidden rounded-xl bg-field shadow-xs ring-1 ring-line">
+        <li v-if="filter === 'all'" class="bg-surface">
+          <form class="flex items-center gap-2 px-4 py-2.5" @submit.prevent="addFact">
+            <Icon name="lucide:plus" class="h-4 w-4 shrink-0 text-ink-tertiary" />
+            <input v-model="newFact" type="text" maxlength="1000" :placeholder="t('memory.add_fact', { theme: theme.name })" :aria-label="t('memory.add_fact', { theme: theme.name })" class="min-w-0 flex-1 bg-transparent py-1 text-sm text-ink outline-none placeholder:text-ink-tertiary" />
+            <Button v-if="newFact.trim() !== ''" type="submit" :disabled="adding">{{ t('common.add') }}</Button>
+          </form>
+        </li>
+        <li v-if="facts.length === 0 && filter !== 'all'" class="px-4 py-6 text-center text-sm text-ink-secondary">{{ filter === 'private' ? t('memory.no_private') : t('memory.no_new') }}</li>
         <FactRow
           v-for="fact in facts"
           :key="fact.id ?? fact.content"
@@ -138,15 +123,7 @@ async function addFact(): Promise<void> {
           @save="(content) => guarded(() => store.updateFact(fact.id as number, content))"
           @remove="guarded(() => store.deleteFact(fact.id as number))"
         />
-        <li v-if="!onlyPrivate" class="bg-surface">
-          <form class="flex items-center gap-2 px-4 py-2.5" @submit.prevent="addFact">
-            <Icon name="lucide:plus" class="h-4 w-4 shrink-0 text-ink-tertiary" />
-            <input v-model="newFact" type="text" maxlength="1000" :placeholder="t('memory.add_fact', { theme: theme.name })" :aria-label="t('memory.add_fact', { theme: theme.name })" class="min-w-0 flex-1 bg-transparent py-1 text-sm text-ink outline-none placeholder:text-ink-tertiary" />
-            <Button v-if="newFact.trim() !== ''" type="submit" :disabled="adding">{{ t('common.add') }}</Button>
-          </form>
-        </li>
       </ul>
-      <p class="mt-3 text-caption text-ink-secondary">{{ t('memory.lock_hint') }}</p>
     </template>
   </div>
 </template>

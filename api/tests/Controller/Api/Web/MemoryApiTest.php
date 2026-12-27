@@ -64,6 +64,27 @@ final class MemoryApiTest extends WebTestCase
         self::assertContains($data['memory_privacy'], ['public', 'private']);
     }
 
+    public function testAFactCarriesTheDayItWasLearnedAndAThemeItsPublicSummary(): void
+    {
+        $client = self::createClient();
+        $user = UserFactory::createOne();
+        $client->loginUser($user);
+        $theme = $this->createTheme($user, 'Outdoors', "- Hikes\n- Skis");
+        $theme->getFacts()->first()->setObservedAt(new \DateTimeImmutable('2026-01-15'));
+        $theme->writeSummaries('Hikes and skis.', 'Hikes.');
+        self::getContainer()->get(EntityManagerInterface::class)->flush();
+
+        $data = $this->api($client, 'GET', '/api/web/memory')['themes'][0];
+
+        self::assertStringStartsWith('2026-01-15', $data['facts'][0]['learned_at']);
+        self::assertStringStartsWith(date('Y-m-d'), $data['facts'][1]['learned_at']);
+        self::assertSame('Hikes.', $data['public_summary']);
+
+        $data = $this->api($client, 'POST', '/api/web/memory/themes/'.$theme->getId().'/privacy', ['privacy' => 'private']);
+
+        self::assertNull($data['public_summary']);
+    }
+
     public function testAThemeIsCreatedWithPrivateFacts(): void
     {
         $client = self::createClient();

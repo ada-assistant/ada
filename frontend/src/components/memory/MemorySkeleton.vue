@@ -40,6 +40,12 @@ const facts = [['w-full', 'w-2/3'], ['w-5/6'], ['w-full', 'w-1/2'], ['w-3/4'], [
         </div>
         <Skeleton class="h-7 w-7 shrink-0" />
       </header>
+      <div class="mb-6 rounded-xl bg-fill p-4">
+        <SkeletonText class="text-body-sm" width="w-1/3" />
+        <SkeletonText class="text-caption" width="w-2/3" />
+        <SkeletonText class="mt-3 text-body" width="w-full" />
+        <SkeletonText class="text-body" width="w-4/5" />
+      </div>
       <ul class="divide-y divide-line overflow-hidden rounded-xl bg-field shadow-xs ring-1 ring-line">
         <li v-for="(lines, i) in facts" :key="i" data-skeleton-fact class="flex items-start gap-3 px-4 py-3">
           <div class="min-w-0 flex-1 text-sm leading-[1.55]">

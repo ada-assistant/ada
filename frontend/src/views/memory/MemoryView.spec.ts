@@ -9,10 +9,11 @@ import { useToastStore } from '@/stores/toasts'
 import MemoryView from './MemoryView.vue'
 
 let empty = false
+let learnedToday = false
 const memory = () => ({
   themes: empty ? [] : [
     { id: 1, name: 'Work', summary: null, updated_at: null, catch_all: false, facts: [{ id: 10, content: 'Builds Symfony apps', privacy: 'public' }, { id: 11, content: 'Hates meetings', privacy: 'private' }] },
-    { id: 2, name: 'Family', summary: null, updated_at: null, catch_all: false, facts: [{ id: 20, content: 'Has a daughter', privacy: 'public' }] },
+    { id: 2, name: 'Family', summary: null, updated_at: null, catch_all: false, facts: [{ id: 20, content: 'Has a daughter', privacy: 'public', learned_at: learnedToday ? new Date().toISOString() : null }] },
   ],
   inbox_count: 0,
   memory_privacy: 'private',
@@ -62,6 +63,7 @@ describe('MemoryView', () => {
   beforeEach(() => {
     calls = []
     empty = false
+    learnedToday = false
     interviewReply = { status: 201, body: { uuid: 'new' } }
     setActivePinia(createPinia())
     stubFetch()
@@ -72,7 +74,7 @@ describe('MemoryView', () => {
   it('while the memory loads, keeps the real header and the themes heading, and draws the two columns as placeholders', async () => {
     const { wrapper } = await setup('/memory', true, { PageHeader: true }, false)
     expect(wrapper.find('h1').text()).toBe('Memories')
-    expect(wrapper.findAll('[role="tab"]').map((tab) => tab.text())).toEqual(['All · …', 'Private · …'])
+    expect(wrapper.findAll('[role="tab"]').map((tab) => tab.text())).toEqual(['All · …', 'Private · …', 'New · …'])
     expect(wrapper.text()).toContain('Themes')
     expect(wrapper.findAll('[data-skeleton-theme]')).toHaveLength(6)
     expect(wrapper.findAll('[data-skeleton-fact]')).toHaveLength(5)
@@ -151,6 +153,28 @@ describe('MemoryView', () => {
     expect(wrapper.text()).toContain('Hates meetings')
     expect(wrapper.text()).not.toContain('Builds Symfony apps')
     expect(wrapper.find('input[placeholder^="Add a fact"]').exists()).toBe(false)
+  })
+
+  it('counts what is new beside its theme, and keeps only that under the New filter', async () => {
+    learnedToday = true
+    const { wrapper } = await setup()
+    const family = () => wrapper.findAll('aside button').find((b) => b.text().includes('Family'))!
+    expect(family().text()).toContain('+1')
+
+    await wrapper.findAll('[role="tab"]').find((b) => b.text() === 'New · 1')!.trigger('click')
+
+    expect(family().text().replace(/\s/g, '')).toBe('Family1')
+    expect(wrapper.text()).toContain('No new fact in this theme.')
+  })
+
+  it('keeps the chosen audience from one theme to the next', async () => {
+    const { wrapper } = await setup()
+    const publicModels = () => wrapper.findAll('button[aria-pressed]').find((b) => b.text() === 'Public models')!
+    await publicModels().trigger('click')
+    await wrapper.findAll('aside button').find((b) => b.text().includes('Family'))!.trigger('click')
+    await flushPromises()
+
+    expect(publicModels().attributes('aria-pressed')).toBe('true')
   })
 
   it('searches every theme at once, with the theme under each fact and no add row', async () => {

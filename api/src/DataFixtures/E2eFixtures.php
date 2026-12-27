@@ -444,30 +444,30 @@ class E2eFixtures extends Fixture implements FixtureGroupInterface
     private function memory(EntityManagerInterface $manager, User $user): void
     {
         $themes = [
-            ['Food', 'Vegetarian at home, cooks most evenings, allergic to peanuts.', [
+            ['Food', 'Vegetarian at home, cooks most evenings, allergic to peanuts.', 'Vegetarian at home, bakes sourdough on weekends.', [
                 ['Is vegetarian at home', PrivacyLevel::PUBLIC, '-40 days'],
                 ['Is allergic to peanuts', PrivacyLevel::PRIVATE, '-38 days'],
                 ['Bakes sourdough on weekends', PrivacyLevel::PUBLIC, '-6 days'],
             ]],
-            ['Work', 'Backend developer, works with Symfony, team of five.', [
+            ['Work', 'Backend developer, works with Symfony, team of five.', 'Backend developer, works with Symfony.', [
                 ['Works as a backend developer', PrivacyLevel::PUBLIC, '-60 days'],
                 ['Uses Symfony and PostgreSQL daily', PrivacyLevel::PUBLIC, '-55 days'],
                 ['Leads a team of five', PrivacyLevel::PRIVATE, '-20 days'],
             ]],
-            ['Travel', 'Prefers the train, goes to Lyon often.', [
+            ['Travel', 'Prefers the train, goes to Lyon often.', 'Prefers the train to the plane.', [
                 ['Prefers the train to the plane', PrivacyLevel::PUBLIC, '-30 days'],
                 ['Visits family in Lyon every month', PrivacyLevel::PRIVATE, '-12 days'],
             ]],
         ];
 
-        foreach ($themes as [$name, $summary, $facts]) {
+        foreach ($themes as [$name, $summary, $publicSummary, $facts]) {
             $theme = (new MemoryTheme())->setOwner($user)->setName($name);
             foreach ($facts as [$content, $privacy, $when]) {
                 $theme->addFact((new MemoryFact())->setContent($content)->setPrivacy($privacy)->setObservedAt($this->ago($when)));
             }
             $theme->factsChanged();
-            $theme->writeSummaries($summary, null);
-            $theme->writeSynthesis($summary, null);
+            $theme->writeSummaries($summary, $publicSummary);
+            $theme->writeSynthesis($summary, $publicSummary);
             $manager->persist($theme);
             $manager->flush();
             $updatedAt = $this->ago($facts[\count($facts) - 1][2]);

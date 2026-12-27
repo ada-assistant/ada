@@ -9437,6 +9437,11 @@
                     "derived": {
                         "type": "boolean",
                         "default": false
+                    },
+                    "learned_at": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
                     }
                 },
                 "type": "object"
@@ -9495,6 +9500,11 @@
                         "default": false
                     },
                     "synthesis_updated_at": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "public_summary": {
                         "type": "string",
                         "nullable": true,
                         "default": null

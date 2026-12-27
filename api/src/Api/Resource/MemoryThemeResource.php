@@ -44,6 +44,8 @@ final readonly class MemoryThemeResource
         public bool $synthesisStale = false,
         #[SerializedName('synthesis_updated_at')]
         public ?string $synthesisUpdatedAt = null,
+        #[SerializedName('public_summary')]
+        public ?string $publicSummary = null,
     ) {
     }
 }

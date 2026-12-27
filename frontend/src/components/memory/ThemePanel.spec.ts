@@ -2,7 +2,7 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { setLocale } from '@/composables/useTrans'
-import type { MemoryTheme } from '@/stores/memory'
+import type { FactFilter, MemoryTheme } from '@/stores/memory'
 import ThemePanel from './ThemePanel.vue'
 
 const theme = (facts: MemoryTheme['facts'], extra: Partial<MemoryTheme> = {}): MemoryTheme => ({
@@ -17,123 +17,72 @@ const theme = (facts: MemoryTheme['facts'], extra: Partial<MemoryTheme> = {}): M
   public_synthesis: null,
   synthesis_stale: false,
   synthesis_updated_at: null,
+  public_summary: null,
   ...extra,
 })
-const publicFact = { id: 10, content: 'Builds Symfony apps', privacy: 'public', derived: false } as const
+const publicFact = { id: 10, content: 'Builds Symfony apps', privacy: 'public', derived: false, learned_at: null } as const
 
 // the menu's panel only renders once opened: a pass-through keeps its items reachable
 const menuStubs = { CardMenu: { template: '<div><slot /></div>' }, MenuItem: { emits: ['click'], template: '<button @click="$emit(\'click\')"><slot /></button>' } }
 
-const panel = (facts: MemoryTheme['facts'], onlyPrivate: boolean, extra: Partial<MemoryTheme> = {}) => mount(ThemePanel, { props: { theme: theme(facts, extra), onlyPrivate }, global: { stubs: { FactRow: true, ArchiveList: true, ...menuStubs } } })
+const panel = (facts: MemoryTheme['facts'], filter: FactFilter = 'all', extra: Partial<MemoryTheme> = {}) => mount(ThemePanel, { props: { theme: theme(facts, extra), filter }, global: { stubs: { FactRow: true, ArchiveList: true, ...menuStubs } } })
+const rows = (w: ReturnType<typeof panel>) => w.findAllComponents({ name: 'FactRow' }).map((row) => row.props('fact').content)
+const secret = { id: 11, content: 'Café lover', privacy: 'private', derived: false, learned_at: null } as const
 
 describe('ThemePanel', () => {
   beforeAll(() => setLocale('en'))
   beforeEach(() => setActivePinia(createPinia()))
 
-  it('says there is no private fact only when the filter asks for them', () => {
-    expect(panel([publicFact], true).text()).toContain('No private fact in this theme.')
-    expect(panel([publicFact], false).text()).not.toContain('No private fact in this theme.')
+  it('says a filter leaves nothing only when one is on', () => {
+    expect(panel([publicFact], 'private').text()).toContain('No private fact in this theme.')
+    expect(panel([publicFact], 'new').text()).toContain('No new fact in this theme.')
+    expect(panel([publicFact]).text()).not.toContain('No private fact')
+    expect(panel([], 'all').text()).not.toContain('No new fact')
   })
 
-  it('stays silent on an empty theme without the filter', () => {
-    expect(panel([], false).text()).not.toContain('No private fact in this theme.')
+  it('lists the facts unfolded whatever was written about them, last learned first', () => {
+    const facts = [
+      { ...publicFact, learned_at: '2026-01-01T00:00:00+00:00' },
+      { ...secret, learned_at: '2026-02-01T00:00:00+00:00' },
+    ]
+    const w = panel(facts, 'all', { synthesis: 'A note.' })
+
+    expect(rows(w)).toEqual(['Café lover', 'Builds Symfony apps'])
+    expect(w.text()).toContain('Facts (2)')
+    expect(w.find('button[aria-expanded]').exists()).toBe(false)
   })
 
-  it('shows the summary and the date of the last change', () => {
-    const text = panel([publicFact], false, { summary: 'Builds Symfony apps for a living.', updated_at: '2026-11-05T10:00:00+00:00' }).text()
-    expect(text).toContain('Builds Symfony apps for a living.')
+  it('keeps only the facts the filter asks for, without an add row', () => {
+    const fresh = { ...secret, learned_at: new Date().toISOString() }
+
+    expect(rows(panel([publicFact, secret], 'private'))).toEqual(['Café lover'])
+    expect(rows(panel([publicFact, fresh], 'new'))).toEqual(['Café lover'])
+    expect(panel([publicFact], 'new').find('form').exists()).toBe(false)
+    expect(panel([publicFact, fresh]).text()).toContain('1 new')
+  })
+
+  it('shows the date of the last change', () => {
+    const text = panel([publicFact], 'all', { updated_at: '2026-11-05T10:00:00+00:00' }).text()
+
     expect(text).toContain('Updated')
     expect(text).toContain('2026')
   })
 
-  it('says the summary is pending while it is not written', () => {
-    expect(panel([publicFact], false).text()).toContain('Summary pending')
-    expect(panel([], false).text()).not.toContain('Summary pending')
-  })
+  it('explains the catch-all theme instead of summarising it, and summarises no empty theme', () => {
+    const text = panel([publicFact], 'all', { catch_all: true, summary: 'ignored' }).text()
 
-  it('explains the catch-all theme instead of summarising it', () => {
-    const text = panel([publicFact], false, { catch_all: true, summary: 'ignored' }).text()
     expect(text).toContain('Facts waiting here move into a theme of their own')
     expect(text).not.toContain('ignored')
-  })
-
-  describe('the written note', () => {
-    const note = { synthesis: 'Builds Symfony apps and has done so since 2019.', synthesis_updated_at: '2026-11-05T10:00:00+00:00' }
-
-    it('puts the note first and folds the facts under a toggle with their count', async () => {
-      const w = panel([publicFact], false, note)
-
-      expect(w.text()).toContain('Builds Symfony apps and has done so since 2019.')
-      expect(w.text()).toContain('Written')
-      expect(w.text()).toContain('Facts (1)')
-      expect(w.findAllComponents({ name: 'FactRow' })).toHaveLength(0)
-
-      await w.find('button[aria-expanded]').trigger('click')
-
-      expect(w.find('button[aria-expanded]').attributes('aria-expanded')).toBe('true')
-      expect(w.findAllComponents({ name: 'FactRow' })).toHaveLength(1)
-    })
-
-    it('keeps the facts open when the note arrives', async () => {
-      const w = panel([publicFact], false, { synthesis_stale: true })
-
-      await w.setProps({ theme: theme([publicFact], note) })
-
-      expect(w.text()).toContain(note.synthesis)
-      expect(w.findAllComponents({ name: 'FactRow' })).toHaveLength(1)
-    })
-
-    it('leaves the facts folded when they were folded on purpose', async () => {
-      const w = panel([publicFact], false, note)
-      await w.find('button[aria-expanded]').trigger('click')
-      await w.find('button[aria-expanded]').trigger('click')
-
-      await w.setProps({ theme: theme([publicFact]) })
-      await w.setProps({ theme: theme([publicFact], note) })
-
-      expect(w.findAllComponents({ name: 'FactRow' })).toHaveLength(0)
-    })
-
-    it('opens the facts from the start when there is no note, and offers no toggle', () => {
-      const w = panel([publicFact], false)
-
-      expect(w.findAllComponents({ name: 'FactRow' })).toHaveLength(1)
-      expect(w.find('button[aria-expanded]').exists()).toBe(false)
-    })
-
-    it('opens the facts when the filter asks for the private ones, which a note does not list', () => {
-      const w = panel([{ id: 11, content: 'Café lover', privacy: 'private', derived: false }], true, note)
-
-      expect(w.findAllComponents({ name: 'FactRow' })).toHaveLength(1)
-    })
-
-    it('says the note is being rewritten while the facts are listed, instead of showing a stale one', () => {
-      const w = panel([publicFact], false, { synthesis_stale: true, summary: 'Builds apps.' })
-
-      expect(w.text()).toContain('The note is being rewritten')
-      expect(w.text()).toContain('Builds apps.')
-      expect(w.findAllComponents({ name: 'FactRow' })).toHaveLength(1)
-    })
-
-    it('shows what a public model reads only when it differs from the note', () => {
-      expect(panel([publicFact], false, { ...note, public_synthesis: 'Builds apps.' }).text()).toContain('Read by public models: Builds apps.')
-      expect(panel([publicFact], false, { ...note, public_synthesis: note.synthesis }).text()).not.toContain('Read by public models')
-      expect(panel([publicFact], false, note).text()).not.toContain('Read by public models')
-    })
-
-    it('never writes a note for the catch-all, whatever the theme carries', () => {
-      const w = panel([publicFact], false, { ...note, catch_all: true })
-
-      expect(w.text()).not.toContain('Builds Symfony apps and has done so since 2019.')
-      expect(w.find('button[aria-expanded]').exists()).toBe(false)
-    })
+    expect(panel([publicFact], 'all', { catch_all: true }).findComponent({ name: 'ThemeSummary' }).exists()).toBe(false)
+    expect(panel([]).findComponent({ name: 'ThemeSummary' }).exists()).toBe(false)
+    expect(panel([publicFact]).findComponent({ name: 'ThemeSummary' }).exists()).toBe(true)
   })
 
   describe('the recent merges', () => {
     it('is offered only when something was merged away, and opens the list in place of the facts', async () => {
-      expect(panel([publicFact], false).text()).not.toContain('Recent merge')
+      expect(panel([publicFact]).text()).not.toContain('Recent merge')
 
-      const w = panel([publicFact], false, { archived_count: 2 })
+      const w = panel([publicFact], 'all', { archived_count: 2 })
       expect(w.text()).toContain('Recent merges (2)')
 
       const open = w.findAll('button').find((b) => b.text().includes('Recent merges'))
