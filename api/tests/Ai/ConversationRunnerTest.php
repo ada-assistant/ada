@@ -577,6 +577,45 @@ final class ConversationRunnerTest extends TestCase
         }
     }
 
+    // a conversation moved to a model with a smaller budget no longer fits: it is folded before it is sent
+    public function testAConversationPastItsBudgetIsFoldedBeforeTheTurnIsSent(): void
+    {
+        $rows = [];
+        foreach ([1, 2, 3, 4] as $id) {
+            $row = (new ChatMessage())->setRole(0 === $id % 2 ? 'assistant' : 'user')->setContent(str_repeat('x', 300));
+            (new \ReflectionProperty(ChatMessage::class, 'id'))->setValue($row, $id);
+            $rows[] = $row;
+        }
+        $after = static fn (int $watermark): array => array_values(array_filter($rows, static fn (ChatMessage $m): bool => $m->getId() > $watermark));
+        $chatRepository = $this->createStub(ChatMessageRepository::class);
+        $chatRepository->method('findNonErrorAfterId')->willReturnCallback(static fn (Conversation $c, int $watermark): array => $after($watermark));
+        $chatRepository->method('sumContentLengthAfterId')->willReturnCallback(static fn (Conversation $c, int $watermark): int => 300 * \count($after($watermark)));
+
+        /** @var list<object> $persisted */
+        $persisted = [];
+        $answeredWhenFolded = null;
+        $memoryLlm = $this->createStub(MemoryLlm::class);
+        $memoryLlm->method('foldWorkingSummary')->willReturnCallback(static function () use (&$persisted, &$answeredWhenFolded): string {
+            $answeredWhenFolded = [] !== array_filter($persisted, static fn (object $entity): bool => $entity instanceof ChatMessage);
+
+            return 'A folded summary.';
+        });
+        $foldRepository = $this->createStub(ConversationRepository::class);
+        $foldRepository->method('persistFold')->willReturn(true);
+
+        // 400 tokens of dialogue against a budget of 200
+        $refresher = new WorkingMemoryRefresher($chatRepository, $foldRepository, $memoryLlm, new TokenEstimator(), keepRecent: 1, bufferThreshold: 10, contextBudgetTokens: 200);
+        $publisher = $this->createMock(ConversationEventPublisher::class);
+        $publisher->expects($this->once())->method('publishCompacted')->with(1, 1, 3);
+
+        $conversation = self::makeConversation(1, self::makeUser(1));
+        $runner = $this->buildRunner(new MockAgent(['Hello' => self::makeStreamResult('Final answer.')]), $conversation, streamPublisher: $publisher, persisted: $persisted, workingMemoryRefresher: $refresher);
+        $runner->run(new UserMessage('Hello', 1), self::makeUser(1));
+
+        self::assertFalse($answeredWhenFolded, 'the fold ran after the answer');
+        self::assertSame(3, $conversation->getSummarizedUntilId());
+    }
+
     /**
      * @param list<object> $persisted
      */

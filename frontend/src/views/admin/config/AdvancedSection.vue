@@ -42,7 +42,7 @@ const GROUPS: Array<{ id: string; fields: NumberField[] }> = [
   },
   {
     id: 'working_memory',
-    fields: [n('memory.keep_recent', 5), n('memory.buffer_threshold', 10), n('memory.buffer_tokens', 0, { help: true })],
+    fields: [n('memory.keep_recent', 5), n('memory.buffer_threshold', 10), n('memory.buffer_tokens', 0, { help: true }), n('memory.fold_chars', 40000, { min: 1000, help: true })],
   },
   {
     id: 'memory',

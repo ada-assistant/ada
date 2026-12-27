@@ -164,6 +164,11 @@ readonly class ConversationRunner
 
         $tier = $this->configuredTiers->resolveFor($conversation);
 
+        // moved to a model with a smaller budget since its last turn: folded before it is sent, not after
+        if ($this->workingMemoryRefresher->exceedsBudget($conversation)) {
+            $this->compact($conversation, $userId, $conversationId);
+        }
+
         $history = $this->historyBuilder->buildWindow($conversation);
         $messages = new MessageBag(...$history, ...[$this->currentUserMessage($message, $conversation, $tier->vision)]);
 
@@ -208,18 +213,7 @@ readonly class ConversationRunner
         // fold is invisible to the user, so it must not mark the conversation unread — which it
         // used to, the moment this ran (an LLM call, so seconds after the last Mercure frame) with
         // nothing published behind it for the client to re-mark the conversation read against.
-        try {
-            $folded = $this->workingMemoryRefresher->compactIfNeeded($conversation);
-            if ($folded > 0) {
-                $this->entityManager->flush();
-                $this->streamPublisher->publishCompacted($userId, $conversationId, $folded);
-            }
-        } catch (\Throwable $e) {
-            $this->logger->error('Working-memory compaction failed; skipping.', [
-                'exception' => $e,
-                'conversation_id' => $conversationId,
-            ]);
-        }
+        $this->compact($conversation, $userId, $conversationId);
 
         if ($isFirstExchange && !$conversation->isTemporary()) {
             $this->messageBus->dispatch(new GenerateConversationTitle($conversationId));
@@ -329,6 +323,22 @@ readonly class ConversationRunner
         $this->tokenQuotaManager->recordUsage($channelOwner, $streamResult->promptTokens, $streamResult->completionTokens, $this->configuredTiers->resolveFor($channel), UsageSource::SCHEDULED, $streamResult->cachedTokens);
 
         return new ScheduledTaskRunResult(true, null, $accumulatedText, $assistantMessage->getId());
+    }
+
+    private function compact(Conversation $conversation, int $userId, int $conversationId): void
+    {
+        try {
+            $folded = $this->workingMemoryRefresher->compactIfNeeded($conversation);
+            if ($folded > 0) {
+                $this->entityManager->flush();
+                $this->streamPublisher->publishCompacted($userId, $conversationId, $folded);
+            }
+        } catch (\Throwable $e) {
+            $this->logger->error('Working-memory compaction failed; skipping.', [
+                'exception' => $e,
+                'conversation_id' => $conversationId,
+            ]);
+        }
     }
 
     private function delegatedDigest(User $owner): string

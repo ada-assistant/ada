@@ -45,6 +45,7 @@ final class AdaConfig
             'keep_recent' => ['ADA_MEMORY_KEEP_RECENT', '5', 'whole', 0],
             'buffer_threshold' => ['ADA_MEMORY_BUFFER_THRESHOLD', '10', 'whole', 0],
             'buffer_tokens' => ['ADA_MEMORY_BUFFER_TOKENS', '0', 'whole', 0],
+            'fold_chars' => ['ADA_MEMORY_FOLD_CHARS', '40000', 'whole', 1000],
             'max_souvenirs' => ['ADA_MEMORY_MAX_SOUVENIRS', '40', 'whole', 0],
             'max_chars' => ['ADA_MEMORY_MAX_CHARS', '4000', 'whole', 0],
             'max_themes' => ['ADA_MEMORY_MAX_THEMES', '30', 'whole', 0],
