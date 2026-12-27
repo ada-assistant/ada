@@ -13,6 +13,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Command;
 
+use App\Ai\ConversationContext;
+use App\Tests\Double\FakeAgent;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Console\Command\Command;
@@ -89,6 +91,20 @@ final class DebugPromptCompareCommandTest extends KernelTestCase
         self::assertSame(Command::FAILURE, $status);
         self::assertStringContainsString('answered none of the questions', $tester->getDisplay());
         self::assertFileDoesNotExist($this->dir.'/out.md');
+    }
+
+    // the suite's agent is a double: what is checked is that a whole turn goes through it and not through one completion
+    public function testWithRoundsEachAnswerIsAWholeTurnOfTheAgent(): void
+    {
+        self::bootKernel();
+        self::getContainer()->set('app.ai.http_client', new MockHttpClient(static fn () => throw new \LogicException('a whole turn goes through the agent')));
+
+        $tester = new CommandTester((new Application(self::$kernel))->find('ada:debug:prompt:compare'));
+        $status = $tester->execute(['--baseline' => $this->dir.'/baseline.md', '--questions' => $this->dir.'/questions.json', '--out' => $this->dir.'/out.md', '--tier' => 'fast', '--rounds' => true]);
+
+        self::assertSame(Command::SUCCESS, $status, $tester->getDisplay());
+        self::assertSame(4, substr_count((string) file_get_contents($this->dir.'/out.md'), FakeAgent::ANSWER));
+        self::assertNull(self::getContainer()->get(ConversationContext::class)->get());
     }
 
     public function testItAsksForTheEarlierPrompt(): void

@@ -13,10 +13,15 @@ declare(strict_types=1);
 
 namespace App\Command;
 
+use App\Ai\AgentFactory;
+use App\Ai\ConversationContext;
 use App\Ai\Debug\PromptBudgetReporter;
+use App\Ai\History\ToolRounds;
 use App\Ai\Platform\ConfiguredPlatforms;
 use App\Ai\Tier\ConfiguredTiers;
 use App\Ai\Tier\Tier;
+use App\Config\AdaConfig;
+use App\Entity\Conversation;
 use Symfony\AI\Platform\Message\Message;
 use Symfony\AI\Platform\Message\MessageBag;
 use Symfony\AI\Platform\Result\TextResult;
@@ -33,6 +38,9 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  * Answers a set of questions twice on one tier, with an earlier system prompt and with the current
  * one, and writes both side by side. One completion per answer, on the real tools schema: a tool
  * the model asks for is named, never run, so nothing is searched, saved or sent.
+ *
+ * With --rounds the whole turn runs on the real agent, limited to the tools that only look
+ * something up in public: what a turn looks like when it searches and reads before answering.
  */
 #[AsCommand(
     name: 'ada:debug:prompt:compare',
@@ -40,10 +48,15 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 )]
 final readonly class DebugPromptCompareCommand
 {
+    // nothing here reads the owner's data, writes, sends or needs an approval
+    private const array LOOKUP_TOOLS = ['web_search', 'web_fetch', 'news_search', 'news_headlines', 'weather_forecast', 'system_datetime'];
+
     public function __construct(
         private PromptBudgetReporter $reporter,
         private ConfiguredTiers $tiers,
         private ConfiguredPlatforms $platforms,
+        private AgentFactory $agents,
+        private ConversationContext $conversationContext,
         #[Autowire('%kernel.project_dir%')]
         private string $projectDir,
     ) {
@@ -61,6 +74,8 @@ final readonly class DebugPromptCompareCommand
         ?string $out = null,
         #[Option(description: 'Output cap of each answer, in tokens')]
         int $maxTokens = 2000,
+        #[Option(description: 'Run whole turns: the model really searches and reads the web before it answers')]
+        bool $rounds = false,
     ): int {
         if (null === $baseline || !is_file($baseline)) {
             $io->error('Give the earlier prompt with --baseline=<file>.');
@@ -70,10 +85,13 @@ final readonly class DebugPromptCompareCommand
 
         $resolved = $this->tiers->resolveAny($tier);
         $set = $this->questions($questions ?? $this->projectDir.'/resources/prompt/eval/questions.json');
+        $earlier = trim((string) file_get_contents($baseline));
         $variants = [
-            'Baseline' => $this->reporter->assembled($resolved, trim((string) file_get_contents($baseline))),
+            'Baseline' => $this->reporter->assembled($resolved, $earlier),
             'Current' => $this->reporter->assembled($resolved),
         ];
+        // a whole turn starts from the prompt file alone: the agent's own processors add the rest
+        $prompts = ['Baseline' => $earlier, 'Current' => trim((string) file_get_contents($this->projectDir.'/resources/prompt/'.AdaConfig::promptFile($resolved->compactPrompt)))];
 
         $rows = [];
         $sections = [];
@@ -83,7 +101,9 @@ final readonly class DebugPromptCompareCommand
             $section = \sprintf("## %s\n\n> %s\n", $entry['id'], str_replace("\n", "\n> ", $entry['question']));
 
             foreach ($variants as $name => [$system, $tools]) {
-                [$text, $called, $failure] = $this->answer($resolved, $system, $tools, $entry['question'], $maxTokens);
+                [$text, $called, $failure] = $rounds
+                    ? $this->turn($resolved, $prompts[$name], $entry['question'], $maxTokens)
+                    : $this->answer($resolved, $system, $tools, $entry['question'], $maxTokens);
                 if (null !== $failure) {
                     $failures[] = $failure;
                 }
@@ -141,6 +161,37 @@ final readonly class DebugPromptCompareCommand
         }
 
         return [$result instanceof TextResult ? trim($result->getContent()) : \sprintf('_Unreadable result (%s)._', $result::class), [], null];
+    }
+
+    /**
+     * @return array{0: string, 1: list<string>, 2: ?string} the answer of the whole turn, the tools it ran, and why it failed
+     */
+    private function turn(Tier $tier, string $prompt, string $question, int $maxTokens): array
+    {
+        $asked = Message::ofUser($question);
+        $transcript = new MessageBag(Message::forSystem($prompt), $asked);
+        $options = $tier->callOptions(['max_tokens' => $maxTokens]);
+        $options['stream'] = false;
+        $options['tools'] = array_values(array_intersect(self::LOOKUP_TOOLS, $this->reporter->allToolNames($tier->name)));
+
+        // the processors read the tier of the conversation, as in ada:ai:warmup
+        $previous = $this->conversationContext->get();
+        $this->conversationContext->set((new Conversation())->setModel($tier->name));
+
+        try {
+            $result = $this->agents->agentFor($tier)->call($transcript, $options)->getResult();
+        } catch (\Throwable $e) {
+            return ['', [], $e->getMessage()];
+        } finally {
+            null === $previous ? $this->conversationContext->reset() : $this->conversationContext->set($previous);
+        }
+
+        $called = [];
+        foreach (ToolRounds::fromTranscript($transcript, $asked) as $round) {
+            array_push($called, ...array_column($round['calls'], 'name'));
+        }
+
+        return [$result instanceof TextResult ? trim($result->getContent()) : '', $called, null];
     }
 
     /**
