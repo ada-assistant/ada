@@ -6130,7 +6130,7 @@ The link works once, for {minutes} minutes.</target>
             </trans-unit>
             <trans-unit id="admin.advanced.field.device.max_tool_calls">
                 <source>admin.advanced.field.device.max_tool_calls</source>
-                <target>Tool rounds per turn</target>
+                <target>Tool rounds per terminal turn</target>
             </trans-unit>
             <trans-unit id="admin.advanced.field.backup.keep">
                 <source>admin.advanced.field.backup.keep</source>
