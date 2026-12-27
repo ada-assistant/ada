@@ -123,4 +123,24 @@ describe('error reporting', () => {
 
     expect((await sent())[0].breadcrumbs).toContain('route memory')
   })
+
+  it('treats an API answer thrown inside a component like one nobody caught', async () => {
+    const { app } = await install()
+
+    app.config.errorHandler?.(new ApiError(401, { title: 'Unauthorized' }), null, 'setup function')
+    app.config.errorHandler?.(new ApiError(500, { code: 'server_error' }), null, 'setup function')
+    app.config.errorHandler?.(new ApiError(404, { code: 'not_found' }), null, 'setup function')
+
+    const entries = await sent()
+    expect(entries).toHaveLength(1)
+    expect(entries[0]).toMatchObject({ level: 'warning', message: 'Unhandled API error', context: { status: '404', code: 'not_found' } })
+  })
+
+  it('says nothing of a session that ended', async () => {
+    await install()
+
+    window.dispatchEvent(rejection(new ApiError(401, { title: 'Unauthorized' })))
+
+    expect(await sent()).toEqual([])
+  })
 })
