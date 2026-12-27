@@ -35,6 +35,10 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
  * not as low as they could be: a self-explanatory tool stays ungated so a quick request costs one
  * completion instead of two, and on a self-hosted backend a saved completion beats a few hundred
  * characters.
+ *
+ * The system prompt has two ceilings. The compact one, read by a model with the "small" profile,
+ * keeps the slimmed size (CompactPromptTest). The standard one is read by hosted models, where the same slimness cost
+ * answer quality: it spends its room on how to answer, format and search.
  */
 final class PromptBudgetTest extends KernelTestCase
 {
@@ -52,8 +56,8 @@ final class PromptBudgetTest extends KernelTestCase
         // still withholds. The two news tools are ungated on purpose (about 1 000 chars).
         self::assertLessThan(5_900, $report->toolsChars(), 'tools[] payload');
         self::assertLessThan(2_050, $report->sectionChars('# Available Skills'), 'skill catalog');
-        self::assertLessThan(2_300, $report->sectionChars('# System — ada agent'), 'assistant.md');
-        self::assertLessThan(9_100, $report->totalChars(), 'fixed per-turn overhead');
+        self::assertLessThan(6_000, $report->sectionChars('# System — ada agent'), 'assistant.md');
+        self::assertLessThan(12_800, $report->totalChars(), 'fixed per-turn overhead');
     }
 
     public function testTheReportLeavesTheConversationContextAsItFoundIt(): void
