@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\Dto;
 
+use Symfony\Component\Serializer\Attribute\SerializedName;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
@@ -31,6 +32,10 @@ final readonly class CliStartRequest
         #[Assert\NotBlank(normalizer: 'trim')]
         #[Assert\Length(max: self::MAX_PROMPT_LENGTH)]
         public string $prompt = '',
+        // the shorter variant, stored instead when the conversation's tier reads a compact prompt
+        #[Assert\Length(max: self::MAX_PROMPT_LENGTH)]
+        #[SerializedName('prompt_compact')]
+        public ?string $promptCompact = null,
         #[Assert\Length(max: self::MAX_CONTEXT_LENGTH)]
         public ?string $context = null,
         public ?string $tier = null,

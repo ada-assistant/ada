@@ -120,9 +120,11 @@ final class CliConversationController extends AbstractController
         $content = $this->attachmentRequests->content($payload->message, $attachments);
         $tier = $this->configuredTiers->resolve($payload->tier, TierSurface::CLI);
         $prepared = $this->attachmentRequests->prepare($attachments, $tier);
+        // an older CLI sends one prompt only
+        $prompt = $tier->compactPrompt && '' !== trim((string) $payload->promptCompact) ? (string) $payload->promptCompact : $payload->prompt;
 
         try {
-            $conversation = $this->messageSubmitter->startConversation($content, $user, $tier->name, null, $payload->reasoning, new CliOrigin($device, $payload->prompt, $payload->context, session: $session), attachments: $prepared);
+            $conversation = $this->messageSubmitter->startConversation($content, $user, $tier->name, null, $payload->reasoning, new CliOrigin($device, $prompt, $payload->context, session: $session), attachments: $prepared);
         } catch (AttachmentException $e) {
             throw $this->attachmentRequests->problem($e);
         }

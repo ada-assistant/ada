@@ -18,7 +18,7 @@
                 "deep": { "label": "Deep", "options": { "reasoning_effort": "high" } }
             }
         },
-        "selfhosted": { "platform": "tiny", "model": "qwen3-30b", "privacy": "private", "inline_memory": false },
+        "selfhosted": { "platform": "tiny", "model": "qwen3-30b", "privacy": "private", "inline_memory": false, "compact_prompt": true },
         "draw": { "platform": "tiny", "model": "flux-test", "modalities": { "output": ["image"] }, "options": { "size": "512x512" } },
         "speak": { "platform": "tiny", "model": "tts-test", "modalities": { "output": ["audio"] }, "options": { "voice": "nova" } },
         "film": { "platform": "tiny", "model": "veo-test", "modalities": { "output": ["video"] }, "path": "/v1/images/generations" }

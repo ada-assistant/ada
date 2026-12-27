@@ -81,6 +81,7 @@ final readonly class SessionClient
         return ConversationSnapshot::fromStartResponse($this->send('/api/cli/conversations', self::withoutNulls([
             'message' => $message,
             'prompt' => $agent->prompt,
+            'prompt_compact' => $agent->compactPrompt,
             'context' => $agent->context,
             'tier' => $tier,
             'reasoning' => $reasoning,

@@ -18,6 +18,8 @@ final readonly class AgentDefinition
         public string $prompt,
         public ?string $context = null,
         public bool $repository = true,
+        // the shorter prompt a tier with the small profile reads instead: the server knows the tier, the CLI does not
+        public ?string $compactPrompt = null,
     ) {
     }
 
@@ -35,6 +37,7 @@ final readonly class AgentDefinition
             SystemPrompt::for($pathGuard->base(), $interactive, $readOnly, $repository),
             self::join($session, $notes->full()),
             $repository,
+            SystemPrompt::for($pathGuard->base(), $interactive, $readOnly, $repository, compact: true),
         );
     }
 
