@@ -77,12 +77,16 @@ final readonly class DebugPromptCompareCommand
 
         $rows = [];
         $sections = [];
+        $failures = [];
         foreach ($io->progressIterate($set) as $entry) {
             $row = [$entry['id']];
             $section = \sprintf("## %s\n\n> %s\n", $entry['id'], str_replace("\n", "\n> ", $entry['question']));
 
             foreach ($variants as $name => [$system, $tools]) {
-                [$text, $called] = $this->answer($resolved, $system, $tools, $entry['question'], $maxTokens);
+                [$text, $called, $failure] = $this->answer($resolved, $system, $tools, $entry['question'], $maxTokens);
+                if (null !== $failure) {
+                    $failures[] = $failure;
+                }
                 $row[] = mb_strlen($text);
                 $row[] = [] === $called ? '-' : implode(', ', $called);
                 $section .= \sprintf("\n### %s (%d chars%s)\n\n%s\n", $name, mb_strlen($text), [] === $called ? '' : ', asks for '.implode(', ', $called), '' === $text ? '_No text._' : $text);
@@ -92,10 +96,20 @@ final readonly class DebugPromptCompareCommand
             $sections[] = $section;
         }
 
+        // a provider that refuses every call (a missing key, an unknown model) leaves nothing to read
+        if (\count($failures) === 2 * \count($set) && [] !== $failures) {
+            $io->error(\sprintf('The "%s" tier answered none of the questions: %s', $resolved->name, $failures[0]));
+
+            return Command::FAILURE;
+        }
+
         $path = $out ?? \sprintf('%s/var/prompt-compare-%s.md', $this->projectDir, $resolved->name);
         file_put_contents($path, $this->document($resolved, $rows, $sections));
 
         $io->table(['Question', 'Baseline chars', 'Baseline tools', 'Current chars', 'Current tools'], $rows);
+        if ([] !== $failures) {
+            $io->warning(\sprintf('%d of %d calls failed, the first with: %s', \count($failures), 2 * \count($set), $failures[0]));
+        }
         $io->success(\sprintf('%d questions answered twice on "%s" (%s): %s', \count($set), $resolved->name, $resolved->model, $path));
 
         return Command::SUCCESS;
@@ -104,7 +118,7 @@ final readonly class DebugPromptCompareCommand
     /**
      * @param list<Tool> $tools
      *
-     * @return array{0: string, 1: list<string>} the text of the answer and the tools it asked for
+     * @return array{0: string, 1: list<string>, 2: ?string} the text of the answer, the tools it asked for, and why the call failed
      */
     private function answer(Tier $tier, string $system, array $tools, string $question, int $maxTokens): array
     {
@@ -119,14 +133,14 @@ final readonly class DebugPromptCompareCommand
                 ->invoke($tier->model, new MessageBag(Message::forSystem($system), Message::ofUser($question)), $options)
                 ->getResult();
         } catch (\Throwable $e) {
-            return [\sprintf('_The model did not answer: %s_', $e->getMessage()), []];
+            return ['', [], $e->getMessage()];
         }
 
         if ($result instanceof ToolCallResult) {
-            return ['', array_map(static fn (ToolCall $call): string => $call->getName(), $result->getContent())];
+            return ['', array_map(static fn (ToolCall $call): string => $call->getName(), $result->getContent()), null];
         }
 
-        return [$result instanceof TextResult ? trim($result->getContent()) : \sprintf('_Unreadable result (%s)._', $result::class), []];
+        return [$result instanceof TextResult ? trim($result->getContent()) : \sprintf('_Unreadable result (%s)._', $result::class), [], null];
     }
 
     /**

@@ -78,6 +78,19 @@ final class DebugPromptCompareCommandTest extends KernelTestCase
         self::assertStringContainsString('### Current (0 chars, asks for web_search)', $document);
     }
 
+    public function testAProviderThatRefusesEveryCallIsAFailureAndWritesNothing(): void
+    {
+        self::bootKernel();
+        self::getContainer()->set('app.ai.http_client', new MockHttpClient(new MockResponse('{"message":"Unauthorized"}', ['http_code' => 401])));
+
+        $tester = new CommandTester((new Application(self::$kernel))->find('ada:debug:prompt:compare'));
+        $status = $tester->execute(['--baseline' => $this->dir.'/baseline.md', '--questions' => $this->dir.'/questions.json', '--out' => $this->dir.'/out.md', '--tier' => 'fast']);
+
+        self::assertSame(Command::FAILURE, $status);
+        self::assertStringContainsString('answered none of the questions', $tester->getDisplay());
+        self::assertFileDoesNotExist($this->dir.'/out.md');
+    }
+
     public function testItAsksForTheEarlierPrompt(): void
     {
         self::bootKernel();
