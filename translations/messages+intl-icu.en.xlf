@@ -5940,6 +5940,10 @@ The link works once, for {minutes} minutes.</target>
                 <source>admin.advanced.field.max_tool_calls</source>
                 <target>Tool rounds per turn</target>
             </trans-unit>
+            <trans-unit id="admin.advanced.help.max_tool_calls">
+                <source>admin.advanced.help.max_tool_calls</source>
+                <target>In a chat. A terminal has its own, under “Terminal app”.</target>
+            </trans-unit>
             <trans-unit id="admin.advanced.field.max_output_tokens">
                 <source>admin.advanced.field.max_output_tokens</source>
                 <target>Output tokens per answer</target>
@@ -5950,7 +5954,7 @@ The link works once, for {minutes} minutes.</target>
             </trans-unit>
             <trans-unit id="admin.advanced.help.context_budget_tokens">
                 <source>admin.advanced.help.context_budget_tokens</source>
-                <target>About two thirds of the window of your smallest model. 0 turns the guard off.</target>
+                <target>What one request may weigh, and what the context gauge counts against: a conversation is summarized once it takes 60% of it. At most two thirds of the window of the model; lower means cheaper turns and a shorter memory of the conversation. Each model can have its own. 0 turns the guard off.</target>
             </trans-unit>
             <trans-unit id="admin.advanced.field.context_keep_tool_results">
                 <source>admin.advanced.field.context_keep_tool_results</source>
@@ -6010,7 +6014,15 @@ The link works once, for {minutes} minutes.</target>
             </trans-unit>
             <trans-unit id="admin.advanced.help.memory.buffer_tokens">
                 <source>admin.advanced.help.memory.buffer_tokens</source>
-                <target>0 leaves the number of messages decide.</target>
+                <target>0 folds a conversation once it takes 60% of the context budget of its model. Any other value is a fixed size, with the number of messages as a floor.</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.memory.fold_chars">
+                <source>admin.advanced.field.memory.fold_chars</source>
+                <target>Characters read per summary call</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.help.memory.fold_chars">
+                <source>admin.advanced.help.memory.fold_chars</source>
+                <target>What the memory model reads of the messages it summarizes, in one call. Lower it for a model with a small window.</target>
             </trans-unit>
             <trans-unit id="admin.advanced.field.memory.max_chars">
                 <source>admin.advanced.field.memory.max_chars</source>
@@ -6115,6 +6127,10 @@ The link works once, for {minutes} minutes.</target>
             <trans-unit id="admin.advanced.field.device.online_grace">
                 <source>admin.advanced.field.device.online_grace</source>
                 <target>Silence before a machine is offline (seconds)</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.device.max_tool_calls">
+                <source>admin.advanced.field.device.max_tool_calls</source>
+                <target>Tool rounds per terminal turn</target>
             </trans-unit>
             <trans-unit id="admin.advanced.field.backup.keep">
                 <source>admin.advanced.field.backup.keep</source>

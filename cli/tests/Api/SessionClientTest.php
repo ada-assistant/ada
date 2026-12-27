@@ -346,10 +346,10 @@ final class SessionClientTest extends TestCase
         });
 
         (new SessionClient(new ApiClient('https://ada.example.org', 'token', $httpClient)))
-            ->startConversation('hello', new AgentDefinition('prompt', '## AGENTS.md'), 'fast', 'deep');
+            ->startConversation('hello', new AgentDefinition('prompt', '## AGENTS.md', compactPrompt: 'short'), 'fast', 'deep');
 
         self::assertSame(
-            ['message' => 'hello', 'prompt' => 'prompt', 'context' => '## AGENTS.md', 'tier' => 'fast', 'reasoning' => 'deep'],
+            ['message' => 'hello', 'prompt' => 'prompt', 'prompt_compact' => 'short', 'context' => '## AGENTS.md', 'tier' => 'fast', 'reasoning' => 'deep'],
             json_decode((string) $captured, true),
         );
     }

@@ -19,6 +19,7 @@ use App\Ai\Citation\CitedSources;
 use App\Ai\ConversationErrorRecorder;
 use App\Ai\Debug\PromptFingerprintCollector;
 use App\Ai\Debug\PromptFingerprintStore;
+use App\Ai\History\ToolRounds;
 use App\Ai\PromptCacheKey;
 use App\Ai\Reasoning\ThinkTagFilter;
 use App\Ai\Tier\ConfiguredTiers;
@@ -169,6 +170,7 @@ final readonly class AssistantStreamer
             // a replayed attempt starts its list over, like the rest of the turn's state
             $this->steps->begin($userId, $conversationId, $streamId);
             $this->citations->reset();
+            $this->citations->carry(ToolRounds::replayedSources($messages));
             // text emitted before a tool call ("let me check the weather…") is narration, not
             // the answer — kept apart so the deliverable is only what the model writes after
             // its last tool call (see StreamedAssistantResult)
@@ -446,8 +448,9 @@ final readonly class AssistantStreamer
 
                 // sources live on the terminal Update\Result's metadata, reached only once
                 // Execution\Runner finishes every round — a cancelled/partial turn never gets
-                // one, and extractSources() degrades to [] on null; only what the answer cites is kept
-                $sources = CitedSources::filter($accumulatedText, $this->extractSources($finalResult));
+                // one, and extractSources() degrades to the replayed ones on null; only what the answer cites is kept
+                $readSources = $this->extractSources($finalResult);
+                $sources = CitedSources::filter($accumulatedText, $readSources);
                 $this->steps->closeReasoning();
                 $steps = $this->steps->steps();
                 $durationMs = (int) round((hrtime(true) - $turnStartedAt) / 1_000_000);
@@ -530,7 +533,14 @@ final readonly class AssistantStreamer
                     ]);
                 }
 
-                $streamResult = new StreamedAssistantResult($accumulatedText, $promptTokens, $completionTokens, $sources, $reasoningText, $preambles, $finishReason, $cachedTokens, $tier->name, $reasoningMode, $steps, $durationMs, $contextTokens);
+                // what the turn read goes back with its answer on the next ones
+                $asked = array_last($messages->getMessages());
+                $toolRounds = null === $asked ? [] : ToolRounds::fromTranscript($transcript, $asked);
+
+                $streamResult = new StreamedAssistantResult($accumulatedText, $promptTokens, $completionTokens, $sources, $reasoningText, $preambles, $finishReason, $cachedTokens, $tier->name, $reasoningMode, $steps, $durationMs, $contextTokens, $toolRounds, array_values(array_map(
+                    static fn (array $s): array => ['index' => $s['index'], 'reference' => $s['reference'], 'name' => $s['name'], 'host' => $s['host']],
+                    array_filter($readSources, fn (array $s): bool => $this->citations->isFresh($s['reference'])),
+                )));
 
                 // recorded by PromptFingerprintRoundProcessor on this turn's first round; null
                 // when the turn never reached a completion with resolved tools
@@ -717,25 +727,19 @@ final readonly class AssistantStreamer
 
     /**
      * Ordered by citation number: what the tools handed the model keeps the "[n]" it was given, a
-     * source no tool numbered (weather's provider, an RSS entry cut from the list) comes after.
+     * source no tool numbered (weather's provider, an RSS entry cut from the list) comes after. The
+     * sources of the replayed rounds are there too: the answer may cite what an earlier turn read.
      *
      * @return list<array{name: string, reference: string, snippet: string, index: int, host: string}>
      */
     private function extractSources(?ResultInterface $result): array
     {
-        if (null === $result) {
-            return [];
-        }
-
-        $collection = $result->getMetadata()->get('sources');
-        if (!$collection instanceof SourceCollection || 0 === \count($collection)) {
-            return [];
-        }
+        $numbered = array_map(static fn (array $s): array => $s + ['snippet' => ''], $this->citations->carried());
+        $collection = $result?->getMetadata()->get('sources');
 
         $seen = [];
-        $numbered = [];
         $unnumbered = [];
-        foreach ($collection as $source) {
+        foreach ($collection instanceof SourceCollection ? $collection : [] as $source) {
             $ref = $source->getReference();
             if ('' === $ref || isset($seen[$ref])) {
                 continue;

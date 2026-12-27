@@ -67,7 +67,7 @@ docker compose exec php php bin/console ada:config:show
     },
     "advanced": {
         "memory": { "model": "qwen4b" },
-        "max_tool_calls": 10,
+        "max_tool_calls": 20,
         "context_budget_tokens": 128000
     }
 }
@@ -107,7 +107,7 @@ are whatever the provider accepts.
 | `inline_memory` | No | `false` keeps the user's memory out of the system prompt: the model reads it with a tool instead, and the prompt stays identical from one conversation to the next. For a self-hosted server that caches the prompt. `true` by default. |
 | `profile` | No | `"standard"` (default) or `"small"`: a preset for a model that struggles with a long prompt, typically one you host yourself. `"small"` means `tool_disclosure: "static"`, `inline_memory: false`, `compact_prompt: true`, and no file creation (`csv_create`, `xlsx_create`, `docx_create`, `pdf_create`, `file_create`), notification (`notify_user`) or news (`news_headlines`, `news_search`) tools. Any of those keys written on the model wins over the preset. |
 | `tool_disclosure` | No | `"static"` sends every tool from the first request, in a fixed order, instead of adding a skill's tools once the model has read it. For a server whose prompt cache is lost whenever the tool list changes (a hybrid model). It costs more tokens per request, so leave a hosted, per-token model on `"progressive"` unless its provider discounts cached input. |
-| `compact_prompt` | No | `true` uses a shorter system prompt. |
+| `compact_prompt` | No | `true` uses a shorter system prompt: the same rules in a quarter of the room, without the guidance on how to answer, format and search that a hosted model reads, and without the day the conversation started (the model asks its date tool). The terminal sends its own short variant to such a model. |
 | `exclude_tools` | No | Names of tools this model is never offered, for example `["image_generate", "video_generate"]`. Written on a model, it **replaces** the list of its profile (`"small"` has one, see `profile`): repeat the ones you still want out, or use `[]` to offer every tool. Exclude a whole group, such as all the file tools: a skill whose tools are all excluded disappears from the catalogue, one that loses only some keeps instructions for tools the model cannot see. Unknown names are ignored. |
 | `price` | No | What the model costs, to estimate the [usage history](../administration.md#usage-and-costs). See [`price`](#price). |
 | `path`, `quota_cost`, `quota_multiplier` | No | For a model that generates media only. See [Image, audio and video generation](#image-audio-and-video-generation). |
@@ -383,11 +383,11 @@ each one.
 
 | Key | Default | |
 |---|---|---|
-| `max_tool_calls` | `10` | Tool rounds one turn may make. |
-| `max_output_tokens` | `4096` | Length cap of an answer (`max_tokens`). |
+| `max_tool_calls` | `20` | Tool rounds one turn of a chat may make: past it, the model is asked for its answer and says where it stopped. A terminal has its own (`device.max_tool_calls`). |
+| `max_output_tokens` | `8192` | Length cap of an answer (`max_tokens`). What a model thinks before answering counts in it. |
 | `http_timeout` | `90` | Seconds to wait for the model provider. |
 | `streaming_flush_interval` | `0.08` | Seconds between two updates of a streamed answer. |
-| `context_budget_tokens` | `128000` | Size of a request above which the oldest tool results are shortened. Set it to 60-70% of the context window of your **smallest** model, and give a larger model its own value under `models`. `0` disables the guard. |
+| `context_budget_tokens` | `128000` | What one request may weigh. It is the number the context gauge of a conversation counts against, and it drives two things: a conversation is summarized once its messages take 60% of it (see `memory.buffer_tokens`), and a request that goes past it has its oldest tool results shortened. Its ceiling is technical, 60-70% of the context window of the model; below that it is a choice between how much of a conversation the model keeps word for word and what each turn costs. Set it for your **smallest** model here and give a larger one its own value under `models`: a model with a window of a million tokens left at the default folds its conversations as early as a small one. `0` disables the guard. |
 | `context_keep_tool_results` | `3` | The most recent tool results that are never shortened. |
 | `attachments.max_file_size_mb` | `10` | Largest file a user can attach. The image accepts 12 MB a file at most. |
 | `attachments.max_per_message` | `5` | Files in one message (10 at most). |
@@ -420,7 +420,7 @@ The assistant can hand a research that needs many reads to a sub-task, which ret
 |---|---|---|
 | `tier` | the default tier | The tier sub-tasks run on. Pick a cheap one: its `quota_multiplier` is what a delegation costs. |
 | `max_delegations` | `3` | Delegations one turn may make (1 to 10). |
-| `max_tool_calls` | `5` | Tool rounds one sub-task gets (1 to 20). |
+| `max_tool_calls` | `10` | Tool rounds one sub-task gets (1 to 20). |
 | `max_output_tokens` | `4096` | Length cap of a report. |
 | `direct_reads` | `3` | Web pages and feeds a scheduled task may read itself; a further read is refused and it has to delegate (0 to 20). |
 | `max_duration` | `600` | Seconds a turn may spend delegating (900 at most). |
@@ -429,9 +429,10 @@ The assistant can hand a research that needs many reads to a sub-task, which ret
 
 | Key | Default | |
 |---|---|---|
-| `keep_recent` | `5` | Messages of a conversation kept as they are; older ones are folded into a summary. |
+| `keep_recent` | `5` | Messages of a conversation a fold always leaves as they are; older ones are folded into a summary that the model reads in their place. |
 | `buffer_threshold` | `10` | Messages not yet summarized below which nothing is folded. |
-| `buffer_tokens` | `0` | Estimated size of those messages above which they are folded. `0` leaves the count above decide. |
+| `buffer_tokens` | `0` | `0` follows the model: a conversation is folded once its messages take 60% of the `context_budget_tokens` of its model, down to 30%, so a model with a large budget keeps a long conversation whole. Any other value is a fixed size above which they are folded, with the count above as a floor. Without a context budget either, the count decides. |
+| `fold_chars` | `40000` | Characters of the folded messages the memory model reads in one call; a larger fold takes several calls. Lower it when the memory model has a small window. |
 | `max_chars` | `4000` | Characters of long-term memory put in the system prompt. The rest is read on demand. |
 | `inline_summary_chars` | `300` | Characters of each theme's summary put in the system prompt. `0` puts it whole. |
 | `max_souvenirs` | `40` | Facts put in the system prompt while no theme exists yet. |
@@ -454,5 +455,6 @@ Machines connected with the [`ada` CLI](../cli.md).
 | Key | Default | |
 |---|---|---|
 | `call_timeout` | `60` | Seconds a machine gets to answer one tool call. |
-| `turn_budget` | `300` | Seconds one turn may spend waiting on a machine's tool calls, all together. |
+| `turn_budget` | `600` | Seconds one turn may spend waiting on a machine's tool calls, all together. |
 | `online_grace` | `45` | Seconds without a sign of life before a machine is treated as offline. |
+| `max_tool_calls` | `60` | Tool rounds one turn of a terminal may make: reading, editing and checking a change takes many more than a chat answer. |

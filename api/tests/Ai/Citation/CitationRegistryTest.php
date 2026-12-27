@@ -61,6 +61,29 @@ final class CitationRegistryTest extends TestCase
         self::assertSame(1, $registry->indexOf('https://a.test'));
     }
 
+    public function testANewSourceIsNumberedAfterTheOnesOfTheReplayedRounds(): void
+    {
+        $registry = new CitationRegistry();
+        $registry->carry([
+            ['index' => 1, 'reference' => 'https://a.test', 'name' => 'A', 'host' => 'a.test'],
+            ['index' => 4, 'reference' => 'https://d.test', 'name' => 'D', 'host' => 'd.test'],
+            ['index' => 4, 'reference' => 'https://other.test', 'name' => 'Clash', 'host' => 'other.test'],
+        ]);
+
+        self::assertSame(5, $registry->register('https://new.test'));
+        self::assertSame(1, $registry->register('https://a.test'));
+        self::assertSame([1, 4], array_keys($registry->carried()));
+        self::assertSame('https://d.test', $registry->carried()[4]['reference']);
+        self::assertTrue($registry->isFresh('https://new.test'));
+        self::assertTrue($registry->isFresh('https://a.test'));
+        self::assertFalse($registry->isFresh('https://d.test'));
+
+        $registry->reset();
+
+        self::assertSame([], $registry->carried());
+        self::assertSame(1, $registry->register('https://b.test'));
+    }
+
     public function testResetStartsOver(): void
     {
         $registry = new CitationRegistry();

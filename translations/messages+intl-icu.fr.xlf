@@ -5938,6 +5938,10 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
                 <source>admin.advanced.field.max_tool_calls</source>
                 <target>Tours d’outils par réponse</target>
             </trans-unit>
+            <trans-unit id="admin.advanced.help.max_tool_calls">
+                <source>admin.advanced.help.max_tool_calls</source>
+                <target>Dans une conversation. Un terminal a le sien, dans « Application terminal ».</target>
+            </trans-unit>
             <trans-unit id="admin.advanced.field.max_output_tokens">
                 <source>admin.advanced.field.max_output_tokens</source>
                 <target>Tokens de sortie par réponse</target>
@@ -5948,7 +5952,7 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
             </trans-unit>
             <trans-unit id="admin.advanced.help.context_budget_tokens">
                 <source>admin.advanced.help.context_budget_tokens</source>
-                <target>Environ deux tiers de la fenêtre de votre plus petit modèle. 0 désactive la protection.</target>
+                <target>Ce qu’une requête peut peser, et ce que mesure la jauge de contexte : une conversation est résumée dès qu’elle en occupe 60 %. Au plus deux tiers de la fenêtre du modèle ; plus bas, les tours coûtent moins et la conversation est résumée plus tôt. Chaque modèle peut avoir le sien. 0 désactive la protection.</target>
             </trans-unit>
             <trans-unit id="admin.advanced.field.context_keep_tool_results">
                 <source>admin.advanced.field.context_keep_tool_results</source>
@@ -6008,7 +6012,15 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
             </trans-unit>
             <trans-unit id="admin.advanced.help.memory.buffer_tokens">
                 <source>admin.advanced.help.memory.buffer_tokens</source>
-                <target>0 laisse le nombre de messages décider.</target>
+                <target>0 résume une conversation dès qu’elle occupe 60 % du budget de contexte de son modèle. Toute autre valeur est une taille fixe, avec le nombre de messages comme plancher.</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.memory.fold_chars">
+                <source>admin.advanced.field.memory.fold_chars</source>
+                <target>Caractères lus par appel de résumé</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.help.memory.fold_chars">
+                <source>admin.advanced.help.memory.fold_chars</source>
+                <target>Ce que le modèle de mémoire lit des messages qu’il résume, en un appel. À baisser pour un modèle à petite fenêtre.</target>
             </trans-unit>
             <trans-unit id="admin.advanced.field.memory.max_chars">
                 <source>admin.advanced.field.memory.max_chars</source>
@@ -6113,6 +6125,10 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
             <trans-unit id="admin.advanced.field.device.online_grace">
                 <source>admin.advanced.field.device.online_grace</source>
                 <target>Silence avant qu’une machine soit hors ligne (secondes)</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.device.max_tool_calls">
+                <source>admin.advanced.field.device.max_tool_calls</source>
+                <target>Tours d’outils par réponse du terminal</target>
             </trans-unit>
             <trans-unit id="admin.advanced.field.backup.keep">
                 <source>admin.advanced.field.backup.keep</source>

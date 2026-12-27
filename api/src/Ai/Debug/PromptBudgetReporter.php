@@ -139,9 +139,21 @@ final readonly class PromptBudgetReporter
     }
 
     /**
+     * The system message and the tools of a first completion on the tier, as the processors build
+     * them. A base prompt given here stands for the tier's own file: what ada:debug:prompt:compare
+     * replays an earlier version of the prompt with.
+     *
      * @return array{0: string, 1: list<Tool>}
      */
-    private function assemble(Tier $tier): array
+    public function assembled(Tier $tier, ?string $basePrompt = null): array
+    {
+        return $this->assemble($tier, $basePrompt);
+    }
+
+    /**
+     * @return array{0: string, 1: list<Tool>}
+     */
+    private function assemble(Tier $tier, ?string $basePrompt = null): array
     {
         // the processors read the tier from the conversation: without one, a profile's static tools,
         // exclusions and wording would not show in the report
@@ -149,7 +161,7 @@ final readonly class PromptBudgetReporter
         $this->conversationContext->set((new Conversation())->setModel($tier->name));
 
         try {
-            return $this->replay($tier);
+            return $this->replay($tier, $basePrompt);
         } finally {
             null === $previous ? $this->conversationContext->reset() : $this->conversationContext->set($previous);
         }
@@ -158,10 +170,10 @@ final readonly class PromptBudgetReporter
     /**
      * @return array{0: string, 1: list<Tool>}
      */
-    private function replay(Tier $tier): array
+    private function replay(Tier $tier, ?string $basePrompt = null): array
     {
         $model = $tier->model;
-        $input = new Input($model, new MessageBag(Message::forSystem($this->basePrompt($tier->compactPrompt))), [
+        $input = new Input($model, new MessageBag(Message::forSystem($basePrompt ?? $this->basePrompt($tier->compactPrompt))), [
             'tools' => $this->tools(),
             // what App\Ai\TierAgent adds to a real call: the tier's own processors read it
             RoutingPlatform::TIER_OPTION => $tier->name,

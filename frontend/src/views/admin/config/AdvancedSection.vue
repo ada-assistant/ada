@@ -21,8 +21,8 @@ const GROUPS: Array<{ id: string; fields: NumberField[] }> = [
   {
     id: 'limits',
     fields: [
-      n('max_tool_calls', 10, { min: 1 }),
-      n('max_output_tokens', 4096, { min: 1 }),
+      n('max_tool_calls', 20, { min: 1, help: true }),
+      n('max_output_tokens', 8192, { min: 1 }),
       n('context_budget_tokens', 128000, { help: true }),
       n('context_keep_tool_results', 3),
       n('http_timeout', 90, { min: 1 }),
@@ -34,7 +34,7 @@ const GROUPS: Array<{ id: string; fields: NumberField[] }> = [
     id: 'subagent',
     fields: [
       n('subagent.max_delegations', 3, { min: 1, max: 10 }),
-      n('subagent.max_tool_calls', 5, { min: 1, max: 20 }),
+      n('subagent.max_tool_calls', 10, { min: 1, max: 20 }),
       n('subagent.max_output_tokens', 4096, { min: 1 }),
       n('subagent.direct_reads', 3, { max: 20, help: true }),
       n('subagent.max_duration', 600, { min: 1, max: 900 }),
@@ -42,7 +42,7 @@ const GROUPS: Array<{ id: string; fields: NumberField[] }> = [
   },
   {
     id: 'working_memory',
-    fields: [n('memory.keep_recent', 5), n('memory.buffer_threshold', 10), n('memory.buffer_tokens', 0, { help: true })],
+    fields: [n('memory.keep_recent', 5), n('memory.buffer_threshold', 10), n('memory.buffer_tokens', 0, { help: true }), n('memory.fold_chars', 40000, { min: 1000, help: true })],
   },
   {
     id: 'memory',
@@ -71,7 +71,7 @@ const GROUPS: Array<{ id: string; fields: NumberField[] }> = [
     ],
   },
   { id: 'artifacts', fields: [n('artifacts.max_content_kb', 512, { min: 1 }), n('artifacts.max_versions', 50, { min: 1 }), n('artifacts.max_storage_mb', 500, { min: 1 })] },
-  { id: 'device', fields: [n('device.call_timeout', 60, { min: 1 }), n('device.turn_budget', 300, { min: 1 }), n('device.online_grace', 45, { min: 1 })] },
+  { id: 'device', fields: [n('device.call_timeout', 60, { min: 1 }), n('device.turn_budget', 600, { min: 1 }), n('device.online_grace', 45, { min: 1 }), n('device.max_tool_calls', 60, { min: 1 })] },
   { id: 'backup', fields: [n('backup.keep', 7, { min: 1, max: 365 })] },
   { id: 'usage', fields: [n('usage.alert_threshold', 80, { max: 100, help: true }), n('usage.retention_months', 24, { min: 3, max: 120 })] },
   { id: 'quota', fields: [n('quota.default_input', 5000000, { max: 2147483647 }), n('quota.default_output', 1000000, { max: 2147483647 })] },

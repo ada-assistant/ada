@@ -14,6 +14,8 @@ declare(strict_types=1);
 namespace App\Memory;
 
 use App\Ai\Context\TokenEstimator;
+use App\Ai\Tier\ConfiguredTiers;
+use App\Ai\Tier\NoTierConfiguredException;
 use App\Entity\ChatMessage;
 use App\Entity\Conversation;
 use App\Repository\ChatMessageRepository;
@@ -26,6 +28,13 @@ final readonly class WorkingMemoryRefresher
     private const int COMPACT_ROWS_PER_PASS = 10;
     private const int COMPACT_MAX_PASSES = 3;
 
+    // the share of the model's context budget the raw dialogue may take before it is folded, and
+    // the share a fold brings it back to: far enough apart that one fold buys many turns
+    private const float FOLD_AT = 0.6;
+    private const float FOLD_TO = 0.3;
+    // one fold call reads fold_chars: a backlog larger than this many calls is finished after the next turns
+    private const int BUDGET_MAX_PASSES = 8;
+
     public function __construct(
         private ChatMessageRepository $chatMessageRepository,
         private ConversationRepository $conversationRepository,
@@ -35,10 +44,17 @@ final readonly class WorkingMemoryRefresher
         private int $keepRecent,
         #[Autowire('%env(int:ada:ADA_MEMORY_BUFFER_THRESHOLD)%')]
         private int $bufferThreshold,
-        // 0 disables the token gate, leaving the message count as the sole trigger
+        // 0 sizes the fold on the context budget of the conversation's model; without a budget
+        // either, the message count is the sole trigger
         #[Autowire('%env(int:ada:ADA_MEMORY_BUFFER_TOKENS)%')]
         private int $bufferTokens = 0,
         private ?LoggerInterface $logger = null,
+        private ?ConfiguredTiers $tiers = null,
+        #[Autowire('%env(int:ada:ADA_CONTEXT_BUDGET_TOKENS)%')]
+        private int $contextBudgetTokens = 0,
+        // what one call to the memory model reads of the messages it folds
+        #[Autowire('%env(int:ada:ADA_MEMORY_FOLD_CHARS)%')]
+        private int $foldChars = MemoryLlm::FOLD_CHARS,
     ) {
     }
 
@@ -47,8 +63,10 @@ final readonly class WorkingMemoryRefresher
      * so it is the one event that legitimately invalidates a conversation's whole cached prompt
      * prefix. It should therefore be rare and large, not small and frequent: with the message
      * count as the only trigger it fires roughly every five turns, whatever the messages weigh.
-     * `advanced.memory.buffer_tokens` gates it on the actual size of the unsummarized window;
-     * the count then acts as the floor below which a fold is not worth an LLM call.
+     * So the fold follows the model: while the raw dialogue fits a share of its context budget
+     * (the number the context gauge counts against) nothing is folded, and a model with a large
+     * budget keeps a long conversation whole. `advanced.memory.buffer_tokens` replaces that share
+     * with a fixed size; the count is then the floor below which a fold is not worth an LLM call.
      *
      * @return int the number of rows folded, 0 when nothing was done
      */
@@ -59,6 +77,12 @@ final readonly class WorkingMemoryRefresher
         }
 
         $watermark = $conversation->getSummarizedUntilId() ?? 0;
+
+        $budget = 0 === $this->bufferTokens ? $this->contextBudget($conversation) : 0;
+        if ($budget > 0) {
+            return $this->compactToBudget($conversation, $watermark, $budget);
+        }
+
         $unsummarized = $this->chatMessageRepository->countNonErrorAfterId($conversation, $watermark);
 
         // >= threshold (not ==) to absorb the +2-rows-per-turn cadence
@@ -71,6 +95,57 @@ final readonly class WorkingMemoryRefresher
         }
 
         return $this->fold($conversation, $watermark, max(0, $unsummarized - $this->keepRecent));
+    }
+
+    /**
+     * Whether the conversation would be folded now: what a caller about to send it checks, since a
+     * conversation moved to a model with a smaller budget no longer fits before its next turn.
+     */
+    public function exceedsBudget(Conversation $conversation): bool
+    {
+        $budget = 0 === $this->bufferTokens ? $this->contextBudget($conversation) : 0;
+
+        return $budget > 0 && $this->estimatedTokens($conversation, $conversation->getSummarizedUntilId() ?? 0) >= (int) (self::FOLD_AT * $budget);
+    }
+
+    private function compactToBudget(Conversation $conversation, int $watermark, int $budget): int
+    {
+        $tokens = $this->estimatedTokens($conversation, $watermark);
+        if ($tokens < (int) (self::FOLD_AT * $budget)) {
+            return 0;
+        }
+
+        /** @var list<ChatMessage> $rows */
+        $rows = $this->chatMessageRepository->findNonErrorAfterId($conversation, $watermark);
+        // the latest row is the turn being asked or just answered: it is never folded
+        $foldable = \count($rows) - max(1, $this->keepRecent);
+        $excess = $tokens - (int) (self::FOLD_TO * $budget);
+
+        $count = 0;
+        for ($removed = 0; $count < $foldable && $removed < $excess; ++$count) {
+            $removed += $this->tokenEstimator->fromChars($rows[$count]->replayLength());
+        }
+
+        $folded = 0;
+        for ($pass = 0; $pass < self::BUDGET_MAX_PASSES && $folded < $count; ++$pass) {
+            $done = $this->fold($conversation, $conversation->getSummarizedUntilId() ?? 0, $count - $folded);
+            if (0 === $done) {
+                break;
+            }
+
+            $folded += $done;
+        }
+
+        return $folded;
+    }
+
+    private function contextBudget(Conversation $conversation): int
+    {
+        try {
+            return $this->tiers?->resolveFor($conversation)->contextBudgetTokens ?? $this->contextBudgetTokens;
+        } catch (NoTierConfiguredException) {
+            return $this->contextBudgetTokens;
+        }
     }
 
     /**
@@ -99,10 +174,36 @@ final readonly class WorkingMemoryRefresher
         return $folded;
     }
 
+    /**
+     * How many of the oldest rows fit what the memory model reads in one call: folding more would
+     * move the watermark past messages it never saw.
+     *
+     * @param list<ChatMessage> $rows
+     */
+    private function rowsOneCallReads(array $rows): int
+    {
+        $count = 0;
+        $chars = 0;
+        foreach ($rows as $row) {
+            $chars += min(mb_strlen((string) $row->getContent()), $this->charsPerMessage());
+            if ($count > 0 && $chars > $this->foldChars) {
+                break;
+            }
+            ++$count;
+        }
+
+        return $count;
+    }
+
+    private function charsPerMessage(): int
+    {
+        return max(MemoryLlm::FOLD_CHARS_PER_MESSAGE, intdiv($this->foldChars, 4));
+    }
+
     private function estimatedTokens(Conversation $conversation, int $watermark): int
     {
         return $this->tokenEstimator->fromChars(
-            $this->chatMessageRepository->sumContentLengthAfterId($conversation, $watermark),
+            $this->chatMessageRepository->sumReplayLengthAfterId($conversation, $watermark),
         );
     }
 
@@ -128,7 +229,7 @@ final readonly class WorkingMemoryRefresher
             return 0;
         }
 
-        $foldCount = min($foldCount, \count($all));
+        $foldCount = min($foldCount, \count($all), $this->rowsOneCallReads($all));
 
         // extend the fold so the raw window starts on a user turn, keeping at least one row raw
         while ($foldCount < \count($all) - 1 && 'assistant' === $all[$foldCount]->getRole()) {
@@ -137,7 +238,7 @@ final readonly class WorkingMemoryRefresher
 
         $toFold = \array_slice($all, 0, $foldCount);
 
-        $newSummary = $this->memoryLlm->foldWorkingSummary($conversation->getSummary(), $toFold, $conversation->getOwner()->getLocale());
+        $newSummary = $this->memoryLlm->foldWorkingSummary($conversation->getSummary(), $toFold, $conversation->getOwner()->getLocale(), $this->foldChars, $this->charsPerMessage());
 
         // empty LLM response: don't wipe the summary or advance the watermark, or these rows are silently dropped
         if ('' === trim($newSummary)) {

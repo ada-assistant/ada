@@ -34,12 +34,6 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 final readonly class UserMemoryProvider implements MemoryProviderInterface
 {
     /**
-     * MemoryWriteTool allows 10 KB per souvenir, so a count cap alone bounds nothing: one verbose
-     * entry could outweigh forty short ones. Both caps apply, and the char one wins.
-     */
-    private const int MAX_SUMMARY_CHARS = 2_000;
-
-    /**
      * What a tier with inline_memory: false reads instead of its facts. Deliberately carries no
      * count and no theme name: a count moves with every memory_save, a theme's name is itself
      * data (see themedBlock()), and the whole point is a `# Memory` section that is the same
@@ -96,11 +90,6 @@ final readonly class UserMemoryProvider implements MemoryProviderInterface
 
         if (null !== $knowledge) {
             $sections[] = $knowledge;
-        }
-
-        $summary = $conversation?->getSummary();
-        if (null !== $summary) {
-            $sections[] = "## Summary of the current conversation\n".mb_substr($summary, 0, self::MAX_SUMMARY_CHARS);
         }
 
         if ([] === $sections) {

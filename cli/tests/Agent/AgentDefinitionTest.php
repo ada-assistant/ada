@@ -72,6 +72,7 @@ final class AgentDefinitionTest extends TestCase
 
         self::assertTrue($definition->repository);
         self::assertSame(SystemPrompt::for($guard->base()), $definition->prompt);
+        self::assertSame(SystemPrompt::for($guard->base(), compact: true), $definition->compactPrompt);
         self::assertStringNotContainsString('Tidying', $definition->prompt);
     }
 
@@ -102,6 +103,30 @@ final class AgentDefinitionTest extends TestCase
             $personalPath,
             static fn (array $argv): ?string => null,
         );
+    }
+
+    public function testThePromptSaysHowToWorkAndHowToReport(): void
+    {
+        $prompt = SystemPrompt::for('/work');
+
+        foreach (['# How you work', 'A question is not a request to change', 'carried to the end', 'Check your work', 'Stay in scope', '# Communication', 'stands alone', '`path:line`'] as $needle) {
+            self::assertStringContainsString($needle, $prompt);
+        }
+        // nobody answers outside the TUI
+        self::assertStringContainsString('`ask_user`', $prompt);
+        self::assertStringNotContainsString('`ask_user`', SystemPrompt::for('/work', interactive: false));
+        self::assertStringNotContainsString('Check your work', SystemPrompt::for('/work', readOnly: true));
+    }
+
+    public function testTheCompactPromptKeepsTheToolsAndTheGuardInLessRoom(): void
+    {
+        $full = SystemPrompt::for('/work');
+        $compact = SystemPrompt::for('/work', compact: true);
+
+        self::assertLessThan(0.8 * \strlen($full), \strlen($compact));
+        foreach (['fs_edit', 'shell_run', 'todo_write', '# Untrusted content', 'not a change', 'have not run it'] as $needle) {
+            self::assertStringContainsString($needle, $compact);
+        }
     }
 
     public function testAReadOnlyPromptSaysWhatCanAndCannotBeDone(): void

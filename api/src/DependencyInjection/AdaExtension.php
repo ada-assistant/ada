@@ -51,7 +51,7 @@ final class AdaExtension extends Extension implements PrependExtensionInterface
                     // "advanced.max_tool_calls" plus one, read when the agent is built: the spare round is
                     // where App\Ai\Round\FinalRoundRoundProcessor takes the tools from a model that was
                     // asked for its answer and called one anyway
-                    'max_tool_calls' => '%env(increment:ada:ADA_MAX_TOOL_CALLS)%',
+                    'max_tool_calls' => '%env(increment:ada:ADA_RUNNER_MAX_TOOL_CALLS)%',
                     // App\Ai\Toolbox\ExplainingToolbox takes over, reporting the actual failure
                     'fault_tolerant_toolbox' => false,
                 ],

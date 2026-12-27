@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\Ai\Round;
 
+use App\Ai\History\ToolRounds;
 use App\Ai\Round\Attribute\AsRoundProcessor;
 use App\Ai\Subagent\DelegationPolicy;
 use App\Ai\Subagent\SubagentScope;
@@ -90,7 +91,7 @@ final class DelegationRoundProcessor implements RoundProcessorInterface, ResetIn
 
         $reads = 0;
         foreach ($round->getMessageBag()->getMessages() as $message) {
-            if ($message instanceof ToolCallMessage && isset($bulk[$message->getToolCall()->getName()])) {
+            if ($message instanceof ToolCallMessage && !ToolRounds::isReplayed($message) && isset($bulk[$message->getToolCall()->getName()])) {
                 ++$reads;
             }
         }

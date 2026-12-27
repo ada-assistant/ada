@@ -75,6 +75,23 @@ first turn, even when a summary is rewritten overnight. What still moves it, onc
 The `Assistant turn finished` log line carries `cache_hit_ratio`; a warning names the part of the
 prompt that changed since the previous turn, or between two requests of the same turn.
 
+## What a conversation sends back
+
+Each turn sends the conversation again: the summary of what was folded, then the later messages as they
+were written. An answer goes back with the tool calls it was built on and what they returned (the pages
+read, the files a terminal opened), so a follow-up question does not start by reading them again. They
+count in the size of the conversation, and the oldest are shortened first when a request goes past
+`context_budget_tokens`. The sources they numbered keep their `[n]`: a later answer can cite a page read
+three messages earlier, and a new source is numbered after them.
+
+An answer goes back as its text alone when its tools cannot follow it:
+
+- on a scheduled task's channel, where every run stands alone;
+- when the conversation moved to a model of another provider since (call identifiers belong to the
+  provider that issued them);
+- when a `private` model made the calls and a `public` one now answers;
+- on a provider of `type: openai`, whose API ties a call to the reasoning it came with.
+
 ## A provider, a model, a tier
 
 What the three pages hold, written as the document they edit:
@@ -193,7 +210,7 @@ A small model on modest hardware spends its time reading the prompt, not writing
 |---|---|---|
 | `tool_disclosure` | `static` | Every tool is sent from the first request, in a fixed order. With the default `progressive`, reading a skill adds tools, and a server that reuses its cache only on an identical prefix (llama.cpp with a hybrid model) then recomputes the whole conversation. |
 | `inline_memory` | `false` | The user's memory is read with a tool instead of being part of the prompt. |
-| `compact_prompt` | `true` | A shorter system prompt. |
+| `compact_prompt` | `true` | A shorter system prompt, the same for every conversation (no date in it). |
 | `exclude_tools` | files, notification, news | `csv_create`, `xlsx_create`, `docx_create`, `pdf_create`, `file_create`, `notify_user`, `news_headlines`, `news_search` are never offered, which shortens the prompt by about a third of the tool list. |
 
 Writing `exclude_tools` on the model **replaces** that list. To keep the news tools, or to also drop the image, audio and video tools, spell out the whole list:

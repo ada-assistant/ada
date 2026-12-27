@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace App\Ai\History;
 
 use App\Ai\Multimodal\UserMessageComposer;
+use App\Entity\ChatMessage;
 use App\Entity\Conversation;
 use App\Repository\ChatMessageRepository;
 use App\Repository\MessageAttachmentRepository;
@@ -26,6 +27,7 @@ final readonly class ConversationHistoryBuilder
     public function __construct(
         private ChatMessageRepository $chatMessageRepository,
         private MessageAttachmentRepository $attachmentRepository,
+        private ?ToolRoundReplayPolicy $replayPolicy = null,
     ) {
     }
 
@@ -39,7 +41,8 @@ final readonly class ConversationHistoryBuilder
 
         $attachments = $this->attachmentRepository->findByMessages($chatMessages);
 
-        $messages = [];
+        // one group per row: an answer replayed with its tool rounds is several messages that stand or fall together
+        $groups = [];
         foreach ($chatMessages as $chatMessage) {
             $role = Role::from((string) $chatMessage->getRole());
             $content = (string) $chatMessage->getContent();
@@ -52,29 +55,41 @@ final readonly class ConversationHistoryBuilder
                 continue;
             }
 
-            $message = match ($role) {
-                Role::System => Message::forSystem($content),
-                Role::Assistant => Message::ofAssistant($content),
+            $group = match ($role) {
+                Role::System => [Message::forSystem($content)],
+                Role::Assistant => [...$this->toolRounds($chatMessage, $conversation), Message::ofAssistant($content)],
                 // a document is replayed as text with its message, an image never is (cost, and a stable prefix)
-                Role::User => Message::ofUser(UserMessageComposer::textWithDocuments($chatMessage->getModelContent(), $attachments[$chatMessage->getId() ?? 0] ?? [])),
+                Role::User => [Message::ofUser(UserMessageComposer::textWithDocuments($chatMessage->getModelContent(), $attachments[$chatMessage->getId() ?? 0] ?? []))],
                 default => null,
             };
 
-            if (null !== $message) {
-                $messages[] = $message;
+            if (null !== $group) {
+                $groups[] = [$role, $group];
             }
         }
 
         // summary already ends with the previous assistant turn; a leading assistant row is noise
-        while ([] !== $messages && Role::Assistant === $messages[0]->getRole()) {
-            array_shift($messages);
+        while ([] !== $groups && Role::Assistant === $groups[0][0]) {
+            array_shift($groups);
         }
 
         // the current turn, re-appended multimodally by the caller
-        if ([] !== $messages && Role::User === $messages[\count($messages) - 1]->getRole()) {
-            array_pop($messages);
+        if ([] !== $groups && Role::User === $groups[\count($groups) - 1][0]) {
+            array_pop($groups);
         }
 
-        return $messages;
+        return array_merge(...array_column($groups, 1));
+    }
+
+    /**
+     * @return list<MessageInterface> the calls of the turn and their results, empty when it made none or they may not be replayed
+     */
+    private function toolRounds(ChatMessage $row, Conversation $conversation): array
+    {
+        $rounds = ToolRounds::decode($row->getToolRounds());
+
+        return [] !== $rounds && true === $this->replayPolicy?->allows($row, $conversation)
+            ? ToolRounds::toMessages($rounds, ToolRounds::decodeSources($row->getToolRounds()))
+            : [];
     }
 }

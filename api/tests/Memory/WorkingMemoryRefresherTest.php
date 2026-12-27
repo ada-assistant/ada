@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace App\Tests\Memory;
 
 use App\Ai\Context\TokenEstimator;
+use App\Ai\Tier\ConfiguredTiers;
 use App\Entity\ChatMessage;
 use App\Entity\Conversation;
 use App\Entity\User;
@@ -98,7 +99,7 @@ final class WorkingMemoryRefresherTest extends TestCase
             $chatMessageRepo->method('countNonErrorAfterId')->willReturn($unsummarizedCount);
             $chatMessageRepo->method('findNonErrorAfterId')->willReturn($allMessages);
         }
-        $chatMessageRepo->method('sumContentLengthAfterId')->willReturn($unsummarizedChars);
+        $chatMessageRepo->method('sumReplayLengthAfterId')->willReturn($unsummarizedChars);
 
         $memoryLlm = $this->createMock(MemoryLlm::class);
         $memoryLlm->method('foldWorkingSummary')->willReturn($foldedSummary);
@@ -424,5 +425,112 @@ final class WorkingMemoryRefresherTest extends TestCase
         $llm->expects($this->once())->method('foldWorkingSummary');
 
         $this->assertSame(0, $refresher->compact(self::conversationWithOwner()));
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    //  compactIfNeeded — sized on the model's context budget
+    // ──────────────────────────────────────────────────────────────
+
+    /**
+     * @param list<ChatMessage> $messages
+     *
+     * @return array{WorkingMemoryRefresher, MockObject&MemoryLlm}
+     */
+    private function budgetRefresher(array $messages, int $globalBudget, int $foldChars = 12_000, int $bufferTokens = 0, ?ConfiguredTiers $tiers = null): array
+    {
+        $after = static fn (int $watermark): array => array_values(array_filter($messages, static fn (ChatMessage $m): bool => $m->getId() > $watermark));
+        $repository = $this->createStub(ChatMessageRepository::class);
+        $repository->method('countNonErrorAfterId')->willReturnCallback(static fn (Conversation $c, int $watermark): int => \count($after($watermark)));
+        $repository->method('findNonErrorAfterId')->willReturnCallback(static fn (Conversation $c, int $watermark): array => $after($watermark));
+        $repository->method('sumReplayLengthAfterId')->willReturnCallback(static fn (Conversation $c, int $watermark): int => array_sum(array_map(static fn (ChatMessage $m): int => mb_strlen((string) $m->getContent()), $after($watermark))));
+
+        $conversations = $this->createStub(ConversationRepository::class);
+        $conversations->method('persistFold')->willReturn(true);
+        $memoryLlm = $this->createMock(MemoryLlm::class);
+        $memoryLlm->method('foldWorkingSummary')->willReturn('Folded summary.');
+
+        return [new WorkingMemoryRefresher($repository, $conversations, $memoryLlm, new TokenEstimator(), self::KEEP_RECENT, self::BUFFER_THRESHOLD, $bufferTokens, null, $tiers, $globalBudget, $foldChars), $memoryLlm];
+    }
+
+    /**
+     * @return list<ChatMessage> alternating user and assistant rows of the same size
+     */
+    private static function heavyMessages(int $count, int $chars): array
+    {
+        return array_map(static fn (int $i): ChatMessage => self::makeMessage($i + 1, 0 === $i % 2 ? 'user' : 'assistant', str_repeat('x', $chars)), range(0, $count - 1));
+    }
+
+    public function testALongConversationStaysWholeWhileItFitsTheModelsBudget(): void
+    {
+        // 40 rows, far past the message count that used to fold, and a third of the budget
+        [$refresher, $memoryLlm] = $this->budgetRefresher(self::heavyMessages(40, 3_000), 128_000);
+        $memoryLlm->expects(self::never())->method('foldWorkingSummary');
+        $conversation = self::conversationWithOwner();
+
+        self::assertFalse($refresher->exceedsBudget($conversation));
+        self::assertSame(0, $refresher->compactIfNeeded($conversation));
+    }
+
+    public function testPastItsShareOfTheBudgetTheOldestRowsAreFoldedInCallsTheMemoryModelCanRead(): void
+    {
+        $messages = self::heavyMessages(40, 3_000);
+        [$refresher, $memoryLlm] = $this->budgetRefresher($messages, 50_000);
+        // every call is handed what it reads: four rows of 3 000 characters for 12 000
+        $memoryLlm->expects(self::atLeast(6))->method('foldWorkingSummary')
+            ->with(self::anything(), self::callback(static fn (array $rows): bool => \count($rows) <= 4), self::anything(), 12_000, 3_000)
+            ->willReturn('Folded summary.');
+        $conversation = self::conversationWithOwner();
+
+        self::assertTrue($refresher->exceedsBudget($conversation));
+        $folded = $refresher->compactIfNeeded($conversation);
+
+        // from 40 000 tokens back to about 30 % of 50 000, and never into the recent rows
+        self::assertGreaterThanOrEqual(25, $folded);
+        self::assertLessThanOrEqual(27, $folded);
+        self::assertSame($folded, $conversation->getSummarizedUntilId());
+        self::assertFalse($refresher->exceedsBudget($conversation));
+        self::assertSame(0, $refresher->compactIfNeeded($conversation));
+    }
+
+    public function testAFewHugeMessagesAreFoldedDownToTheRecentRows(): void
+    {
+        [$refresher, $memoryLlm] = $this->budgetRefresher(self::heavyMessages(8, 30_000), 50_000, 200_000);
+        $memoryLlm->expects(self::once())->method('foldWorkingSummary')->willReturn('Folded summary.');
+        $conversation = self::conversationWithOwner();
+
+        $refresher->compactIfNeeded($conversation);
+
+        self::assertSame(8 - self::KEEP_RECENT + 1, $conversation->getSummarizedUntilId(), 'the window starts on a user turn');
+    }
+
+    public function testTheBudgetIsTheOneOfTheConversationsModel(): void
+    {
+        $row = ['platform' => 'p', 'options' => [], 'reasoning' => null, 'privacy' => 'public', 'label' => 'x', 'description' => '', 'quota_multiplier' => 1.0, 'inline_memory' => true, 'vision' => false];
+        $tiers = new ConfiguredTiers([
+            'large' => ['model' => 'big-1', 'is_default' => true] + $row,
+            'small' => ['model' => 'small-1', 'is_default' => false, 'context_budget_tokens' => 8_000] + $row,
+        ]);
+        [$refresher, $memoryLlm] = $this->budgetRefresher(self::heavyMessages(12, 3_000), 128_000, tiers: $tiers);
+        $memoryLlm->expects(self::atLeastOnce())->method('foldWorkingSummary')->willReturn('Folded summary.');
+
+        self::assertFalse($refresher->exceedsBudget(self::conversationWithOwner()->setModel('large')));
+        // the same conversation, moved to the small model: 12 000 tokens against 60 % of 8 000
+        $moved = self::conversationWithOwner()->setModel('small');
+        self::assertTrue($refresher->exceedsBudget($moved));
+        self::assertGreaterThan(0, $refresher->compactIfNeeded($moved));
+    }
+
+    public function testAnExplicitSizeOrNoBudgetAtAllKeepsTheMessageCount(): void
+    {
+        $messages = self::heavyMessages(12, 30);
+
+        [$explicit, $llm] = $this->budgetRefresher($messages, 128_000, bufferTokens: 10);
+        $llm->expects(self::once())->method('foldWorkingSummary')->willReturn('Folded summary.');
+        self::assertFalse($explicit->exceedsBudget(self::conversationWithOwner()));
+        self::assertSame(8, $explicit->compactIfNeeded(self::conversationWithOwner()));
+
+        [$unbounded, $llm] = $this->budgetRefresher($messages, 0);
+        $llm->expects(self::once())->method('foldWorkingSummary')->willReturn('Folded summary.');
+        self::assertSame(8, $unbounded->compactIfNeeded(self::conversationWithOwner()));
     }
 }

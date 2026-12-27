@@ -19,6 +19,7 @@ use App\Ai\ConversationErrorRecorder;
 use App\Ai\Debug\PromptFingerprint;
 use App\Ai\Debug\PromptFingerprintCollector;
 use App\Ai\Debug\PromptFingerprintStore;
+use App\Ai\History\ToolRounds;
 use App\Ai\Streaming\AssistantStreamer;
 use App\Ai\Streaming\ChatCancellation;
 use App\Ai\Streaming\EmptyAnswerRescuer;
@@ -60,6 +61,8 @@ use Symfony\AI\Platform\Result\Stream\Delta\ThinkingComplete;
 use Symfony\AI\Platform\Result\Stream\Delta\ThinkingDelta;
 use Symfony\AI\Platform\Result\Stream\Delta\ToolCallStart;
 use Symfony\AI\Platform\Result\TextResult;
+use Symfony\AI\Platform\Result\ToolCall;
+use Symfony\AI\Platform\Result\ToolCallResult;
 use Symfony\AI\Platform\TokenUsage\TokenUsage;
 use Symfony\AI\Platform\TokenUsage\TokenUsageAggregation;
 use Symfony\AI\Platform\TokenUsage\TokenUsageInterface;
@@ -859,6 +862,43 @@ final class AssistantStreamerTest extends TestCase
     // Reasoning channel
     // -------------------------------------------------------------------------
 
+    // the Runner appends each round to the bag it is called with: the result carries them for the next turns
+    public function testTheToolRoundsOfTheTurnComeBackWithItsResult(): void
+    {
+        $agent = new class implements AgentInterface {
+            public function call(string|MessageBag|UserMessage $input, array $options = []): Execution
+            {
+                return new Execution(static function () use ($input): \Generator {
+                    \assert($input instanceof MessageBag);
+                    $call = new ToolCall('call_1', 'web_fetch', ['url' => 'https://example.org']);
+                    $input->add(Message::ofAssistant(new ToolCallResult([$call])));
+                    $input->add(Message::ofToolCall($call, 'The page.'));
+
+                    yield new Progress('delta', 'Received a streamed delta.', new TextDelta('It says hello.'));
+                    yield new UpdateResult(new TextResult(''));
+                }, true);
+            }
+
+            public function getName(): string
+            {
+                return 'fake';
+            }
+        };
+        [$streamer] = $this->buildStreamer($agent);
+        $messages = new MessageBag(Message::ofUser('Read https://example.org'));
+
+        $result = $streamer->stream(self::makeConversation(1), 1, $messages, 's1');
+
+        self::assertNotNull($result);
+        self::assertSame([[
+            'calls' => [['id' => 'call_1', 'name' => 'web_fetch', 'arguments' => ['url' => 'https://example.org']]],
+            'results' => [['id' => 'call_1', 'content' => 'The page.']],
+        ]], $result->toolRounds);
+        self::assertSame($result->toolRounds, $result->withText('Other.')->toolRounds);
+        // the bag the caller keeps is not the one the turn wrote in
+        self::assertCount(1, $messages->getMessages());
+    }
+
     public function testEachStretchOfThinkingIsAStepBetweenTheToolCalls(): void
     {
         $steps = new TurnStepCollector(new MockClock());
@@ -1313,6 +1353,34 @@ final class AssistantStreamerTest extends TestCase
         self::assertSame(['https://a.example/1', 'https://www.b.example/page'], array_column($result->sources, 'reference'));
         self::assertSame(['a.example', 'b.example'], array_column($result->sources, 'host'));
         self::assertSame($result->sources, $published);
+    }
+
+    public function testAnAnswerMayCiteWhatAReplayedRoundReadAndANewSourceIsNumberedAfterIt(): void
+    {
+        $citations = new CitationRegistry();
+        $replayed = ToolRounds::toMessages(
+            [['calls' => [['id' => 'c1', 'name' => 'web_fetch', 'arguments' => []]], 'results' => [['id' => 'c1', 'content' => '{"ref":"[1]"}']]]],
+            [['index' => 1, 'reference' => 'https://old.example/page', 'name' => 'Old', 'host' => 'old.example']],
+        );
+        $number = null;
+        [$streamer] = $this->buildStreamer(
+            self::agentYieldingWithSources(
+                static function () use ($citations, &$number): void {
+                    $number = $citations->register('https://new.example/1');
+                },
+                new SourceCollection([new Source('New', 'https://new.example/1', 'fresh')]),
+                new TextDelta('Both [1][2].'),
+            ),
+            citations: $citations,
+        );
+
+        $result = $streamer->stream(self::makeConversation(1), 1, new MessageBag(Message::ofUser('First'), ...$replayed, ...[Message::ofAssistant('Read [1].'), Message::ofUser('Again')]), '1-0');
+
+        self::assertNotNull($result);
+        self::assertSame(2, $number);
+        self::assertSame(['https://old.example/page', 'https://new.example/1'], array_column($result->sources, 'reference'));
+        self::assertSame([['index' => 2, 'reference' => 'https://new.example/1', 'name' => 'New', 'host' => 'new.example']], $result->toolSources);
+        self::assertSame($result->toolSources, $result->withText('Other.')->toolSources);
     }
 
     public function testASourceTheAnswerDoesNotCiteIsLeftOut(): void

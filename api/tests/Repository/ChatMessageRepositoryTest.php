@@ -44,6 +44,22 @@ final class ChatMessageRepositoryTest extends KernelTestCase
         self::assertSame([], $repository->findRecentForDisplay($conversation, 2, $ids[0]));
     }
 
+    public function testTheReplayLengthCountsTheTextAndTheToolRoundsAfterTheWatermark(): void
+    {
+        $conversation = ConversationFactory::createOne();
+        $first = ChatMessageFactory::createOne(['conversation' => $conversation, 'content' => str_repeat('a', 10)]);
+        ChatMessageFactory::createOne(['conversation' => $conversation, 'content' => str_repeat('b', 20), 'toolRounds' => str_repeat('r', 300)]);
+        ChatMessageFactory::createOne(['conversation' => $conversation, 'content' => str_repeat('c', 5)]);
+        ChatMessageFactory::createOne(['conversation' => $conversation, 'content' => 'an error', 'error' => true, 'toolRounds' => str_repeat('r', 999)]);
+        ChatMessageFactory::createOne(['content' => 'another conversation', 'toolRounds' => str_repeat('r', 999)]);
+
+        $repository = self::getContainer()->get(ChatMessageRepository::class);
+
+        self::assertSame(335, $repository->sumReplayLengthAfterId($conversation, 0));
+        self::assertSame(325, $repository->sumReplayLengthAfterId($conversation, (int) $first->getId()));
+        self::assertSame(0, $repository->sumReplayLengthAfterId(ConversationFactory::createOne(), 0));
+    }
+
     public function testPagesFollowTheCursorEvenWhenDatesDisagreeWithIds(): void
     {
         $conversation = ConversationFactory::createOne();

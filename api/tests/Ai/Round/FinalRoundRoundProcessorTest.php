@@ -13,9 +13,13 @@ declare(strict_types=1);
 
 namespace App\Tests\Ai\Round;
 
+use App\Ai\ConversationContext;
+use App\Ai\History\ToolRounds;
 use App\Ai\Round\FinalRoundRoundProcessor;
 use App\Ai\Round\Round;
 use App\Ai\Subagent\SubagentScope;
+use App\Entity\Conversation;
+use App\Enum\ConversationSurface;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Symfony\AI\Platform\Message\Message;
@@ -61,6 +65,49 @@ final class FinalRoundRoundProcessorTest extends TestCase
 
         self::assertArrayNotHasKey('tools', $round->getOptions());
         self::assertArrayNotHasKey('tool_choice', $round->getOptions());
+    }
+
+    // an earlier turn's rounds come back with its answer: they spent that turn's budget, not this one's
+    public function testTheRoundsOfAnEarlierTurnDoNotCount(): void
+    {
+        $replayed = ToolRounds::toMessages(array_map(
+            static fn (int $i): array => ['calls' => [['id' => 'old'.$i, 'name' => 'rss_list_entries', 'arguments' => []]], 'results' => [['id' => 'old'.$i, 'content' => '{}']]],
+            range(1, 5),
+        ));
+        $live = $this->round(2);
+        $bag = new MessageBag(Message::ofUser('earlier'), ...$replayed, ...[Message::ofAssistant('earlier answer')], ...$live->getMessageBag()->getMessages());
+        $round = new Round('gpt', $bag, $live->getOptions());
+
+        $this->processor(3)->process($round);
+
+        self::assertArrayNotHasKey('tool_choice', $round->getOptions());
+    }
+
+    // reading, editing and checking a change takes far more rounds than a chat answer
+    public function testATerminalTurnHasItsOwnLargerBudget(): void
+    {
+        $context = new ConversationContext();
+        $context->set((new Conversation())->setSurface(ConversationSurface::CLI));
+        $terminal = new FinalRoundRoundProcessor(new SubagentScope(), new NullLogger(), 3, 6, $context);
+
+        $round = $this->round(5);
+        $terminal->process($round);
+        self::assertArrayNotHasKey('tool_choice', $round->getOptions());
+
+        $round = $this->round(6);
+        $terminal->process($round);
+        self::assertSame('none', $round->getOptions()['tool_choice']);
+
+        // a chat on the same installation keeps the smaller one
+        $context->set(new Conversation());
+        $round = $this->round(3);
+        $terminal->process($round);
+        self::assertSame('none', $round->getOptions()['tool_choice']);
+    }
+
+    public function testTheRequestForAnAnswerAsksWhereTheWorkStopped(): void
+    {
+        self::assertStringContainsString('where you stopped and what is left', FinalRoundRoundProcessor::FINAL_ANSWER_REQUEST);
     }
 
     public function testASubTaskKeepsItsOwnBudget(): void

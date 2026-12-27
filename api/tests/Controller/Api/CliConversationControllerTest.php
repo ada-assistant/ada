@@ -59,6 +59,28 @@ final class CliConversationControllerTest extends WebTestCase
         self::assertSame('Use make test.', $conversation->getAgentContext());
     }
 
+    public function testATierThatReadsACompactPromptGetsTheShortVariantTheCliSent(): void
+    {
+        $client = self::createClient();
+        [$token] = $this->createDevice(UserFactory::createOne());
+        $em = self::getContainer()->get(EntityManagerInterface::class);
+        \assert($em instanceof EntityManagerInterface);
+
+        $prompts = [];
+        foreach (['private', 'fast'] as $tier) {
+            $client->request('POST', '/api/cli/conversations', server: [
+                'HTTP_AUTHORIZATION' => 'Bearer '.$token,
+                'CONTENT_TYPE' => 'application/json',
+            ], content: json_encode(['message' => 'hello', 'prompt' => 'The long one.', 'prompt_compact' => 'The short one.', 'tier' => $tier], \JSON_THROW_ON_ERROR));
+            self::assertResponseStatusCodeSame(201);
+
+            $id = json_decode((string) $client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR)['id'];
+            $prompts[$tier] = $em->getRepository(Conversation::class)->find($id)?->getAgentPrompt();
+        }
+
+        self::assertSame(['private' => 'The short one.', 'fast' => 'The long one.'], $prompts);
+    }
+
     public function testStartRejectsAnOverlongContext(): void
     {
         $client = self::createClient();

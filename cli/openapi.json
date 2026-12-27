@@ -903,6 +903,12 @@
                         "default": "",
                         "maxLength": 20000
                     },
+                    "prompt_compact": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null,
+                        "maxLength": 20000
+                    },
                     "context": {
                         "type": "string",
                         "nullable": true,

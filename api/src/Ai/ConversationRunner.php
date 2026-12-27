@@ -15,6 +15,7 @@ namespace App\Ai;
 
 use App\Ai\Event\ConversationTurnEnded;
 use App\Ai\History\ConversationHistoryBuilder;
+use App\Ai\History\ToolRounds;
 use App\Ai\Multimodal\UserMessageComposer;
 use App\Ai\Streaming\AssistantStreamer;
 use App\Ai\Streaming\RunningTurnStore;
@@ -164,6 +165,11 @@ readonly class ConversationRunner
 
         $tier = $this->configuredTiers->resolveFor($conversation);
 
+        // moved to a model with a smaller budget since its last turn: folded before it is sent, not after
+        if ($this->workingMemoryRefresher->exceedsBudget($conversation)) {
+            $this->compact($conversation, $userId, $conversationId);
+        }
+
         $history = $this->historyBuilder->buildWindow($conversation);
         $messages = new MessageBag(...$history, ...[$this->currentUserMessage($message, $conversation, $tier->vision)]);
 
@@ -208,18 +214,7 @@ readonly class ConversationRunner
         // fold is invisible to the user, so it must not mark the conversation unread — which it
         // used to, the moment this ran (an LLM call, so seconds after the last Mercure frame) with
         // nothing published behind it for the client to re-mark the conversation read against.
-        try {
-            $folded = $this->workingMemoryRefresher->compactIfNeeded($conversation);
-            if ($folded > 0) {
-                $this->entityManager->flush();
-                $this->streamPublisher->publishCompacted($userId, $conversationId, $folded);
-            }
-        } catch (\Throwable $e) {
-            $this->logger->error('Working-memory compaction failed; skipping.', [
-                'exception' => $e,
-                'conversation_id' => $conversationId,
-            ]);
-        }
+        $this->compact($conversation, $userId, $conversationId);
 
         if ($isFirstExchange && !$conversation->isTemporary()) {
             $this->messageBus->dispatch(new GenerateConversationTitle($conversationId));
@@ -331,6 +326,22 @@ readonly class ConversationRunner
         return new ScheduledTaskRunResult(true, null, $accumulatedText, $assistantMessage->getId());
     }
 
+    private function compact(Conversation $conversation, int $userId, int $conversationId): void
+    {
+        try {
+            $folded = $this->workingMemoryRefresher->compactIfNeeded($conversation);
+            if ($folded > 0) {
+                $this->entityManager->flush();
+                $this->streamPublisher->publishCompacted($userId, $conversationId, $folded);
+            }
+        } catch (\Throwable $e) {
+            $this->logger->error('Working-memory compaction failed; skipping.', [
+                'exception' => $e,
+                'conversation_id' => $conversationId,
+            ]);
+        }
+    }
+
     private function delegatedDigest(User $owner): string
     {
         $reports = $this->subagentScope->reports();
@@ -404,6 +415,8 @@ readonly class ConversationRunner
             ->setReasoning($result->hasReasoning() ? $result->reasoning : null)
             ->setSources($result->hasSources() ? $result->sources : null)
             ->setSteps([] !== $result->steps ? $result->steps : null)
+            // a scheduled channel never replays them (ToolRoundReplayPolicy): not worth months of rows
+            ->setToolRounds($conversation->isScheduled() ? null : ToolRounds::encode($result->toolRounds, $result->toolSources))
             ->setDurationMs($result->durationMs)
             ->setModel($result->tierName)
             ->setReasoningMode($result->reasoningMode);

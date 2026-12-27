@@ -21,6 +21,13 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 readonly class MemoryLlm
 {
     /** must match MemoryTheme::$name's column width — a longer name throws mid-flush */
+    // what one fold call reads by default: sized for a small memory model, raised by advanced.memory.fold_chars
+    public const int FOLD_CHARS = 5_000;
+    public const int FOLD_CHARS_PER_MESSAGE = 500;
+    // what the summary may say; UserMemoryProvider's reader shows as much
+    public const int SUMMARY_WORDS = 600;
+    private const int SUMMARY_MAX_TOKENS = 1_200;
+
     private const int MAX_THEME_NAME_CHARS = 100;
 
     private const int MAX_SUMMARY_CHARS = 500;
@@ -112,34 +119,43 @@ readonly class MemoryLlm
     }
 
     /**
+     * The summary stands for the messages the assistant no longer reads, so it keeps both sides of
+     * the conversation: what was asked and what was answered, decided or produced.
+     *
      * @param list<ChatMessage> $newMessages
-     * @param string|null       $locale      the owner's locale, null for the installation's
+     * @param string|null       $locale             the owner's locale, null for the installation's
+     * @param int               $maxChars           what one call reads of the exchanges; the caller sizes its batch on it
+     * @param int               $maxCharsPerMessage what it reads of one message
      */
-    public function foldWorkingSummary(?string $existing, array $newMessages, ?string $locale = null): string
+    public function foldWorkingSummary(?string $existing, array $newMessages, ?string $locale = null, int $maxChars = self::FOLD_CHARS, int $maxCharsPerMessage = self::FOLD_CHARS_PER_MESSAGE): string
     {
-        $transcript = mb_substr($this->transcriptRenderer->render($newMessages, 500), 0, 5000);
+        $transcript = mb_substr($this->transcriptRenderer->render($newMessages, $maxCharsPerMessage), 0, $maxChars);
 
         $currentSummary = (null !== $existing && '' !== trim($existing))
             ? trim($existing)
             : '(no summary yet)';
         $language = $this->language($locale);
+        $words = self::SUMMARY_WORDS;
 
         $prompt = <<<PROMPT
-            You maintain a rolling summary of a conversation used as context for an AI assistant.
-            Update the summary by integrating the new exchanges below into the current one.
+            You maintain the running summary of a conversation between a user and an AI assistant.
+            The assistant reads it in place of the older messages, which it no longer sees: whatever
+            the summary leaves out is lost to it. Update the summary by integrating the new exchanges
+            below into the current one.
 
             Rules (strictly enforced):
             - WRITE IN {$language}, whatever language these instructions are in.
-            - FACTUAL ONLY: record only what the user explicitly states. Never infer, extrapolate, or assume.
+            - KEEP WHAT THE CONVERSATION NEEDS TO GO ON: what the user wants and why, what was decided,
+              what the assistant answered or produced (its conclusions, the key facts, figures, names,
+              file names and commands), what was tried and did not work, the constraints and preferences
+              the user stated, and what is still open.
+            - FACTUAL ONLY: record what was said or done. Never infer, extrapolate, or assume.
               Example: if the user says "I'm testing Ollama's API", write "Is testing Ollama's API" — not "Is an Ollama expert".
-            - SKIP EPHEMERAL content: ignore small talk, greetings, thanks, and anything with no lasting value
-              (e.g. "Thanks!", "Great!", "I'm tired", "It's raining today").
-            - PROPORTIONAL length: if the new exchanges add little, keep the summary short. Do NOT pad, repeat,
-              or rephrase existing content to make it longer.
-            - Do NOT describe the assistant's behaviour, personality, or actions — focus on the user only.
+            - SKIP EPHEMERAL content: small talk, greetings, thanks, and anything with no lasting value.
             - CONFLICT RESOLUTION: if a new exchange contradicts or corrects something in the current summary,
               replace the old information with the new one. Never keep both versions.
-            - Capture: user requests, decisions, current task, technical context, stated preferences.
+            - DENSE: short sentences, under plain labels when it helps (Goal, Done, Decisions, Open).
+              At most {$words} words. If the new exchanges add little, change little: do NOT pad or rephrase.
             - Return only the updated summary text, no preamble.
 
             Current summary:
@@ -149,7 +165,7 @@ readonly class MemoryLlm
             {$transcript}
             PROMPT;
 
-        return $this->oneShotLlm->invoke($prompt, 400);
+        return $this->oneShotLlm->invoke($prompt, self::SUMMARY_MAX_TOKENS);
     }
 
     /**
