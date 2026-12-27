@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace App\DataFixtures;
 
 use App\Artifact\ArtifactWriter;
+use App\Artifact\UploadedFileStorage;
 use App\Config\InstanceConfigStore;
 use App\Entity\Artifact;
 use App\Entity\Conversation;
@@ -79,7 +80,7 @@ class E2eFixtures extends Fixture implements FixtureGroupInterface
     public const string CONVERSATION_ERROR = '0195f000-0000-7000-8000-000000000005';
     public const string CONVERSATION_UNREAD = '0195f000-0000-7000-8000-000000000006';
 
-    // the artifacts, in the order they are made: document, slides, page, image, diagram
+    // the artifacts, in the order they are made: document, slides, page, image, diagram, then an imported document
     public const string ARTIFACT = '0195f000-0000-7000-8000-00000000010%d';
 
     // every tier answers from the scripted server of e2e/llm-mock
@@ -133,6 +134,7 @@ class E2eFixtures extends Fixture implements FixtureGroupInterface
 
     public function __construct(
         private readonly ArtifactWriter $artifacts,
+        private readonly UploadedFileStorage $uploads,
         private readonly InstanceConfigStore $configuration,
     ) {
     }
@@ -175,6 +177,7 @@ class E2eFixtures extends Fixture implements FixtureGroupInterface
         $projects = $this->projects($manager, $user);
         $this->conversations($manager, $user, $projects);
         $this->artifacts($manager, $user);
+        $this->upload($manager, $user, $projects['cooking']);
         $this->tasks($manager, $user);
         $this->notifications($manager, $user);
         $this->memory($manager, $user);
@@ -330,6 +333,26 @@ class E2eFixtures extends Fixture implements FixtureGroupInterface
                 'artifact' => ['id' => $artifact->getUuid()->toRfc4122(), 'version' => 1, 'type' => $artifact->getType()->value, 'title' => $artifact->getTitle()],
             ], $made),
         ]);
+    }
+
+    /**
+     * A document the user imported into a project: the library and the project both have it to list.
+     */
+    private function upload(EntityManagerInterface $manager, User $user, Project $project): void
+    {
+        $text = "Sourdough notes\n\nFeed the starter twice a day with equal weights of flour and water.\nThe dough proofs for four hours at 26 degrees, then overnight in the fridge.\n";
+        $artifact = $this->artifacts->import($user, 'Sourdough notes.txt', $text, 'text/plain', \strlen($text), false, $project);
+        $this->force($artifact, ['uuid' => Uuid::fromString(\sprintf(self::ARTIFACT, 6))]);
+        // the default tier of the suite is a public one: it would not be allowed to search a private document
+        $artifact->setPrivacy(PrivacyLevel::PUBLIC);
+
+        $source = (string) tempnam(sys_get_temp_dir(), 'ada-fixture-');
+        file_put_contents($source, $text);
+        $this->uploads->write($artifact, $source);
+        unlink($source);
+
+        $manager->persist($artifact);
+        $this->stamp($manager, $artifact, ['createdAt' => $this->ago('-3 days'), 'updatedAt' => $this->ago('-3 days')]);
     }
 
     private function tasks(EntityManagerInterface $manager, User $user): void

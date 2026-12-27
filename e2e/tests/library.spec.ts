@@ -1,6 +1,6 @@
 import { ask } from '../support/chat'
 import { artifacts, authFile } from '../support/data'
-import { expect, test } from '../support/test'
+import { expect, test, unique } from '../support/test'
 
 test.use({ storageState: authFile('user') })
 
@@ -79,4 +79,40 @@ test('an artifact is deleted from the library', async ({ page }) => {
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
 
   await expect(page).toHaveURL(/\/library/)
+})
+
+test('a document is imported into the library, read there and never edited', async ({ page }) => {
+  const name = `${unique('lease')}.txt`
+  await page.goto('/library')
+  await page.locator('[data-import-input]').setInputFiles({ name, mimeType: 'text/plain', buffer: Buffer.from('The notice period is ninety days.') })
+  await expect(page.getByText('1 document imported')).toBeVisible()
+
+  await page.getByRole('tab', { name: 'Imported' }).click()
+  await page.getByRole('link', { name }).click()
+  const panel = page.getByRole('region', { name })
+  await expect(panel).toContainText('The notice period is ninety days.')
+  await expect(panel.getByRole('button', { name: 'Edit' })).toHaveCount(0)
+
+  await panel.getByRole('button', { name: 'Artifact options' }).click()
+  const download = page.waitForEvent('download')
+  await page.getByRole('menuitem', { name: 'Download' }).click()
+  expect((await download).suggestedFilename()).toBe(name)
+})
+
+test('an image is not a document to import, and the refusal says so', async ({ page }) => {
+  await page.goto('/library')
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAfbLI3wAAAABJRU5ErkJggg==', 'base64')
+  await page.locator('[data-import-input]').setInputFiles({ name: 'photo.png', mimeType: 'image/png', buffer: png })
+
+  await expect(page.getByRole('alert').or(page.getByRole('status')).filter({ hasText: 'photo.png' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'photo.png' })).toHaveCount(0)
+})
+
+test('the assistant searches the library and cites the document it read', async ({ page }) => {
+  await page.goto('/')
+  await ask(page, 'How long does the dough proof? e2e:library')
+
+  const main = page.getByRole('main')
+  await expect(main.getByText('The dough proofs for four hours at 26 degrees')).toBeVisible()
+  await expect(main.getByRole('link', { name: /Sourdough notes\.txt/ })).toHaveAttribute('href', new RegExp(`/library/${artifacts.upload}$`))
 })

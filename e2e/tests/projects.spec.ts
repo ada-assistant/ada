@@ -1,5 +1,5 @@
 import { authFile } from '../support/data'
-import { expect, test } from '../support/test'
+import { expect, test, unique } from '../support/test'
 
 test.use({ storageState: authFile('user') })
 
@@ -71,4 +71,13 @@ test('a project page offers to chat with its context included', async ({ page })
   await page.goto('/projects/1')
   await expect(page.getByText('Project context and instructions included')).toBeVisible()
   await expect(page.locator('#main-content').getByRole('link', { name: /Weekly meal plan/ })).toBeVisible()
+})
+
+test('a document added to a project is listed there and opens in the library', async ({ page }) => {
+  const name = `${unique('menu')}.md`
+  await page.goto('/projects/2')
+  await page.locator('[data-import-input]').setInputFiles({ name, mimeType: 'text/markdown', buffer: Buffer.from('# Menu\n\nSoup on Monday.') })
+  await page.getByRole('link', { name }).click()
+
+  await expect(page.getByRole('region', { name })).toContainText('Soup on Monday.')
 })
