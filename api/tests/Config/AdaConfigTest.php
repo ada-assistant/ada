@@ -1269,7 +1269,7 @@ final class AdaConfigTest extends TestCase
         $env = $this->config('{}')->toEnvVars();
 
         self::assertSame('3', $env['ADA_SUBAGENT_MAX_DELEGATIONS']);
-        self::assertSame('5', $env['ADA_SUBAGENT_MAX_TOOL_CALLS']);
+        self::assertSame('10', $env['ADA_SUBAGENT_MAX_TOOL_CALLS']);
         self::assertSame('4096', $env['ADA_SUBAGENT_MAX_OUTPUT_TOKENS']);
         self::assertSame('600', $env['ADA_SUBAGENT_MAX_DURATION']);
         self::assertSame('3', $env['ADA_SUBAGENT_DIRECT_READS']);
@@ -1436,8 +1436,8 @@ final class AdaConfigTest extends TestCase
         self::assertSame('7', $env['ADA_MEMORY_DREAM_EVERY_DAYS']);
         self::assertSame('15', $env['ADA_MEMORY_DREAM_CONVERSATIONS']);
         self::assertSame('0.08', $env['ADA_STREAMING_FLUSH_INTERVAL']);
-        self::assertSame('4096', $env['ADA_MAX_OUTPUT_TOKENS']);
-        self::assertSame('10', $env['ADA_MAX_TOOL_CALLS']);
+        self::assertSame('8192', $env['ADA_MAX_OUTPUT_TOKENS']);
+        self::assertSame('20', $env['ADA_MAX_TOOL_CALLS']);
         self::assertSame('90', $env['ADA_HTTP_TIMEOUT']);
     }
 
@@ -1499,8 +1499,17 @@ final class AdaConfigTest extends TestCase
         $env = $this->config('{}')->toEnvVars();
 
         self::assertSame('60', $env['ADA_DEVICE_CALL_TIMEOUT']);
-        self::assertSame('300', $env['ADA_DEVICE_TURN_BUDGET']);
+        self::assertSame('600', $env['ADA_DEVICE_TURN_BUDGET']);
         self::assertSame('45', $env['ADA_DEVICE_ONLINE_GRACE']);
+        self::assertSame('60', $env['ADA_DEVICE_MAX_TOOL_CALLS']);
+    }
+
+    // one compiled agent serves the chat and the terminal: its own limit is the wider of the two
+    public function testTheAgentsOwnLimitIsTheWidestOfTheSurfaces(): void
+    {
+        self::assertSame('60', $this->config('{}')->toEnvVars()['ADA_RUNNER_MAX_TOOL_CALLS']);
+        self::assertSame('80', $this->config('{"advanced": {"max_tool_calls": 80}}')->toEnvVars()['ADA_RUNNER_MAX_TOOL_CALLS']);
+        self::assertSame('7', $this->config('{"advanced": {"max_tool_calls": 3, "device": {"max_tool_calls": 7}}}')->toEnvVars()['ADA_RUNNER_MAX_TOOL_CALLS']);
     }
 
     public function testToEnvVarsReadsTheDeviceKeysFromAdvanced(): void
@@ -1524,7 +1533,7 @@ final class AdaConfigTest extends TestCase
 
         self::assertSame([], $config->agentTiers());
         self::assertSame([], $config->platforms());
-        self::assertSame('10', $config->toEnvVars()['ADA_MAX_TOOL_CALLS']);
+        self::assertSame('20', $config->toEnvVars()['ADA_MAX_TOOL_CALLS']);
         self::assertSame('5', $config->toEnvVars()['ADA_MEMORY_KEEP_RECENT']);
         $config->validate();
     }

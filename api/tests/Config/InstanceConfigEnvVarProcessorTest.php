@@ -48,7 +48,7 @@ final class InstanceConfigEnvVarProcessorTest extends TestCase
         $store = $this->createStub(InstanceConfigStore::class);
         $store->method('current')->willThrowException(new \RuntimeException('no database'));
 
-        self::assertSame('10', (new InstanceConfigEnvVarProcessor($store))->getEnv('ada', 'ADA_MAX_TOOL_CALLS', $this->absent()));
+        self::assertSame('20', (new InstanceConfigEnvVarProcessor($store))->getEnv('ada', 'ADA_MAX_TOOL_CALLS', $this->absent()));
     }
 
     private function absent(): \Closure

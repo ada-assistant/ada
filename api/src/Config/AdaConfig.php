@@ -34,8 +34,8 @@ final class AdaConfig
     // the plain numbers of "advanced": section ("" is advanced itself) => key => [variable, default, kind, minimum]
     private const NUMBERS = [
         '' => [
-            'max_tool_calls' => ['ADA_MAX_TOOL_CALLS', '10', 'whole', 1],
-            'max_output_tokens' => ['ADA_MAX_OUTPUT_TOKENS', '4096', 'whole', 1],
+            'max_tool_calls' => ['ADA_MAX_TOOL_CALLS', '20', 'whole', 1],
+            'max_output_tokens' => ['ADA_MAX_OUTPUT_TOKENS', '8192', 'whole', 1],
             'http_timeout' => ['ADA_HTTP_TIMEOUT', '90', 'number', 1],
             'streaming_flush_interval' => ['ADA_STREAMING_FLUSH_INTERVAL', '0.08', 'number', 0],
             'context_budget_tokens' => ['ADA_CONTEXT_BUDGET_TOKENS', '128000', 'whole', 0],
@@ -60,8 +60,10 @@ final class AdaConfig
         ],
         'device' => [
             'call_timeout' => ['ADA_DEVICE_CALL_TIMEOUT', '60', 'whole', 1],
-            'turn_budget' => ['ADA_DEVICE_TURN_BUDGET', '300', 'whole', 1],
+            'turn_budget' => ['ADA_DEVICE_TURN_BUDGET', '600', 'whole', 1],
             'online_grace' => ['ADA_DEVICE_ONLINE_GRACE', '45', 'whole', 1],
+            // a terminal turn reads, edits and checks: it needs far more rounds than a chat answer
+            'max_tool_calls' => ['ADA_DEVICE_MAX_TOOL_CALLS', '60', 'whole', 1],
         ],
         'attachments' => [
             'max_file_size_mb' => ['ADA_ATTACHMENT_MAX_FILE_MB', '10', 'whole', 1],
@@ -78,7 +80,7 @@ final class AdaConfig
         'ADA_MEMORY_DREAM_CONVERSATIONS' => '15',
         'ADA_MEMORY_OPTIONS' => '{"temperature":0.1}',
         'ADA_SUBAGENT_MAX_DELEGATIONS' => '3',
-        'ADA_SUBAGENT_MAX_TOOL_CALLS' => '5',
+        'ADA_SUBAGENT_MAX_TOOL_CALLS' => '10',
         'ADA_SUBAGENT_MAX_OUTPUT_TOKENS' => '4096',
         'ADA_SUBAGENT_MAX_DURATION' => '600',
         'ADA_SUBAGENT_DIRECT_READS' => '3',
@@ -1245,6 +1247,9 @@ final class AdaConfig
         foreach (self::ENV_DEFAULTS as $name => $default) {
             $result[$name] = '' !== $values[$name] ? $values[$name] : $default;
         }
+
+        // the one compiled agent serves every surface: its own limit is the widest, each surface's is FinalRoundRoundProcessor's
+        $result['ADA_RUNNER_MAX_TOOL_CALLS'] = (string) max((int) $result['ADA_MAX_TOOL_CALLS'], (int) $result['ADA_DEVICE_MAX_TOOL_CALLS']);
 
         return $result;
     }

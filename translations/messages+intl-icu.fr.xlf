@@ -5938,6 +5938,10 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
                 <source>admin.advanced.field.max_tool_calls</source>
                 <target>Tours d’outils par réponse</target>
             </trans-unit>
+            <trans-unit id="admin.advanced.help.max_tool_calls">
+                <source>admin.advanced.help.max_tool_calls</source>
+                <target>Dans une conversation. Un terminal a le sien, dans « Application terminal ».</target>
+            </trans-unit>
             <trans-unit id="admin.advanced.field.max_output_tokens">
                 <source>admin.advanced.field.max_output_tokens</source>
                 <target>Tokens de sortie par réponse</target>
@@ -6121,6 +6125,10 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
             <trans-unit id="admin.advanced.field.device.online_grace">
                 <source>admin.advanced.field.device.online_grace</source>
                 <target>Silence avant qu’une machine soit hors ligne (secondes)</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.device.max_tool_calls">
+                <source>admin.advanced.field.device.max_tool_calls</source>
+                <target>Tours d’outils par tour</target>
             </trans-unit>
             <trans-unit id="admin.advanced.field.backup.keep">
                 <source>admin.advanced.field.backup.keep</source>

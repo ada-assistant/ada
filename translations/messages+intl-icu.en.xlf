@@ -5940,6 +5940,10 @@ The link works once, for {minutes} minutes.</target>
                 <source>admin.advanced.field.max_tool_calls</source>
                 <target>Tool rounds per turn</target>
             </trans-unit>
+            <trans-unit id="admin.advanced.help.max_tool_calls">
+                <source>admin.advanced.help.max_tool_calls</source>
+                <target>In a chat. A terminal has its own, under “Terminal app”.</target>
+            </trans-unit>
             <trans-unit id="admin.advanced.field.max_output_tokens">
                 <source>admin.advanced.field.max_output_tokens</source>
                 <target>Output tokens per answer</target>
@@ -6123,6 +6127,10 @@ The link works once, for {minutes} minutes.</target>
             <trans-unit id="admin.advanced.field.device.online_grace">
                 <source>admin.advanced.field.device.online_grace</source>
                 <target>Silence before a machine is offline (seconds)</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.device.max_tool_calls">
+                <source>admin.advanced.field.device.max_tool_calls</source>
+                <target>Tool rounds per turn</target>
             </trans-unit>
             <trans-unit id="admin.advanced.field.backup.keep">
                 <source>admin.advanced.field.backup.keep</source>
