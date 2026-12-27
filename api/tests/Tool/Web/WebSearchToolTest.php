@@ -66,6 +66,35 @@ final class WebSearchToolTest extends TestCase
         $this->makeTool(apiKey: '')(query: 'anything');
     }
 
+    // --- A request Tavily refuses ---
+
+    public function testARefusedQueryGivesTheModelTavilysReason(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('The search was refused: Query is too long. Max query length is 400 characters.');
+
+        $this->makeTool($this->refusing('{"detail":{"error":"Query is too long. Max query length is 400 characters."}}'))(query: str_repeat('a', 500));
+    }
+
+    public function testARefusalWithoutAReasonStillTellsTheModelWhatToDo(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('try a shorter, simpler query');
+
+        $this->makeTool($this->refusing('<html>Bad Request</html>'))(query: 'anything');
+    }
+
+    private function refusing(string $body): HttpClientInterface
+    {
+        $response = $this->createStub(ResponseInterface::class);
+        $response->method('getStatusCode')->willReturn(400);
+        $response->method('getContent')->willReturn($body);
+        $client = $this->createStub(HttpClientInterface::class);
+        $client->method('request')->willReturn($response);
+
+        return $client;
+    }
+
     // --- Happy path ---
 
     public function testCallsTavilyEndpointWithPayload(): void
