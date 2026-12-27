@@ -53,7 +53,35 @@ export const useMemoryStore = defineStore('memory', () => {
     }
   }
 
+  // how many times each theme was edited here: a re-read that started before an edit is out of date
+  const edits = new Map<number | null | undefined, number>()
+  const edited = (id: number | null | undefined) => edits.set(id, (edits.get(id) ?? 0) + 1)
+
+  // the server drops the note as soon as the facts change and writes it again a minute later
+  function markStale(id: number | null | undefined): void {
+    const target = theme(id)
+    if (!target) return
+    edited(id)
+    target.synthesis = null
+    target.public_synthesis = null
+    target.synthesis_stale = !target.catch_all && target.facts.length > 0
+  }
+
+  /** Reads the written notes again, and nothing else: the facts may be in the middle of an edit. */
+  async function refreshNotes(): Promise<void> {
+    if (!loaded.value) return
+    const before = new Map(edits)
+    const data = await call(api.GET('/api/web/memory'))
+    for (const fresh of data.themes) {
+      const target = theme(fresh.id)
+      if (!target || before.get(fresh.id) !== edits.get(fresh.id)) continue
+      const { summary, synthesis, public_synthesis, synthesis_stale, synthesis_updated_at } = fresh
+      Object.assign(target, { summary, synthesis, public_synthesis, synthesis_stale, synthesis_updated_at })
+    }
+  }
+
   const replaceTheme = (next: MemoryTheme): void => {
+    edited(next.id)
     themes.value = themes.value.map((t) => (t.id === next.id ? next : t))
   }
 
@@ -94,9 +122,11 @@ export const useMemoryStore = defineStore('memory', () => {
     if (!target) return
     const fact = await call(api.POST('/api/web/memory/themes/{id}/facts', { ...idPath(themeId), body: { content, privacy } }))
     target.facts.push(fact)
+    markStale(themeId)
   }
 
   const factOf = (id: number | null | undefined): MemoryFact | undefined => themes.value.flatMap((t) => t.facts).find((f) => f.id === id)
+  const themeOf = (factId: number) => themes.value.find((t) => t.facts.some((f) => f.id === factId))?.id
 
   async function updateFact(id: number, content: string): Promise<void> {
     const fact = factOf(id)
@@ -105,6 +135,7 @@ export const useMemoryStore = defineStore('memory', () => {
       () => (fact.content = content),
       async () => Object.assign(fact, await call(api.PUT('/api/web/memory/facts/{id}', { ...idPath(id), body: { content } }))),
     )
+    markStale(themeOf(id))
   }
 
   async function toggleFactPrivacy(id: number): Promise<void> {
@@ -115,13 +146,16 @@ export const useMemoryStore = defineStore('memory', () => {
       () => (fact.privacy = privacy),
       () => call(api.PATCH('/api/web/memory/facts/{id}/privacy', { ...idPath(id), body: { privacy } })),
     )
+    markStale(themeOf(id))
   }
 
   async function deleteFact(id: number): Promise<void> {
+    const themeId = themeOf(id)
     await optimistic(
       () => (themes.value = themes.value.map((t) => ({ ...t, facts: t.facts.filter((f) => f.id !== id) }))),
       () => call(api.DELETE('/api/web/memory/facts/{id}', idPath(id))),
     )
+    markStale(themeId)
   }
 
   /** What the memory pass merged away from a theme, newest first. */
@@ -145,6 +179,7 @@ export const useMemoryStore = defineStore('memory', () => {
     loaded,
     count: computed(() => themes.value.length),
     load,
+    refreshNotes,
     theme,
     privateCount,
     search,

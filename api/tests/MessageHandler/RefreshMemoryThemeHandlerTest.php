@@ -20,6 +20,7 @@ use App\Factory\UserFactory;
 use App\Memory\MemoryLlm;
 use App\Memory\MemoryMaintenanceGuard;
 use App\Memory\ThemeSynthesizer;
+use App\Mercure\UserEventPublisher;
 use App\Message\RefreshMemoryTheme;
 use App\MessageHandler\RefreshMemoryThemeHandler;
 use App\Repository\MemoryThemeRepository;
@@ -35,6 +36,8 @@ final class RefreshMemoryThemeHandlerTest extends KernelTestCase
     private User $user;
     private ArrayAdapter $cache;
     private int $calls = 0;
+    /** @var list<int> */
+    private array $announced = [];
 
     protected function setUp(): void
     {
@@ -53,7 +56,13 @@ final class RefreshMemoryThemeHandlerTest extends KernelTestCase
         });
         $themes = self::getContainer()->get(MemoryThemeRepository::class);
 
-        return new RefreshMemoryThemeHandler($themes, new ThemeSynthesizer($themes, $llm, $this->em), new MemoryMaintenanceGuard($this->cache));
+        $events = $this->createStub(UserEventPublisher::class);
+        $events->method('memoryThemeWritten')->willReturnCallback(function (User $owner, int $themeId): void {
+            self::assertSame($this->user->getId(), $owner->getId());
+            $this->announced[] = $themeId;
+        });
+
+        return new RefreshMemoryThemeHandler($themes, new ThemeSynthesizer($themes, $llm, $this->em), new MemoryMaintenanceGuard($this->cache), $events);
     }
 
     private function staleTheme(): MemoryTheme
@@ -76,6 +85,7 @@ final class RefreshMemoryThemeHandlerTest extends KernelTestCase
         self::assertSame(1, $this->calls);
         self::assertFalse($theme->isSynthesisStale());
         self::assertSame('Page.', $theme->getSynthesis());
+        self::assertSame([$theme->getId()], $this->announced);
         self::assertTrue((new MemoryMaintenanceGuard($this->cache))->claim((int) $this->user->getId()));
     }
 
@@ -88,6 +98,7 @@ final class RefreshMemoryThemeHandlerTest extends KernelTestCase
         $handler(new RefreshMemoryTheme((int) $theme->getId()));
 
         self::assertSame(1, $this->calls);
+        self::assertCount(1, $this->announced);
     }
 
     public function testAnOwnerBeingProcessedElsewhereIsLeftToThatPass(): void
@@ -99,6 +110,7 @@ final class RefreshMemoryThemeHandlerTest extends KernelTestCase
 
         self::assertSame(0, $this->calls);
         self::assertTrue($theme->isSynthesisStale());
+        self::assertSame([], $this->announced);
     }
 
     public function testAThemeThatIsGoneIsIgnored(): void
@@ -106,5 +118,6 @@ final class RefreshMemoryThemeHandlerTest extends KernelTestCase
         ($this->handler())(new RefreshMemoryTheme(999_999));
 
         self::assertSame(0, $this->calls);
+        self::assertSame([], $this->announced);
     }
 }

@@ -30,6 +30,12 @@ describe('parseEvent', () => {
     expect(isConversationEvent(event!)).toBe(false)
   })
 
+  it('reads a rewritten memory note as a user event', () => {
+    const event = parseEvent('{"type":"memory_theme","id":4}')
+    expect(event).toEqual({ type: 'memory_theme', id: 4 })
+    expect(isConversationEvent(event!)).toBe(false)
+  })
+
   it('ignores what is not JSON, not an object, or of an unknown type', () => {
     expect(parseEvent('nope')).toBeNull()
     expect(parseEvent('"text"')).toBeNull()
