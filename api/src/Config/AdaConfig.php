@@ -89,6 +89,7 @@ final class AdaConfig
         'ADA_BACKUP_KEEP' => '7',
         'ADA_ARTIFACT_MAX_CONTENT_KB' => '512',
         'ADA_ARTIFACT_MAX_VERSIONS' => '50',
+        'ADA_ARTIFACT_MAX_FILE_CHARS' => '400000',
         'ADA_STORAGE_MAX_MB' => '500',
         'ADA_AUDIT_RETENTION_DAYS' => '365',
         'ADA_AUDIT_STORE_IP' => '1',
@@ -107,7 +108,7 @@ final class AdaConfig
         // whole groups, never part of one: the files skill, artifacts, notifications, news
         'small' => ['static_tools' => true, 'inline_memory' => false, 'compact_prompt' => true, 'exclude_tools' => [
             'csv_create', 'xlsx_create', 'docx_create', 'pdf_create', 'file_create',
-            'artifact_create', 'artifact_update', 'artifact_rewrite', 'artifact_read', 'artifact_list',
+            'artifact_create', 'artifact_update', 'artifact_rewrite', 'artifact_read', 'artifact_list', 'artifact_search',
             'notify_user',
             'news_headlines', 'news_search',
         ]],
@@ -1114,7 +1115,7 @@ final class AdaConfig
         $artifacts = $this->advancedSection('artifacts', '{"max_storage_mb": 500}');
 
         // zero would refuse every write; the ceilings keep the bytes of one artifact (versions x content) inside a 32-bit column
-        foreach (['max_content_kb' => [1, 4096], 'max_versions' => [1, 500], 'max_storage_mb' => [1, 1_000_000]] as $key => [$min, $max]) {
+        foreach (['max_content_kb' => [1, 4096], 'max_versions' => [1, 500], 'max_file_chars' => [1000, 2_000_000], 'max_storage_mb' => [1, 1_000_000]] as $key => [$min, $max]) {
             if (\array_key_exists($key, $artifacts) && (!\is_int($artifacts[$key]) || $artifacts[$key] < $min || $artifacts[$key] > $max)) {
                 throw new \RuntimeException(\sprintf('Ada config: "advanced.artifacts.%s" must be a whole number between %d and %d.', $key, $min, $max));
             }
@@ -1226,6 +1227,7 @@ final class AdaConfig
             'ADA_TRIGGERS_MAX_RUNS_PER_DAY' => $this->str($this->triggers()['max_runs_per_day'] ?? null),
             'ADA_ARTIFACT_MAX_CONTENT_KB' => $this->str($artifacts['max_content_kb'] ?? null),
             'ADA_ARTIFACT_MAX_VERSIONS' => $this->str($artifacts['max_versions'] ?? null),
+            'ADA_ARTIFACT_MAX_FILE_CHARS' => $this->str($artifacts['max_file_chars'] ?? null),
             'ADA_STORAGE_MAX_MB' => $this->str($artifacts['max_storage_mb'] ?? null),
             'ADA_AUDIT_RETENTION_DAYS' => (string) $this->audit()['retention_days'],
             'ADA_AUDIT_STORE_IP' => $this->audit()['store_ip'] ? '1' : '0',

@@ -13,9 +13,11 @@ declare(strict_types=1);
 
 namespace App\Artifact;
 
+use App\Artifact\Search\PassageSplitter;
 use App\Entity\Artifact;
 use App\Entity\ArtifactVersion;
 use App\Entity\Conversation;
+use App\Entity\Project;
 use App\Entity\User;
 use App\Enum\ArtifactAuthor;
 use App\Enum\ArtifactType;
@@ -48,6 +50,18 @@ final readonly class ArtifactWriter
         $this->append($artifact, $content, $author);
         $this->entityManager->persist($artifact);
         $this->entityManager->flush();
+
+        return $artifact;
+    }
+
+    /**
+     * A document the user imported: the text read from its file is the one version it will ever have. The
+     * artifact is handed back unpersisted, since its file has to be on disk before its row exists.
+     */
+    public function import(User $owner, string $filename, string $text, string $mime, int $fileBytes, bool $truncated, ?Project $project = null): Artifact
+    {
+        $artifact = Artifact::imported($owner, $filename, $mime, $fileBytes, $truncated, $project);
+        $this->append($artifact, $text, ArtifactAuthor::USER);
 
         return $artifact;
     }
@@ -129,6 +143,9 @@ final readonly class ArtifactWriter
         $connection->beginTransaction();
         try {
             $this->entityManager->refresh($artifact, LockMode::PESSIMISTIC_WRITE);
+            if ($artifact->getType()->isReadOnly()) {
+                throw new ArtifactRefused(ArtifactRefused::READ_ONLY, 'An imported document cannot be changed: its source is the text of the file. Put what you want to write in a new artifact.');
+            }
             $version = $write();
             $this->entityManager->flush();
             $connection->commit();
@@ -148,6 +165,10 @@ final readonly class ArtifactWriter
 
         $version = new ArtifactVersion($artifact, $artifact->getCurrentVersion() + 1, $content, $author);
         $artifact->addVersion($version);
+        // what a temporary conversation made is never searched; an artifact of markup never had passages to drop
+        if ($artifact->getType()->isSearchable() && !$artifact->isTemporary()) {
+            $artifact->index(PassageSplitter::split($content));
+        }
 
         return $version;
     }
@@ -163,7 +184,8 @@ final readonly class ArtifactWriter
         }
 
         $bytes = \strlen($content);
-        if ($bytes > $this->maxContentKb * 1024) {
+        // the text of an upload is bounded where it is extracted, by its own cap
+        if (!$artifact->getType()->isReadOnly() && $bytes > $this->maxContentKb * 1024) {
             throw new ArtifactRefused(ArtifactRefused::TOO_LARGE, \sprintf('The content is %d kB, over the %d kB an artifact may hold. Make it shorter or split it.', (int) ceil($bytes / 1024), $this->maxContentKb));
         }
 

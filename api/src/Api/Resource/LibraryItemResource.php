@@ -22,7 +22,7 @@ final readonly class LibraryItemResource
 {
     /**
      * @param 'artifact'|'media' $kind
-     * @param string             $type    an artifact type (document, slides, html, svg, diagram) or a media kind (image, audio, video, file)
+     * @param string             $type    an artifact type (document, slides, html, svg, diagram, code, upload) or a media kind (image, audio, video, file)
      * @param ?string            $url     where the bytes of a generated file are; an artifact is read through its own routes
      * @param ?int               $version the current version of an artifact
      */

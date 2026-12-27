@@ -53,7 +53,7 @@ final readonly class LibraryPresenter
         return new LibraryResource($items, $this->storage->used($owner), $this->storage->limit(), \count($artifacts) > self::LIMIT || \count($media) > self::LIMIT);
     }
 
-    private static function artifact(Artifact $artifact): LibraryItemResource
+    public static function artifact(Artifact $artifact): LibraryItemResource
     {
         return new LibraryItemResource(
             $artifact->getUuid()->toRfc4122(),

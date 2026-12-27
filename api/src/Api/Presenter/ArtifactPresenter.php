@@ -41,6 +41,7 @@ final readonly class ArtifactPresenter
             $artifact->getConversation()?->getUuid()->toRfc4122(),
             $artifact->getCreatedAt()->format(\DATE_ATOM),
             $artifact->getUpdatedAt()->format(\DATE_ATOM),
+            $artifact->isFileTruncated(),
         );
     }
 

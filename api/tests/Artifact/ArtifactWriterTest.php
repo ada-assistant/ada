@@ -16,6 +16,8 @@ namespace App\Tests\Artifact;
 use App\Artifact\ArtifactRefused;
 use App\Artifact\ArtifactWriter;
 use App\Artifact\StorageQuota;
+use App\Entity\Artifact;
+use App\Entity\ArtifactPassage;
 use App\Entity\GeneratedMedia;
 use App\Entity\User;
 use App\Enum\ArtifactAuthor;
@@ -154,5 +156,64 @@ final class ArtifactWriterTest extends KernelTestCase
         $this->expectException(ArtifactRefused::class);
 
         $this->writer()->create($this->owner, ArtifactType::HTML, 'Page', "  \n", ArtifactAuthor::ASSISTANT);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function passages(Artifact $artifact): array
+    {
+        $this->em->clear();
+
+        return array_map(static fn (ArtifactPassage $passage): string => $passage->getContent(), $this->em->getRepository(ArtifactPassage::class)->findBy(['artifact' => $artifact->getId()], ['position' => 'ASC']));
+    }
+
+    public function testEveryVersionReplacesThePassagesTheSearchReads(): void
+    {
+        $writer = $this->writer();
+        $artifact = $writer->create($this->owner, ArtifactType::DOCUMENT, 'Note', 'one', ArtifactAuthor::ASSISTANT);
+        self::assertSame(['one'], $this->passages($artifact));
+
+        $artifact = $this->em->getRepository(Artifact::class)->find($artifact->getId());
+        $writer->revise($artifact, 'two', ArtifactAuthor::ASSISTANT);
+
+        self::assertSame(['two'], $this->passages($artifact));
+    }
+
+    public function testMarkupAndWhatATemporaryConversationMadeHaveNoPassages(): void
+    {
+        $writer = $this->writer();
+        $temporary = ConversationFactory::createOne(['owner' => $this->owner, 'temporary' => true]);
+
+        $page = $writer->create($this->owner, ArtifactType::HTML, 'Page', '<p>one</p>', ArtifactAuthor::ASSISTANT);
+        $draft = $writer->create($this->owner, ArtifactType::DOCUMENT, 'Draft', 'one', ArtifactAuthor::ASSISTANT, conversation: $temporary);
+
+        self::assertSame([], $this->passages($page));
+        self::assertSame([], $this->passages($draft));
+    }
+
+    public function testAnImportedDocumentHoldsMoreTextThanAnArtifactMayAndIsNeverRewritten(): void
+    {
+        $writer = $this->writer();
+        $text = str_repeat('A line of the contract. ', 30_000);
+
+        $artifact = $writer->import($this->owner, 'contract.pdf', $text, 'application/pdf', 2048, false);
+        $this->em->persist($artifact);
+        $this->em->flush();
+
+        self::assertSame(ArtifactType::UPLOAD, $artifact->getType());
+        self::assertSame(2048 + \strlen($text), $artifact->getByteSize());
+        self::assertGreaterThan(400, \count($this->passages($artifact)));
+
+        $artifact = $this->em->getRepository(Artifact::class)->find($artifact->getId());
+        foreach ([static fn () => $writer->revise($artifact, 'mine', ArtifactAuthor::USER), static fn () => $writer->amend($artifact, 'A line', 'My line', ArtifactAuthor::ASSISTANT), static fn () => $writer->restore($artifact, 1)] as $write) {
+            try {
+                $write();
+                self::fail('refused');
+            } catch (ArtifactRefused $e) {
+                self::assertSame(ArtifactRefused::READ_ONLY, $e->reason);
+            }
+        }
+        self::assertSame(1, $artifact->getCurrentVersion());
     }
 }

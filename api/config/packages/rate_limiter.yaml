@@ -152,6 +152,12 @@ framework:
             limit: 5
             interval: '1 hour'
 
+        # documents put in the library: each request extracts the text of its files inside the request
+        web_artifact_import:
+            policy: sliding_window
+            limit: 30
+            interval: '1 hour'
+
         # an action over the conversations ticked in the listing, 100 at most per request
         web_bulk:
             policy: sliding_window

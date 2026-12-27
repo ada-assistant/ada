@@ -60,6 +60,9 @@ final readonly class ArtifactReadTool
             'current_version' => $artifact->getCurrentVersion(),
             'last_edited_by' => $found->getAuthor()->value,
         ];
+        if ($artifact->isFileTruncated()) {
+            $head['import_note'] = 'The file was longer than what an import keeps: this source is its beginning only.';
+        }
 
         // the cap counts the encoded result, where a quote or a line break is two characters: a page of
         // dense markup is shortened until it fits, and where to go on is said before the content, never after

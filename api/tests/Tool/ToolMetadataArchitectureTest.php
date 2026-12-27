@@ -131,7 +131,8 @@ final class ToolMetadataArchitectureTest extends KernelTestCase
 
     /**
      * A temporary conversation reads no long-term memory and leaves nothing that outlives it: a new
-     * tool that saves, schedules or notifies must be added here and flagged `temporary: false`.
+     * tool that saves, schedules or notifies must be added here and flagged `temporary: false`. So must one
+     * that reads what the owner keeps outside the conversation.
      */
     public function testATemporaryConversationLosesOnlyTheToolsThatOutliveIt(): void
     {
@@ -141,7 +142,7 @@ final class ToolMetadataArchitectureTest extends KernelTestCase
         ));
 
         self::assertEqualsCanonicalizing(
-            ['conversation_read', 'conversation_search', 'memory_read', 'memory_save', 'notify_user', 'schedule_create', 'schedule_delete', 'schedule_edit', 'schedule_list', 'task_note_save', 'task_stay_silent'],
+            ['artifact_search', 'conversation_read', 'conversation_search', 'memory_read', 'memory_save', 'notify_user', 'schedule_create', 'schedule_delete', 'schedule_edit', 'schedule_list', 'task_note_save', 'task_stay_silent'],
             $withheld,
         );
     }
@@ -201,7 +202,7 @@ final class ToolMetadataArchitectureTest extends KernelTestCase
         ));
 
         self::assertEqualsCanonicalizing(
-            ['artifact_create', 'artifact_list', 'artifact_read', 'artifact_rewrite', 'artifact_update', 'audio_generate', 'csv_create', 'docx_create', 'file_create', 'image_generate', 'pdf_create', 'task_note_save', 'task_stay_silent', 'video_generate', 'xlsx_create'],
+            ['artifact_create', 'artifact_list', 'artifact_read', 'artifact_rewrite', 'artifact_search', 'artifact_update', 'audio_generate', 'csv_create', 'docx_create', 'file_create', 'image_generate', 'pdf_create', 'task_note_save', 'task_stay_silent', 'video_generate', 'xlsx_create'],
             array_values(array_diff($names(ConversationSurface::WEB), $names(ConversationSurface::DIRECT))),
         );
         self::assertSame([], array_values(array_diff($names(ConversationSurface::DIRECT), $names(ConversationSurface::WEB))));

@@ -86,10 +86,27 @@ class Artifact implements OwnedInterface
     #[ORM\Column]
     private \DateTimeImmutable $updatedAt;
 
+    // the type of the file an upload keeps beside its text; null for everything written here
+    #[ORM\Column(length: 120, nullable: true)]
+    private ?string $fileMime = null;
+
+    // the text of the file went past what an upload may hold: the source is its beginning only
+    #[ORM\Column(options: ['default' => false])]
+    private bool $fileTruncated = false;
+
     /** @var Collection<int, ArtifactVersion> */
     #[ORM\OneToMany(targetEntity: ArtifactVersion::class, mappedBy: 'artifact', cascade: ['persist', 'remove'], fetch: 'EXTRA_LAZY')]
     #[ORM\OrderBy(['number' => 'ASC'])]
     private Collection $versions;
+
+    /**
+     * The current source cut into pieces, which is what the search reads.
+     *
+     * @var Collection<int, ArtifactPassage>
+     */
+    #[ORM\OneToMany(targetEntity: ArtifactPassage::class, mappedBy: 'artifact', cascade: ['persist'], orphanRemoval: true, fetch: 'EXTRA_LAZY')]
+    #[ORM\OrderBy(['position' => 'ASC'])]
+    private Collection $passages;
 
     public function __construct(User $owner, ArtifactType $type, string $title, PrivacyLevel $privacy = PrivacyLevel::PRIVATE, ?Conversation $conversation = null)
     {
@@ -102,7 +119,22 @@ class Artifact implements OwnedInterface
         $this->temporary = true === $conversation?->isTemporary();
         $this->createdAt = $this->updatedAt = new \DateTimeImmutable();
         $this->versions = new ArrayCollection();
+        $this->passages = new ArrayCollection();
         $this->setTitle($title);
+    }
+
+    /**
+     * A document the user imported, in a project or not. The bytes of the file count with those of its text.
+     */
+    public static function imported(User $owner, string $filename, string $mime, int $fileBytes, bool $truncated, ?Project $project = null): self
+    {
+        $artifact = new self($owner, ArtifactType::UPLOAD, $filename);
+        $artifact->project = $project;
+        $artifact->fileMime = $mime;
+        $artifact->fileTruncated = $truncated;
+        $artifact->byteSize = $fileBytes;
+
+        return $artifact;
     }
 
     public function getId(): ?int
@@ -175,6 +207,16 @@ class Artifact implements OwnedInterface
         return $this->byteSize;
     }
 
+    public function getFileMime(): ?string
+    {
+        return $this->fileMime;
+    }
+
+    public function isFileTruncated(): bool
+    {
+        return $this->fileTruncated;
+    }
+
     public function getCreatedAt(): \DateTimeImmutable
     {
         return $this->createdAt;
@@ -211,6 +253,25 @@ class Artifact implements OwnedInterface
         $this->userEditPending = ArtifactAuthor::USER === $version->getAuthor();
         $this->byteSize += $version->getByteSize();
         $this->updatedAt = new \DateTimeImmutable();
+    }
+
+    /**
+     * @return Collection<int, ArtifactPassage>
+     */
+    public function getPassages(): Collection
+    {
+        return $this->passages;
+    }
+
+    /**
+     * @param list<array{offset: int, content: string}> $passages
+     */
+    public function index(array $passages): void
+    {
+        $this->passages->clear();
+        foreach ($passages as $position => $passage) {
+            $this->passages->add(new ArtifactPassage($this, $position, $passage['offset'], $passage['content']));
+        }
     }
 
     // a pruned version gives its bytes back

@@ -103,7 +103,7 @@ final readonly class UploadValidator
      *
      * @throws AttachmentException
      */
-    public function prepare(array $files, bool $allowImages): array
+    public function prepare(array $files, bool $allowImages, ?int $maxTextChars = null): array
     {
         if (\count($files) > $this->maxPerMessage) {
             throw new AttachmentException('attachment.error.too_many', 422, ['max' => $this->maxPerMessage]);
@@ -112,7 +112,7 @@ final readonly class UploadValidator
         $prepared = [];
         $total = 0;
         foreach ($files as $file) {
-            $item = $this->one($file, $allowImages);
+            $item = $this->one($file, $allowImages, $maxTextChars ?? $this->maxTextChars);
             $total += $item->size;
             $prepared[] = $item;
         }
@@ -123,7 +123,7 @@ final readonly class UploadValidator
         return $prepared;
     }
 
-    private function one(UploadedFile $file, bool $allowImages): PreparedAttachment
+    private function one(UploadedFile $file, bool $allowImages, int $maxTextChars): PreparedAttachment
     {
         $name = $file->getClientOriginalName();
         if (\UPLOAD_ERR_INI_SIZE === $file->getError() || \UPLOAD_ERR_FORM_SIZE === $file->getError()) {
@@ -177,7 +177,7 @@ final readonly class UploadValidator
             $mime = 'text/plain';
         }
 
-        [$text, $truncated] = $this->extractor->extract($path, $mime, $this->maxTextChars);
+        [$text, $truncated] = $this->extractor->extract($path, $mime, $maxTextChars);
 
         return new PreparedAttachment($file, $filename, $mime, AttachmentKind::Document, $size, $text, $truncated);
     }

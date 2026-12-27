@@ -27,6 +27,7 @@ final class ArtifactRefused extends \DomainException
     public const string UNKNOWN_VERSION = 'artifact_version_not_found';
     public const string PASSAGE_NOT_FOUND = 'artifact_passage_not_found';
     public const string PASSAGE_AMBIGUOUS = 'artifact_passage_ambiguous';
+    public const string READ_ONLY = 'artifact_read_only';
 
     public function __construct(public readonly string $reason, string $message)
     {

@@ -21,6 +21,7 @@ use App\Api\Resource\ArtifactVersionListResource;
 use App\Artifact\ArtifactFrame;
 use App\Artifact\ArtifactRefused;
 use App\Artifact\ArtifactWriter;
+use App\Artifact\UploadedFileStorage;
 use App\Dto\Web\ArtifactRequest;
 use App\Dto\Web\ArtifactRestoreRequest;
 use App\Entity\Artifact;
@@ -42,10 +43,12 @@ use Psr\Log\LoggerInterface;
 use Symfony\Bridge\Doctrine\Attribute\MapEntity;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\ResponseHeaderBag;
 use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -169,6 +172,34 @@ final class ArtifactController extends AbstractController
         $response->headers->addCacheControlDirective('no-store');
 
         return $response;
+    }
+
+    #[Route('/file', name: 'file', methods: ['GET'])]
+    #[OA\Response(response: 200, description: 'The file of an imported document, as it was sent, as a download', content: new OA\MediaType(mediaType: '*/*', schema: new OA\Schema(type: 'string', format: 'binary')))]
+    #[OA\Response(response: 404, description: 'The artifact is not an imported document, or its file is gone')]
+    public function original(#[MapEntity(mapping: ['uuid' => 'uuid'])] Artifact $artifact, UploadedFileStorage $storage): BinaryFileResponse
+    {
+        $path = null === $artifact->getFileMime() ? null : $storage->path($artifact);
+        if (null === $path || !is_file($path)) {
+            throw new NotFoundHttpException('This artifact has no file.');
+        }
+
+        $name = new FilenameCleaner()->clean($artifact->getTitle(), 'document');
+        $extension = UploadedFileStorage::extension((string) $artifact->getFileMime());
+        // a title cut at its length, or renamed by hand, may have lost what tells the system how to open it
+        if ('txt' !== $extension && strtolower(pathinfo($name, \PATHINFO_EXTENSION)) !== $extension) {
+            $name .= '.'.$extension;
+        }
+
+        $response = new BinaryFileResponse($path, autoEtag: true);
+        $response->headers->set('Content-Type', 'txt' === $extension ? 'text/plain; charset=utf-8' : (string) $artifact->getFileMime());
+        $response->setContentDisposition(
+            ResponseHeaderBag::DISPOSITION_ATTACHMENT,
+            $name,
+            (string) preg_replace('/[^\x20-\x7e]|[%\/\\\\]/', '_', new UnicodeString($name)->ascii()->toString()),
+        );
+
+        return InertFile::harden($response);
     }
 
     /**

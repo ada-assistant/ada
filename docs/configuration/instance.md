@@ -395,7 +395,8 @@ each one.
 | `attachments.max_extracted_chars` | `24000` | Characters of text kept from one attached document. |
 | `artifacts.max_content_kb` | `512` | Largest source one version of an artifact may hold. |
 | `artifacts.max_versions` | `50` | Versions kept for one artifact; older ones are dropped. |
-| `artifacts.max_storage_mb` | `500` | Storage space of one user: every kept version of their artifacts plus the files and media Ada generated for them. |
+| `artifacts.max_file_chars` | `400000` | Characters of text kept from a document imported into the library (1000 to 2000000); what is past it is neither read nor searched. |
+| `artifacts.max_storage_mb` | `500` | Storage space of one user: every kept version of their artifacts, the documents they imported, plus the files and media Ada generated for them. |
 | `triggers.max_runs_per_day` | `24` | Runs a feed, calendar or webhook may start for one scheduled task over 24 hours (1 to 1000). Past it the task is switched off and its owner notified. |
 | `backup.schedule` | none | A cron expression (server time) that makes Ada create a [backup](../backup.md) by itself, e.g. `0 2 * * *`. Without it, nothing is backed up automatically. |
 | `backup.keep` | `7` | Archives kept in the backup directory; older ones are deleted after a successful backup (1 to 365). |

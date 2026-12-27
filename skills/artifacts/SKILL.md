@@ -1,12 +1,13 @@
 ---
 name: artifacts
-description: "Make or change an artifact beside the chat: document, slides, HTML page, SVG, diagram or code."
+description: "Make or change an artifact beside the chat; search the library and the documents the user imported."
 tools:
   - artifact_create
   - artifact_update
   - artifact_rewrite
   - artifact_read
   - artifact_list
+  - artifact_search
 ---
 
 # Artifacts Skill
@@ -36,6 +37,22 @@ file is a `code` artifact: the user reads it there and downloads it from the pan
 - When the user's message says they edited the artifact themselves, or when you no longer have its exact
   source, call `artifact_read` before changing it. Their edits are theirs: keep them.
 - `artifact_list` finds an artifact made in another conversation; `artifact_read` then gives its source.
+
+## The user's library and the documents they imported
+
+The library also holds the documents the user imported (type `upload`: a PDF, a Word or text file whose
+source is the text read from it). When the answer may be in one of them, or in an artifact made earlier,
+look before answering from memory:
+
+- `artifact_search` looks for words in the text of the whole library and returns the passages that hold
+  them, those of the conversation's project first. Give a few distinctive words in the language of the
+  documents, not a sentence; a word is matched from its start, never by its meaning, so when nothing comes
+  back try other words before saying it is not there.
+- A result is an excerpt. To read around it, call `artifact_read` with its `id` and `offset`; to find a
+  document by its name, `artifact_list`.
+- Cite what you take from a passage with its `ref`.
+- An `upload` is the user's file: it is read and searched, never created or changed. To rework its
+  content, make a new artifact.
 
 ## Writing each type
 

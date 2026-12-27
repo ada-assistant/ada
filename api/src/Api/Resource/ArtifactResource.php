@@ -37,6 +37,8 @@ final readonly class ArtifactResource
         public string $createdAt,
         #[SerializedName('updated_at')]
         public string $updatedAt,
+        // an imported document whose text went past what is kept: the source is its beginning only
+        public bool $truncated = false,
     ) {
     }
 }
