@@ -71,6 +71,13 @@ final class WebSearchTool implements HasSourcesInterface, SetupAwareToolInterfac
             ],
         ]);
 
+        if (400 === $response->getStatusCode()) {
+            // the request itself is what Tavily refuses (a query too long, mostly): its reason is for the model to act on
+            $reason = json_decode($response->getContent(false), true)['detail']['error'] ?? null;
+
+            throw new \InvalidArgumentException(\is_string($reason) && '' !== $reason ? 'The search was refused: '.$reason : 'The search was refused as invalid; try a shorter, simpler query.');
+        }
+
         $data = $response->toArray();
         $results = [];
 
