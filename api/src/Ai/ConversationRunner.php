@@ -416,7 +416,7 @@ readonly class ConversationRunner
             ->setSources($result->hasSources() ? $result->sources : null)
             ->setSteps([] !== $result->steps ? $result->steps : null)
             // a scheduled channel never replays them (ToolRoundReplayPolicy): not worth months of rows
-            ->setToolRounds($conversation->isScheduled() ? null : ToolRounds::encode($result->toolRounds))
+            ->setToolRounds($conversation->isScheduled() ? null : ToolRounds::encode($result->toolRounds, $result->toolSources))
             ->setDurationMs($result->durationMs)
             ->setModel($result->tierName)
             ->setReasoningMode($result->reasoningMode);

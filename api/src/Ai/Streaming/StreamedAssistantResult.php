@@ -45,6 +45,8 @@ final readonly class StreamedAssistantResult
         public int $contextTokens = 0,
         /** @var list<array{calls: list<array{id: string, name: string, arguments: array<string, mixed>, signature?: string}>, results: list<array{id: string, content: string}>}> the tool rounds of the turn, for a later turn to replay */
         public array $toolRounds = [],
+        /** @var list<array{index: int, reference: string, name: string, host: string}> every source the tools of the turn numbered, cited or not */
+        public array $toolSources = [],
     ) {
     }
 
@@ -60,7 +62,7 @@ final readonly class StreamedAssistantResult
 
     public function withText(string $text): self
     {
-        return new self($text, $this->promptTokens, $this->completionTokens, $this->sources, $this->reasoning, $this->preambles, $this->finishReason, $this->cachedTokens, $this->tierName, $this->reasoningMode, $this->steps, $this->durationMs, $this->contextTokens, $this->toolRounds);
+        return new self($text, $this->promptTokens, $this->completionTokens, $this->sources, $this->reasoning, $this->preambles, $this->finishReason, $this->cachedTokens, $this->tierName, $this->reasoningMode, $this->steps, $this->durationMs, $this->contextTokens, $this->toolRounds, $this->toolSources);
     }
 
     // the last thing the turn did before its final text was this tool: whatever it wrote after is a closing remark

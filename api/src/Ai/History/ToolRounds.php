@@ -24,12 +24,17 @@ use Symfony\AI\Platform\Result\ToolCall;
  * The tool calls of a turn and what they returned, as a later turn replays them: without them the
  * model only has its own answer left of a page or a file it read one message earlier.
  *
+ * The sources those results numbered go with them: a later answer may cite one, and a later tool
+ * must not reuse its number.
+ *
  * @phpstan-type Round array{calls: list<array{id: string, name: string, arguments: array<string, mixed>, signature?: string}>, results: list<array{id: string, content: string}>}
+ * @phpstan-type Source array{index: int, reference: string, name: string, host: string}
  */
 final class ToolRounds
 {
     // on every message of a replayed round: a budget of the running turn must not count them
     private const string REPLAYED_KEY = 'ada_replayed';
+    private const string SOURCES_KEY = 'ada_replayed_sources';
 
     public static function isReplayed(MessageInterface $message): bool
     {
@@ -77,11 +82,12 @@ final class ToolRounds
     }
 
     /**
-     * @param list<Round> $rounds
+     * @param list<Round>  $rounds
+     * @param list<Source> $sources
      *
      * @return list<MessageInterface> each round's calls, then their results in the order they came back
      */
-    public static function toMessages(array $rounds): array
+    public static function toMessages(array $rounds, array $sources = []): array
     {
         $messages = [];
         foreach ($rounds as $round) {
@@ -99,8 +105,27 @@ final class ToolRounds
         foreach ($messages as $message) {
             $message->getMetadata()->add(self::REPLAYED_KEY, true);
         }
+        if ([] !== $messages && [] !== $sources) {
+            $messages[0]->getMetadata()->add(self::SOURCES_KEY, $sources);
+        }
 
         return $messages;
+    }
+
+    /**
+     * @return list<Source> the numbered sources of every round replayed in this bag
+     */
+    public static function replayedSources(MessageBag $bag): array
+    {
+        $sources = [];
+        foreach ($bag->getMessages() as $message) {
+            $carried = $message->getMetadata()->get(self::SOURCES_KEY);
+            if (\is_array($carried)) {
+                array_push($sources, ...array_values($carried));
+            }
+        }
+
+        return $sources;
     }
 
     /**
@@ -111,13 +136,12 @@ final class ToolRounds
      */
     public static function decode(?string $stored): array
     {
-        $decoded = null === $stored ? null : json_decode($stored, true);
-        if (!\is_array($decoded)) {
-            return [];
-        }
+        // a bare list is a value stored before the sources went with it
+        $document = self::document($stored);
+        $decoded = array_is_list($document) ? $document : ($document['rounds'] ?? null);
 
         $rounds = [];
-        foreach ($decoded as $round) {
+        foreach (\is_array($decoded) ? $decoded : [] as $round) {
             $calls = [];
             foreach (\is_array($round['calls'] ?? null) ? $round['calls'] : [] as $call) {
                 if (!\is_string($call['id'] ?? null) || !\is_string($call['name'] ?? null)) {
@@ -147,11 +171,44 @@ final class ToolRounds
     }
 
     /**
-     * @param list<Round> $rounds
+     * @return list<Source>
      */
-    public static function encode(array $rounds): ?string
+    public static function decodeSources(?string $stored): array
     {
-        return [] === $rounds ? null : json_encode($rounds, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES);
+        $decoded = self::document($stored)['sources'] ?? null;
+
+        $sources = [];
+        foreach (\is_array($decoded) ? $decoded : [] as $source) {
+            if (\is_int($source['index'] ?? null) && $source['index'] > 0 && \is_string($source['reference'] ?? null) && '' !== $source['reference']) {
+                $sources[] = [
+                    'index' => $source['index'],
+                    'reference' => $source['reference'],
+                    'name' => \is_string($source['name'] ?? null) ? $source['name'] : '',
+                    'host' => \is_string($source['host'] ?? null) ? $source['host'] : '',
+                ];
+            }
+        }
+
+        return $sources;
+    }
+
+    /**
+     * @param list<Round>  $rounds
+     * @param list<Source> $sources
+     */
+    public static function encode(array $rounds, array $sources = []): ?string
+    {
+        return [] === $rounds ? null : json_encode(['rounds' => $rounds, 'sources' => $sources], \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES);
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    private static function document(?string $stored): array
+    {
+        $decoded = null === $stored ? null : json_decode($stored, true);
+
+        return \is_array($decoded) ? $decoded : [];
     }
 
     /**

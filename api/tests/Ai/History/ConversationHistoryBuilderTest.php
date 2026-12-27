@@ -26,6 +26,7 @@ use App\Repository\MessageAttachmentRepository;
 use PHPUnit\Framework\TestCase;
 use Symfony\AI\Platform\Message\AssistantMessage;
 use Symfony\AI\Platform\Message\Content\Text;
+use Symfony\AI\Platform\Message\MessageBag;
 use Symfony\AI\Platform\Message\MessageInterface;
 use Symfony\AI\Platform\Message\Role;
 use Symfony\AI\Platform\Message\ToolCallMessage;
@@ -72,7 +73,7 @@ final class ConversationHistoryBuilderTest extends TestCase
     public function testAnAnswerIsReplayedWithTheToolRoundsItWasBuiltOn(): void
     {
         $conversation = new Conversation();
-        $rounds = ToolRounds::encode([['calls' => [['id' => 'c1', 'name' => 'web_fetch', 'arguments' => ['url' => 'https://example.org']]], 'results' => [['id' => 'c1', 'content' => 'The page.']]]]);
+        $rounds = ToolRounds::encode([['calls' => [['id' => 'c1', 'name' => 'web_fetch', 'arguments' => ['url' => 'https://example.org']]], 'results' => [['id' => 'c1', 'content' => 'The page.']]]], $sources = [['index' => 1, 'reference' => 'https://example.org', 'name' => 'Example', 'host' => 'example.org']]);
         $rows = [
             self::makeMessage($conversation, Role::User, 'Read this page'),
             self::makeMessage($conversation, Role::Assistant, 'It says…')->setToolRounds($rounds),
@@ -92,6 +93,7 @@ final class ConversationHistoryBuilderTest extends TestCase
         self::assertSame('The page.', $history[2]->asText());
         self::assertInstanceOf(AssistantMessage::class, $history[3]);
         self::assertSame('It says…', $history[3]->asText());
+        self::assertSame($sources, ToolRounds::replayedSources(new MessageBag(...$history)));
 
         // refused, or no policy at all: the text alone, as before
         foreach ([$this->builderWithPolicy($refusing, ...$rows), $this->builderReturning(...$rows)] as $builder) {

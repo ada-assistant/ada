@@ -103,6 +103,25 @@ final class ToolRoundsTest extends TestCase
         self::assertFalse(ToolRounds::isReplayed(Message::ofAssistant('live')));
     }
 
+    public function testTheSourcesARoundNumberedAreStoredAndReplayedWithIt(): void
+    {
+        $rounds = [['calls' => [['id' => 'c1', 'name' => 'web_fetch', 'arguments' => []]], 'results' => [['id' => 'c1', 'content' => '{"ref":"[2]"}']]]];
+        $sources = [['index' => 2, 'reference' => 'https://a.test/page', 'name' => 'A', 'host' => 'a.test']];
+
+        $stored = ToolRounds::encode($rounds, $sources);
+
+        self::assertSame($rounds, ToolRounds::decode($stored));
+        self::assertSame($sources, ToolRounds::decodeSources($stored));
+        self::assertSame([], ToolRounds::decodeSources(ToolRounds::encode($rounds)));
+        self::assertSame([], ToolRounds::decodeSources(null));
+        self::assertSame([], ToolRounds::decodeSources((string) json_encode(['rounds' => $rounds, 'sources' => [['index' => 0, 'reference' => 'x'], ['index' => 1], 'junk']])));
+
+        $bag = new MessageBag(Message::ofUser('Q'), ...ToolRounds::toMessages($rounds, $sources));
+        $bag->add(Message::ofAssistant('A [2].'));
+        self::assertSame($sources, ToolRounds::replayedSources($bag));
+        self::assertSame([], ToolRounds::replayedSources(new MessageBag(Message::ofUser('Q'), ...ToolRounds::toMessages($rounds))));
+    }
+
     public function testAStoredValueThatIsNotWholeRoundsIsReadUpToItsFirstFault(): void
     {
         $whole = ['calls' => [['id' => 'c1', 'name' => 'a', 'arguments' => []]], 'results' => [['id' => 'c1', 'content' => 'ok']]];

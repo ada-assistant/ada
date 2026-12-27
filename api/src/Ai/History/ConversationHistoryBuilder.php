@@ -88,6 +88,8 @@ final readonly class ConversationHistoryBuilder
     {
         $rounds = ToolRounds::decode($row->getToolRounds());
 
-        return [] !== $rounds && true === $this->replayPolicy?->allows($row, $conversation) ? ToolRounds::toMessages($rounds) : [];
+        return [] !== $rounds && true === $this->replayPolicy?->allows($row, $conversation)
+            ? ToolRounds::toMessages($rounds, ToolRounds::decodeSources($row->getToolRounds()))
+            : [];
     }
 }
