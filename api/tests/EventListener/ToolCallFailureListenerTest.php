@@ -20,12 +20,16 @@ use App\EventListener\ToolCallFailureListener;
 use App\Mcp\Exception\McpException;
 use App\Mcp\Http\McpHttpException;
 use App\Mcp\RemoteToolSourceInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
 use Symfony\AI\Agent\Toolbox\Event\ToolCallFailed;
+use Symfony\AI\Agent\Toolbox\Exception\InvalidToolCallArgumentsException;
 use Symfony\AI\Platform\Tool\ExecutionReference;
 use Symfony\AI\Platform\Tool\Tool;
+use Symfony\Component\HttpClient\Exception\TimeoutException;
+use Symfony\Component\HttpClient\Exception\TransportException;
 
 final class ToolCallFailureListenerTest extends TestCase
 {
@@ -102,6 +106,25 @@ final class ToolCallFailureListenerTest extends TestCase
 
         $listener = new ToolCallFailureListener(new ConversationContext(), $logger);
         $listener($this->makeEvent('rss_list_entries', new \InvalidArgumentException('No subscribed feed named "x".')));
+    }
+
+    #[DataProvider('failuresThatAreNotOurs')]
+    public function testAFailureThatIsNotOursIsOnlyAWarning(\Throwable $exception): void
+    {
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())->method('log')->with(LogLevel::WARNING);
+
+        (new ToolCallFailureListener(new ConversationContext(), $logger))($this->makeEvent('web_fetch', $exception));
+    }
+
+    /**
+     * @return iterable<string, array{\Throwable}>
+     */
+    public static function failuresThatAreNotOurs(): iterable
+    {
+        yield 'arguments the schema refuses' => [new InvalidToolCallArgumentsException('Invalid arguments provided for "web_search" tool.')];
+        yield 'a site that does not answer' => [new TimeoutException('Idle timeout reached for "https://example.com/".')];
+        yield 'a host that does not resolve' => [new TransportException('Could not resolve host: example.invalid')];
     }
 
     public function testOnlyTheArgumentNamesAreLogged(): void
