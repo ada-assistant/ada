@@ -28,7 +28,7 @@ import { useMercure } from '@/composables/useMercure'
 import { useTrans } from '@/composables/useTrans'
 import { cn } from '@/lib/cn'
 import { useAuthStore } from '@/stores/auth'
-import { useMemoryStore } from '@/stores/memory'
+import { type Audience, type FactFilter, matchesFilter, type MemoryFact, useMemoryStore } from '@/stores/memory'
 import { useToastStore } from '@/stores/toasts'
 
 const { t } = useTrans()
@@ -65,15 +65,16 @@ onBeforeUnmount(() => {
 })
 
 const query = ref('')
-const filter = ref<'all' | 'private'>('all')
+const filter = ref<FactFilter>('all')
+const audience = ref<Audience>('private')
 const searching = computed(() => query.value.trim() !== '')
-const onlyPrivate = computed(() => filter.value === 'private')
-const results = computed(() => store.search(query.value).filter((m) => !onlyPrivate.value || m.fact.privacy === 'private'))
+const results = computed(() => store.search(query.value).filter((m) => matchesFilter(m.fact, filter.value)))
 const factTotal = computed(() => store.themes.reduce((n, t) => n + t.facts.length, 0))
 const privateTotal = computed(() => store.privateCount())
 const filters = computed(() => [
   { value: 'all' as const, label: t('memory.filter_all', { count: store.loaded ? factTotal.value : '…' }) },
   { value: 'private' as const, label: t('memory.filter_private', { count: store.loaded ? privateTotal.value : '…' }) },
+  { value: 'new' as const, label: t('memory.filter_new', { count: store.loaded ? store.newCount() : '…' }) },
 ])
 
 // the URL holds the choice; on a wide screen no choice means the first theme, on a phone it means the list
@@ -89,8 +90,7 @@ const select = (id: number | null | undefined) => {
 }
 const afterDelete = () => router.replace({ name: 'memory' })
 
-const count = (theme: { id?: number | null; facts: { privacy: string }[] }) => (onlyPrivate.value ? theme.facts.filter((f) => f.privacy === 'private').length : theme.facts.length)
-const privateIn = (theme: { facts: { privacy: string }[] }) => theme.facts.filter((f) => f.privacy === 'private').length
+const count = (theme: { facts: MemoryFact[] }) => theme.facts.filter((f) => matchesFilter(f, filter.value)).length
 
 const creating = ref(false)
 const create = ref({ name: '', content: '' })
@@ -167,7 +167,7 @@ watch(
         </ListingHeader>
         <p class="-mt-2 mb-6 flex items-start gap-1.5 text-caption text-ink-secondary">
           <Icon name="lucide:lock" class="h-lh w-3.5 shrink-0 text-warning-ink" />
-          <span><template v-if="privateTotal > 0">{{ t('memory.privacy_note', { count: privateTotal }) }} </template>{{ t('memory.memory_disclosure', { level: t(`enum.privacy.${store.memoryPrivacy}`) }) }}</span>
+          <span><template v-if="privateTotal > 0">{{ t('memory.privacy_note', { count: privateTotal }) }}{{ ' ' }}</template>{{ t('memory.memory_disclosure', { level: t(`enum.privacy.${store.memoryPrivacy}`) }) }}</span>
         </p>
       </template>
 
@@ -199,8 +199,9 @@ watch(
                   @click="select(theme.id)"
                 >
                   <span class="min-w-0 flex-1 truncate">{{ theme.name }}</span>
-                  <span v-if="!onlyPrivate && privateIn(theme) > 0" class="flex shrink-0 items-center gap-0.5 text-xs text-warning-ink" :title="t('memory.private_facts_title', { count: privateIn(theme) })">
-                    <Icon name="lucide:lock" class="h-3 w-3" />{{ privateIn(theme) }}
+                  <span v-if="filter !== 'new' && store.newCount([theme]) > 0" class="shrink-0 text-xs font-medium text-brand-ink tabular-nums" :title="t('memory.new_facts_title', { count: store.newCount([theme]) })">+{{ store.newCount([theme]) }}</span>
+                  <span v-if="filter !== 'private' && store.privateCount([theme]) > 0" class="flex shrink-0 items-center gap-0.5 text-xs text-warning-ink" :title="t('memory.private_facts_title', { count: store.privateCount([theme]) })">
+                    <Icon name="lucide:lock" class="h-3 w-3" />{{ store.privateCount([theme]) }}
                   </span>
                   <span class="shrink-0 text-xs text-ink-secondary tabular-nums">{{ count(theme) }}</span>
                 </button>
@@ -240,7 +241,7 @@ watch(
             </ul>
             <p v-else class="py-10 text-center text-sm text-ink-secondary">{{ t('memory.no_results') }}</p>
           </template>
-          <ThemePanel v-else-if="selected" :key="selected.id ?? 0" :theme="selected" :only-private="onlyPrivate" @deleted="afterDelete" />
+          <ThemePanel v-else-if="selected" :key="selected.id ?? 0" :theme="selected" v-model:audience="audience" :filter="filter" @deleted="afterDelete" />
         </section>
       </div>
     </template>

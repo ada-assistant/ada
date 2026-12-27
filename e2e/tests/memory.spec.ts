@@ -5,12 +5,9 @@ test.use({ storageState: authFile('user') })
 
 const fact = (page: import('@playwright/test').Page, text: string) => page.getByRole('listitem').filter({ hasText: text })
 
-// a theme opens on its note: its facts are one click below
 async function open(page: import('@playwright/test').Page, theme: string): Promise<void> {
   await page.getByRole('button', { name: new RegExp(`^${theme}`) }).click()
   await expect(page.getByRole('heading', { name: theme, level: 2 })).toBeVisible()
-  const facts = page.getByText(/^Facts \(\d+\)$/)
-  if (await facts.isVisible()) await facts.click()
 }
 
 test('the themes list their facts, private ones apart', async ({ page }) => {
@@ -53,6 +50,7 @@ test('a fact is added to a theme, edited and deleted', async ({ page }) => {
   await add.fill('Has a rail pass')
   await add.press('Enter')
   await expect(fact(page, 'Has a rail pass')).toBeVisible()
+  await expect(fact(page, 'Has a rail pass').getByText('New', { exact: true })).toBeVisible()
 
   await fact(page, 'Has a rail pass').getByRole('button', { name: 'Fact options' }).click()
   await page.getByRole('menuitem', { name: 'Edit' }).click()
@@ -64,6 +62,16 @@ test('a fact is added to a theme, edited and deleted', async ({ page }) => {
   await fact(page, 'Has a rail pass until June').getByRole('button', { name: 'Fact options' }).click()
   await page.getByRole('menuitem', { name: 'Delete' }).click()
   await expect(fact(page, 'Has a rail pass until June')).toHaveCount(0)
+})
+
+test('a theme says what each audience is given of it', async ({ page }) => {
+  await page.goto('/memory')
+  await open(page, 'Work')
+  await expect(page.getByText('Backend developer, works with Symfony, team of five.').first()).toBeVisible()
+
+  await page.getByRole('button', { name: 'Public models' }).click()
+  await expect(page.getByText('Backend developer, works with Symfony.').first()).toBeVisible()
+  await expect(page.getByText('Backend developer, works with Symfony, team of five.')).toHaveCount(0)
 })
 
 test('the memory is searched across themes', async ({ page }) => {

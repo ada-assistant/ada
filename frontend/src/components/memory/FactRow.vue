@@ -8,11 +8,12 @@ import Badge from '@/components/ui/Badge.vue'
 import MenuSeparator from '@/components/ui/menu/MenuSeparator.vue'
 import PrivacyBadge from '@/components/ui/PrivacyBadge.vue'
 import { useTrans } from '@/composables/useTrans'
-import type { MemoryFact } from '@/stores/memory'
+import { formatDate } from '@/lib/dates'
+import { isNew, type MemoryFact } from '@/stores/memory'
 
 const props = defineProps<{ fact: MemoryFact; themeName?: string }>()
 const emit = defineEmits<{ toggle: []; save: [content: string]; remove: [] }>()
-const { t } = useTrans()
+const { t, locale } = useTrans()
 const editing = ref(false)
 const draft = ref('')
 const isPrivate = () => props.fact.privacy === 'private'
@@ -38,6 +39,7 @@ function save(): void {
         <p v-if="themeName" class="text-xs text-ink-secondary">{{ themeName }}</p>
         <Badge v-if="fact.derived" class="mt-1" :title="t('memory.fact.derived_hint')">{{ t('memory.fact.derived') }}</Badge>
       </div>
+      <Badge v-if="isNew(fact)" variant="brand" class="mt-0.5" :title="t('memory.fact.new_hint', { date: formatDate(fact.learned_at!, locale) })">{{ t('memory.fact.new') }}</Badge>
       <PrivacyBadge class="mt-0.5" toggle :level="isPrivate() ? 'private' : 'public'" :toggle-label="isPrivate() ? t('memory.privacy.make_public') : t('memory.privacy.make_private')" @toggle="emit('toggle')" />
       <CardMenu :title="t('memory.fact.options')">
         <MenuItem @click="edit"><Icon name="lucide:pencil" class="h-4 w-4 shrink-0" />{{ t('memory.action.edit') }}</MenuItem>

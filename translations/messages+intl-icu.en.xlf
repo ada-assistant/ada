@@ -3555,14 +3555,6 @@ Paste the URL ending in .ics, or a webcal:// link.</target>
                 <source>memory.synthesis.written</source>
                 <target>Written {date}</target>
             </trans-unit>
-            <trans-unit id="memory.synthesis.updating">
-                <source>memory.synthesis.updating</source>
-                <target>The note is being rewritten from the latest facts; they are listed below.</target>
-            </trans-unit>
-            <trans-unit id="memory.synthesis.public_label">
-                <source>memory.synthesis.public_label</source>
-                <target>Read by public models:</target>
-            </trans-unit>
             <trans-unit id="memory.archive.open">
                 <source>memory.archive.open</source>
                 <target>{count, plural, one {Recent merge (#)} other {Recent merges (#)}}</target>
@@ -3654,6 +3646,66 @@ Paste the URL ending in .ics, or a webcal:// link.</target>
             <trans-unit id="memory.no_results">
                 <source>memory.no_results</source>
                 <target>No memory matches.</target>
+            </trans-unit>
+            <trans-unit id="memory.filter_new">
+                <source>memory.filter_new</source>
+                <target>New · {count}</target>
+            </trans-unit>
+            <trans-unit id="memory.summary.title">
+                <source>memory.summary.title</source>
+                <target>What Ada keeps from it</target>
+            </trans-unit>
+            <trans-unit id="memory.summary.help">
+                <source>memory.summary.help</source>
+                <target>Written by Ada from the facts below. The summary may be shortened, and a conversation already open keeps its version.</target>
+            </trans-unit>
+            <trans-unit id="memory.summary.audience">
+                <source>memory.summary.audience</source>
+                <target>Version read by</target>
+            </trans-unit>
+            <trans-unit id="memory.summary.private_models">
+                <source>memory.summary.private_models</source>
+                <target>Private models</target>
+            </trans-unit>
+            <trans-unit id="memory.summary.public_models">
+                <source>memory.summary.public_models</source>
+                <target>Public models</target>
+            </trans-unit>
+            <trans-unit id="memory.summary.at_start">
+                <source>memory.summary.at_start</source>
+                <target>At the start of a new conversation</target>
+            </trans-unit>
+            <trans-unit id="memory.summary.on_open">
+                <source>memory.summary.on_open</source>
+                <target>When Ada opens this theme</target>
+            </trans-unit>
+            <trans-unit id="memory.summary.rewriting">
+                <source>memory.summary.rewriting</source>
+                <target>Being rewritten; until then, Ada reads the facts directly.</target>
+            </trans-unit>
+            <trans-unit id="memory.summary.nothing_public">
+                <source>memory.summary.nothing_public</source>
+                <target>Nothing is sent to public models: every fact of this theme is private.</target>
+            </trans-unit>
+            <trans-unit id="memory.facts_new">
+                <source>memory.facts_new</source>
+                <target>{count} new</target>
+            </trans-unit>
+            <trans-unit id="memory.new_facts_title">
+                <source>memory.new_facts_title</source>
+                <target>{count, plural, one {# new fact} other {# new facts}}</target>
+            </trans-unit>
+            <trans-unit id="memory.fact.new">
+                <source>memory.fact.new</source>
+                <target>New</target>
+            </trans-unit>
+            <trans-unit id="memory.fact.new_hint">
+                <source>memory.fact.new_hint</source>
+                <target>Learned on {date}</target>
+            </trans-unit>
+            <trans-unit id="memory.no_new">
+                <source>memory.no_new</source>
+                <target>No new fact in this theme.</target>
             </trans-unit>
             <trans-unit id="memory.no_private">
                 <source>memory.no_private</source>

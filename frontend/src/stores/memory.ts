@@ -17,6 +17,15 @@ export interface FactMatch {
 /** The catch-all theme ("Other") sorts last; the sort is stable, so everything else keeps the server's order. */
 const catchAllLast = (list: MemoryTheme[]): MemoryTheme[] => [...list].sort((a, b) => Number(a.catch_all) - Number(b.catch_all))
 
+const NEW_FOR_MS = 7 * 24 * 60 * 60 * 1000
+
+export const isNew = (fact: MemoryFact): boolean => !!fact.learned_at && Date.now() - Date.parse(fact.learned_at) < NEW_FOR_MS
+
+export type FactFilter = 'all' | 'private' | 'new'
+export type Audience = Privacy
+
+export const matchesFilter = (fact: MemoryFact, filter: FactFilter): boolean => filter === 'all' || (filter === 'private' ? fact.privacy === 'private' : isNew(fact))
+
 const idPath = (id: number | null | undefined) => ({ params: { path: { id: String(id) } } })
 
 export const useMemoryStore = defineStore('memory', () => {
@@ -33,6 +42,8 @@ export const useMemoryStore = defineStore('memory', () => {
 
   const theme = (id: number | null | undefined): MemoryTheme | undefined => themes.value.find((t) => t.id === id)
   const privateCount = (list: readonly MemoryTheme[] = themes.value): number => list.reduce((n, t) => n + t.facts.filter((f) => f.privacy === 'private').length, 0)
+
+  const newCount = (list: readonly MemoryTheme[] = themes.value): number => list.reduce((n, t) => n + t.facts.filter(isNew).length, 0)
 
   /** Facts whose text or theme name contains the query, all themes together. */
   function search(query: string): FactMatch[] {
@@ -182,6 +193,7 @@ export const useMemoryStore = defineStore('memory', () => {
     refreshNotes,
     theme,
     privateCount,
+    newCount,
     search,
     createTheme,
     renameTheme,

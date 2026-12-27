@@ -23,7 +23,7 @@ describe('ArchiveList', () => {
         const request = input instanceof Request ? input : new Request(String(input))
         const path = new URL(request.url).pathname
         requests.push({ method: request.method, path })
-        const payload = request.method === 'GET' ? { archive: rows } : { id: 1, name: 'Work', summary: null, updated_at: null, catch_all: false, facts: [], archived_count: 1, synthesis: null, public_synthesis: null, synthesis_stale: true, synthesis_updated_at: null }
+        const payload = request.method === 'GET' ? { archive: rows } : { id: 1, name: 'Work', summary: null, updated_at: null, catch_all: false, facts: [], archived_count: 1, synthesis: null, public_synthesis: null, synthesis_stale: true, synthesis_updated_at: null, public_summary: null }
         const response = new Response(JSON.stringify(payload), { status: 200, headers: { 'Content-Type': 'application/json' } })
         Object.defineProperty(response, 'url', { value: request.url })
         return response
@@ -54,7 +54,7 @@ describe('ArchiveList', () => {
 
   it('restores a fact, removes its row and tells the panel', async () => {
     const store = useMemoryStore()
-    store.themes = [{ id: 1, name: 'Work', summary: null, updated_at: null, catch_all: false, facts: [], archived_count: 2, synthesis: null, public_synthesis: null, synthesis_stale: false, synthesis_updated_at: null }]
+    store.themes = [{ id: 1, name: 'Work', summary: null, updated_at: null, catch_all: false, facts: [], archived_count: 2, synthesis: null, public_synthesis: null, synthesis_stale: false, synthesis_updated_at: null, public_summary: null }]
     const w = mount(ArchiveList, { props: { themeId: 1 } })
     await flushPromises()
 
