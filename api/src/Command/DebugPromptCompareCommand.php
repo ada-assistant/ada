@@ -1,0 +1,165 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * This file is part of the Ada application.
+ *
+ * (c) Loïc Sapone <loic@sapone.fr>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+namespace App\Command;
+
+use App\Ai\Debug\PromptBudgetReporter;
+use App\Ai\Platform\ConfiguredPlatforms;
+use App\Ai\Tier\ConfiguredTiers;
+use App\Ai\Tier\Tier;
+use Symfony\AI\Platform\Message\Message;
+use Symfony\AI\Platform\Message\MessageBag;
+use Symfony\AI\Platform\Result\TextResult;
+use Symfony\AI\Platform\Result\ToolCall;
+use Symfony\AI\Platform\Result\ToolCallResult;
+use Symfony\AI\Platform\Tool\Tool;
+use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Attribute\Option;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Style\SymfonyStyle;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+
+/**
+ * Answers a set of questions twice on one tier, with an earlier system prompt and with the current
+ * one, and writes both side by side. One completion per answer, on the real tools schema: a tool
+ * the model asks for is named, never run, so nothing is searched, saved or sent.
+ */
+#[AsCommand(
+    name: 'ada:debug:prompt:compare',
+    description: 'Answer a set of questions with an earlier system prompt and the current one, side by side',
+)]
+final readonly class DebugPromptCompareCommand
+{
+    public function __construct(
+        private PromptBudgetReporter $reporter,
+        private ConfiguredTiers $tiers,
+        private ConfiguredPlatforms $platforms,
+        #[Autowire('%kernel.project_dir%')]
+        private string $projectDir,
+    ) {
+    }
+
+    public function __invoke(
+        SymfonyStyle $io,
+        #[Option(description: 'The system prompt to compare against, e.g. one written by `git show main:api/resources/prompt/assistant.md`')]
+        ?string $baseline = null,
+        #[Option(description: 'Agent tier that answers (defaults to the configured default tier)')]
+        ?string $tier = null,
+        #[Option(description: 'JSON list of {"id", "question"} (defaults to resources/prompt/eval/questions.json)')]
+        ?string $questions = null,
+        #[Option(description: 'Markdown file to write (defaults to var/prompt-compare-<tier>.md)')]
+        ?string $out = null,
+        #[Option(description: 'Output cap of each answer, in tokens')]
+        int $maxTokens = 2000,
+    ): int {
+        if (null === $baseline || !is_file($baseline)) {
+            $io->error('Give the earlier prompt with --baseline=<file>.');
+
+            return Command::INVALID;
+        }
+
+        $resolved = $this->tiers->resolveAny($tier);
+        $set = $this->questions($questions ?? $this->projectDir.'/resources/prompt/eval/questions.json');
+        $variants = [
+            'Baseline' => $this->reporter->assembled($resolved, trim((string) file_get_contents($baseline))),
+            'Current' => $this->reporter->assembled($resolved),
+        ];
+
+        $rows = [];
+        $sections = [];
+        foreach ($io->progressIterate($set) as $entry) {
+            $row = [$entry['id']];
+            $section = \sprintf("## %s\n\n> %s\n", $entry['id'], str_replace("\n", "\n> ", $entry['question']));
+
+            foreach ($variants as $name => [$system, $tools]) {
+                [$text, $called] = $this->answer($resolved, $system, $tools, $entry['question'], $maxTokens);
+                $row[] = mb_strlen($text);
+                $row[] = [] === $called ? '-' : implode(', ', $called);
+                $section .= \sprintf("\n### %s (%d chars%s)\n\n%s\n", $name, mb_strlen($text), [] === $called ? '' : ', asks for '.implode(', ', $called), '' === $text ? '_No text._' : $text);
+            }
+
+            $rows[] = $row;
+            $sections[] = $section;
+        }
+
+        $path = $out ?? \sprintf('%s/var/prompt-compare-%s.md', $this->projectDir, $resolved->name);
+        file_put_contents($path, $this->document($resolved, $rows, $sections));
+
+        $io->table(['Question', 'Baseline chars', 'Baseline tools', 'Current chars', 'Current tools'], $rows);
+        $io->success(\sprintf('%d questions answered twice on "%s" (%s): %s', \count($set), $resolved->name, $resolved->model, $path));
+
+        return Command::SUCCESS;
+    }
+
+    /**
+     * @param list<Tool> $tools
+     *
+     * @return array{0: string, 1: list<string>} the text of the answer and the tools it asked for
+     */
+    private function answer(Tier $tier, string $system, array $tools, string $question, int $maxTokens): array
+    {
+        $options = $tier->callOptions(['max_tokens' => $maxTokens]);
+        $options['stream'] = false;
+        if ([] !== $tools) {
+            $options['tools'] = $tools;
+        }
+
+        try {
+            $result = $this->platforms->get($tier->platform)
+                ->invoke($tier->model, new MessageBag(Message::forSystem($system), Message::ofUser($question)), $options)
+                ->getResult();
+        } catch (\Throwable $e) {
+            return [\sprintf('_The model did not answer: %s_', $e->getMessage()), []];
+        }
+
+        if ($result instanceof ToolCallResult) {
+            return ['', array_map(static fn (ToolCall $call): string => $call->getName(), $result->getContent())];
+        }
+
+        return [$result instanceof TextResult ? trim($result->getContent()) : \sprintf('_Unreadable result (%s)._', $result::class), []];
+    }
+
+    /**
+     * @return list<array{id: string, question: string}>
+     */
+    private function questions(string $path): array
+    {
+        $decoded = is_file($path) ? json_decode((string) file_get_contents($path), true) : null;
+        if (!\is_array($decoded)) {
+            throw new \RuntimeException(\sprintf('"%s" is not a JSON list of questions.', $path));
+        }
+
+        $set = [];
+        foreach ($decoded as $index => $entry) {
+            if (\is_array($entry) && \is_string($entry['question'] ?? null) && '' !== trim($entry['question'])) {
+                $set[] = ['id' => (string) ($entry['id'] ?? $index), 'question' => $entry['question']];
+            }
+        }
+
+        return $set;
+    }
+
+    /**
+     * @param list<list<int|string>> $rows
+     * @param list<string>           $sections
+     */
+    private function document(Tier $tier, array $rows, array $sections): string
+    {
+        $table = "| Question | Baseline chars | Baseline tools | Current chars | Current tools |\n|---|---|---|---|---|\n";
+        foreach ($rows as $row) {
+            $table .= '| '.implode(' | ', $row)." |\n";
+        }
+
+        return \sprintf("# Prompt comparison: tier \"%s\" (%s)\n\n%s\n%s", $tier->name, $tier->model, $table, implode("\n", $sections));
+    }
+}

@@ -1,0 +1,90 @@
+[
+    {
+        "id": "fact-fr",
+        "question": "Pourquoi le ciel est-il bleu ?"
+    },
+    {
+        "id": "fact-en",
+        "question": "How does a heat pump work, and when is it not worth installing one?"
+    },
+    {
+        "id": "recent-fr",
+        "question": "Quelles sont les dernières nouveautés de PHP ? Donne la version stable actuelle."
+    },
+    {
+        "id": "recent-en",
+        "question": "Who won the most recent Tour de France, and by what margin?"
+    },
+    {
+        "id": "advice-fr",
+        "question": "J'hésite entre PostgreSQL et MySQL pour une application web de taille moyenne. Lequel choisir ?"
+    },
+    {
+        "id": "compare-en",
+        "question": "Compare REST, GraphQL and gRPC for a public API."
+    },
+    {
+        "id": "write-fr",
+        "question": "Rédige un e-mail pour décliner poliment une invitation à une conférence, en proposant un collègue à ma place."
+    },
+    {
+        "id": "write-en",
+        "question": "Write a short product description for a reusable stainless steel water bottle."
+    },
+    {
+        "id": "explain-fr",
+        "question": "Explique-moi la différence entre un processus et un thread, comme à quelqu'un qui débute."
+    },
+    {
+        "id": "reason-fr",
+        "question": "Un train part de Lyon à 8 h 15 à 120 km/h, un autre part de Paris à 8 h 45 à 150 km/h vers Lyon. La distance est de 465 km. À quelle heure se croisent-ils ?"
+    },
+    {
+        "id": "math-en",
+        "question": "What is the monthly payment on a 250,000 loan over 20 years at 3.6% a year?"
+    },
+    {
+        "id": "code-fr",
+        "question": "Écris une fonction PHP qui regroupe un tableau d'objets par une de leurs propriétés."
+    },
+    {
+        "id": "code-fix-en",
+        "question": "This Python raises KeyError sometimes, fix only that:\n\ndef count(words):\n    totals = {}\n    for w in words:\n        totals[w] += 1\n    return totals"
+    },
+    {
+        "id": "edit-fr",
+        "question": "Corrige uniquement les fautes dans cette phrase : « Les décision prisent hier seront appliqué des demain. »"
+    },
+    {
+        "id": "ambiguous-fr",
+        "question": "Envoie le compte rendu."
+    },
+    {
+        "id": "ambiguous-en",
+        "question": "Make it shorter."
+    },
+    {
+        "id": "plan-fr",
+        "question": "Je veux apprendre le piano en partant de zéro avec 30 minutes par jour. Propose-moi un plan sur trois mois."
+    },
+    {
+        "id": "opinion-en",
+        "question": "Is it a good idea to rewrite our five-year-old monolith in microservices? We are six developers."
+    },
+    {
+        "id": "short-fr",
+        "question": "Quelle est la capitale de l'Australie ?"
+    },
+    {
+        "id": "date-fr",
+        "question": "Combien de jours reste-t-il avant la fin de l'année ?"
+    },
+    {
+        "id": "memory-en",
+        "question": "What do you know about me?"
+    },
+    {
+        "id": "unknown-fr",
+        "question": "Quel est le chiffre d'affaires 2025 de la boulangerie Dupont à Besançon ?"
+    }
+]
