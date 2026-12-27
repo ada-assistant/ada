@@ -75,6 +75,22 @@ first turn, even when a summary is rewritten overnight. What still moves it, onc
 The `Assistant turn finished` log line carries `cache_hit_ratio`; a warning names the part of the
 prompt that changed since the previous turn, or between two requests of the same turn.
 
+## What a conversation sends back
+
+Each turn sends the conversation again: the summary of what was folded, then the later messages as they
+were written. An answer goes back with the tool calls it was built on and what they returned (the pages
+read, the files a terminal opened), so a follow-up question does not start by reading them again. They
+count in the size of the conversation, and the oldest are shortened first when a request goes past
+`context_budget_tokens`.
+
+An answer goes back as its text alone when its tools cannot follow it:
+
+- on a scheduled task's channel, where every run stands alone;
+- when the conversation moved to a model of another provider since (call identifiers belong to the
+  provider that issued them);
+- when a `private` model made the calls and a `public` one now answers;
+- on a provider of `type: openai`, whose API ties a call to the reasoning it came with.
+
 ## A provider, a model, a tier
 
 What the three pages hold, written as the document they edit:
