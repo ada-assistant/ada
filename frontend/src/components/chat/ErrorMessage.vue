@@ -6,7 +6,7 @@ import type { ChatMessage } from '@/lib/conversationReducer'
 import { formatDayTime, formatTime } from '@/lib/dates'
 import { useTiersStore } from '@/stores/tiers'
 
-const props = defineProps<{ message: ChatMessage; scheduled: boolean }>()
+const props = defineProps<{ message: ChatMessage; scheduled: boolean; retryable?: boolean }>()
 const emit = defineEmits<{ regenerate: []; 'pick-model': [] }>()
 const { t, locale } = useTrans()
 const tiers = useTiersStore()
@@ -24,8 +24,8 @@ const time = computed(() => {
       <Icon name="lucide:triangle-alert" class="h-4 w-4" />{{ t('chat.error.title') }}
     </p>
     <p class="text-body leading-relaxed break-words text-ink md:text-base">{{ message.content }}</p>
-    <div v-if="message.showActions || time" class="mt-2 flex flex-wrap items-center gap-x-2">
-      <template v-if="message.showActions && !scheduled">
+    <div v-if="retryable || time" class="mt-2 flex flex-wrap items-center gap-x-2">
+      <template v-if="retryable">
         <button type="button" class="ada-inline-action ada-inline-action--danger" :title="t('common.retry')" @click="emit('regenerate')">
           <Icon name="lucide:refresh-cw" class="h-[15px] w-[15px]" />
           <span>{{ t('common.retry') }}</span>

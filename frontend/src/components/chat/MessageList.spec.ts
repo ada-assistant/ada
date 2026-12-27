@@ -177,3 +177,27 @@ describe('MessageList keyboard dismissal', () => {
     expect(document.activeElement).toBe(field)
   })
 })
+
+describe('MessageList error actions', () => {
+  const Failure = defineComponent({ props: { message: { type: Object, required: true }, retryable: Boolean }, setup: (p) => () => h('div', { 'data-error': (p.message as ChatMessage).id, 'data-retryable': String(p.retryable) }) })
+  const failed = (): ChatMessage => ({ ...msg('assistant'), error: true, showActions: false })
+
+  function render(over: { busy?: boolean; readOnly?: boolean; scheduled?: boolean } = {}) {
+    const messages = [msg('user'), failed(), msg('user'), failed()]
+    const w = mount(MessageList, {
+      props: { state: { ...emptyState(), conversationId: 1, messages, busy: over.busy ?? false }, exchanges: buildExchanges(messages), readOnly: over.readOnly ?? false, scheduled: over.scheduled ?? false, lastUserMessageId: null, hasMore: false },
+      global: { stubs: { ErrorMessage: Failure, UserMessage: true, Icon: true } },
+    })
+    return w.findAll('[data-error]').map((e) => e.attributes('data-retryable'))
+  }
+
+  it('offers them on the error that answers the last question, however the message was loaded', () => {
+    expect(render()).toEqual(['false', 'true'])
+  })
+
+  it('withholds them while a turn runs and where the conversation cannot be written to', () => {
+    expect(render({ busy: true })).toEqual(['false', 'false'])
+    expect(render({ readOnly: true })).toEqual(['false', 'false'])
+    expect(render({ scheduled: true })).toEqual(['false', 'false'])
+  })
+})

@@ -55,6 +55,12 @@ const lastAssistantKey = computed(() => {
   const last = messages.value[messages.value.length - 1]
   return last && last.role === 'assistant' && !last.error ? last.key : null
 })
+// an error can be tried again as long as it answers the last question: that is the turn the server replays
+const retryableKeys = computed(() => {
+  if (props.readOnly || props.scheduled || props.state.busy) return new Set<string>()
+  const lastUser = messages.value.map((m) => m.role).lastIndexOf('user')
+  return new Set(messages.value.filter((m, i) => m.error && lastUser !== -1 && i > lastUser).map((m) => m.key))
+})
 // a decided approval stays as a verdict line right after the message it followed; pending ones close the thread
 const pendingApprovals = computed(() => props.state.approvals.filter((a) => !a.decision))
 const verdictsAfter = (key: string) => props.state.approvals.filter((a) => a.decision && a.afterKey === key)
@@ -223,7 +229,7 @@ defineExpose({ toBottom, scrollToExchange })
         <div class="flex flex-col gap-8 pt-7">
           <section v-for="(exchange, index) in exchanges" :id="exchange.id" :key="exchange.key" class="flex scroll-mt-4 flex-col gap-4" :style="pinned && index === exchanges.length - 1 ? { minHeight: `${pinHeight}px` } : undefined">
             <template v-for="message in exchange.messages" :key="message.key">
-              <ErrorMessage v-if="message.error" :message="message" :scheduled="scheduled" @regenerate="emit('regenerate')" @pick-model="emit('pick-model')" />
+              <ErrorMessage v-if="message.error" :message="message" :scheduled="scheduled" :retryable="retryableKeys.has(message.key)" @regenerate="emit('regenerate')" @pick-model="emit('pick-model')" />
               <UserMessage v-else-if="message.role === 'user'" :message="message" :editable="editable(message.id)" :schedulable="schedulable" @edit="(content) => emit('edit', message.id as number, content)" />
               <AssistantMessage v-else :message="message" :is-last="message.key === lastAssistantKey && !state.busy" :scheduled="scheduled" :schedulable="schedulable" @regenerate="emit('regenerate')" />
               <ToolApproval v-for="approval in verdictsAfter(message.key)" :key="approval.id" :approval="approval" />
