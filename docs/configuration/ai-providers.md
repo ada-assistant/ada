@@ -81,7 +81,8 @@ Each turn sends the conversation again: the summary of what was folded, then the
 were written. An answer goes back with the tool calls it was built on and what they returned (the pages
 read, the files a terminal opened), so a follow-up question does not start by reading them again. They
 count in the size of the conversation, and the oldest are shortened first when a request goes past
-`context_budget_tokens`.
+`context_budget_tokens`. The sources they numbered keep their `[n]`: a later answer can cite a page read
+three messages earlier, and a new source is numbered after them.
 
 An answer goes back as its text alone when its tools cannot follow it:
 
