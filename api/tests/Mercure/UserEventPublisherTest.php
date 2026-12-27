@@ -85,6 +85,17 @@ final class UserEventPublisherTest extends TestCase
         self::assertSame(['type' => 'notification', 'unread' => 2, 'badge' => 2], $payload);
     }
 
+    public function testARewrittenMemoryThemeIsAnnouncedByItsIdOnly(): void
+    {
+        $owner = $this->owner();
+
+        [$update, $payload] = $this->publish(static fn (UserEventPublisher $p) => $p->memoryThemeWritten($owner, 12));
+
+        self::assertSame(['user/7'], $update->getTopics());
+        self::assertTrue($update->isPrivate());
+        self::assertSame(['type' => 'memory_theme', 'id' => 12], $payload);
+    }
+
     public function testNothingIsPublishedForAnOwnerlessConversation(): void
     {
         $hub = $this->createMock(HubInterface::class);

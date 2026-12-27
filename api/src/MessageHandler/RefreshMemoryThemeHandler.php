@@ -15,6 +15,7 @@ namespace App\MessageHandler;
 
 use App\Memory\MemoryMaintenanceGuard;
 use App\Memory\ThemeSynthesizer;
+use App\Mercure\UserEventPublisher;
 use App\Message\RefreshMemoryTheme;
 use App\Repository\MemoryThemeRepository;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
@@ -26,16 +27,18 @@ final readonly class RefreshMemoryThemeHandler
         private MemoryThemeRepository $themes,
         private ThemeSynthesizer $synthesizer,
         private MemoryMaintenanceGuard $guard,
+        private UserEventPublisher $events,
     ) {
     }
 
     public function __invoke(RefreshMemoryTheme $message): void
     {
         $theme = $this->themes->find($message->themeId);
-        $ownerId = $theme?->getOwner()?->getId();
+        $owner = $theme?->getOwner();
+        $ownerId = $owner?->getId();
 
         // several edits in a minute queue several messages: the first one writes, the others find a fresh theme
-        if (null === $theme || null === $ownerId || !$theme->needsWriting()) {
+        if (null === $theme || null === $owner || null === $ownerId || !$theme->needsWriting()) {
             return;
         }
 
@@ -45,9 +48,13 @@ final readonly class RefreshMemoryThemeHandler
         }
 
         try {
-            $this->synthesizer->synthesizeTheme($theme);
+            $written = $this->synthesizer->synthesizeTheme($theme);
         } finally {
             $this->guard->release($ownerId);
+        }
+
+        if ($written) {
+            $this->events->memoryThemeWritten($owner, $message->themeId);
         }
     }
 }

@@ -22,8 +22,8 @@ use Symfony\Component\Mercure\HubInterface;
 use Symfony\Component\Mercure\Update;
 
 /**
- * Sidebar-level events (title, activity, removal) on the owner's `user/{id}`
- * topic. Runs in the Messenger worker as well, so it only reads primitives and repositories —
+ * Events about what no single conversation owns (sidebar, inbox, runs, memory) on the owner's
+ * `user/{id}` topic. Runs in the Messenger worker as well, so it only reads primitives and repositories —
  * never a session, a csrf token or a rendered template.
  */
 readonly class UserEventPublisher
@@ -108,6 +108,12 @@ readonly class UserEventPublisher
     public function conversationRemoved(int $conversationId, User $owner): void
     {
         $this->publish($owner, ['type' => 'conversation_removed', 'id' => $conversationId]);
+    }
+
+    // the id only: nothing of a memory goes through the hub, the page reads it back from the API
+    public function memoryThemeWritten(User $owner, int $themeId): void
+    {
+        $this->publish($owner, ['type' => 'memory_theme', 'id' => $themeId]);
     }
 
     // the inbox counter, published only when a notification was added, read or deleted
