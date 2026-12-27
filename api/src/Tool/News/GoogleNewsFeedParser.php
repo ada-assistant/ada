@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\Tool\News;
 
+use Symfony\Component\Clock\ClockInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
@@ -23,8 +24,11 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  */
 final readonly class GoogleNewsFeedParser
 {
+    private const int THROTTLED_PAUSE = 2;
+
     public function __construct(
         private HttpClientInterface $httpClient,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -34,6 +38,13 @@ final readonly class GoogleNewsFeedParser
     public function fetch(string $url, string $notFoundHint): array
     {
         $response = $this->httpClient->request('GET', $url, ['timeout' => 10, 'max_duration' => 20]);
+
+        // Google throttles a burst (a briefing asks for several feeds in a row): the next try usually passes
+        if (429 === $response->getStatusCode()) {
+            $this->clock->sleep(self::THROTTLED_PAUSE);
+            $response = $this->httpClient->request('GET', $url, ['timeout' => 10, 'max_duration' => 20]);
+        }
+
         $body = $response->getContent(false);
 
         if ($response->getStatusCode() >= 400) {

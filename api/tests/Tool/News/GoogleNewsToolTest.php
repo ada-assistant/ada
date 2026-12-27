@@ -17,6 +17,7 @@ use App\Ai\Citation\CitationRegistry;
 use App\Tool\News\GoogleNewsFeedParser;
 use App\Tool\News\GoogleNewsTool;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
@@ -25,7 +26,7 @@ final class GoogleNewsToolTest extends TestCase
 {
     private function tool(HttpClientInterface $client): GoogleNewsTool
     {
-        return new GoogleNewsTool(new GoogleNewsFeedParser($client), new CitationRegistry());
+        return new GoogleNewsTool(new GoogleNewsFeedParser($client, new MockClock()), new CitationRegistry());
     }
 
     /**
@@ -379,5 +380,31 @@ final class GoogleNewsToolTest extends TestCase
         $this->expectExceptionMessage('valid RSS feed');
 
         $this->tool($this->clientReturning('<!doctype html><html><body>Not a feed</body></html>'))->headlines(topic: 'world');
+    }
+
+    public function testAThrottledRequestIsTriedAgainAfterAPause(): void
+    {
+        $clock = new MockClock();
+        $started = $clock->now();
+        $client = new MockHttpClient([
+            new MockResponse('', ['http_code' => 429]),
+            new MockResponse($this->oneItemXml('Result', 'Source')),
+        ]);
+
+        $result = (new GoogleNewsTool(new GoogleNewsFeedParser($client, $clock), new CitationRegistry()))->headlines(topic: 'world');
+
+        $this->assertStringContainsString('Result', $result);
+        $this->assertSame(2, $client->getRequestsCount());
+        $this->assertSame(2, $clock->now()->getTimestamp() - $started->getTimestamp());
+    }
+
+    public function testARequestStillThrottledFailsWithItsStatus(): void
+    {
+        $client = new MockHttpClient([new MockResponse('', ['http_code' => 429]), new MockResponse('', ['http_code' => 429])]);
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('Google News request failed (HTTP 429).');
+
+        $this->tool($client)->headlines(topic: 'world');
     }
 }
