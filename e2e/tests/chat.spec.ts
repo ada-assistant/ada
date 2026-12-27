@@ -131,12 +131,19 @@ test('a denied tool does not run, and the conversation says it was denied', asyn
   await expect(page.getByRole('link', { name: 'Refused task' })).toHaveCount(0)
 })
 
-test('a provider that fails leaves an error that can be retried', async ({ page }) => {
+test('a provider that fails leaves an error that can be retried, again after a reload and a failed retry', async ({ page }) => {
   await page.goto('/')
   await send(page, 'Break e2e:error')
 
   await expect(main(page).getByText('Error', { exact: true })).toBeVisible({ timeout: 45_000 })
   await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible()
+
+  await page.reload()
+  await page.getByRole('button', { name: 'Retry' }).click()
+  await expect(page.getByRole('button', { name: 'Retry' })).toBeHidden()
+
+  await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible({ timeout: 45_000 })
+  await expect(main(page).getByText('Error', { exact: true })).toHaveCount(1)
 })
 
 test('the model and the reasoning are picked in the composer and kept by the conversation', async ({ page }) => {
