@@ -193,7 +193,7 @@ A small model on modest hardware spends its time reading the prompt, not writing
 |---|---|---|
 | `tool_disclosure` | `static` | Every tool is sent from the first request, in a fixed order. With the default `progressive`, reading a skill adds tools, and a server that reuses its cache only on an identical prefix (llama.cpp with a hybrid model) then recomputes the whole conversation. |
 | `inline_memory` | `false` | The user's memory is read with a tool instead of being part of the prompt. |
-| `compact_prompt` | `true` | A shorter system prompt. |
+| `compact_prompt` | `true` | A shorter system prompt, the same for every conversation (no date in it). |
 | `exclude_tools` | files, notification, news | `csv_create`, `xlsx_create`, `docx_create`, `pdf_create`, `file_create`, `notify_user`, `news_headlines`, `news_search` are never offered, which shortens the prompt by about a third of the tool list. |
 
 Writing `exclude_tools` on the model **replaces** that list. To keep the news tools, or to also drop the image, audio and video tools, spell out the whole list:
