@@ -206,7 +206,7 @@ they are declared. With one mode, no picker is shown and the mode always applies
 
 | Key | Values | |
 |---|---|---|
-| `input` | `text`, `image` | Must include `text`. With `image`, the tiers on this model accept image attachments. |
+| `input` | `text`, `image`, `audio` | Must include `text`. With `image`, the tiers on this model accept image attachments. `audio` stands alone (`["audio"]`, text out): it declares the [transcription model](#dictation-and-reading-aloud). |
 | `output` | `text`, `image`, `audio`, `video` | One value. A model that outputs anything but text generates media: it cannot back a tier, be the memory model or declare `reasoning`. One model per kind of output at most. |
 
 ### The memory model
@@ -256,6 +256,43 @@ tool. Without one, the tool is not offered.
 
 The prompt goes to the provider whatever the `privacy` of the conversation's model.
 [AI providers](ai-providers.md#image-audio-and-video) has examples per provider.
+
+### Dictation and reading aloud
+
+Two controls of the chat appear only when the instance has the model behind them.
+
+- **Dictation** (a microphone in the message box) needs a transcription model: the one entry whose
+  `modalities.input` is `["audio"]`. The browser records, Ada sends the recording to
+  `POST <base_url>/v1/audio/transcriptions` and puts the text in the message box for the user to
+  read before sending. The recording is never stored. Like a media model, it takes `path`, `options`,
+  `quota_cost` and `quota_multiplier`, backs no tier, and there is one at most.
+- **Read aloud** (under an answer) needs the `audio` model above **and** `advanced.voice.read_aloud`:
+  an audio model may be a music model, so you say it is a voice. The audio is kept an hour, so
+  listening again costs nothing, and is deleted with its conversation.
+
+```json
+"models": {
+    "whisper": { "platform": "local", "model": "whisper-large-v3", "privacy": "private",
+                 "modalities": { "input": ["audio"] }, "quota_cost": 500 },
+    "voice":   { "platform": "openai", "model": "gpt-4o-mini-tts", "modalities": { "output": ["audio"] },
+                 "options": { "voice": "nova" }, "quota_cost": 1000 }
+},
+"advanced": {
+    "voice": { "max_seconds": 120, "read_aloud": true, "read_aloud_max_chars": 4000 }
+}
+```
+
+| `advanced.voice` | Default | |
+|---|---|---|
+| `max_seconds` | `120` | Longest dictation (5 to 600): the recording stops by itself. |
+| `read_aloud` | `false` | Offer "Read aloud" under the answers. Refused without an `audio` model. |
+| `read_aloud_max_chars` | `4000` | Longest text read (200 to 20000): a longer answer is read up to the last sentence that fits. |
+
+The `privacy` of these two models is shown, not enforced: while the transcription model is `public`
+the message box says the recording goes to an external service, and reading a private model's answer
+with a `public` voice asks for a confirmation once per conversation. Declare a server of your own
+(faster-whisper, LocalAI, vLLM, Kokoro) as `private` to keep the voice on your side. The browser only
+gives a microphone to a page served over HTTPS.
 
 ## `agents`
 

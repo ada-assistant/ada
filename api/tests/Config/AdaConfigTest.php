@@ -501,7 +501,7 @@ final class AdaConfigTest extends TestCase
         yield 'not an object' => ['"image"', 'must be a JSON object'];
         yield 'a list' => ['["text"]', 'must be a JSON object'];
         yield 'unknown key' => ['{"inputs": ["text"]}', 'unknown key "inputs"'];
-        yield 'unknown input' => ['{"input": ["text", "audio"]}', 'key "modalities.input" must be a non-empty list'];
+        yield 'unknown input' => ['{"input": ["text", "video"]}', 'key "modalities.input" must be a non-empty list'];
         yield 'empty input' => ['{"input": []}', 'key "modalities.input" must be a non-empty list'];
         yield 'input not a list' => ['{"input": "text"}', 'key "modalities.input" must be a non-empty list'];
         yield 'duplicate input' => ['{"input": ["text", "text"]}', 'key "modalities.input" must be a non-empty list'];
@@ -526,6 +526,77 @@ final class AdaConfigTest extends TestCase
         self::assertSame('text', $model['m']['output']);
         self::assertFalse($model['m']['vision']);
         self::assertFalse($model['o']['vision']);
+    }
+
+    private const string VOICE_MODELS = '"platforms": {"p": {"base_url": "https://x"}}, "models": {"chat": {"platform": "p", "model": "c"}, "whisper": {"platform": "p", "model": "whisper-1", "modalities": {"input": ["audio"]}, "quota_cost": 500, "privacy": "private"}, "tts": {"platform": "p", "model": "tts", "modalities": {"output": ["audio"]}}}';
+
+    public function testAModelThatReadsAudioIsTheTranscriptionModel(): void
+    {
+        $config = $this->config('{'.self::VOICE_MODELS.', "agents": {"main": {"model": "chat"}}}');
+        $config->validate();
+
+        $model = $config->mediaModel(AdaConfig::OUTPUT_TRANSCRIPTION);
+        self::assertNotNull($model);
+        self::assertSame('whisper-1', $model['model']);
+        self::assertSame(500, $model['quota_cost']);
+        self::assertSame('private', $model['privacy']);
+        self::assertSame('tts', $config->mediaModel(AdaConfig::OUTPUT_AUDIO)['model'] ?? null);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function invalidTranscriptionSetups(): iterable
+    {
+        yield 'audio next to text' => ['"models": {"m": {"platform": "p", "model": "a", "modalities": {"input": ["text", "audio"]}}}', 'reads audio ("modalities.input") only as a transcription model'];
+        yield 'audio in, audio out' => ['"models": {"m": {"platform": "p", "model": "a", "modalities": {"input": ["audio"], "output": ["audio"]}}}', 'only as a transcription model'];
+        yield 'two transcription models' => ['"models": {"a": {"platform": "p", "model": "a", "modalities": {"input": ["audio"]}}, "b": {"platform": "p", "model": "b", "modalities": {"input": ["audio"]}}}', 'models "a" and "b" both have "modalities.input": "audio". At most one model may transcribe.'];
+        yield 'a tier on it' => ['"models": {"w": {"platform": "p", "model": "a", "modalities": {"input": ["audio"]}}}, "agents": {"main": {"model": "w"}}', 'whose "modalities.input" is "audio": a tier chats'];
+        yield 'the memory model' => ['"models": {"w": {"platform": "p", "model": "a", "modalities": {"input": ["audio"]}}}, "advanced": {"memory": {"model": "w"}}', 'whose "modalities.input" is "audio": memory tasks write text'];
+        yield 'reasoning' => ['"models": {"w": {"platform": "p", "model": "a", "modalities": {"input": ["audio"]}, "reasoning": {"low": {}}}}', 'so it cannot declare "reasoning"'];
+    }
+
+    #[DataProvider('invalidTranscriptionSetups')]
+    public function testATranscriptionModelOnlyTranscribes(string $sections, string $message): void
+    {
+        $this->expectException(InvalidConfigException::class);
+        $this->expectExceptionMessage($message);
+
+        $this->config('{"platforms": {"p": {"base_url": "https://x"}}, '.$sections.'}')->validate();
+    }
+
+    public function testVoiceDefaultsToNoReadingAloud(): void
+    {
+        self::assertSame(['max_seconds' => 120, 'read_aloud' => false, 'read_aloud_max_chars' => 4000], $this->config('{}')->voice());
+    }
+
+    public function testVoiceIsReadFromAdvanced(): void
+    {
+        $config = $this->config('{'.self::VOICE_MODELS.', "advanced": {"voice": {"max_seconds": 60, "read_aloud": true, "read_aloud_max_chars": 1500}}}');
+        $config->validate();
+
+        self::assertSame(['max_seconds' => 60, 'read_aloud' => true, 'read_aloud_max_chars' => 1500], $config->voice());
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function invalidVoice(): iterable
+    {
+        yield 'unknown key' => ['{"transcription_model": "whisper"}', 'advanced.voice.transcription_model'];
+        yield 'too long a recording' => ['{"max_seconds": 3600}', '"advanced.voice.max_seconds" must be a whole number between 5 and 600'];
+        yield 'not a number' => ['{"read_aloud_max_chars": "4000"}', '"advanced.voice.read_aloud_max_chars" must be a whole number between 200 and 20000'];
+        yield 'not a boolean' => ['{"read_aloud": "yes"}', '"advanced.voice.read_aloud" must be true or false'];
+        yield 'a voice without an audio model' => ['{"read_aloud": true}', '"advanced.voice.read_aloud" needs a model whose "modalities.output" is "audio"'];
+    }
+
+    #[DataProvider('invalidVoice')]
+    public function testAnInvalidVoiceIsRefused(string $voice, string $message): void
+    {
+        $this->expectException(InvalidConfigException::class);
+        $this->expectExceptionMessage($message);
+
+        $this->config('{"advanced": {"voice": '.$voice.'}}')->validate();
     }
 
     /**

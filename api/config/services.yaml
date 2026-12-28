@@ -143,6 +143,14 @@ services:
         factory: ['@App\Media\MediaEndpointFactory', 'create']
         arguments: [!php/const App\Enum\MediaKind::Video]
 
+    app.media_endpoint.transcription:
+        class: App\Media\MediaEndpoint
+        factory: ['@App\Media\MediaEndpointFactory', 'createTranscription']
+
+    App\Media\Transcriber:
+        arguments:
+            $endpoint: '@app.media_endpoint.transcription'
+
     App\Media\ImageGenerator:
         arguments:
             $endpoint: '@app.media_endpoint.image'

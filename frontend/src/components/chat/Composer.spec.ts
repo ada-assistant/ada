@@ -1,10 +1,13 @@
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useTiersStore } from '@/stores/tiers'
 import Composer from './Composer.vue'
+
+const dictation = vi.hoisted(() => ({ startRecording: vi.fn(), transcribe: vi.fn() }))
+vi.mock('@/lib/dictation', () => dictation)
 
 const modes = [
   { name: 'light', label: 'Light', description: 'Fast.', is_default: true },
@@ -573,5 +576,84 @@ describe('Composer folded and open', () => {
     const w = render({ collapsible: false })
     expect(bar(w).attributes('data-expanded')).toBeDefined()
     w.unmount()
+  })
+})
+
+describe('Composer dictation', () => {
+  const recorder = { stop: vi.fn(), cancel: vi.fn() }
+
+  function dictating(features: Record<string, unknown> = { dictation: true, dictation_max_seconds: 120, dictation_external: true }) {
+    vi.stubGlobal('MediaRecorder', class {})
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: vi.fn() } })
+    const w = render()
+    useAuthStore().session = { uploads, features } as never
+    return w
+  }
+  const settle = async () => {
+    for (let i = 0; i < 20; i++) await Promise.resolve()
+    await flush()
+  }
+
+  beforeEach(() => {
+    recorder.stop.mockReset().mockResolvedValue(new Blob(['sound']))
+    recorder.cancel.mockReset()
+    dictation.startRecording.mockReset().mockResolvedValue(recorder)
+    dictation.transcribe.mockReset().mockResolvedValue('il fait beau')
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('has no microphone button on an instance that does not transcribe', async () => {
+    const w = dictating({ dictation: false })
+    await flush()
+
+    expect(w.find('[data-dictate]').exists()).toBe(false)
+  })
+
+  it('says the recording leaves the instance, then puts what was said at the caret without sending', async () => {
+    const w = dictating()
+    await flush()
+    const textarea = w.find('textarea')
+    await textarea.setValue('Demain matin.')
+    textarea.element.setSelectionRange(6, 6)
+
+    await w.find('[data-dictate]').trigger('click')
+    await settle()
+
+    expect(w.find('[data-dictate]').attributes('aria-pressed')).toBe('true')
+    expect(w.find('[data-dictation]').text()).toContain('chat.composer.dictation.external')
+
+    await w.find('[data-dictate]').trigger('click')
+    await settle()
+
+    expect(textarea.element.value).toBe('Demain il fait beau matin.')
+    expect(textarea.element.selectionStart).toBe(19)
+    expect(w.find('[data-dictation]').exists()).toBe(false)
+    expect(w.emitted('send')).toBeUndefined()
+  })
+
+  it('shows why a dictation failed where an upload says it', async () => {
+    dictation.startRecording.mockRejectedValue({ reason: 'denied' })
+    const w = dictating()
+    await flush()
+
+    await w.find('[data-dictate]').trigger('click')
+    await settle()
+
+    expect(w.find('[role="alert"]').text()).toBe('chat.composer.dictation.error.denied')
+    expect(w.find('[data-dictation]').exists()).toBe(false)
+  })
+
+  it('throws the recording away on cancel', async () => {
+    const w = dictating()
+    await flush()
+    await w.find('[data-dictate]').trigger('click')
+    await settle()
+
+    await w.find('[data-dictation] button').trigger('click')
+    await settle()
+
+    expect(recorder.cancel).toHaveBeenCalledOnce()
+    expect(dictation.transcribe).not.toHaveBeenCalled()
+    expect(w.find('textarea').element.value).toBe('')
   })
 })

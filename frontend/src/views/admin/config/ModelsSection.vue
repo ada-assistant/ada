@@ -41,7 +41,7 @@ type Draft = {
   rest: ConfigObject
 }
 const FIELDS = ['platform', 'model', 'privacy', 'profile', 'modalities', 'options', 'reasoning', 'context_budget_tokens', 'inline_memory', 'tool_disclosure', 'compact_prompt', 'exclude_tools', 'path', 'quota_cost', 'quota_multiplier', 'price']
-const PATHS = { image: '/v1/images/generations', audio: '/v1/audio/speech', video: '/v1/videos' } as Record<string, string>
+const PATHS = { image: '/v1/images/generations', audio: '/v1/audio/speech', video: '/v1/videos', transcription: '/v1/audio/transcriptions' } as Record<string, string>
 
 const { t } = useTrans()
 const store = useAdminConfigStore()
@@ -52,7 +52,7 @@ onMounted(() => guarded(store.loadProviderTypes))
 
 // the models the provider's type is known to serve: suggestions, a newer one is typed by its name
 const suggestions = (draft: Draft) => (draft.output === 'text' ? (store.providerType(draft.platform)?.models ?? []) : [])
-const outputs = (draft: Draft) => (store.providerType(draft.platform)?.serves_media === false && draft.output === 'text' ? ['text'] : ['text', 'image', 'audio', 'video'])
+const outputs = (draft: Draft) => (store.providerType(draft.platform)?.serves_media === false && draft.output === 'text' ? ['text'] : ['text', 'image', 'audio', 'video', 'transcription'])
 
 // a known model brings what is known of it; what is already written is the administrator's
 function applySuggestion(draft: Draft): void {
@@ -75,12 +75,14 @@ function numeric(draft: Draft, key: 'context_budget_tokens' | 'quota_cost' | 'qu
 function toDraft(entry: ConfigObject): Draft {
   const modalities = asObject(entry.modalities)
   const outputs = Array.isArray(modalities.output) ? modalities.output : []
+  // a model that reads audio transcribes: it is listed with what a model makes, though it is written as an input
+  const transcribes = Array.isArray(modalities.input) && modalities.input.includes('audio')
   return {
     platform: String(entry.platform ?? platforms.value[0] ?? ''),
     model: String(entry.model ?? ''),
     privacy: String(entry.privacy ?? 'public'),
     profile: String(entry.profile ?? 'standard'),
-    output: String(outputs[0] ?? 'text'),
+    output: transcribes ? 'transcription' : String(outputs[0] ?? 'text'),
     vision: Array.isArray(modalities.input) && modalities.input.includes('image'),
     options: toJson(entry.options),
     reasoning: toModes(entry.reasoning),
@@ -122,7 +124,7 @@ function chatKeys(draft: Draft): ConfigObject {
 
 function mediaKeys(draft: Draft): ConfigObject {
   return {
-    modalities: { output: [draft.output] },
+    modalities: draft.output === 'transcription' ? { input: ['audio'] } : { output: [draft.output] },
     ...(draft.path.trim() !== '' ? { path: draft.path.trim() } : {}),
     ...numeric(draft, 'quota_cost'),
     ...numeric(draft, 'quota_multiplier'),

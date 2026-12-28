@@ -11,6 +11,8 @@ const DYNAMIC = [
   /^palette\.age\./,
   /^chat\.greeting\./,
   /^chat\.examples\./,
+  /^chat\.composer\.dictation\.error\./,
+  /^chat\.assistant\.read_aloud_error\./,
   /^login\.sso\.error\./,
   /^calendar\.provider\./,
   /^device_verify\.(approved|denied)\./,

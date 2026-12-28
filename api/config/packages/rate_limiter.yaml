@@ -96,6 +96,20 @@ framework:
             limit: 10
             interval: '1 minute'
 
+        # a dictation is a paid call to the transcription model and holds a web thread while it lasts
+        # (per authenticated user)
+        web_transcription:
+            policy: sliding_window
+            limit: 20
+            interval: '1 minute'
+
+        # reading an answer aloud is a paid call to the audio model; a second listen is served from
+        # the cache and costs nothing (per authenticated user)
+        web_speech:
+            policy: sliding_window
+            limit: 10
+            interval: '1 minute'
+
         # unknown addresses are not throttled by the reset-password bundle (it only counts per known
         # user), so without this the endpoint is a free mail cannon and an enumeration oracle by
         # timing. Keyed by IP; once spent the answer stays a 202 with no mail, never a 429 that

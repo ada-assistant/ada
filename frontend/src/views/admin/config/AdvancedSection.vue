@@ -76,10 +76,11 @@ const GROUPS: Array<{ id: string; fields: NumberField[] }> = [
   { id: 'usage', fields: [n('usage.alert_threshold', 80, { max: 100, help: true }), n('usage.retention_months', 24, { min: 3, max: 120 })] },
   { id: 'quota', fields: [n('quota.default_input', 5000000, { max: 2147483647 }), n('quota.default_output', 1000000, { max: 2147483647 })] },
   { id: 'audit', fields: [n('audit.retention_days', 365, { min: 30, max: 3650, help: true })] },
+  { id: 'voice', fields: [n('voice.max_seconds', 120, { min: 5, max: 600, help: true }), n('voice.read_aloud_max_chars', 4000, { min: 200, max: 20000, help: true })] },
 ]
 const NUMBERS = GROUPS.flatMap((group) => group.fields.map((field) => field.path))
 const TEXTS = ['memory.model', 'subagent.tier', 'backup.schedule', 'usage.currency']
-const OTHERS = ['memory.dream.enabled', 'memory.options', 'audit.store_ip']
+const OTHERS = ['memory.dream.enabled', 'memory.options', 'audit.store_ip', 'voice.read_aloud']
 
 const { t } = useTrans()
 const store = useAdminConfigStore()
@@ -92,6 +93,7 @@ const tiers = computed(() => Object.keys(store.section('agents')))
 const values = reactive({} as Record<string, string | number>)
 const dream = ref(false)
 const storeIp = ref(true)
+const readAloud = ref(false)
 const memoryOptions = ref('')
 // the keys no field edits, written back as they came
 let rest: ConfigObject = {}
@@ -121,6 +123,7 @@ watchEffect(() => {
   for (const path of [...NUMBERS, ...TEXTS]) values[path] = String(read(advanced, path) ?? '')
   dream.value = read(advanced, 'memory.dream.enabled') === true
   storeIp.value = read(advanced, 'audit.store_ip') !== false
+  readAloud.value = read(advanced, 'voice.read_aloud') === true
   memoryOptions.value = toJson(read(advanced, 'memory.options'))
   for (const path of [...NUMBERS, ...TEXTS, ...OTHERS]) write(others, path, undefined)
   rest = others
@@ -139,6 +142,7 @@ async function save(): Promise<void> {
   for (const path of TEXTS) if (String(values[path]).trim() !== '') write(next, path, String(values[path]).trim())
   if (dream.value) write(next, 'memory.dream.enabled', true)
   if (!storeIp.value) write(next, 'audit.store_ip', false)
+  if (readAloud.value) write(next, 'voice.read_aloud', true)
   if (await form.submit(() => store.save('advanced', next))) toasts.success(t('admin.config.flash.saved'))
 }
 </script>
@@ -173,6 +177,9 @@ async function save(): Promise<void> {
 
       <Field v-if="group.id === 'audit'" :label="t('admin.advanced.audit_store_ip')" for="audit_store_ip" inline :help="t('admin.advanced.audit_store_ip_help')">
         <SwitchField id="audit_store_ip" v-model="storeIp" />
+      </Field>
+      <Field v-if="group.id === 'voice'" :label="t('admin.advanced.voice_read_aloud')" for="voice_read_aloud" inline :help="t('admin.advanced.voice_read_aloud_help')">
+        <SwitchField id="voice_read_aloud" v-model="readAloud" />
       </Field>
 
       <div v-for="(row, index) in rows(group.fields)" :key="index" class="field-grid">

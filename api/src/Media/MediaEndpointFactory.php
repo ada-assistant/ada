@@ -34,13 +34,27 @@ final readonly class MediaEndpointFactory
 
     public function create(MediaKind $kind): MediaEndpoint
     {
-        $config = $this->config->current();
-        $model = $config->mediaModel(match ($kind) {
+        return $this->build($kind, match ($kind) {
             MediaKind::Image => AdaConfig::OUTPUT_IMAGE,
             MediaKind::Audio => AdaConfig::OUTPUT_AUDIO,
             MediaKind::Video => AdaConfig::OUTPUT_VIDEO,
             MediaKind::File => throw new \LogicException('No model generates a file.'),
         });
+    }
+
+    // the model that reads a recording: it makes no file, audio is what it is sent
+    public function createTranscription(): MediaEndpoint
+    {
+        return $this->build(MediaKind::Audio, AdaConfig::OUTPUT_TRANSCRIPTION);
+    }
+
+    /**
+     * @param AdaConfig::OUTPUT_IMAGE|AdaConfig::OUTPUT_AUDIO|AdaConfig::OUTPUT_VIDEO|AdaConfig::OUTPUT_TRANSCRIPTION $output
+     */
+    private function build(MediaKind $kind, string $output): MediaEndpoint
+    {
+        $config = $this->config->current();
+        $model = $config->mediaModel($output);
         if (null === $model) {
             return new MediaEndpoint($this->httpClient, $this->fetcher, $kind);
         }

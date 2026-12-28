@@ -19,8 +19,10 @@ use App\Api\Resource\MercureResource;
 use App\Api\Resource\SessionResource;
 use App\Api\Resource\SignInMethodsResource;
 use App\Api\Resource\SsoProviderResource;
+use App\Api\Resource\VoiceFeaturesResource;
 use App\Attachment\UploadValidator;
 use App\Entity\User;
+use App\Media\VoiceSettings;
 use App\Repository\NotificationRepository;
 use App\Repository\PasskeyRepository;
 use App\Repository\UserIdentityRepository;
@@ -51,6 +53,7 @@ final class AuthController extends AbstractController
         private readonly UserPresenter $userPresenter,
         private readonly Security $security,
         private readonly UploadValidator $uploadValidator,
+        private readonly VoiceSettings $voice,
         private readonly NotificationRepository $notificationRepository,
         private readonly UserIdentityRepository $identities,
         private readonly SsoProviderRegistry $ssoProviders,
@@ -125,6 +128,7 @@ final class AuthController extends AbstractController
             $this->notificationRepository->countUnreadByOwner($user),
             $this->notificationRepository->countAttentionByOwner($user),
             new SignInMethodsResource($user->hasPassword(), [] !== $passkeys, $sso),
+            new VoiceFeaturesResource($this->voice->dictation(), $this->voice->maxSeconds(), $this->voice->dictationExternal(), $this->voice->readAloud(), $this->voice->readAloudExternal()),
             '' === $this->vapidPublicKey ? null : $this->vapidPublicKey,
         ));
     }

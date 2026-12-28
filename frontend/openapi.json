@@ -5288,6 +5288,130 @@
                 }
             }
         },
+        "/api/web/conversations/{uuid}/messages/{id}/speech": {
+            "post": {
+                "operationId": "post_api_web_speech_create",
+                "parameters": [
+                    {
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "[0-9a-f]{8}-[0-9a-f]{4}-[13-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
+                        }
+                    },
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "[0-9]+"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Where the spoken answer is served",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SpeechResource"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "`nothing_to_read`: the answer holds nothing a voice can say",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many readings, or `quota_exceeded`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "502": {
+                        "description": "`speech_failed`: the audio model did not answer",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "`read_aloud_unavailable`: the instance has no voice",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/web/conversations/{uuid}/messages/{id}/speech/{key}": {
+            "get": {
+                "operationId": "get_api_web_speech_show",
+                "parameters": [
+                    {
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "[0-9a-f]{8}-[0-9a-f]{4}-[13-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
+                        }
+                    },
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "[0-9]+"
+                        }
+                    },
+                    {
+                        "name": "key",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "[a-f0-9]{32}"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The spoken answer",
+                        "content": {
+                            "audio/*": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/web/login/sso": {
             "get": {
                 "operationId": "get_api_web_sso_providers",
@@ -5660,6 +5784,92 @@
                     },
                     "403": {
                         "description": "`reauth_required`: the last sign-in with a password or a passkey is too old",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/web/transcriptions": {
+            "post": {
+                "operationId": "post_api_web_transcriptions",
+                "requestBody": {
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "required": [
+                                    "audio"
+                                ],
+                                "properties": {
+                                    "audio": {
+                                        "description": "a recording: WebM, MP4, Ogg, MP3 or WAV, 10 MB at most",
+                                        "type": "string",
+                                        "format": "binary"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "What was said",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TranscriptionResource"
+                                }
+                            }
+                        }
+                    },
+                    "413": {
+                        "description": "`audio_too_large`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "415": {
+                        "description": "`audio_unsupported`: not a recording",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many dictations, or `quota_exceeded`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "502": {
+                        "description": "`transcription_failed`: the transcription model did not answer",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "`transcription_unavailable`: the instance has no transcription model",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -8152,6 +8362,33 @@
                 },
                 "type": "object"
             },
+            "VoiceFeaturesResource": {
+                "required": [
+                    "dictation",
+                    "dictation_max_seconds",
+                    "dictation_external",
+                    "read_aloud",
+                    "read_aloud_external"
+                ],
+                "properties": {
+                    "dictation": {
+                        "type": "boolean"
+                    },
+                    "dictation_max_seconds": {
+                        "type": "integer"
+                    },
+                    "dictation_external": {
+                        "type": "boolean"
+                    },
+                    "read_aloud": {
+                        "type": "boolean"
+                    },
+                    "read_aloud_external": {
+                        "type": "boolean"
+                    }
+                },
+                "type": "object"
+            },
             "SessionResource": {
                 "required": [
                     "user",
@@ -8160,7 +8397,8 @@
                     "uploads",
                     "notifications_unread",
                     "badge_count",
-                    "sign_in_methods"
+                    "sign_in_methods",
+                    "features"
                 ],
                 "properties": {
                     "user": {
@@ -8183,6 +8421,9 @@
                     },
                     "sign_in_methods": {
                         "$ref": "#/components/schemas/SignInMethodsResource"
+                    },
+                    "features": {
+                        "$ref": "#/components/schemas/VoiceFeaturesResource"
                     },
                     "vapid_public_key": {
                         "type": "string",
@@ -10714,6 +10955,21 @@
                 },
                 "type": "object"
             },
+            "SpeechResource": {
+                "required": [
+                    "url",
+                    "truncated"
+                ],
+                "properties": {
+                    "url": {
+                        "type": "string"
+                    },
+                    "truncated": {
+                        "type": "boolean"
+                    }
+                },
+                "type": "object"
+            },
             "SsoProviderListResource": {
                 "required": [
                     "providers"
@@ -10912,6 +11168,17 @@
                         "items": {
                             "type": "string"
                         }
+                    }
+                },
+                "type": "object"
+            },
+            "TranscriptionResource": {
+                "required": [
+                    "text"
+                ],
+                "properties": {
+                    "text": {
+                        "type": "string"
                     }
                 },
                 "type": "object"

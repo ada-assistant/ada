@@ -125,7 +125,7 @@ final class AdaConfig
     private const TIER_SURFACES = ['web', 'cli'];
     public const array SECTIONS = ['platforms', 'models', 'agents', 'sso', 'channels', 'web_search', 'advanced'];
 
-    private const ADVANCED_KEYS = ['max_tool_calls', 'max_output_tokens', 'http_timeout', 'streaming_flush_interval', 'context_budget_tokens', 'context_keep_tool_results', 'memory', 'subagent', 'device', 'attachments', 'artifacts', 'triggers', 'backup', 'audit', 'usage', 'quota'];
+    private const ADVANCED_KEYS = ['max_tool_calls', 'max_output_tokens', 'http_timeout', 'streaming_flush_interval', 'context_budget_tokens', 'context_keep_tool_results', 'memory', 'subagent', 'device', 'attachments', 'artifacts', 'triggers', 'backup', 'audit', 'usage', 'quota', 'voice'];
 
     // the chat transport's redelivery timeout is 1200s and the whole turn has to fit in it, not only the delegations
     private const SUBAGENT_MAX_DURATION_CEILING = 900;
@@ -134,6 +134,8 @@ final class AdaConfig
     public const OUTPUT_IMAGE = 'image';
     public const OUTPUT_AUDIO = 'audio';
     public const OUTPUT_VIDEO = 'video';
+    // not a value of "modalities.output": what a model that reads audio and writes text is, {"input": ["audio"]}
+    public const OUTPUT_TRANSCRIPTION = 'transcription';
 
     private const OUTPUTS = [self::OUTPUT_TEXT, self::OUTPUT_IMAGE, self::OUTPUT_AUDIO, self::OUTPUT_VIDEO];
 
@@ -204,6 +206,7 @@ final class AdaConfig
             foreach ([self::OUTPUT_IMAGE, self::OUTPUT_AUDIO, self::OUTPUT_VIDEO] as $output) {
                 $this->mediaModel($output);
             }
+            $this->voice();
             $this->subagentTier();
             $this->assertNumbers();
             $this->webSearchApiKey();
@@ -272,7 +275,7 @@ final class AdaConfig
             }
 
             if (self::OUTPUT_TEXT !== $models[$modelRef]['output']) {
-                throw new \RuntimeException(\sprintf('Ada config: agent tier "%s" references model "%s" whose "modalities.output" is "%s": a tier chats, so it needs a text model.', $name, $modelRef, $models[$modelRef]['output']));
+                throw new \RuntimeException(\sprintf('Ada config: agent tier "%s" references model "%s" whose %s: a tier chats, so it needs a text model.', $name, $modelRef, self::modality($models[$modelRef]['output'], ' is ')));
             }
 
             $multiplier = $entry['quota_multiplier'] ?? 1;
@@ -426,15 +429,15 @@ final class AdaConfig
             ['input' => $inputs, 'output' => $output] = $this->modalities($name, $entry['modalities'] ?? null);
 
             if (self::OUTPUT_TEXT !== $output && isset($entry['reasoning'])) {
-                throw new \RuntimeException(\sprintf('Ada config: model "%s" has "modalities.output": "%s", so it cannot declare "reasoning".', $name, $output));
+                throw new \RuntimeException(\sprintf('Ada config: model "%s" has %s, so it cannot declare "reasoning".', $name, self::modality($output)));
             }
 
             if (self::OUTPUT_TEXT !== $output) {
                 if (!$platforms[$platform]['type']->servesMedia()) {
-                    throw new \RuntimeException(\sprintf('Ada config: model "%s" has "modalities.output": "%s", which a platform of type "%s" does not serve. Declare its server as a "generic" platform, with the model\'s "path".', $name, $output, $platforms[$platform]['type']->value));
+                    throw new \RuntimeException(\sprintf('Ada config: model "%s" has %s, which a platform of type "%s" does not serve. Declare its server as a "generic" platform, with the model\'s "path".', $name, self::modality($output), $platforms[$platform]['type']->value));
                 }
                 if (isset($outputNames[$output])) {
-                    throw new \RuntimeException(\sprintf('Ada config: models "%s" and "%s" both have "modalities.output": "%s". At most one model may produce each kind of output.', $outputNames[$output], $name, $output));
+                    throw new \RuntimeException(\sprintf('Ada config: models "%s" and "%s" both have %s. At most one model may %s.', $outputNames[$output], $name, self::modality($output), self::OUTPUT_TRANSCRIPTION === $output ? 'transcribe' : 'produce each kind of output'));
                 }
                 $outputNames[$output] = $name;
             }
@@ -447,7 +450,7 @@ final class AdaConfig
 
                 // it is appended to the platform's base_url: no query, fragment, space or parent segment
                 if (!\is_string($path) || 1 !== preg_match('#^/[A-Za-z0-9._~/-]*$#', $path) || str_contains($path, '..')) {
-                    throw new \RuntimeException(\sprintf('Ada config: model "%s" key "path" must be an absolute path such as "/v1/images/generations", "/v1/audio/speech" or "/v1/videos".', $name));
+                    throw new \RuntimeException(\sprintf('Ada config: model "%s" key "path" must be an absolute path such as "/v1/images/generations", "/v1/audio/speech", "/v1/audio/transcriptions" or "/v1/videos".', $name));
                 }
             }
 
@@ -527,7 +530,7 @@ final class AdaConfig
             }
 
             if (self::OUTPUT_TEXT !== $models[$memoryName]['output']) {
-                throw new \RuntimeException(\sprintf('Ada config: "advanced.memory.model" references "%s" whose "modalities.output" is "%s": memory tasks write text.', $memoryName, $models[$memoryName]['output']));
+                throw new \RuntimeException(\sprintf('Ada config: "advanced.memory.model" references "%s" whose %s: memory tasks write text.', $memoryName, self::modality($models[$memoryName]['output'], ' is ')));
             }
         }
 
@@ -753,7 +756,9 @@ final class AdaConfig
      * "models" entry with that "output". Declared once, not per tier — the user never picks it,
      * the assistant just makes the file.
      *
-     * @param self::OUTPUT_IMAGE|self::OUTPUT_AUDIO|self::OUTPUT_VIDEO $output
+     * The transcription model (dictation) is found the same way: the one entry that reads audio.
+     *
+     * @param self::OUTPUT_IMAGE|self::OUTPUT_AUDIO|self::OUTPUT_VIDEO|self::OUTPUT_TRANSCRIPTION $output
      *
      * @return ModelConfig|null null when none is configured (the tool is then gated out)
      */
@@ -769,8 +774,44 @@ final class AdaConfig
     }
 
     /**
+     * Dictation and reading an answer aloud: how long a recording may be, and whether the audio model is
+     * a voice (a music model would otherwise read the answers).
+     *
+     * @return array{max_seconds: int, read_aloud: bool, read_aloud_max_chars: int}
+     */
+    public function voice(): array
+    {
+        $voice = $this->advancedSection('voice', '{"max_seconds": 120, "read_aloud": true}');
+        self::assertKnownKeys($voice, ['max_seconds', 'read_aloud', 'read_aloud_max_chars'], 'advanced.voice.');
+
+        $numbers = [];
+        foreach (['max_seconds' => [120, 5, 600], 'read_aloud_max_chars' => [4000, 200, 20_000]] as $key => [$default, $min, $max]) {
+            $numbers[$key] = $voice[$key] ?? $default;
+            if (!\is_int($numbers[$key]) || $numbers[$key] < $min || $numbers[$key] > $max) {
+                throw new \RuntimeException(\sprintf('Ada config: "advanced.voice.%s" must be a whole number between %d and %d.', $key, $min, $max));
+            }
+        }
+
+        $readAloud = $voice['read_aloud'] ?? false;
+        if (!\is_bool($readAloud)) {
+            throw new \RuntimeException('Ada config: "advanced.voice.read_aloud" must be true or false.');
+        }
+        if ($readAloud && null === $this->mediaModel(self::OUTPUT_AUDIO)) {
+            throw new \RuntimeException('Ada config: "advanced.voice.read_aloud" needs a model whose "modalities.output" is "audio": the voice that reads the answers.');
+        }
+
+        return ['max_seconds' => $numbers['max_seconds'], 'read_aloud' => $readAloud, 'read_aloud_max_chars' => $numbers['read_aloud_max_chars']];
+    }
+
+    private static function modality(string $output, string $link = ': '): string
+    {
+        return self::OUTPUT_TRANSCRIPTION === $output ? '"modalities.input"'.$link.'"audio"' : '"modalities.output"'.$link.'"'.$output.'"';
+    }
+
+    /**
      * What a model reads and what it makes, as on a model card: "input" (text, plus image for a
-     * vision model) and a single "output" kind. Absent means text in, text out.
+     * vision model, or audio alone for a transcription model) and a single "output" kind. Absent
+     * means text in, text out.
      *
      * @return array{input: list<string>, output: string}
      */
@@ -789,7 +830,7 @@ final class AdaConfig
         }
 
         $lists = [];
-        foreach (['input' => [self::OUTPUT_TEXT, 'image'], 'output' => self::OUTPUTS] as $side => $allowed) {
+        foreach (['input' => [self::OUTPUT_TEXT, 'image', 'audio'], 'output' => self::OUTPUTS] as $side => $allowed) {
             $values = $raw[$side] ?? [self::OUTPUT_TEXT];
 
             if (!\is_array($values) || !array_is_list($values) || [] === $values || \count($values) !== \count(array_unique($values, \SORT_REGULAR))) {
@@ -803,6 +844,14 @@ final class AdaConfig
             }
 
             $lists[$side] = $values;
+        }
+
+        if (\in_array('audio', $lists['input'], true)) {
+            if (['audio'] !== $lists['input'] || [self::OUTPUT_TEXT] !== $lists['output']) {
+                throw new \RuntimeException(\sprintf('Ada config: model "%s" reads audio ("modalities.input") only as a transcription model: {"input": ["audio"], "output": ["text"]}.', $model));
+            }
+
+            return ['input' => ['audio'], 'output' => self::OUTPUT_TRANSCRIPTION];
         }
 
         if (!\in_array(self::OUTPUT_TEXT, $lists['input'], true)) {

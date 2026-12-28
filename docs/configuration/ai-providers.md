@@ -174,7 +174,28 @@ voices are specific to each provider.
            "options": { "voice": "nova" } }
 ```
 
-Only one model can output audio: a voice or a music model, not both.
+Only one model can output audio: a voice or a music model, not both. A voice can also read the answers
+aloud: turn on `advanced.voice.read_aloud` (see [Dictation and reading aloud](instance.md#dictation-and-reading-aloud)).
+
+### Transcription
+
+Dictation calls `POST <base_url>/v1/audio/transcriptions`, OpenAI's speech-to-text, with the recording
+as a form (`file`, `model`, `response_format: json`, and the user's language as a hint). What you put
+in `options` is added to the form: a `language` of your own, a `prompt`, a `temperature`.
+
+| Provider | `base_url` | Example model |
+|---|---|---|
+| OpenAI | `https://api.openai.com` | `gpt-4o-mini-transcribe`, `whisper-1` |
+| Groq | `https://api.groq.com/openai` | `whisper-large-v3-turbo` |
+| Mistral | `https://api.mistral.ai` | `voxtral-mini-latest` |
+| Self-hosted | your server | Speaches (faster-whisper), LocalAI, vLLM |
+
+```json
+"whisper": { "platform": "local", "model": "whisper-large-v3", "privacy": "private",
+             "modalities": { "input": ["audio"] }, "quota_cost": 500 }
+```
+
+A provider that reports no token usage (Whisper bills by the minute) is billed `quota_cost` per dictation.
 
 ### Video
 

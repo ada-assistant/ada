@@ -29,6 +29,7 @@ final readonly class SessionResource
         public int $badgeCount,
         #[SerializedName('sign_in_methods')]
         public SignInMethodsResource $signInMethods,
+        public VoiceFeaturesResource $features,
         #[SerializedName('vapid_public_key')]
         public ?string $vapidPublicKey = null,
     ) {

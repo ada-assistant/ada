@@ -1915,6 +1915,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/web/conversations/{uuid}/messages/{id}/speech": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_api_web_speech_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/conversations/{uuid}/messages/{id}/speech/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_api_web_speech_show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/web/login/sso": {
         parameters: {
             query?: never;
@@ -2089,6 +2121,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["post_api_web_me_totp_recovery_codes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/transcriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_api_web_transcriptions"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2846,6 +2894,13 @@ export interface components {
             passkey: boolean;
             sso: components["schemas"]["SsoProviderResource"][];
         };
+        VoiceFeaturesResource: {
+            dictation: boolean;
+            dictation_max_seconds: number;
+            dictation_external: boolean;
+            read_aloud: boolean;
+            read_aloud_external: boolean;
+        };
         SessionResource: {
             user: components["schemas"]["UserResource"];
             passkey_prompt_eligible: boolean;
@@ -2854,6 +2909,7 @@ export interface components {
             notifications_unread: number;
             badge_count: number;
             sign_in_methods: components["schemas"]["SignInMethodsResource"];
+            features: components["schemas"]["VoiceFeaturesResource"];
             /** @default null */
             vapid_public_key: string | null;
         };
@@ -3496,6 +3552,10 @@ export interface components {
         SetupResource: {
             required: boolean;
         };
+        SpeechResource: {
+            url: string;
+            truncated: boolean;
+        };
         SsoProviderListResource: {
             providers: components["schemas"]["SsoProviderResource"][];
         };
@@ -3547,6 +3607,9 @@ export interface components {
         };
         TotpRecoveryCodesResource: {
             recovery_codes: string[];
+        };
+        TranscriptionResource: {
+            text: string;
         };
         WebSessionResource: {
             id: number;
@@ -7922,6 +7985,89 @@ export interface operations {
             };
         };
     };
+    post_api_web_speech_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Where the spoken answer is served */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpeechResource"];
+                };
+            };
+            /** @description `nothing_to_read`: the answer holds nothing a voice can say */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+            /** @description Too many readings, or `quota_exceeded` */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+            /** @description `speech_failed`: the audio model did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+            /** @description `read_aloud_unavailable`: the instance has no voice */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+        };
+    };
+    get_api_web_speech_show: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+                id: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The spoken answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "audio/*": string;
+                };
+            };
+        };
+    };
     get_api_web_sso_providers: {
         parameters: {
             query?: never;
@@ -8281,6 +8427,81 @@ export interface operations {
             };
             /** @description `totp_disabled`: no authenticator app is set up */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+        };
+    };
+    post_api_web_transcriptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description a recording: WebM, MP4, Ogg, MP3 or WAV, 10 MB at most
+                     */
+                    audio: string;
+                };
+            };
+        };
+        responses: {
+            /** @description What was said */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TranscriptionResource"];
+                };
+            };
+            /** @description `audio_too_large` */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+            /** @description `audio_unsupported`: not a recording */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+            /** @description Too many dictations, or `quota_exceeded` */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+            /** @description `transcription_failed`: the transcription model did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+            /** @description `transcription_unavailable`: the instance has no transcription model */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

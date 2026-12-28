@@ -16,6 +16,8 @@ namespace App\Tests\Controller\Api\Web;
 use App\Entity\Passkey;
 use App\Entity\User;
 use App\Factory\UserFactory;
+use App\Media\VoiceSettings;
+use App\Tests\Double\StaticConfigStore;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\HttpFoundation\Cookie;
@@ -123,6 +125,26 @@ final class AuthApiTest extends WebTestCase
         self::assertSame([\sprintf('user/%d/conversation/:id/events', $user->getId())], $data['mercure']['patterns']);
         self::assertTrue($data['passkey_prompt_eligible']);
         self::assertSame($_ENV['VAPID_PUBLIC_KEY'], $data['vapid_public_key']);
+        // no voice model in the suite's configuration: the interface shows neither control
+        self::assertSame(['dictation' => false, 'dictation_max_seconds' => 120, 'dictation_external' => false, 'read_aloud' => false, 'read_aloud_external' => false], $data['features']);
+    }
+
+    public function testMeSaysWhatTheVoiceModelsAllow(): void
+    {
+        $client = self::createClient();
+        self::getContainer()->set(VoiceSettings::class, new VoiceSettings(new StaticConfigStore([
+            'platforms' => ['p' => ['base_url' => 'https://x']],
+            'models' => [
+                'whisper' => ['platform' => 'p', 'model' => 'whisper-1', 'modalities' => ['input' => ['audio']]],
+                'tts' => ['platform' => 'p', 'model' => 'tts', 'modalities' => ['output' => ['audio']], 'privacy' => 'private'],
+            ],
+            'advanced' => ['voice' => ['max_seconds' => 90, 'read_aloud' => true]],
+        ])));
+        $client->loginUser(UserFactory::createOne());
+
+        $data = $this->api($client, 'GET', '/api/web/me');
+
+        self::assertSame(['dictation' => true, 'dictation_max_seconds' => 90, 'dictation_external' => true, 'read_aloud' => true, 'read_aloud_external' => false], $data['features']);
     }
 
     public function testMePostsTheMercureCookieWithAnExpiry(): void

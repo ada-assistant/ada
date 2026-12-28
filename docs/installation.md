@@ -147,6 +147,9 @@ Whatever the proxy:
 - It must keep the public host and port in `Host`: the isolated frame of an artifact only loads
   its charting and diagram scripts from the origin Ada sees. With a rewritten host, HTML artifacts
   lose their charts and diagrams stay blank.
+- If it sets a `Permissions-Policy` header of its own, that header must allow `microphone=(self)`:
+  Ada sends it for [dictation](configuration/instance.md#dictation-and-reading-aloud), and a proxy
+  that answers `microphone=()` takes the microphone away from the message box.
 - Port 8080 is plain HTTP and trusts those headers: keep it off the internet. It is published on
   `127.0.0.1` only, which is what a proxy on the same host needs. For a proxy on another host, set
   `ADA_PORT=8080` and close the port in the firewall to everything but the proxy (a port published by
