@@ -60,7 +60,8 @@ final class AdaConfig
         ],
         'device' => [
             'call_timeout' => ['ADA_DEVICE_CALL_TIMEOUT', '60', 'whole', 1],
-            'turn_budget' => ['ADA_DEVICE_TURN_BUDGET', '600', 'whole', 1],
+            // a terminal turn runs builds and test suites; it still has to end before the queue hands it out again (1200 s)
+            'turn_budget' => ['ADA_DEVICE_TURN_BUDGET', '900', 'whole', 1],
             'online_grace' => ['ADA_DEVICE_ONLINE_GRACE', '45', 'whole', 1],
             // a terminal turn reads, edits and checks: it needs far more rounds than a chat answer
             'max_tool_calls' => ['ADA_DEVICE_MAX_TOOL_CALLS', '60', 'whole', 1],

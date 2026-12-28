@@ -38,10 +38,10 @@ framework:
 
         # a tool call round-trip is legitimately frequent (every device_rpc_call answer), keyed by
         # the ada process (device and X-Ada-Session) — bounds a buggy or hostile CLI hammering the
-        # endpoint, not normal traffic.
+        # endpoint, not normal traffic: a round of parallel reads and a sub-task answer four a second.
         device_rpc:
             policy: sliding_window
-            limit: 60
+            limit: 240
             interval: '1 minute'
 
         # the `login.failed` lines of the audit journal one network may write, about nobody and about each account: failing a sign-in is free for anyone

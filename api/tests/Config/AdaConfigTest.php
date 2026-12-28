@@ -1570,7 +1570,7 @@ final class AdaConfigTest extends TestCase
         $env = $this->config('{}')->toEnvVars();
 
         self::assertSame('60', $env['ADA_DEVICE_CALL_TIMEOUT']);
-        self::assertSame('600', $env['ADA_DEVICE_TURN_BUDGET']);
+        self::assertSame('900', $env['ADA_DEVICE_TURN_BUDGET']);
         self::assertSame('45', $env['ADA_DEVICE_ONLINE_GRACE']);
         self::assertSame('60', $env['ADA_DEVICE_MAX_TOOL_CALLS']);
     }
