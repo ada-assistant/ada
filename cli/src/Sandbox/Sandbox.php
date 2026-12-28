@@ -28,7 +28,10 @@ interface Sandbox
      *
      * @return non-empty-list<string>
      *
+     * `$cache`, when given, is one more place the command may read and write: the package managers'
+     * downloads (PackageCaches). A read-only session has none.
+     *
      * @throws SandboxException when the deny list cannot be enforced
      */
-    public function wrap(string $command, string $root, string $tmp, bool $network, DenyList $denyList): array;
+    public function wrap(string $command, string $root, string $tmp, bool $network, DenyList $denyList, ?string $cache = null): array;
 }

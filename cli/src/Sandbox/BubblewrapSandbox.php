@@ -25,7 +25,7 @@ final class BubblewrapSandbox implements Sandbox
         return 'bubblewrap';
     }
 
-    public function wrap(string $command, string $root, string $tmp, bool $network, DenyList $denyList): array
+    public function wrap(string $command, string $root, string $tmp, bool $network, DenyList $denyList, ?string $cache = null): array
     {
         if ($this->readOnly) {
             return $this->wrapReadOnly($command, $tmp, $denyList);
@@ -59,6 +59,8 @@ final class BubblewrapSandbox implements Sandbox
             '--tmpfs', '/tmp',
             '--tmpfs', $this->home,
             ...$toolchains,
+            // before the workspace, which may itself sit under it and must keep its masks
+            ...(null === $cache ? [] : ['--bind', $cache, $cache]),
             '--bind', $root, $root,
             '--bind', $tmp, $tmp,
             ...$masks,

@@ -17,7 +17,7 @@ final class NoSandbox implements Sandbox
         return 'none';
     }
 
-    public function wrap(string $command, string $root, string $tmp, bool $network, DenyList $denyList): array
+    public function wrap(string $command, string $root, string $tmp, bool $network, DenyList $denyList, ?string $cache = null): array
     {
         return ['/bin/sh', '-c', $command];
     }

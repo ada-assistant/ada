@@ -6,6 +6,7 @@ namespace Ada\Cli\Tool;
 
 use Ada\Cli\Policy\EnvironmentFilter;
 use Ada\Cli\Policy\PathGuard;
+use Ada\Cli\Sandbox\PackageCaches;
 use Ada\Cli\Sandbox\Sandbox;
 use Ada\Cli\Sandbox\SandboxException;
 use Ada\Cli\Tool\Shell\BackgroundTasks;
@@ -52,7 +53,7 @@ final class ShellRun implements StreamingToolInterface
 
     private readonly ProcessGroup $group;
 
-    public function __construct(private readonly PathGuard $pathGuard, private readonly Sandbox $sandbox, ?ProcessGroup $group = null, private readonly ?BackgroundTasks $tasks = null, private readonly ?Interruption $interruption = null)
+    public function __construct(private readonly PathGuard $pathGuard, private readonly Sandbox $sandbox, ?ProcessGroup $group = null, private readonly ?BackgroundTasks $tasks = null, private readonly ?Interruption $interruption = null, private readonly ?PackageCaches $caches = null)
     {
         $this->group = $group ?? ProcessGroup::detect();
     }
@@ -166,10 +167,35 @@ final class ShellRun implements StreamingToolInterface
     private function wrap(string $command, string $tmp, bool $network): array
     {
         try {
-            return $this->sandbox->wrap($command, $this->pathGuard->root(), $tmp, $network, $this->pathGuard->denyList());
+            return $this->sandbox->wrap($command, $this->pathGuard->root(), $tmp, $network, $this->pathGuard->denyList(), $this->cacheDirectory());
         } catch (SandboxException $e) {
             throw ToolCallException::because($e->getMessage());
         }
+    }
+
+    private bool $cacheResolved = false;
+    private ?string $cacheDirectory = null;
+
+    // resolved once: the directory is created at the first command, not when the tool is built
+    private function cacheDirectory(): ?string
+    {
+        if (!$this->cacheResolved) {
+            $this->cacheResolved = true;
+            $this->cacheDirectory = $this->caches?->ensure();
+        }
+
+        return $this->cacheDirectory;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function environment(string $tmp): array
+    {
+        $cache = $this->cacheDirectory();
+
+        // the user's own cache settings would point back into the hidden home directory
+        return ['TMPDIR' => $tmp] + self::GIT_HARDENING + (null === $cache ? [] : PackageCaches::environment($cache)) + EnvironmentFilter::forProcess();
     }
 
     private function startInBackground(string $command, string $cwdArgument, string $cwd, bool $network): string
@@ -185,7 +211,7 @@ final class ShellRun implements StreamingToolInterface
             throw $e;
         }
 
-        $task = $tasks->start(new Process($argv, $cwd, ['TMPDIR' => $tmp] + self::GIT_HARDENING + EnvironmentFilter::forProcess(), null, null), $command, $cwdArgument, $tmp);
+        $task = $tasks->start(new Process($argv, $cwd, $this->environment($tmp), null, null), $command, $cwdArgument, $tmp);
 
         return ToolOutput::encode(['task_id' => $task->id, 'command' => $command, 'cwd' => $cwdArgument, 'background' => true, 'status' => 'running']);
     }
@@ -198,7 +224,7 @@ final class ShellRun implements StreamingToolInterface
         $files = ['stdout' => $capture.'/stdout', 'stderr' => $capture.'/stderr'];
         // the redirection is set up outside the sandbox, which then inherits two open descriptors
         $argv = $this->group->wrap(['/bin/sh', '-c', 'exec "$@" >"$0/stdout" 2>"$0/stderr"', $capture, ...$this->wrap($command, $tmp, $network)]);
-        $process = new Process($argv, $cwd, ['TMPDIR' => $tmp] + self::GIT_HARDENING + EnvironmentFilter::forProcess(), null, (float) $timeout);
+        $process = new Process($argv, $cwd, $this->environment($tmp), null, (float) $timeout);
         $process->disableOutput();
         $process->start();
         $pgid = $process->getPid();

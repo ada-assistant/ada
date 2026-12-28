@@ -58,7 +58,7 @@ final class SeatbeltSandbox implements Sandbox
      *
      * @param array{softened: list<string>, templates: list<string>, hard: list<string>} $rules
      */
-    private function profile(bool $network, array $rules, bool $gitConfigReadable): string
+    private function profile(bool $network, array $rules, bool $gitConfigReadable, bool $cache = false): string
     {
         // SBPL refuses a regex literal past ~1 KiB: better no shell than a silently dropped rule
         foreach (array_merge(...array_values($rules)) as $regex) {
@@ -88,6 +88,8 @@ final class SeatbeltSandbox implements Sandbox
 
         return implode("\n", [
             $base,
+            // before the denials: nothing of the deny list is given back by it
+            ...($cache ? ['(allow file-read* file-write* (subpath (param "CACHE")))'] : []),
             \sprintf('(deny file-read* file-write* (regex %s))', $regexes($rules['softened'])),
             ...$givenBack,
             \sprintf('(deny file-read* file-write* (regex %s))', $regexes($rules['hard'])),
@@ -99,14 +101,17 @@ final class SeatbeltSandbox implements Sandbox
         return 'seatbelt';
     }
 
-    public function wrap(string $command, string $root, string $tmp, bool $network, DenyList $denyList): array
+    public function wrap(string $command, string $root, string $tmp, bool $network, DenyList $denyList, ?string $cache = null): array
     {
+        $cache = $this->readOnly ? null : $cache;
+
         return [
             self::BINARY,
-            '-p', $this->profile($network, $denyList->sandboxRules($root), DenyList::holdsNoCredential($root.'/.git/config')),
+            '-p', $this->profile($network, $denyList->sandboxRules($root), DenyList::holdsNoCredential($root.'/.git/config'), null !== $cache),
             '-D', 'ROOT='.$root,
             '-D', 'HOME='.$this->home,
             '-D', 'TMP='.$tmp,
+            ...(null === $cache ? [] : ['-D', 'CACHE='.$cache]),
             '/bin/sh', '-c', $command,
         ];
     }
