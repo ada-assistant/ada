@@ -22,6 +22,7 @@ use App\Message\PurgeOldAuditEvents;
 use App\Message\PurgeOldKnownBrowsers;
 use App\Message\PurgeOldNotifications;
 use App\Message\PurgeOldUsageRecords;
+use App\Message\PurgeSpeechCache;
 use App\Message\PurgeStaleHeartbeats;
 use App\Message\PurgeTemporaryConversations;
 use App\Message\RefreshMemoryTheme;
@@ -54,6 +55,7 @@ final class FailedMessagePolicy
         PurgeOldKnownBrowsers::class,
         PurgeOldNotifications::class,
         PurgeOldUsageRecords::class,
+        PurgeSpeechCache::class,
         PurgeStaleHeartbeats::class,
         PurgeTemporaryConversations::class,
     ];

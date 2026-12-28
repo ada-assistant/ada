@@ -21,6 +21,7 @@ use App\Message\PurgeOldAuditEvents;
 use App\Message\PurgeOldKnownBrowsers;
 use App\Message\PurgeOldNotifications;
 use App\Message\PurgeOldUsageRecords;
+use App\Message\PurgeSpeechCache;
 use App\Message\PurgeStaleHeartbeats;
 use App\Message\PurgeTemporaryConversations;
 use App\Message\RunBackup;
@@ -59,7 +60,8 @@ final readonly class MemoryMaintenanceSchedule implements ScheduleProviderInterf
             ->add(RecurringMessage::cron('23 4 * * *', new PurgeOldUsageRecords()))
             ->add(RecurringMessage::cron('29 4 * * *', new PurgeFailedMessages()))
             ->add(RecurringMessage::cron('30 4 * * 0', new RunMemoryDream()))
-            ->add(RecurringMessage::cron('17 * * * *', new PurgeTemporaryConversations()));
+            ->add(RecurringMessage::cron('17 * * * *', new PurgeTemporaryConversations()))
+            ->add(RecurringMessage::cron('37 * * * *', new PurgeSpeechCache()));
 
         if ('' !== $this->backupSchedule) {
             $schedule->add(RecurringMessage::cron($this->backupSchedule, new RunBackup()));
