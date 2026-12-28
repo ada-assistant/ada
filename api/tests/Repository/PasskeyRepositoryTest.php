@@ -46,6 +46,20 @@ final class PasskeyRepositoryTest extends KernelTestCase
         self::assertSame(1, (int) self::getContainer()->get(Connection::class)->fetchOne("SELECT COUNT(*) FROM audit_event WHERE action = 'passkey.added'"));
     }
 
+    public function testSaveCredentialRecordKeepsTheRelyingPartyAndAFullRangeCounter(): void
+    {
+        $user = UserFactory::createOne();
+        $record = $this->credentialRecord(random_bytes(16), (string) $user->getId(), 4_294_967_295);
+        $record->rpId = 'ada.example.com';
+
+        $this->repository()->saveCredentialRecord($record);
+        $this->em()->clear();
+
+        $passkey = $this->repository()->findBy([])[0];
+        self::assertSame('ada.example.com', $passkey->rpId);
+        self::assertSame(4_294_967_295, $passkey->counter);
+    }
+
     public function testDeletingTheUserCascadesToItsPasskeys(): void
     {
         $user = UserFactory::createOne();

@@ -57,6 +57,7 @@ class Passkey extends CredentialRecord
             $credentialRecord->backupEligible,
             $credentialRecord->backupStatus,
             $credentialRecord->uvInitialized,
+            $credentialRecord->rpId,
         );
         $passkey->user = $user;
         $passkey->label = $defaultLabel;
