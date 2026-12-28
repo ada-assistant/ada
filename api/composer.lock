@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "7685b92f675b852860c08352c8353932",
+    "content-hash": "3f032e9248cce916f6ea0a89e25c5f07",
     "packages": [
         {
             "name": "amphp/amp",
@@ -2827,16 +2827,16 @@
         },
         {
             "name": "league/commonmark",
-            "version": "2.11.1",
+            "version": "2.11.4",
             "source": {
                 "type": "git",
                 "url": "https://github.com/thephpleague/commonmark.git",
-                "reference": "8e4f42619bc20a38add5d6b901420d5fea19b98d"
+                "reference": "40183ae4b7f5c89f504adce530d2f3925faff961"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/thephpleague/commonmark/zipball/8e4f42619bc20a38add5d6b901420d5fea19b98d",
-                "reference": "8e4f42619bc20a38add5d6b901420d5fea19b98d",
+                "url": "https://api.github.com/repos/thephpleague/commonmark/zipball/40183ae4b7f5c89f504adce530d2f3925faff961",
+                "reference": "40183ae4b7f5c89f504adce530d2f3925faff961",
                 "shasum": ""
             },
             "require": {
@@ -2926,7 +2926,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-12-22T01:44:06+00:00"
+            "time": "2026-12-24T17:52:04+00:00"
         },
         {
             "name": "league/config",
@@ -3713,16 +3713,16 @@
         },
         {
             "name": "nette/utils",
-            "version": "v4.1.6",
+            "version": "v4.1.7",
             "source": {
                 "type": "git",
                 "url": "https://github.com/nette/utils.git",
-                "reference": "6bf24518accf32cf845bca305e0b92078700fd01"
+                "reference": "08d394957db169a7295fcd455f63af200721610d"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/nette/utils/zipball/6bf24518accf32cf845bca305e0b92078700fd01",
-                "reference": "6bf24518accf32cf845bca305e0b92078700fd01",
+                "url": "https://api.github.com/repos/nette/utils/zipball/08d394957db169a7295fcd455f63af200721610d",
+                "reference": "08d394957db169a7295fcd455f63af200721610d",
                 "shasum": ""
             },
             "require": {
@@ -3772,35 +3772,28 @@
                 {
                     "name": "David Grudl",
                     "homepage": "https://davidgrudl.com"
-                },
-                {
-                    "name": "Nette Community",
-                    "homepage": "https://nette.org/contributors"
                 }
             ],
-            "description": "🛠  Nette Utils: lightweight utilities for string & array manipulation, image handling, safe JSON encoding/decoding, validation, slug or strong password generating etc.",
-            "homepage": "https://nette.org",
+            "description": "🛠 Nette Utils: small, well-tested helpers you would otherwise write yourself. Strings and arrays with UTF-8 in mind, safe JSON, images, validators, the file system and more.",
+            "homepage": "https://doc.nette.org/utils",
             "keywords": [
-                "array",
-                "core",
-                "datetime",
+                "arrays",
+                "filesystem",
+                "helpers",
                 "images",
                 "json",
                 "nette",
-                "paginator",
-                "password",
-                "slugify",
-                "string",
-                "unicode",
+                "slug",
+                "strings",
                 "utf-8",
-                "utility",
+                "utilities",
                 "validation"
             ],
             "support": {
                 "issues": "https://github.com/nette/utils/issues",
-                "source": "https://github.com/nette/utils/tree/v4.1.6"
+                "source": "https://github.com/nette/utils/tree/v4.1.7"
             },
-            "time": "2026-10-20T17:07:56+00:00"
+            "time": "2026-12-26T19:58:23+00:00"
         },
         {
             "name": "nyholm/psr7",
@@ -3882,16 +3875,16 @@
         },
         {
             "name": "openspout/openspout",
-            "version": "v5.16.2",
+            "version": "v5.17.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/openspout/openspout.git",
-                "reference": "bbda0e3b10d717aa4851e1a4a8402bae9b36e546"
+                "reference": "c25e8e02357e4eb3e7e9d5546e89cd72d7915b75"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/openspout/openspout/zipball/bbda0e3b10d717aa4851e1a4a8402bae9b36e546",
-                "reference": "bbda0e3b10d717aa4851e1a4a8402bae9b36e546",
+                "url": "https://api.github.com/repos/openspout/openspout/zipball/c25e8e02357e4eb3e7e9d5546e89cd72d7915b75",
+                "reference": "c25e8e02357e4eb3e7e9d5546e89cd72d7915b75",
                 "shasum": ""
             },
             "require": {
@@ -3962,7 +3955,7 @@
             ],
             "support": {
                 "issues": "https://github.com/openspout/openspout/issues",
-                "source": "https://github.com/openspout/openspout/tree/v5.16.2"
+                "source": "https://github.com/openspout/openspout/tree/v5.17.0"
             },
             "funding": [
                 {
@@ -3974,7 +3967,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-12-23T07:09:34+00:00"
+            "time": "2026-12-24T14:38:54+00:00"
         },
         {
             "name": "opis/json-schema",
@@ -4532,16 +4525,16 @@
         },
         {
             "name": "phpdocumentor/type-resolver",
-            "version": "2.1.0",
+            "version": "2.1.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/phpDocumentor/TypeResolver.git",
-                "reference": "dbe2133bb23e2e33a6834f4ed417f24a1b167769"
+                "reference": "9c80abdc54a571f4d7ab5edd7a9e54115a2568f6"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/phpDocumentor/TypeResolver/zipball/dbe2133bb23e2e33a6834f4ed417f24a1b167769",
-                "reference": "dbe2133bb23e2e33a6834f4ed417f24a1b167769",
+                "url": "https://api.github.com/repos/phpDocumentor/TypeResolver/zipball/9c80abdc54a571f4d7ab5edd7a9e54115a2568f6",
+                "reference": "9c80abdc54a571f4d7ab5edd7a9e54115a2568f6",
                 "shasum": ""
             },
             "require": {
@@ -4584,9 +4577,9 @@
             "description": "A PSR-5 based resolver of Class names, Types and Structural Element Names",
             "support": {
                 "issues": "https://github.com/phpDocumentor/TypeResolver/issues",
-                "source": "https://github.com/phpDocumentor/TypeResolver/tree/2.1.0"
+                "source": "https://github.com/phpDocumentor/TypeResolver/tree/2.1.1"
             },
-            "time": "2026-09-27T19:32:54+00:00"
+            "time": "2026-12-26T11:57:00+00:00"
         },
         {
             "name": "phpoffice/common",
@@ -7136,16 +7129,16 @@
         },
         {
             "name": "spomky-labs/web-push",
-            "version": "3.3.0",
+            "version": "3.3.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/Spomky-Labs/web-push.git",
-                "reference": "99e4fbcb4ebd57a10d79cfa8669e4e53831bf554"
+                "reference": "ee62ac0d134712e0f912af793a3a65bc3b04ba55"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/Spomky-Labs/web-push/zipball/99e4fbcb4ebd57a10d79cfa8669e4e53831bf554",
-                "reference": "99e4fbcb4ebd57a10d79cfa8669e4e53831bf554",
+                "url": "https://api.github.com/repos/Spomky-Labs/web-push/zipball/ee62ac0d134712e0f912af793a3a65bc3b04ba55",
+                "reference": "ee62ac0d134712e0f912af793a3a65bc3b04ba55",
                 "shasum": ""
             },
             "require": {
@@ -7169,7 +7162,6 @@
                 "lcobucci/jwt": "^4.3|^5.0",
                 "matthiasnoback/symfony-config-test": "^4.2|^5.0|^6.0",
                 "matthiasnoback/symfony-dependency-injection-test": "^4.2|^5.0|^6.0",
-                "roave/security-advisories": "dev-latest",
                 "symfony/cache": "^6.2|^7.0|^8.0",
                 "symfony/clock": "^6.2|^7.0|^8.0",
                 "symfony/http-client": "^6.2|^7.0|^8.0",
@@ -7215,7 +7207,7 @@
             ],
             "support": {
                 "issues": "https://github.com/Spomky-Labs/web-push/issues",
-                "source": "https://github.com/Spomky-Labs/web-push/tree/3.3.0"
+                "source": "https://github.com/Spomky-Labs/web-push/tree/3.3.1"
             },
             "funding": [
                 {
@@ -7227,7 +7219,7 @@
                     "type": "patreon"
                 }
             ],
-            "time": "2026-12-05T23:02:14+00:00"
+            "time": "2026-12-23T15:05:22+00:00"
         },
         {
             "name": "symfony/ai-agent",
@@ -13704,16 +13696,16 @@
         },
         {
             "name": "symfonycasts/reset-password-bundle",
-            "version": "v1.26.1",
+            "version": "v1.27.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/SymfonyCasts/reset-password-bundle.git",
-                "reference": "58d7c18cdb7aca8520b8bd7b57a2bc18d8089889"
+                "reference": "89d6bd0eebeb21da6349292171882d2cbeaf3530"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/SymfonyCasts/reset-password-bundle/zipball/58d7c18cdb7aca8520b8bd7b57a2bc18d8089889",
-                "reference": "58d7c18cdb7aca8520b8bd7b57a2bc18d8089889",
+                "url": "https://api.github.com/repos/SymfonyCasts/reset-password-bundle/zipball/89d6bd0eebeb21da6349292171882d2cbeaf3530",
+                "reference": "89d6bd0eebeb21da6349292171882d2cbeaf3530",
                 "shasum": ""
             },
             "require": {
@@ -13747,7 +13739,7 @@
             "description": "Symfony bundle that adds password reset functionality.",
             "support": {
                 "issues": "https://github.com/SymfonyCasts/reset-password-bundle/issues",
-                "source": "https://github.com/SymfonyCasts/reset-password-bundle/tree/v1.26.1"
+                "source": "https://github.com/SymfonyCasts/reset-password-bundle/tree/v1.27.0"
             },
             "funding": [
                 {
@@ -13755,7 +13747,7 @@
                     "type": "custom"
                 }
             ],
-            "time": "2026-10-30T13:10:27+00:00"
+            "time": "2026-12-23T18:46:17+00:00"
         },
         {
             "name": "twig/twig",
@@ -13931,20 +13923,19 @@
         },
         {
             "name": "web-auth/webauthn-lib",
-            "version": "5.3.20",
+            "version": "5.4.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/web-auth/webauthn-lib.git",
-                "reference": "98ee9143412e2897cc7da4afa23e7c000333e408"
+                "reference": "029b3b0121b8ae8dc65ebfb1d6b49444199d2312"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/web-auth/webauthn-lib/zipball/98ee9143412e2897cc7da4afa23e7c000333e408",
-                "reference": "98ee9143412e2897cc7da4afa23e7c000333e408",
+                "url": "https://api.github.com/repos/web-auth/webauthn-lib/zipball/029b3b0121b8ae8dc65ebfb1d6b49444199d2312",
+                "reference": "029b3b0121b8ae8dc65ebfb1d6b49444199d2312",
                 "shasum": ""
             },
             "require": {
-                "ext-json": "*",
                 "ext-openssl": "*",
                 "paragonie/constant_time_encoding": "^2.6|^3.0",
                 "php": ">=8.2",
@@ -13960,7 +13951,7 @@
                 "symfony/property-info": "^6.4|^7.0|^8.0",
                 "symfony/serializer": "^6.4|^7.0|^8.0",
                 "symfony/uid": "^6.4|^7.0|^8.0",
-                "web-auth/cose-lib": "^4.8"
+                "web-auth/cose-lib": "^4.9"
             },
             "suggest": {
                 "psr/log-implementation": "Recommended to receive logs from the library",
@@ -14001,7 +13992,7 @@
                 "webauthn"
             ],
             "support": {
-                "source": "https://github.com/web-auth/webauthn-lib/tree/5.3.20"
+                "source": "https://github.com/web-auth/webauthn-lib/tree/5.4.0"
             },
             "funding": [
                 {
@@ -14013,20 +14004,20 @@
                     "type": "patreon"
                 }
             ],
-            "time": "2026-12-24T12:58:40+00:00"
+            "time": "2026-12-24T13:51:33+00:00"
         },
         {
             "name": "web-auth/webauthn-symfony-bundle",
-            "version": "5.3.20",
+            "version": "5.4.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/web-auth/webauthn-symfony-bundle.git",
-                "reference": "9e27903ab2f75db60fb48a3178322084228ff6ab"
+                "reference": "71f2996d86d8de6c72b1f21fe6f8d14b0765ab3b"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/web-auth/webauthn-symfony-bundle/zipball/9e27903ab2f75db60fb48a3178322084228ff6ab",
-                "reference": "9e27903ab2f75db60fb48a3178322084228ff6ab",
+                "url": "https://api.github.com/repos/web-auth/webauthn-symfony-bundle/zipball/71f2996d86d8de6c72b1f21fe6f8d14b0765ab3b",
+                "reference": "71f2996d86d8de6c72b1f21fe6f8d14b0765ab3b",
                 "shasum": ""
             },
             "require": {
@@ -14084,7 +14075,7 @@
                 "webauthn"
             ],
             "support": {
-                "source": "https://github.com/web-auth/webauthn-symfony-bundle/tree/5.3.20"
+                "source": "https://github.com/web-auth/webauthn-symfony-bundle/tree/5.4.0"
             },
             "funding": [
                 {
@@ -14096,20 +14087,20 @@
                     "type": "patreon"
                 }
             ],
-            "time": "2026-12-07T09:51:39+00:00"
+            "time": "2026-12-24T13:40:45+00:00"
         },
         {
             "name": "web-token/jwt-library",
-            "version": "4.3.2",
+            "version": "4.4.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/web-token/jwt-library.git",
-                "reference": "2e224c93969b1bdc3e1797bf92a3aa0f37f1652d"
+                "reference": "72aa2ebbd6ff7e53d411346e7a27dfcd53e4ccf4"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/web-token/jwt-library/zipball/2e224c93969b1bdc3e1797bf92a3aa0f37f1652d",
-                "reference": "2e224c93969b1bdc3e1797bf92a3aa0f37f1652d",
+                "url": "https://api.github.com/repos/web-token/jwt-library/zipball/72aa2ebbd6ff7e53d411346e7a27dfcd53e4ccf4",
+                "reference": "72aa2ebbd6ff7e53d411346e7a27dfcd53e4ccf4",
                 "shasum": ""
             },
             "require": {
@@ -14175,7 +14166,7 @@
                 "symfony"
             ],
             "support": {
-                "source": "https://github.com/web-token/jwt-library/tree/4.3.2"
+                "source": "https://github.com/web-token/jwt-library/tree/4.4.0"
             },
             "funding": [
                 {
@@ -14187,7 +14178,7 @@
                     "type": "patreon"
                 }
             ],
-            "time": "2026-12-07T12:53:47+00:00"
+            "time": "2026-12-24T17:38:06+00:00"
         },
         {
             "name": "web-token/jwt-rsa15",
@@ -18338,16 +18329,16 @@
         },
         {
             "name": "zenstruck/foundry",
-            "version": "v2.17.1",
+            "version": "v2.18.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/zenstruck/foundry.git",
-                "reference": "47fb82606cffb570f8b4fdb201cb307f238b9bbf"
+                "reference": "c8a3dd53c43b004434502e9274548f1d27dec33b"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/zenstruck/foundry/zipball/47fb82606cffb570f8b4fdb201cb307f238b9bbf",
-                "reference": "47fb82606cffb570f8b4fdb201cb307f238b9bbf",
+                "url": "https://api.github.com/repos/zenstruck/foundry/zipball/c8a3dd53c43b004434502e9274548f1d27dec33b",
+                "reference": "c8a3dd53c43b004434502e9274548f1d27dec33b",
                 "shasum": ""
             },
             "require": {
@@ -18450,7 +18441,7 @@
             ],
             "support": {
                 "issues": "https://github.com/zenstruck/foundry/issues",
-                "source": "https://github.com/zenstruck/foundry/tree/v2.17.1"
+                "source": "https://github.com/zenstruck/foundry/tree/v2.18.0"
             },
             "funding": [
                 {
@@ -18462,7 +18453,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-12-01T10:51:29+00:00"
+            "time": "2026-12-23T09:10:27+00:00"
         },
         {
             "name": "zircote/swagger-php",
