@@ -14,6 +14,8 @@ final readonly class ConversationSummary
         public ?string $model,
         public ?string $lastActivityAt,
         public ?string $createdAt,
+        // the hash of the folder it was started in, null when the server does not say
+        public ?string $workspace = null,
     ) {
     }
 
@@ -30,6 +32,7 @@ final readonly class ConversationSummary
             isset($data['model']) ? (string) $data['model'] : null,
             isset($data['last_activity_at']) ? (string) $data['last_activity_at'] : null,
             isset($data['created_at']) ? (string) $data['created_at'] : null,
+            isset($data['workspace']) ? (string) $data['workspace'] : null,
         );
     }
 }

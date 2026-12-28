@@ -171,6 +171,11 @@ class Conversation implements OwnedInterface
     #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
     private ?UserDevice $device = null;
 
+    // which folder of the device a terminal conversation works in: a SHA-256 the CLI computes, so the
+    // path itself is never stored in clear. `ada --continue` reopens the latest one of its own folder.
+    #[ORM\Column(length: 64, nullable: true)]
+    private ?string $workspaceKey = null;
+
     // the running ada process whose tools serve this conversation: the last one that wrote to it
     #[ORM\ManyToOne(targetEntity: DeviceSession::class)]
     #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
@@ -522,6 +527,18 @@ class Conversation implements OwnedInterface
     public function getAgentContext(): ?string
     {
         return $this->agentContext;
+    }
+
+    public function getWorkspaceKey(): ?string
+    {
+        return $this->workspaceKey;
+    }
+
+    public function setWorkspaceKey(?string $workspaceKey): static
+    {
+        $this->workspaceKey = $workspaceKey;
+
+        return $this;
     }
 
     public function setAgentDefinition(string $prompt, ?string $context): static

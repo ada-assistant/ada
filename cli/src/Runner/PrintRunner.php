@@ -166,7 +166,7 @@ final class PrintRunner
             if (!$this->sendTurn($bundle->session, $options, $message, $attachments)) {
                 $bundle->session->close();
 
-                return $fail('No conversation to continue on this device.');
+                return $fail('No conversation to continue in this folder. Pass its id with --resume, or start one.');
             }
         } catch (\Throwable $e) {
             $bundle->session->close();

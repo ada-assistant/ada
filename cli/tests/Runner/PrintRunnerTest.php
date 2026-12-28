@@ -279,7 +279,7 @@ final class PrintRunnerTest extends TestCase
     public function testContinueWithoutAnyConversationFails(): void
     {
         self::assertSame(1, $this->runPrint(new RunOptions(prompt: 'more', print: true, continue: true)));
-        self::assertStringContainsString('No conversation to continue on this device.', $this->stderr->fetch());
+        self::assertStringContainsString('No conversation to continue in this folder.', $this->stderr->fetch());
         self::assertSame([], $this->session->calls('sendMessage'));
     }
 

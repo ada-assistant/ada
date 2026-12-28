@@ -24,6 +24,9 @@ final readonly class CliConversationStartedResource
         public CliMercureResource $mercure,
         #[SerializedName('awaiting_reply')]
         public bool $awaitingReply = true,
+        // the tier the conversation runs on (the default one when none was asked for) and its reasoning mode
+        public ?string $model = null,
+        public ?string $reasoning = null,
     ) {
     }
 }

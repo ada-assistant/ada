@@ -91,11 +91,13 @@ final class CliConversationController extends AbstractController
     #[Route('', name: 'list', methods: ['GET'])]
     #[OA\Parameter(name: 'limit', in: 'query', description: 'How many conversations to return, 1 to 50', schema: new OA\Schema(type: 'integer', default: 20, minimum: 1, maximum: 50))]
     #[OA\Response(response: 426, description: '`upgrade_required`: the CLI is older than ADA_CLI_MIN_VERSION', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
+    #[OA\Parameter(name: 'workspace', in: 'query', required: false, description: 'Only the conversations started in this folder: the SHA-256 the CLI sent as `workspace` when it started them', schema: new OA\Schema(type: 'string'))]
     #[OA\Response(response: 200, description: 'The conversations linked to this device, most recent activity first', content: new OA\JsonContent(ref: new Model(type: CliConversationListResource::class)))]
-    public function list(#[MapQueryParameter] int $limit = 20): JsonResponse
+    public function list(#[MapQueryParameter] int $limit = 20, #[MapQueryParameter] ?string $workspace = null): JsonResponse
     {
         $device = $this->currentDevice->requireDevice();
-        $conversations = $this->conversationRepository->findRecentByDevice($device, clamp($limit, 1, 50));
+        // anything that is not a hash matches nothing, like a folder no conversation was started in
+        $conversations = $this->conversationRepository->findRecentByDevice($device, clamp($limit, 1, 50), $workspace);
 
         return $this->json(new CliConversationListResource(array_map($this->summary(...), $conversations)));
     }
@@ -124,7 +126,7 @@ final class CliConversationController extends AbstractController
         $prompt = $tier->compactPrompt && '' !== trim((string) $payload->promptCompact) ? (string) $payload->promptCompact : $payload->prompt;
 
         try {
-            $conversation = $this->messageSubmitter->startConversation($content, $user, $tier->name, null, $payload->reasoning, new CliOrigin($device, $prompt, $payload->context, session: $session), attachments: $prepared);
+            $conversation = $this->messageSubmitter->startConversation($content, $user, $tier->name, null, $payload->reasoning, new CliOrigin($device, $prompt, $payload->context, session: $session, workspaceKey: $payload->workspace), attachments: $prepared);
         } catch (AttachmentException $e) {
             throw $this->attachmentRequests->problem($e);
         }
@@ -141,6 +143,8 @@ final class CliConversationController extends AbstractController
             $privacy->value,
             new CliMercureResource($subscription->jwt, $subscription->topics),
             true,
+            $tier->name,
+            $conversation->getReasoning(),
         ), Response::HTTP_CREATED);
     }
 
@@ -209,6 +213,7 @@ final class CliConversationController extends AbstractController
             new CliMercureResource($subscription->jwt, $subscription->topics),
             $conversation->getContextTokens(),
             $this->deviceGuard->isOpenElsewhere($conversation),
+            $conversation->getWorkspaceKey(),
         ));
     }
 
@@ -258,6 +263,7 @@ final class CliConversationController extends AbstractController
             $conversation->getModel(),
             $conversation->getLastActivityAt()?->format(\DATE_ATOM),
             $conversation->getCreatedAt()?->format(\DATE_ATOM),
+            $conversation->getWorkspaceKey(),
         );
     }
 }

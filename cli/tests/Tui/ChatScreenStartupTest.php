@@ -87,7 +87,7 @@ final class ChatScreenStartupTest extends TestCase
 
         $h->screen->requestContinue();
 
-        self::assertStringContainsString('No previous conversation on this device', $h->screen());
+        self::assertStringContainsString('No previous conversation in this folder', $h->screen());
     }
 
     public function testTheInitialPromptGoesIntoTheContinuedConversation(): void
@@ -101,8 +101,31 @@ final class ChatScreenStartupTest extends TestCase
         $h->screen->requestContinue();
         $h->screen->requestInitialMessage('and one more thing');
 
-        self::assertSame([['and one more thing', null]], $h->session->calls('sendMessage'));
+        // the conversation's own tier, never the stored default
+        self::assertSame([['and one more thing', 'fast']], $h->session->calls('sendMessage'));
         self::assertSame([], $h->session->calls('startConversation'));
+    }
+
+    public function testAConversationStartedInAnotherFolderSaysSoWhenReopened(): void
+    {
+        $this->createWorkspace();
+        $h = TuiHarness::boot($this->root)->connect();
+        $h->session->nextConversation = new ConversationSnapshot('u', 1, null, 'fast', null, 'private', 'j', [], [], [], workspace: 'elsewhere');
+
+        $h->submit('/resume 0199a8b0-0000-7000-8000-000000000001');
+
+        self::assertStringContainsString('started in another folder', $h->screen());
+    }
+
+    public function testAConversationOfThisFolderReopensWithoutAWarning(): void
+    {
+        $this->createWorkspace();
+        $h = TuiHarness::boot($this->root)->connect();
+        $h->session->nextConversation = new ConversationSnapshot('u', 1, null, 'fast', null, 'private', 'j', [], [], [], workspace: 'here');
+
+        $h->submit('/resume 0199a8b0-0000-7000-8000-000000000001');
+
+        self::assertStringNotContainsString('another folder', $h->screen());
     }
 
     public function testResumeReloadsThatConversation(): void

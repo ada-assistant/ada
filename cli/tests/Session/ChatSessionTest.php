@@ -76,6 +76,35 @@ final class ChatSessionTest extends TestCase
         self::assertStringEndsWith('/api/cli/conversations/newest', $requested[2]);
     }
 
+    public function testAConversationIsStartedAndContinuedWithinItsFolder(): void
+    {
+        $requests = [];
+        $apiClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests): MockResponse {
+            $requests[] = [$url, (string) ($options['body'] ?? '')];
+
+            return match (true) {
+                str_ends_with($url, '/api/cli/session') => new MockResponse(self::sessionAnnounceResponse()),
+                str_contains($url, '/api/cli/conversations?') => new MockResponse('{"conversations":[]}'),
+                default => new MockResponse(json_encode([
+                    'uuid' => 'conv-1', 'id' => 1, 'privacy' => 'private', 'model' => 'fast', 'reasoning' => 'low',
+                    'mercure' => ['jwt' => 'jwt-2', 'topics' => ['user/1/conversation/1/events']],
+                ], \JSON_THROW_ON_ERROR)),
+            };
+        });
+        $sseClient = new MockHttpClient(static fn (): MockResponse => new MockResponse([], ['response_headers' => ['content-type' => 'text/event-stream']]));
+        $key = hash('sha256', '/work/here');
+
+        $session = $this->session($apiClient, $sseClient, [], workspaceKey: $key);
+        $session->announce();
+        $started = $session->startConversation('hello');
+        $latest = $session->resumeLatestConversation();
+
+        self::assertStringContainsString('"workspace":"'.$key.'"', $requests[1][1]);
+        self::assertSame(['fast', 'low'], [$started->model, $started->reasoning]);
+        self::assertStringEndsWith('/api/cli/conversations?limit=1&workspace='.$key, $requests[2][0]);
+        self::assertNull($latest);
+    }
+
     public function testResumeLatestConversationIsNullWhenTheDeviceHasNone(): void
     {
         $apiClient = new MockHttpClient(static fn (string $method, string $url): MockResponse => str_ends_with($url, '/api/cli/session')
@@ -850,7 +879,7 @@ final class ChatSessionTest extends TestCase
     /**
      * @param list<\Ada\Cli\Tool\LocalToolInterface> $tools
      */
-    private function session(MockHttpClient $apiHttpClient, MockHttpClient $sseHttpClient, array $tools, ?ApprovalLedger $ledger = null, float $heartbeatIntervalSeconds = 20.0, ?ConnectionMonitor $monitor = null, ?Clock $clock = null, ?PendingQuestion $pending = null, ?ConversationHandle $conversationHandle = null, ?TodoList $todoList = null, ?PendingPlan $pendingPlan = null, ?\Closure $sleep = null): ChatSession
+    private function session(MockHttpClient $apiHttpClient, MockHttpClient $sseHttpClient, array $tools, ?ApprovalLedger $ledger = null, float $heartbeatIntervalSeconds = 20.0, ?ConnectionMonitor $monitor = null, ?Clock $clock = null, ?PendingQuestion $pending = null, ?ConversationHandle $conversationHandle = null, ?TodoList $todoList = null, ?PendingPlan $pendingPlan = null, ?\Closure $sleep = null, ?string $workspaceKey = null): ChatSession
     {
         $conversationHandle ??= new ConversationHandle();
         $registry = new ToolRegistry($tools);
@@ -883,6 +912,7 @@ final class ChatSessionTest extends TestCase
             todoList: $todoList ?? new TodoList(),
             pendingPlan: $pendingPlan ?? new PendingPlan(),
             sleep: $sleep ?? static function (int $microseconds): void {},
+            workspaceKey: $workspaceKey,
         );
     }
 }

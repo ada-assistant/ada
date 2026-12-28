@@ -80,6 +80,18 @@ final class ChatScreenAttachmentsTest extends TestCase
         self::assertStringContainsString('please read', $h->screen());
     }
 
+    public function testAFailedSendWithoutFilesHandsTheDraftBackToo(): void
+    {
+        $h = $this->connected();
+        $h->session->throwOn('startConversation', new \RuntimeException('server unavailable'));
+
+        $h->submit('a long question nobody wants to type twice');
+        // the draft is back in the input: Enter alone sends it again
+        $h->enter();
+
+        self::assertSame(array_fill(0, 2, ['a long question nobody wants to type twice', null]), $h->session->calls('startConversation'));
+    }
+
     public function testAnImageStaysHomeWhenTheTierCannotSee(): void
     {
         $h = $this->connected();

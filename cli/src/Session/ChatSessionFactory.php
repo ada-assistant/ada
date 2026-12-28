@@ -229,6 +229,7 @@ final class ChatSessionFactory
             todoList: $runtime->todoList,
             pendingPlan: $runtime->pendingPlan,
             backgroundTasks: $runtime->tasks,
+            workspaceKey: hash('sha256', $runtime->pathGuard->base()),
         );
 
         return new ChatSessionBundle($session, $runtime->workspace, $runtime->pathGuard, $runtime->registry, $runtime->permissions);

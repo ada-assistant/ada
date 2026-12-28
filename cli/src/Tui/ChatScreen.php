@@ -238,6 +238,9 @@ final class ChatScreen
     {
         $this->conversationStarted = true;
         $this->currentTierIsPublic = $conversation->isPublic();
+        // the conversation goes on with its own tier unless one was picked here: a stored default must not switch it
+        $this->pendingTierName ??= $conversation->model;
+        $this->pendingReasoning ??= $conversation->reasoning;
         $this->gauge->set($conversation->contextTokens);
 
         foreach ($conversation->messages as $message) {
@@ -249,6 +252,10 @@ final class ChatScreen
         }
         $this->renderBanner();
         $this->renderStatus();
+
+        if (null !== $conversation->workspace && null !== $this->session?->workspaceKey() && $conversation->workspace !== $this->session->workspaceKey()) {
+            $this->transcript->addSystem('_This conversation was started in another folder: the instructions and the git state it knows are that folder\'s, while the tools work here. `/new` starts one for this folder._');
+        }
 
         if ($conversation->openElsewhere) {
             $this->transcript->addSystem('_This conversation is also open in another terminal; the local tools run in the one that sends the last message._');
@@ -1011,6 +1018,8 @@ final class ChatScreen
                 $conversation = $this->session->startConversation($outgoing, $this->effectiveTierName(), $this->pendingReasoning, $files);
                 $this->conversationStarted = true;
                 $this->currentTierIsPublic = $conversation->isPublic();
+                // fixed for the conversation: a default changed in /config applies to the next one
+                $this->pendingTierName ??= $conversation->model ?? $this->runtime->settings->defaultTier();
                 $this->renderBanner();
             }
             $this->attachments->clear();
@@ -1025,10 +1034,8 @@ final class ChatScreen
             $this->turnInFlight = false;
             $this->statusBar->stopActivity();
             $this->transcript->addError('✗ Error sending your message: '.TerminalText::sanitize($e->getMessage()));
-            // the files and the text stay as they were, so a refusal costs a retry, not a rewrite
-            if ([] !== $files) {
-                $this->layout->input->setText($shown);
-            }
+            // the files and the text stay as they were, so a failure costs a retry, not a rewrite
+            $this->layout->input->setText($shown);
         }
 
         $this->renderStatus();
@@ -1326,7 +1333,7 @@ final class ChatScreen
         }
 
         if (null === $conversation) {
-            $this->transcript->addSystem('_No previous conversation on this device — starting a new one._');
+            $this->transcript->addSystem('_No previous conversation in this folder — starting a new one. `/resume` lists the ones of this device._');
 
             return;
         }
@@ -1461,6 +1468,9 @@ final class ChatScreen
         }
 
         $now = $this->clock->now();
+        $here = $this->session->workspaceKey();
+        // this folder's first: they are the ones a tool call can go on with
+        usort($conversations, static fn (ConversationSummary $a, ConversationSummary $b): int => ($b->workspace === $here) <=> ($a->workspace === $here));
         $items = array_map(
             static fn (ConversationSummary $conversation): array => [
                 'value' => $conversation->uuid,
@@ -1468,6 +1478,7 @@ final class ChatScreen
                 'description' => implode(' · ', array_filter([
                     null === $conversation->model ? null : TerminalText::sanitize($conversation->model),
                     Display::ago($conversation->lastActivityAt, $now),
+                    null !== $conversation->workspace && null !== $here && $conversation->workspace !== $here ? 'another folder' : null,
                 ])),
             ],
             $conversations,

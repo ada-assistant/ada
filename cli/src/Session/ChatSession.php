@@ -91,6 +91,8 @@ final class ChatSession implements ChatSessionInterface
         private readonly PendingPlan $pendingPlan = new PendingPlan(),
         /** @var (\Closure(int): void)|null waits that many microseconds; a test passes its own */
         private readonly ?\Closure $sleep = null,
+        // a hash of the folder this process works in: the path itself never leaves the machine
+        private readonly ?string $workspaceKey = null,
     ) {
     }
 
@@ -133,7 +135,7 @@ final class ChatSession implements ChatSessionInterface
      */
     public function startConversation(string $message, ?string $tier = null, ?string $reasoning = null, array $attachments = []): ConversationSnapshot
     {
-        $conversation = $this->attach($this->announcingAgainIfUnknown(fn (): ConversationSnapshot => $this->sessionClient->startConversation($message, ($this->agent)(), $tier, $reasoning, $attachments)));
+        $conversation = $this->attach($this->announcingAgainIfUnknown(fn (): ConversationSnapshot => $this->sessionClient->startConversation($message, ($this->agent)(), $tier, $reasoning, $attachments, $this->workspaceKey)));
         $this->monitor->turnStarted($this->clock->now());
 
         return $conversation;
@@ -152,9 +154,15 @@ final class ChatSession implements ChatSessionInterface
         return $this->sessionClient->listConversations($limit);
     }
 
+    public function workspaceKey(): ?string
+    {
+        return $this->workspaceKey;
+    }
+
+    // of this folder: another project's conversation carries that project's instructions and git state
     public function resumeLatestConversation(): ?ConversationSnapshot
     {
-        $latest = $this->recentConversations(1)[0] ?? null;
+        $latest = $this->sessionClient->listConversations(1, $this->workspaceKey)[0] ?? null;
 
         return null === $latest ? null : $this->resumeConversation($latest->uuid);
     }
