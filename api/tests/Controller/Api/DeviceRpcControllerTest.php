@@ -17,6 +17,7 @@ use App\Entity\DeviceRpcCall;
 use App\Entity\User;
 use App\Entity\UserDevice;
 use App\Factory\UserFactory;
+use App\Repository\DeviceRpcCallRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
@@ -63,6 +64,56 @@ final class DeviceRpcControllerTest extends WebTestCase
         $em = self::getContainer()->get(EntityManagerInterface::class);
         $em->refresh($device);
         self::assertTrue($device->isAvailable(new \DateTimeImmutable(), 45));
+    }
+
+    public function testATerminalIsGivenTheCallsStillWaitingForIt(): void
+    {
+        $client = self::createClient();
+        [$token, $device] = $this->createDevice(UserFactory::createOne());
+        [, $other] = $this->createDevice(UserFactory::createOne());
+        $this->createPendingCall($device, 'waiting');
+        $this->createPendingCall($device, 'answered', answered: true);
+        $this->createPendingCall($other, 'someone-elses');
+        // its worker died: nobody would read the answer
+        $this->createPendingCall($device, 'orphan');
+        $connection = self::getContainer()->get(EntityManagerInterface::class)->getConnection();
+        $connection->executeStatement('UPDATE device_rpc_call SET waited_at = :then WHERE request_id = :id', ['then' => (new \DateTimeImmutable('-5 minutes'))->format('Y-m-d H:i:s'), 'id' => 'orphan']);
+
+        $client->request('GET', '/api/cli/rpc/pending', server: ['HTTP_AUTHORIZATION' => 'Bearer '.$token]);
+
+        self::assertResponseIsSuccessful();
+        $data = json_decode((string) $client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        self::assertSame(['waiting'], array_column($data['calls'], 'id'));
+    }
+
+    public function testACallAddressedToAnotherTerminalOfTheDeviceIsNotHandedOut(): void
+    {
+        $client = self::createClient();
+        [$token, $device] = $this->createDevice(UserFactory::createOne());
+        $call = (new DeviceRpcCall())->setDevice($device)->setRequestId('elsewhere')->setRequest(['jsonrpc' => '2.0', 'id' => 'elsewhere', 'method' => 'tools/call', 'params' => ['_meta' => ['ada/session' => '0199a8b0-0000-7000-8000-00000000000a']]]);
+        $em = self::getContainer()->get(EntityManagerInterface::class);
+        $em->persist($call);
+        $em->flush();
+
+        $client->request('GET', '/api/cli/rpc/pending', server: ['HTTP_AUTHORIZATION' => 'Bearer '.$token]);
+
+        self::assertSame([], json_decode((string) $client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR)['calls']);
+    }
+
+    public function testAWaitingWorkerKeepsItsCallAlive(): void
+    {
+        self::createClient();
+        [, $device] = $this->createDevice(UserFactory::createOne());
+        $this->createPendingCall($device, 'long');
+        $repository = self::getContainer()->get(DeviceRpcCallRepository::class);
+        $later = new \DateTimeImmutable('+10 minutes');
+
+        self::assertSame([], $repository->findUnanswered($device, $later));
+
+        $repository->stillWaiting((int) $device->getId(), 'long', $later);
+        self::getContainer()->get(EntityManagerInterface::class)->clear();
+
+        self::assertCount(1, $repository->findUnanswered($device, $later));
     }
 
     public function testAnUnknownRequestIdIs404(): void

@@ -52,9 +52,19 @@ class DeviceRpcCall
     #[ORM\Column]
     private ?\DateTimeImmutable $createdAt = null;
 
+    // when a worker last said it still waits for this answer: a call whose worker died is never handed out again
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $waitedAt = null;
+
     public function __construct()
     {
         $this->createdAt = new \DateTimeImmutable();
+        $this->waitedAt = $this->createdAt;
+    }
+
+    public function getWaitedAt(): ?\DateTimeImmutable
+    {
+        return $this->waitedAt;
     }
 
     public function getId(): ?int

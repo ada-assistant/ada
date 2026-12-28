@@ -875,6 +875,45 @@
                     }
                 }
             }
+        },
+        "/api/cli/rpc/pending": {
+            "get": {
+                "operationId": "get_api_cli_rpc_pending",
+                "parameters": [
+                    {
+                        "name": "X-Ada-Session",
+                        "in": "header",
+                        "description": "The process asking: it is given its own calls only",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "responses": {
+                    "426": {
+                        "description": "`upgrade_required`: the CLI is older than ADA_CLI_MIN_VERSION",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "200": {
+                        "description": "The JSON-RPC requests still waiting for an answer from this process, oldest first",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CliPendingCallsResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -1992,6 +2031,21 @@
                     },
                     "device": {
                         "$ref": "#/components/schemas/CliTokenDeviceResource"
+                    }
+                },
+                "type": "object"
+            },
+            "CliPendingCallsResource": {
+                "required": [
+                    "calls"
+                ],
+                "properties": {
+                    "calls": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {}
+                        }
                     }
                 },
                 "type": "object"

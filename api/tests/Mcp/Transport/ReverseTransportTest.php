@@ -249,6 +249,10 @@ final class ReverseTransportTest extends TestCase
         $rpcCalls->method('pollResponse')->willReturnCallback(fn (int $deviceId, string $requestId): ?string => $this->deviceResponses[$requestId] ?? null);
         $transport = new ReverseTransport($device, $rpcCalls, new DeviceRpcPublisher($this->hubCapturingPublishedUpdates()), new ChatCancellation(new ArrayAdapter()), conversationId: 1, turnBudgetRemaining: 60.0, pollIntervalSeconds: 0.02);
         $client = Client::builder()->setInitTimeout(1)->setRequestTimeout(1)->setMaxRetries(0)->setProtocolVersion(ProtocolVersion::V2025_11_25)->build();
+        $deleted = [];
+        $rpcCalls->method('deleteAnswered')->willReturnCallback(static function (int $deviceId, string $requestId) use (&$deleted): void {
+            $deleted[] = $requestId;
+        });
         $connection = new McpConnection($device, $client, $transport, 1.0);
 
         $start = microtime(true);
@@ -259,6 +263,8 @@ final class ReverseTransportTest extends TestCase
         } catch (McpException) {
             self::assertLessThan(4.0, microtime(true) - $start);
         }
+        // nobody waits for it any more: a terminal back from a dropped stream must not be handed it
+        self::assertCount(2, $deleted, 'the answered handshake, then the abandoned call');
     }
 
     // C18: the turn budget guards the redelivery timeout — an exhausted budget must fail the call

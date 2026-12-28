@@ -62,6 +62,10 @@ final class ReverseTransport extends BaseTransport
     // own timeout (App\Mcp\McpConnection::call()), the moment it gives up
     private mixed $awaiting = null;
 
+    // when this worker last wrote that it still waits for a call, by SDK id
+    /** @var array<string, int> */
+    private array $saidWaitingAt = [];
+
     public function __construct(
         private readonly UserDevice $device,
         private readonly DeviceRpcCallRepository $rpcCalls,
@@ -220,6 +224,7 @@ final class ReverseTransport extends BaseTransport
 
             if ($this->cancellation->isRequested($this->conversationId)) {
                 $this->logger->info('A device tool call was cancelled by the user.', $this->callContext($requestId, $pending['timestamp']));
+                $this->abandon($requestId);
                 $this->awaiting = $fiber->resume(Error::forInternalError('Cancelled by the user.', $requestId));
 
                 return;
@@ -227,6 +232,7 @@ final class ReverseTransport extends BaseTransport
 
             if (microtime(true) >= $deadline) {
                 $this->warn('The device tool budget for this turn was exhausted while a call was waiting.', $this->callContext($requestId, $pending['timestamp']));
+                $this->abandon($requestId);
                 $this->awaiting = $fiber->resume(Error::forInternalError('The device tool budget for this turn has been exhausted.', $requestId));
 
                 return;
@@ -236,11 +242,30 @@ final class ReverseTransport extends BaseTransport
             $ownDeadline = \is_array($this->awaiting) && $requestId === ($this->awaiting['request_id'] ?? null) ? ($this->awaiting['deadline'] ?? null) : null;
             if (\is_float($ownDeadline) ? microtime(true) >= $ownDeadline : time() - $pending['timestamp'] >= $pending['timeout']) {
                 $this->warn('The device did not answer a call in time.', $this->callContext($requestId, $pending['timestamp']) + ['timeout' => $pending['timeout']]);
+                $this->abandon($requestId);
                 $this->awaiting = $fiber->resume(Error::forInternalError('The device did not respond in time.', $requestId));
 
                 return;
             }
         }
+    }
+
+    // nobody waits for this call any more: gone from the mailbox, so that a CLI coming back from a
+    // dropped stream (GET /api/cli/rpc/pending) is never handed a command to run late
+    private function abandon(string|int $requestId): void
+    {
+        $sdkId = (string) $requestId;
+        $deviceId = $this->device->getId();
+        if (null === $deviceId) {
+            return;
+        }
+
+        try {
+            $this->rpcCalls->deleteAnswered($deviceId, $this->externalIds[$sdkId] ?? $sdkId);
+        } catch (\Throwable $e) {
+            $this->warn('An abandoned device call could not be removed from the mailbox.', ['exception' => $e]);
+        }
+        unset($this->externalIds[$sdkId], $this->saidWaitingAt[$sdkId]);
     }
 
     /**
@@ -272,6 +297,11 @@ final class ReverseTransport extends BaseTransport
             $sdkId = (string) $pending['request_id'];
             $requestId = $this->externalIds[$sdkId] ?? $sdkId;
             $raw = $this->rpcCalls->pollResponse($deviceId, $requestId);
+
+            if (null === $raw && time() - ($this->saidWaitingAt[$sdkId] ?? 0) >= DeviceRpcCallRepository::WAITING_BEAT_SECONDS) {
+                $this->saidWaitingAt[$sdkId] = time();
+                $this->rpcCalls->stillWaiting($deviceId, $requestId, new \DateTimeImmutable());
+            }
 
             if (null !== $raw) {
                 /** @var array<string, mixed> $response */
