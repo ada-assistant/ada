@@ -44,7 +44,7 @@ class UserDevice implements OwnedInterface, RemoteToolSourceInterface
      *
      * @var list<string>
      */
-    private const array READ_ONLY_TOOL_NAMES = ['fs_read', 'fs_list', 'fs_search', 'fs_glob', 'fs_info', 'system_info', 'shell_read', 'shell_output', 'ask_user', 'todo_write', 'plan_propose'];
+    private const array READ_ONLY_TOOL_NAMES = ['fs_read', 'fs_list', 'fs_search', 'fs_glob', 'fs_info', 'system_info', 'shell_read', 'shell_output', 'forge_read', 'ask_user', 'todo_write', 'plan_propose'];
 
     /**
      * What a delegated sub-task may read on the device: the read-only tools that need no human. Closed
