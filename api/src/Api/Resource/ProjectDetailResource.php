@@ -19,12 +19,14 @@ final readonly class ProjectDetailResource
 {
     /**
      * @param list<ConversationSummaryResource> $conversations
+     * @param list<LibraryItemResource>         $files         the documents imported into the project, most recent first
      */
     public function __construct(
         public ProjectResource $project,
         public array $conversations,
         #[SerializedName('last_activity_at')]
         public ?string $lastActivityAt,
+        public array $files = [],
     ) {
     }
 }

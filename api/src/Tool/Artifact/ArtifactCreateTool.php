@@ -46,8 +46,11 @@ final readonly class ArtifactCreateTool
      */
     public function __invoke(string $type, string $title, string $content): string
     {
-        $kind = ArtifactType::tryFrom(strtolower(trim($type)))
-            ?? throw new \InvalidArgumentException('Parameter "type" must be one of: document, slides, html, svg, diagram, code.');
+        $kind = ArtifactType::tryFrom(strtolower(trim($type)));
+        // an upload is what the user imports, never something written here
+        if (null === $kind || $kind->isReadOnly()) {
+            throw new \InvalidArgumentException('Parameter "type" must be one of: document, slides, html, svg, diagram, code.');
+        }
         $title = $this->turn->title($kind, $this->requireString(trim($title), 'title'));
 
         try {

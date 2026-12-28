@@ -224,6 +224,17 @@ describe('ArtifactPanel', () => {
     expect(wrapper.find('[aria-label="artifact.view.source"]').exists()).toBe(false)
   })
 
+  it('shows an imported document as the text of its file: nothing to edit, no version to pick, and the file as its download', async () => {
+    const { wrapper } = await setup({ type: 'upload', title: 'contract.pdf', version: 1, current_version: 1, content: 'Clause one', truncated: true })
+
+    expect(wrapper.find('[aria-label="common.edit"]').exists()).toBe(false)
+    expect(wrapper.find('[aria-label="artifact.view.source"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('artifact.version')
+    expect(wrapper.text()).toContain('artifact.upload.truncated')
+    await click(wrapper, 'artifact.options')
+    expect(menuItem(wrapper, 'artifact.download')?.attributes('href')).toBe(`/api/web/artifacts/${ID}/file`)
+  })
+
   it('offers the whole window only where it is docked, and asks for it', async () => {
     const { wrapper } = await setup()
     expect(wrapper.find('[aria-label="artifact.expand"]').exists()).toBe(false)

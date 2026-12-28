@@ -289,6 +289,10 @@
                 <source>artifact.refused.artifact_version_not_found</source>
                 <target>Cette version n’est plus conservée.</target>
             </trans-unit>
+            <trans-unit id="artifact.refused.artifact_read_only">
+                <source>artifact.refused.artifact_read_only</source>
+                <target>Un document importé ne peut pas être modifié.</target>
+            </trans-unit>
             <trans-unit id="tool.activity.artifact_create">
                 <source>tool.activity.artifact_create</source>
                 <target>Création d’un artifact</target>
@@ -308,6 +312,10 @@
             <trans-unit id="tool.activity.artifact_read">
                 <source>tool.activity.artifact_read</source>
                 <target>Lecture d’un artifact</target>
+            </trans-unit>
+            <trans-unit id="tool.activity.artifact_search">
+                <source>tool.activity.artifact_search</source>
+                <target>Recherche dans la bibliothèque</target>
             </trans-unit>
             <trans-unit id="tool.activity.csv_create">
                 <source>tool.activity.csv_create</source>
@@ -2444,6 +2452,18 @@ Collez l’URL se terminant par .ics, ou un lien webcal://.</target>
             <trans-unit id="project.no_conversations">
                 <source>project.no_conversations</source>
                 <target>Aucune conversation pour le moment</target>
+            </trans-unit>
+            <trans-unit id="project.files">
+                <source>project.files</source>
+                <target>Fichiers</target>
+            </trans-unit>
+            <trans-unit id="project.files.add">
+                <source>project.files.add</source>
+                <target>Ajouter des fichiers</target>
+            </trans-unit>
+            <trans-unit id="project.files.empty">
+                <source>project.files.empty</source>
+                <target>Aucun fichier pour l’instant. Ada lit les documents ajoutés ici dans les conversations de ce projet.</target>
             </trans-unit>
             <trans-unit id="project.context">
                 <source>project.context</source>
@@ -4582,6 +4602,22 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
                 <source>artifact.type.code</source>
                 <target>Code</target>
             </trans-unit>
+            <trans-unit id="artifact.type.upload">
+                <source>artifact.type.upload</source>
+                <target>Document importé</target>
+            </trans-unit>
+            <trans-unit id="artifact.upload.truncated">
+                <source>artifact.upload.truncated</source>
+                <target>Ce fichier est plus long que ce qu’Ada garde d’un document : seul son début est lu et cherché.</target>
+            </trans-unit>
+            <trans-unit id="artifact.import.none">
+                <source>artifact.import.none</source>
+                <target>Choisissez au moins un fichier.</target>
+            </trans-unit>
+            <trans-unit id="artifact.import.no_text">
+                <source>artifact.import.no_text</source>
+                <target>{name} ne contient aucun texte lisible par Ada. Un document scanné doit d’abord passer par une reconnaissance de texte.</target>
+            </trans-unit>
             <trans-unit id="artifact.version">
                 <source>artifact.version</source>
                 <target>Version {number}</target>
@@ -4710,6 +4746,10 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
                 <source>library.view.all</source>
                 <target>Tout</target>
             </trans-unit>
+            <trans-unit id="library.view.imported">
+                <source>library.view.imported</source>
+                <target>Importés</target>
+            </trans-unit>
             <trans-unit id="library.view.document">
                 <source>library.view.document</source>
                 <target>Documents</target>
@@ -4752,7 +4792,7 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
             </trans-unit>
             <trans-unit id="library.empty.help">
                 <source>library.empty.help</source>
-                <target>Les documents, pages, présentations, visuels et fichiers qu’Ada crée pour vous sont conservés ici.</target>
+                <target>Les documents, pages, présentations, visuels et fichiers qu’Ada crée pour vous sont conservés ici, avec les documents que vous importez pour qu’Ada les lise.</target>
             </trans-unit>
             <trans-unit id="library.storage">
                 <source>library.storage</source>
@@ -4769,6 +4809,14 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
             <trans-unit id="library.download">
                 <source>library.download</source>
                 <target>Télécharger</target>
+            </trans-unit>
+            <trans-unit id="library.import">
+                <source>library.import</source>
+                <target>Importer</target>
+            </trans-unit>
+            <trans-unit id="library.imported">
+                <source>library.imported</source>
+                <target>{count, plural, one {# document importé} other {# documents importés}}</target>
             </trans-unit>
             <trans-unit id="library.delete_file_confirm">
                 <source>library.delete_file_confirm</source>
@@ -6161,6 +6209,10 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
             <trans-unit id="admin.advanced.field.artifacts.max_versions">
                 <source>admin.advanced.field.artifacts.max_versions</source>
                 <target>Versions gardées par artefact</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.artifacts.max_file_chars">
+                <source>admin.advanced.field.artifacts.max_file_chars</source>
+                <target>Caractères gardés d’un document importé</target>
             </trans-unit>
             <trans-unit id="admin.advanced.field.artifacts.max_storage_mb">
                 <source>admin.advanced.field.artifacts.max_storage_mb</source>

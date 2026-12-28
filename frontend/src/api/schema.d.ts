@@ -441,6 +441,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/web/artifacts/{uuid}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_api_web_artifacts_file"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/web/artifacts/{uuid}/export": {
         parameters: {
             query?: never;
@@ -452,6 +468,22 @@ export interface paths {
         get: operations["get_api_web_artifacts_export"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/artifacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_api_web_artifacts_import"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2735,6 +2767,8 @@ export interface components {
             conversation_id?: string | null;
             created_at: string;
             updated_at: string;
+            /** @default false */
+            truncated: boolean;
         };
         ArtifactVersionResource: {
             number: number;
@@ -2744,6 +2778,23 @@ export interface components {
         };
         ArtifactVersionListResource: {
             versions: components["schemas"]["ArtifactVersionResource"][];
+        };
+        LibraryItemResource: {
+            id: string;
+            kind: string;
+            type: string;
+            title: string;
+            size: number;
+            updated_at: string;
+            /** @default null */
+            url: string | null;
+            /** @default null */
+            version: number | null;
+            /** @default null */
+            conversation_id: string | null;
+        };
+        ArtifactImportResource: {
+            items: components["schemas"]["LibraryItemResource"][];
         };
         UserResource: {
             id?: number | null;
@@ -3093,20 +3144,6 @@ export interface components {
             entries: components["schemas"]["FeedEntryResource"][];
             used_by: components["schemas"]["UsedByResource"][];
         };
-        LibraryItemResource: {
-            id: string;
-            kind: string;
-            type: string;
-            title: string;
-            size: number;
-            updated_at: string;
-            /** @default null */
-            url: string | null;
-            /** @default null */
-            version: number | null;
-            /** @default null */
-            conversation_id: string | null;
-        };
         LibraryResource: {
             items: components["schemas"]["LibraryItemResource"][];
             storage_used: number;
@@ -3269,6 +3306,8 @@ export interface components {
             project: components["schemas"]["ProjectResource"];
             conversations: components["schemas"]["ConversationSummaryResource"][];
             last_activity_at?: string | null;
+            /** @default [] */
+            files: components["schemas"]["LibraryItemResource"][];
         };
         ScheduledTaskRunResource: {
             id?: number | null;
@@ -4646,6 +4685,35 @@ export interface operations {
             };
         };
     };
+    get_api_web_artifacts_file: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file of an imported document, as it was sent, as a download */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+            /** @description The artifact is not an imported document, or its file is gone */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     get_api_web_artifacts_export: {
         parameters: {
             query?: {
@@ -4668,6 +4736,41 @@ export interface operations {
                 content: {
                     "*/*": string;
                 };
+            };
+        };
+    };
+    post_api_web_artifacts_import: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** @description The project the documents go into */
+                    project_id?: number | null;
+                    attachments?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The documents imported into the library, each an artifact whose source is the text of its file */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtifactImportResource"];
+                };
+            };
+            /** @description A file was refused (type, size, no text to read, no room left): nothing of the batch was imported */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -7172,7 +7275,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The project and its conversations */
+            /** @description The project, its conversations and the documents imported into it */
             200: {
                 headers: {
                     [name: string]: unknown;

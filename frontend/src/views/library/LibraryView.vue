@@ -18,7 +18,8 @@ import { useListFilter } from '@/composables/useListFilter'
 import { useQueryChoice } from '@/composables/useQueryChoice'
 import { guarded, useRequest } from '@/composables/useRequest'
 import { useTrans } from '@/composables/useTrans'
-import { artifactIcon, sourceUrl } from '@/lib/artifacts'
+import ImportButton from '@/components/artifact/ImportButton.vue'
+import { artifactIcon, downloadUrl } from '@/lib/artifacts'
 import { formatBytes } from '@/lib/playback'
 import { timeAgo } from '@/lib/timeAgo'
 import { useToastStore } from '@/stores/toasts'
@@ -26,16 +27,17 @@ import { useToastStore } from '@/stores/toasts'
 type Item = components['schemas']['LibraryItemResource']
 
 /**
- * Everything Ada made for the user: the artifacts that keep living and the files generated once. Nothing
- * is added from here: an entry is born in a conversation.
+ * Everything Ada made for the user, the artifacts that keep living and the files generated once, and the
+ * documents the user imported for Ada to read.
  */
 const { t } = useTrans()
 const toasts = useToastStore()
 const { data, loading, error, reload, retry } = useRequest(() => call(api.GET('/api/web/library')))
 
-const VIEWS = ['all', 'document', 'slides', 'html', 'visual', 'file'] as const
+const VIEWS = ['all', 'imported', 'document', 'slides', 'html', 'visual', 'file'] as const
 const GROUPS: Record<(typeof VIEWS)[number], string[] | null> = {
   all: null,
+  imported: ['upload'],
   document: ['document'],
   slides: ['slides'],
   html: ['html'],
@@ -58,7 +60,7 @@ const rows = computed(() => {
 const { query, filtered } = useListFilter(rows, (item) => item.title)
 
 const typeLabel = (item: Item) => (item.kind === 'artifact' ? t(`artifact.type.${item.type}`) : t(`library.type.${item.type}`))
-const downloadUrl = (item: Item) => (item.kind === 'artifact' ? sourceUrl(item.id, item.version ?? 1, true) : (item.url ?? ''))
+const download = (item: Item) => (item.kind === 'artifact' ? downloadUrl(item) : (item.url ?? ''))
 const percent = computed(() => (data.value && data.value.storage_limit > 0 ? (data.value.storage_used / data.value.storage_limit) * 100 : 0))
 
 async function remove(item: Item): Promise<void> {
@@ -82,6 +84,7 @@ async function remove(item: Item): Promise<void> {
       <ListingSearch v-model="query" :placeholder="t('library.search')" />
       <SortMenu v-model="sort" :label="t('common.sort')" :options="sorts" />
     </template>
+    <template #action><ImportButton :label="t('library.import')" @imported="reload" /></template>
     <template #empty>
       <EmptyState icon="lucide:library" :title="t('library.empty.title')" :description="t('library.empty.help')" />
     </template>
@@ -104,7 +107,7 @@ async function remove(item: Item): Promise<void> {
     >
       <template #actions>
         <CardMenu :title="t('library.options')">
-          <MenuItem as="a" :href="downloadUrl(item)" :download="item.title"><Icon name="lucide:download" class="h-4 w-4 shrink-0" />{{ t('library.download') }}</MenuItem>
+          <MenuItem as="a" :href="download(item)" :download="item.title"><Icon name="lucide:download" class="h-4 w-4 shrink-0" />{{ t('library.download') }}</MenuItem>
           <MenuSeparator />
           <MenuItem destructive @click="remove(item)"><Icon name="lucide:trash-2" class="h-4 w-4 shrink-0" />{{ t('common.delete') }}</MenuItem>
         </CardMenu>

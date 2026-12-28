@@ -35,11 +35,12 @@ export const conversations = {
 
 export const authFile = (account: Account | `writer${number}`): string => `.auth/${account}.json`
 
-// document, slides, page, image, diagram
+// document, slides, page, image, diagram, then the document imported into the first project
 export const artifacts = {
   document: '0195f000-0000-7000-8000-000000000101',
   slides: '0195f000-0000-7000-8000-000000000102',
   page: '0195f000-0000-7000-8000-000000000103',
   image: '0195f000-0000-7000-8000-000000000104',
   diagram: '0195f000-0000-7000-8000-000000000105',
+  upload: '0195f000-0000-7000-8000-000000000106',
 } as const

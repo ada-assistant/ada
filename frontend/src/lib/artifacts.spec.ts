@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { artifactIcon, artifactsOf, frameUrl, sourceUrl } from './artifacts'
+import { artifactIcon, artifactsOf, downloadUrl, frameUrl, sourceUrl } from './artifacts'
 
 const step = (artifact?: { id: string; version: number }) => ({ tool: 'artifact_update', label: '', icon: '', started_at: 'a', artifact: artifact ? { ...artifact, type: 'document', title: 'Plan' } : null })
 
@@ -11,6 +11,11 @@ describe('artifacts', () => {
       ['a', 2],
       ['b', 4],
     ])
+  })
+
+  it('downloads the file of an imported document and the source of anything else', () => {
+    expect(downloadUrl({ id: 'x', type: 'upload', version: 1 })).toBe('/api/web/artifacts/x/file')
+    expect(downloadUrl({ id: 'x', type: 'document', version: 4 })).toBe('/api/web/artifacts/x/source?version=4&download=1')
   })
 
   it('addresses the frame and the source of one version', () => {

@@ -16,7 +16,8 @@ namespace App\Enum;
 /**
  * What an artifact is made of, which decides how the web app shows it: Markdown it renders itself
  * (document, slides), markup that only ever runs inside the isolated frame (html, diagram) or as an image (svg),
- * or source it only ever shows as text (code), whose title is its file name.
+ * or source it only ever shows as text (code), whose title is its file name. An upload is a document the user
+ * imported: its source is the text read from the file, which is kept beside it and never changes.
  */
 enum ArtifactType: string
 {
@@ -26,6 +27,7 @@ enum ArtifactType: string
     case SVG = 'svg';
     case DIAGRAM = 'diagram';
     case CODE = 'code';
+    case UPLOAD = 'upload';
 
     public function extension(): string
     {
@@ -34,7 +36,7 @@ enum ArtifactType: string
             self::HTML => 'html',
             self::SVG => 'svg',
             self::DIAGRAM => 'mmd',
-            self::CODE => 'txt',
+            self::CODE, self::UPLOAD => 'txt',
         };
     }
 
@@ -42,5 +44,16 @@ enum ArtifactType: string
     public function isFramed(): bool
     {
         return self::HTML === $this || self::DIAGRAM === $this;
+    }
+
+    public function isReadOnly(): bool
+    {
+        return self::UPLOAD === $this;
+    }
+
+    // what is text to read; markup is found by its title
+    public function isSearchable(): bool
+    {
+        return \in_array($this, [self::DOCUMENT, self::SLIDES, self::CODE, self::UPLOAD], true);
     }
 }

@@ -16,6 +16,7 @@ namespace App\Artifact;
 use App\Ai\ConversationContext;
 use App\Ai\Streaming\TurnStepCollector;
 use App\Entity\Artifact;
+use App\Entity\ArtifactPassage;
 use App\Entity\Conversation;
 use App\Entity\User;
 use App\Enum\ArtifactType;
@@ -23,6 +24,7 @@ use App\Enum\PrivacyLevel;
 use App\File\FilenameCleaner;
 use App\File\GeneratedFileBuilder;
 use App\Privacy\PrivacyPolicy;
+use App\Repository\ArtifactPassageRepository;
 use App\Repository\ArtifactRepository;
 
 /**
@@ -36,6 +38,7 @@ final readonly class TurnArtifacts
         private PrivacyPolicy $privacyPolicy,
         private ArtifactRepository $artifacts,
         private TurnStepCollector $steps,
+        private ArtifactPassageRepository $passages,
     ) {
     }
 
@@ -71,6 +74,16 @@ final readonly class TurnArtifacts
     public function search(string $query, int $limit): array
     {
         return $this->artifacts->searchReadable($this->owner(), $this->privacyPolicy->readableLevels(), trim($query), $limit, $this->scope());
+    }
+
+    /**
+     * The passages of the library that match, those of the conversation's project first.
+     *
+     * @return list<ArtifactPassage>
+     */
+    public function passages(string $query, int $limit): array
+    {
+        return $this->passages->search($this->owner(), $this->privacyPolicy->readableLevels(), $query, $this->conversation()->getProject(), $limit);
     }
 
     /**

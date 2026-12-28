@@ -1451,6 +1451,38 @@
                 }
             }
         },
+        "/api/web/artifacts/{uuid}/file": {
+            "get": {
+                "operationId": "get_api_web_artifacts_file",
+                "parameters": [
+                    {
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "[0-9a-f]{8}-[0-9a-f]{4}-[13-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The file of an imported document, as it was sent, as a download",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The artifact is not an imported document, or its file is gone"
+                    }
+                }
+            }
+        },
         "/api/web/artifacts/{uuid}/export": {
             "get": {
                 "summary": "A file made from the source on request: nothing is stored, the artifact stays the one copy.",
@@ -1496,6 +1528,49 @@
                                 }
                             }
                         }
+                    }
+                }
+            }
+        },
+        "/api/web/artifacts": {
+            "post": {
+                "operationId": "post_api_web_artifacts_import",
+                "requestBody": {
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "properties": {
+                                    "project_id": {
+                                        "description": "The project the documents go into",
+                                        "type": "integer",
+                                        "nullable": true
+                                    },
+                                    "attachments": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string",
+                                            "format": "binary"
+                                        }
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The documents imported into the library, each an artifact whose source is the text of its file",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ArtifactImportResource"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "A file was refused (type, size, no text to read, no room left): nothing of the batch was imported"
                     }
                 }
             }
@@ -4462,7 +4537,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "The project and its conversations",
+                        "description": "The project, its conversations and the documents imported into it",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -7785,6 +7860,10 @@
                     },
                     "updated_at": {
                         "type": "string"
+                    },
+                    "truncated": {
+                        "type": "boolean",
+                        "default": false
                     }
                 },
                 "type": "object"
@@ -7821,6 +7900,66 @@
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/ArtifactVersionResource"
+                        }
+                    }
+                },
+                "type": "object"
+            },
+            "LibraryItemResource": {
+                "required": [
+                    "id",
+                    "kind",
+                    "type",
+                    "title",
+                    "size",
+                    "updated_at"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "kind": {
+                        "type": "string"
+                    },
+                    "type": {
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "size": {
+                        "type": "integer"
+                    },
+                    "updated_at": {
+                        "type": "string"
+                    },
+                    "url": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "version": {
+                        "type": "integer",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "conversation_id": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
+                    }
+                },
+                "type": "object"
+            },
+            "ArtifactImportResource": {
+                "required": [
+                    "items"
+                ],
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/LibraryItemResource"
                         }
                     }
                 },
@@ -9191,52 +9330,6 @@
                 },
                 "type": "object"
             },
-            "LibraryItemResource": {
-                "required": [
-                    "id",
-                    "kind",
-                    "type",
-                    "title",
-                    "size",
-                    "updated_at"
-                ],
-                "properties": {
-                    "id": {
-                        "type": "string"
-                    },
-                    "kind": {
-                        "type": "string"
-                    },
-                    "type": {
-                        "type": "string"
-                    },
-                    "title": {
-                        "type": "string"
-                    },
-                    "size": {
-                        "type": "integer"
-                    },
-                    "updated_at": {
-                        "type": "string"
-                    },
-                    "url": {
-                        "type": "string",
-                        "nullable": true,
-                        "default": null
-                    },
-                    "version": {
-                        "type": "integer",
-                        "nullable": true,
-                        "default": null
-                    },
-                    "conversation_id": {
-                        "type": "string",
-                        "nullable": true,
-                        "default": null
-                    }
-                },
-                "type": "object"
-            },
             "LibraryResource": {
                 "required": [
                     "items",
@@ -9866,6 +9959,13 @@
                     "last_activity_at": {
                         "type": "string",
                         "nullable": true
+                    },
+                    "files": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/LibraryItemResource"
+                        },
+                        "default": []
                     }
                 },
                 "type": "object"

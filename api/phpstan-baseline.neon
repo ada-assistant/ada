@@ -61,6 +61,12 @@ parameters:
 			path: src/Calendar/CalendarFeedReader.php
 
 		-
+			message: '#^Property App\\Entity\\ArtifactPassage\:\:\$id \(int\|null\) is never assigned int so it can be removed from the property type\.$#'
+			identifier: property.unusedType
+			count: 1
+			path: src/Entity/ArtifactPassage.php
+
+		-
 			message: '#^Property App\\Entity\\AuditEvent\:\:\$id \(int\|null\) is never assigned int so it can be removed from the property type\.$#'
 			identifier: property.unusedType
 			count: 1

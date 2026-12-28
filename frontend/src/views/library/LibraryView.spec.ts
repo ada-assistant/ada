@@ -73,6 +73,16 @@ describe('LibraryView', () => {
     expect(titles((await setup('/library?view=html')).wrapper)).toEqual(['Dashboard'])
   })
 
+  it('lists the imported documents apart, downloads their file and offers to import more', async () => {
+    const upload = { id: A, kind: 'artifact', type: 'upload', title: 'contract.pdf', size: 12, updated_at: '2030-01-04T10:00:00+00:00', url: null, version: 1, conversation_id: null }
+    const { wrapper } = await setup('/library?view=imported', [upload, ...items])
+
+    expect(titles(wrapper)).toEqual(['contract.pdf'])
+    expect(wrapper.find('[data-import-input]').exists()).toBe(true)
+    await wrapper.find('[data-resource-card] button').trigger('click')
+    expect(document.body.querySelector(`a[href="/api/web/artifacts/${A}/file"]`)).not.toBeNull()
+  })
+
   it('lists code with the files', async () => {
     const code = { id: A, kind: 'artifact', type: 'code', title: 'backup.sh', size: 12, updated_at: '2030-01-04T10:00:00+00:00', url: null, version: 1, conversation_id: null }
 

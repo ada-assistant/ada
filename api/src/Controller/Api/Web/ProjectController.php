@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace App\Controller\Api\Web;
 
 use App\Api\Presenter\ConversationPresenter;
+use App\Api\Presenter\LibraryPresenter;
 use App\Api\Presenter\ProjectPresenter;
 use App\Api\Resource\ProjectDetailResource;
 use App\Api\Resource\ProjectListResource;
@@ -22,6 +23,7 @@ use App\Api\Resource\ProjectSummaryResource;
 use App\Dto\Web\ProjectRequest;
 use App\Entity\Project;
 use App\Entity\User;
+use App\Repository\ArtifactRepository;
 use App\Repository\ConversationRepository;
 use App\Repository\ProjectRepository;
 use Doctrine\ORM\EntityManagerInterface;
@@ -75,13 +77,14 @@ final class ProjectController extends AbstractController
 
     #[Route('/{id}', name: 'show', requirements: ['id' => '\d+'], methods: ['GET'])]
     #[IsGranted('OWNER', 'project')]
-    #[OA\Response(response: 200, description: 'The project and its conversations', content: new OA\JsonContent(ref: new Model(type: ProjectDetailResource::class)))]
-    public function show(Project $project, ConversationRepository $conversationRepository): JsonResponse
+    #[OA\Response(response: 200, description: 'The project, its conversations and the documents imported into it', content: new OA\JsonContent(ref: new Model(type: ProjectDetailResource::class)))]
+    public function show(Project $project, ConversationRepository $conversationRepository, ArtifactRepository $artifacts): JsonResponse
     {
         return $this->json(new ProjectDetailResource(
             $this->presenter->present($project),
             $this->conversationPresenter->summaries($conversationRepository->findByProject($project)),
             $conversationRepository->findLastActivityAt($project)?->format(\DATE_ATOM),
+            array_map(LibraryPresenter::artifact(...), $artifacts->findUploads($project)),
         ));
     }
 

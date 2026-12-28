@@ -52,7 +52,7 @@ final class E2eFixturesTest extends KernelTestCase
             self::assertSame($times, array_unique($times), 'Two conversations of '.$owner.' share an instant.');
         }
         self::assertSame(
-            array_map(static fn (int $n): string => \sprintf(E2eFixtures::ARTIFACT, $n), [1, 2, 3, 4, 5]),
+            array_map(static fn (int $n): string => \sprintf(E2eFixtures::ARTIFACT, $n), [1, 2, 3, 4, 5, 6]),
             array_map(static fn (Artifact $a): string => $a->getUuid()->toRfc4122(), $em->getRepository(Artifact::class)->findBy([], ['id' => 'ASC'])),
         );
 

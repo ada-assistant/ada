@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Tool\Artifact;
 
+use App\Ai\Citation\CitationRegistry;
 use App\Ai\ConversationContext;
 use App\Ai\Streaming\TurnStepCollector;
 use App\Ai\Subagent\SubagentScope;
@@ -27,14 +28,18 @@ use App\Enum\ArtifactAuthor;
 use App\Enum\ArtifactType;
 use App\Enum\PrivacyLevel;
 use App\Factory\ConversationFactory;
+use App\Factory\ProjectFactory;
 use App\Factory\UserFactory;
+use App\Http\AppUrl;
 use App\Privacy\PrivacyPolicy;
+use App\Repository\ArtifactPassageRepository;
 use App\Repository\ArtifactRepository;
 use App\Repository\ArtifactVersionRepository;
 use App\Tool\Artifact\ArtifactCreateTool;
 use App\Tool\Artifact\ArtifactListTool;
 use App\Tool\Artifact\ArtifactReadTool;
 use App\Tool\Artifact\ArtifactRewriteTool;
+use App\Tool\Artifact\ArtifactSearchTool;
 use App\Tool\Artifact\ArtifactUpdateTool;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -67,7 +72,7 @@ final class ArtifactToolsTest extends KernelTestCase
             'privacy' => $privacy, 'inline_memory' => true, 'vision' => false,
         ]]);
 
-        return new TurnArtifacts($context, new PrivacyPolicy($context, new SubagentScope(), $tiers), self::getContainer()->get(ArtifactRepository::class), $this->steps);
+        return new TurnArtifacts($context, new PrivacyPolicy($context, new SubagentScope(), $tiers), self::getContainer()->get(ArtifactRepository::class), $this->steps, self::getContainer()->get(ArtifactPassageRepository::class));
     }
 
     private function writer(int $maxContentKb = 512): ArtifactWriter
@@ -315,5 +320,112 @@ final class ArtifactToolsTest extends KernelTestCase
         $this->expectExceptionMessage('over the 1 kB');
 
         new ArtifactCreateTool($this->turn(), $this->writer(maxContentKb: 1), $this->em)->__invoke('document', 'Big', str_repeat('a', 2048));
+    }
+
+    /**
+     * @return array{results: list<array<string, mixed>>, note: string}
+     */
+    private function search(string $query, string $privacy = 'private', ?Conversation $conversation = null, int $limit = 6): array
+    {
+        return json_decode(new ArtifactSearchTool($this->turn($privacy, $conversation), new CitationRegistry(), self::getContainer()->get(AppUrl::class))->__invoke($query, $limit), true, flags: \JSON_THROW_ON_ERROR);
+    }
+
+    public function testTheLibraryIsSearchedByWordsAndAPassageSaysWhereToReadOn(): void
+    {
+        $source = "# Lease\n\n".str_repeat('The tenant keeps the garden tidy. ', 60)."\n\nThe deposit is refunded within sixty days.\n";
+        $id = $this->create(content: $source, title: 'Lease')['id'];
+        $this->create('html', '<p>The deposit of a page is never searched.</p>', title: 'Page');
+
+        $found = $this->search('deposit refunded');
+
+        self::assertCount(1, $found['results']);
+        $result = $found['results'][0];
+        self::assertSame([$id, 'Lease', 'document', '[1]'], [$result['id'], $result['title'], $result['type'], $result['ref']]);
+        self::assertStringContainsString('refunded within sixty days', $result['text']);
+        self::assertGreaterThan(0, $result['offset']);
+
+        $read = json_decode(new ArtifactReadTool($this->turn(), $this->versions())->__invoke($id, 0, $result['offset']), true, flags: \JSON_THROW_ON_ERROR);
+        self::assertStringStartsWith($result['text'], ltrim($read['content']));
+    }
+
+    public function testSeveralPassagesOfOneDocumentAreOneSourceToCite(): void
+    {
+        $this->create(content: str_repeat('The deposit is due in March. ', 120), title: 'Lease');
+        $tool = new ArtifactSearchTool($this->turn(), new CitationRegistry(), self::getContainer()->get(AppUrl::class));
+
+        $found = json_decode($tool('deposit'), true, flags: \JSON_THROW_ON_ERROR);
+
+        self::assertGreaterThan(1, \count($found['results']));
+        self::assertSame(['[1]'], array_values(array_unique(array_column($found['results'], 'ref'))));
+        $sources = $tool->getSourceCollection()->all();
+        self::assertCount(1, $sources);
+        self::assertSame('Lease', $sources[0]->getName());
+        self::assertStringEndsWith('/library/'.$found['results'][0]['id'], $sources[0]->getReference());
+    }
+
+    public function testASearchThatFindsNothingSaysToTryOtherWords(): void
+    {
+        $this->create();
+
+        $found = $this->search('mortgage');
+
+        self::assertSame([], $found['results']);
+        self::assertStringContainsString('Try others', $found['note']);
+    }
+
+    public function testAPublicTierSearchesOnlyWhatIsPublic(): void
+    {
+        $this->create(content: 'The salary is private.');
+        $public = $this->create(content: 'The salary grid is public.', privacy: 'public')['id'];
+
+        $found = $this->search('salary', 'public');
+
+        self::assertSame([$public], array_column($found['results'], 'id'));
+        self::assertStringContainsString('private is not searched', $found['note']);
+        self::assertCount(2, $this->search('salary')['results']);
+    }
+
+    public function testNobodySearchesSomeoneElsesLibraryNorWhatATemporaryConversationMade(): void
+    {
+        $this->create(content: 'The salary is mine.');
+        $this->create(content: 'The salary of a temporary chat.', conversation: ConversationFactory::createOne(['owner' => $this->owner, 'temporary' => true]));
+        $other = ConversationFactory::createOne(['owner' => UserFactory::createOne()]);
+
+        self::assertSame([], $this->search('salary', conversation: $other)['results']);
+        self::assertCount(1, $this->search('salary')['results']);
+    }
+
+    public function testThePassagesOfTheProjectOfTheConversationComeFirst(): void
+    {
+        $inProject = ConversationFactory::createOne(['owner' => $this->owner, 'project' => ProjectFactory::createOne(['owner' => $this->owner])]);
+        $project = $this->create(content: 'The budget of the project.', conversation: $inProject)['id'];
+        $library = $this->create(content: 'The budget and its forecast.')['id'];
+
+        self::assertSame([$library, $project], array_column($this->search('budget forecast')['results'], 'id'));
+        self::assertSame([$project, $library], array_column($this->search('budget forecast', conversation: $inProject)['results'], 'id'));
+        self::assertSame([$project], array_column($this->search('budget forecast', conversation: $inProject, limit: 1)['results'], 'id'));
+    }
+
+    public function testAnImportedDocumentIsReadAndSearchedButNeverWrittenByTheAssistant(): void
+    {
+        $artifact = $this->writer()->import($this->owner, 'contract.pdf', 'The notice period is ninety days.', 'application/pdf', 1200, true);
+        $this->em->persist($artifact);
+        $this->em->flush();
+        $id = $artifact->getUuid()->toRfc4122();
+
+        self::assertSame(['upload'], array_column($this->search('notice')['results'], 'type'));
+        $read = json_decode(new ArtifactReadTool($this->turn(), $this->versions())->__invoke($id), true, flags: \JSON_THROW_ON_ERROR);
+        self::assertStringContainsString('beginning only', $read['import_note']);
+
+        try {
+            $this->create('upload');
+            self::fail('refused');
+        } catch (\InvalidArgumentException $e) {
+            self::assertStringContainsString('"type"', $e->getMessage());
+        }
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('cannot be changed');
+        new ArtifactRewriteTool($this->turn(), $this->writer(), $this->em)->__invoke($id, '# Mine now');
     }
 }

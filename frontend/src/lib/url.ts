@@ -41,5 +41,11 @@ export function siteName(host: string): string {
   return labels[labels.length - tld - 1]
 }
 
-/** The short site name of a source; the host is missing on rows saved before it was stored. */
-export const siteOf = (source: { host?: string; reference: string }): string => siteName(source.host || hostOf(source.reference))
+/**
+ * The short name of a source on a chip: its site, or its own name when it is a document of this very
+ * instance. The host is missing on rows saved before it was stored.
+ */
+export function siteOf(source: { host?: string; reference: string; name?: string }): string {
+  const host = source.host || hostOf(source.reference)
+  return source.name && host === globalThis.location?.hostname ? source.name : siteName(host)
+}

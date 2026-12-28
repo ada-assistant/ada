@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\User;
 
+use App\Artifact\UploadedFileStorage;
 use App\Audit\AuditLogger;
 use App\Audit\AuditTarget;
 use App\Config\InstanceConfigStore;
@@ -21,6 +22,7 @@ use App\Entity\User;
 use App\Enum\AuditAction;
 use App\Enum\AuditOrigin;
 use App\Quota\TokenQuotaManager;
+use App\Repository\ArtifactRepository;
 use App\Repository\UserRepository;
 use App\Security\SecurityAlerts;
 use App\Security\Totp\TotpManager;
@@ -50,6 +52,8 @@ class UserAdministration
         private readonly LoggerInterface $logger,
         private readonly InstanceConfigStore $config,
         private readonly ClockInterface $clock,
+        private readonly ArtifactRepository $artifacts,
+        private readonly UploadedFileStorage $uploadedFiles,
     ) {
     }
 
@@ -235,11 +239,17 @@ class UserAdministration
         $self = null !== $actor && $actor->getId() === $id;
         $actorLabel = $actor?->getEmail();
 
+        // the database takes the artifacts with the account, so nothing would tell the files of the imported ones
+        $uploads = $this->artifacts->findUploadsOf($user);
+
         // through the ORM: its cascades reach the conversations, and through them the files on disk
         $this->keepingAnAdmin($user, function () use ($user): void {
             $this->em->remove($user);
             $this->em->flush();
         });
+        foreach ($uploads as $upload) {
+            $this->uploadedFiles->delete($upload);
+        }
         $this->logger->info('Account deleted.', ['owner_id' => $id, 'actor_id' => $actor?->getId()]);
         $this->audit->record(
             $self ? AuditAction::ACCOUNT_DELETED : AuditAction::ADMIN_USER_DELETED,

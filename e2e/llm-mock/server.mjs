@@ -65,6 +65,7 @@ function script(body) {
     }
     if (marker === 'artifact') return { text: 'I wrote the trip plan as a document.' }
     if (marker === 'script') return { text: 'I wrote the backup script.' }
+    if (marker === 'library') return { text: 'The dough proofs for four hours at 26 degrees [1].' }
     return { text: 'The tool answered, and this is the conclusion.' }
   }
 
@@ -79,6 +80,8 @@ function script(body) {
       return toolCall('artifact_create', { type: 'document', title: 'Trip plan', content: '# Trip plan\n\n1. Book the train\n2. Pack light\n' })
     case 'script':
       return toolCall('artifact_create', { type: 'code', title: 'backup.sh', content: '#!/bin/sh\necho "backing up"\n' })
+    case 'library':
+      return toolCall('artifact_search', { query: 'dough proofs hours' })
     case 'approval':
       return toolCall('schedule_create', { title: 'Scripted task', prompt: 'Say hello.', cron: '0 9 * * *' })
     case 'approval-denied':

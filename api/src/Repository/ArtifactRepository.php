@@ -17,7 +17,9 @@ use App\Doctrine\LikePattern;
 use App\Entity\Artifact;
 use App\Entity\ArtifactVersion;
 use App\Entity\Conversation;
+use App\Entity\Project;
 use App\Entity\User;
+use App\Enum\ArtifactType;
 use App\Enum\PrivacyLevel;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\QueryBuilder;
@@ -87,7 +89,8 @@ class ArtifactRepository extends ServiceEntityRepository
     }
 
     /**
-     * What a temporary conversation made goes with it. Bulk deletes are fine here: an artifact has no file on disk.
+     * What a temporary conversation made goes with it. Bulk deletes are fine here: only an imported document has a
+     * file on disk or passages, and none is ever temporary.
      */
     public function purgeTemporaryOf(Conversation $conversation): void
     {
@@ -115,6 +118,37 @@ class ArtifactRepository extends ServiceEntityRepository
             ->orderBy('a.updatedAt', 'DESC')
             ->addOrderBy('a.id', 'DESC')
             ->setMaxResults($limit)
+            ->getQuery()
+            ->getResult();
+    }
+
+    /**
+     * The documents imported into a project.
+     *
+     * @return list<Artifact>
+     */
+    public function findUploads(Project $project): array
+    {
+        return $this->createQueryBuilder('a')
+            ->andWhere('a.project = :project')->setParameter('project', $project)
+            ->andWhere('a.type = :type')->setParameter('type', ArtifactType::UPLOAD)
+            ->orderBy('a.updatedAt', 'DESC')
+            ->addOrderBy('a.id', 'DESC')
+            ->setMaxResults(500)
+            ->getQuery()
+            ->getResult();
+    }
+
+    /**
+     * Every document an account imported: the files to delete once the account is gone.
+     *
+     * @return list<Artifact>
+     */
+    public function findUploadsOf(User $owner): array
+    {
+        return $this->createQueryBuilder('a')
+            ->andWhere('a.owner = :owner')->setParameter('owner', $owner)
+            ->andWhere('a.type = :type')->setParameter('type', ArtifactType::UPLOAD)
             ->getQuery()
             ->getResult();
     }

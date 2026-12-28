@@ -15,13 +15,15 @@ export const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'
 // what the file picker offers; anything else is still refused by the server, never trusted from its name
 const OFFICE_EXTENSIONS = ['docx', 'xlsx', 'pptx', 'odt', 'ods']
 
-export const ACCEPT = [
-  ...IMAGE_TYPES,
+/** What an import into the library takes: a document, never an image. */
+export const DOCUMENT_ACCEPT = [
   'application/pdf',
   ...OFFICE_EXTENSIONS.map((ext) => `.${ext}`),
   'text/*',
   ...['csv', 'tsv', 'txt', 'md', 'json', 'yaml', 'yml', 'toml', 'ini', 'xml', 'html', 'css', 'sql', 'sh', 'log', 'js', 'ts', 'jsx', 'tsx', 'vue', 'py', 'php', 'rb', 'go', 'rs', 'java', 'kt', 'swift', 'c', 'h', 'cpp', 'cs'].map((ext) => `.${ext}`),
 ].join(',')
+
+export const ACCEPT = [...IMAGE_TYPES, DOCUMENT_ACCEPT].join(',')
 
 const megabytes = (bytes: number) => Math.round(bytes / 1024 / 1024)
 
