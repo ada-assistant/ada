@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import Button from '@/components/ui/Button.vue'
 import Icon from '@/components/ui/Icon.vue'
 import { useTrans } from '@/composables/useTrans'
 import { formatDuration, pauseOthers } from '@/lib/playback'
 import MediaUnavailable from './MediaUnavailable.vue'
 
-const props = defineProps<{ src: string }>()
+// autoplay: an answer read aloud starts by itself; download: off for what is only kept an hour
+const props = withDefaults(defineProps<{ src: string; autoplay?: boolean; download?: boolean }>(), { autoplay: false, download: true })
 const { t } = useTrans()
 
 const audio = ref<HTMLAudioElement | null>(null)
@@ -18,12 +19,24 @@ const failed = ref(false)
 // a stream with no length reports Infinity: the bar then stays at rest instead of lying
 const seekable = computed(() => Number.isFinite(duration.value) && duration.value > 0)
 
+// a browser that refuses to start a sound by itself (the tap that asked for it is too old) leaves the player ready:
+// the next tap plays
+function play(el: HTMLAudioElement) {
+  void el.play().catch((e: unknown) => {
+    if ((e as { name?: string } | null)?.name !== 'NotAllowedError') failed.value = true
+  })
+}
+
 function toggle() {
   const el = audio.value
   if (!el) return
-  if (el.paused) void el.play().catch(() => (failed.value = true))
+  if (el.paused) play(el)
   else el.pause()
 }
+
+onMounted(() => {
+  if (props.autoplay && audio.value) play(audio.value)
+})
 
 function onPlay() {
   playing.value = true
@@ -71,7 +84,7 @@ function seek(event: Event) {
       @input="seek"
     />
     <span class="shrink-0 text-2xs text-ink-secondary tabular-nums">{{ formatDuration(current) }} / {{ formatDuration(duration) }}</span>
-    <Button as="a" variant="ghost" size="icon" :href="props.src" download :aria-label="t('chat.audio.download')">
+    <Button v-if="props.download" as="a" variant="ghost" size="icon" :href="props.src" download :aria-label="t('chat.audio.download')">
       <Icon name="lucide:download" class="h-4 w-4" />
     </Button>
   </div>

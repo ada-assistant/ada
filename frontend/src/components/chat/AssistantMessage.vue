@@ -2,9 +2,11 @@
 import { computed, inject, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import ArtifactCard from '@/components/artifact/ArtifactCard.vue'
+import AudioPlayer from '@/components/chat/AudioPlayer.vue'
 import Icon from '@/components/ui/Icon.vue'
 import Markdown from '@/components/Markdown.vue'
 import TraceLine from '@/components/ui/TraceLine.vue'
+import { useReadAloud } from '@/composables/useReadAloud'
 import { useTrans } from '@/composables/useTrans'
 import { ARTIFACT_PANEL, artifactsOf } from '@/lib/artifacts'
 import { type ChatMessage, currentStep } from '@/lib/conversationReducer'
@@ -79,6 +81,8 @@ const answeredBy = computed(() => {
 })
 
 const time = (iso: string) => formatTime(iso, locale.value)
+
+const readAloud = useReadAloud(() => props.message)
 </script>
 
 <template>
@@ -112,6 +116,20 @@ const time = (iso: string) => formatTime(iso, locale.value)
 
     <div v-if="message.showActions || !message.streaming" class="mt-2 flex flex-wrap items-center gap-x-1 gap-y-1">
       <CopyButton :text="message.content" />
+      <button
+        v-if="readAloud.available.value"
+        type="button"
+        data-haptic
+        data-read-aloud
+        class="ada-inline-action"
+        :aria-pressed="readAloud.speech.value !== null"
+        :aria-busy="readAloud.preparing.value"
+        :title="t(readAloud.preparing.value ? 'chat.assistant.read_aloud_preparing' : readAloud.speech.value ? 'chat.assistant.read_aloud_stop' : 'chat.assistant.read_aloud')"
+        @click="readAloud.toggle()"
+      >
+        <Icon :name="readAloud.preparing.value ? 'lucide:loader-circle' : readAloud.speech.value ? 'lucide:volume-x' : 'lucide:volume-2'" :class="['h-[15px] w-[15px]', readAloud.preparing.value && 'animate-spin', readAloud.speech.value && 'text-brand-ink']" />
+        <span class="sr-only">{{ t(readAloud.preparing.value ? 'chat.assistant.read_aloud_preparing' : readAloud.speech.value ? 'chat.assistant.read_aloud_stop' : 'chat.assistant.read_aloud') }}</span>
+      </button>
       <button v-if="isLast && !scheduled" type="button" data-haptic class="ada-inline-action" :title="t('chat.assistant.regenerate')" @click="emit('regenerate')">
         <Icon name="lucide:refresh-cw" class="h-[15px] w-[15px]" />
         <span class="sr-only">{{ t('chat.assistant.regenerate') }}</span>
@@ -128,6 +146,10 @@ const time = (iso: string) => formatTime(iso, locale.value)
         <span v-if="answeredBy && message.createdAt" aria-hidden="true">·</span>
         <time v-if="message.createdAt" :datetime="message.createdAt" class="shrink-0">{{ scheduled ? formatDayTime(message.createdAt, locale) : time(message.createdAt) }}</time>
       </span>
+    </div>
+    <div v-if="readAloud.speech.value" class="mt-2">
+      <AudioPlayer :key="readAloud.speech.value.url" :src="readAloud.speech.value.url" autoplay :download="false" />
+      <p v-if="readAloud.speech.value.truncated" class="mt-1 text-xs text-ink-secondary">{{ t('chat.assistant.read_aloud_truncated') }}</p>
     </div>
   </div>
 </template>

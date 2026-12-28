@@ -1,8 +1,17 @@
 import { mount } from '@vue/test-utils'
-import { createPinia } from 'pinia'
-import { describe, expect, it } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { confirmState } from '@/composables/useConfirm'
 import { type ChatMessage, emptyState, reduce } from '@/lib/conversationReducer'
+import { useAuthStore } from '@/stores/auth'
+import { useConversationStore } from '@/stores/conversation'
+import { useTiersStore } from '@/stores/tiers'
+import { useToastStore } from '@/stores/toasts'
 import AssistantMessage from './AssistantMessage.vue'
+
+const post = vi.hoisted(() => vi.fn())
+vi.mock('@/api/client', async (original) => ({ ...(await original<typeof import('@/api/client')>()), api: { POST: post, GET: vi.fn() }, call: (request: Promise<unknown>) => request }))
+vi.mock('@/composables/useMercure', () => ({ mercure: { subscribe: vi.fn(), onReopen: vi.fn() } }))
 
 const step = (over: Record<string, unknown> = {}) => ({ tool: 'web_search', label: 'Searching', icon: 'lucide:globe', detail: '"trains"', started_at: 'a', ended_at: 'b', ok: true, ...over })
 
@@ -263,5 +272,86 @@ describe('AssistantMessage schedule action', () => {
     expect(withRouterLink(message({ id: 9 }), { schedulable: true, isLast: false }).find('[data-schedule]').exists()).toBe(false)
     expect(withRouterLink(message({ id: 9 }), { schedulable: false }).find('[data-schedule]').exists()).toBe(false)
     expect(withRouterLink(message({ id: 9, error: true }), { schedulable: true }).find('[data-schedule]').exists()).toBe(false)
+  })
+
+  describe('read aloud', () => {
+    const settle = async (w: ReturnType<typeof render>) => {
+      for (let i = 0; i < 10; i++) await Promise.resolve()
+      await w.vm.$nextTick()
+    }
+    function voiced(m: ChatMessage, features: Record<string, unknown> = { read_aloud: true, read_aloud_external: false }) {
+      const pinia = createPinia()
+      setActivePinia(pinia)
+      useAuthStore().session = { features } as never
+      useConversationStore().detail = { uuid: 'c-1' } as never
+      useTiersStore().tiers = [{ name: 'local', label: 'Local', privacy: 'private', reasoning: null }] as never
+      return mount(AssistantMessage, { props: { message: m, isLast: true, scheduled: false }, global: { plugins: [pinia], stubs: { Markdown: true, Icon: true, CopyButton: true, AudioPlayer: true } } })
+    }
+
+    beforeEach(() => {
+      post.mockReset().mockResolvedValue({ url: '/api/web/conversations/c-1/messages/7/speech/abc', truncated: true })
+      confirmState.open = false
+    })
+
+    it('is offered on a saved answer only, and only when the instance has a voice', () => {
+      expect(voiced(message({ id: 7 })).find('[data-read-aloud]').exists()).toBe(true)
+      expect(voiced(message({ id: 7 }), { read_aloud: false }).find('[data-read-aloud]').exists()).toBe(false)
+      expect(voiced(message({ id: null })).find('[data-read-aloud]').exists()).toBe(false)
+      expect(voiced(message({ id: 7, error: true })).find('[data-read-aloud]').exists()).toBe(false)
+      expect(voiced(message({ id: 7, streaming: true, showActions: true })).find('[data-read-aloud]').exists()).toBe(false)
+    })
+
+    it('asks the server for the audio, plays it under the answer and says when it is cut', async () => {
+      const w = voiced(message({ id: 7 }))
+
+      await w.find('[data-read-aloud]').trigger('click')
+      await settle(w)
+
+      expect(post).toHaveBeenCalledWith('/api/web/conversations/{uuid}/messages/{id}/speech', { params: { path: { uuid: 'c-1', id: '7' } } })
+      expect(w.findComponent({ name: 'AudioPlayer' }).props()).toMatchObject({ src: '/api/web/conversations/c-1/messages/7/speech/abc', autoplay: true, download: false })
+      expect(w.text()).toContain('chat.assistant.read_aloud_truncated')
+
+      await w.find('[data-read-aloud]').trigger('click')
+      await settle(w)
+      expect(w.findComponent({ name: 'AudioPlayer' }).exists()).toBe(false)
+    })
+
+    it('asks once per conversation before a private answer goes to an external voice', async () => {
+      const w = voiced(message({ id: 7, model: 'local' }), { read_aloud: true, read_aloud_external: true })
+
+      await w.find('[data-read-aloud]').trigger('click')
+      await settle(w)
+      expect(confirmState.open).toBe(true)
+      expect(post).not.toHaveBeenCalled()
+
+      confirmState.resolve?.(false)
+      await settle(w)
+      expect(post).not.toHaveBeenCalled()
+
+      await w.find('[data-read-aloud]').trigger('click')
+      await settle(w)
+      confirmState.resolve?.(true)
+      await settle(w)
+      expect(post).toHaveBeenCalledOnce()
+
+      // the player is closed, then asked for again: no second question
+      confirmState.open = false
+      await w.find('[data-read-aloud]').trigger('click')
+      await w.find('[data-read-aloud]').trigger('click')
+      await settle(w)
+      expect(confirmState.open).toBe(false)
+      expect(post).toHaveBeenCalledTimes(2)
+    })
+
+    it('says why an answer could not be read', async () => {
+      post.mockRejectedValue(new Error('down'))
+      const w = voiced(message({ id: 7 }))
+
+      await w.find('[data-read-aloud]').trigger('click')
+      await settle(w)
+
+      expect(useToastStore().items.map((toast) => toast.message)).toEqual(['chat.assistant.read_aloud_error.failed'])
+      expect(w.findComponent({ name: 'AudioPlayer' }).exists()).toBe(false)
+    })
   })
 })

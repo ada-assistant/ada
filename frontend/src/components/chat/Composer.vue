@@ -8,10 +8,11 @@ import Menu from '@/components/ui/Menu.vue'
 import MenuTrigger from '@/components/ui/menu/MenuTrigger.vue'
 import Skeleton from '@/components/ui/Skeleton.vue'
 import Sheet from '@/components/ui/Sheet.vue'
+import { useDictation } from '@/composables/useDictation'
 import { useMediaQuery } from '@/composables/useMediaQuery'
 import { useTrans } from '@/composables/useTrans'
 import { ACCEPT, addFiles, isImage, type UploadLimits } from '@/lib/attachments'
-import { formatBytes } from '@/lib/playback'
+import { formatBytes, formatDuration } from '@/lib/playback'
 import { useAuthStore } from '@/stores/auth'
 import { defaultMode, useTiersStore } from '@/stores/tiers'
 
@@ -68,8 +69,26 @@ const focused = ref(false)
 // the trigger of the model menu, and its menu-less twin when there is nothing to choose
 const signature = 'flex h-7 min-w-0 items-center gap-1.5 rounded-lg px-2 text-meta'
 
+// what was said goes where the caret is, for the user to read and correct: dictating never sends
+function insertDictation(spoken: string): void {
+  const el = textarea.value
+  const start = el?.selectionStart ?? text.value.length
+  const before = text.value.slice(0, start)
+  const after = text.value.slice(el?.selectionEnd ?? start)
+  const inserted = (before !== '' && !/\s$/.test(before) ? ' ' : '') + spoken
+  text.value = before + inserted + (after !== '' && !/^\s/.test(after) ? ' ' : '') + after
+  const caret = before.length + inserted.length
+  void nextTick(() => {
+    // a phone whose keyboard is closed keeps it closed: the text is read first
+    if (!matchMedia('(pointer: coarse)').matches) el?.focus({ preventScroll: true })
+    el?.setSelectionRange(caret, caret)
+  })
+}
+const dictation = useDictation(insertDictation, (reason) => (uploadError.value = reason === null ? null : t(`chat.composer.dictation.error.${reason}`)))
+const dictating = computed(() => dictation.state.value !== 'idle')
+
 const hasContent = computed(() => !props.loading && (text.value.trim() !== '' || chips.value.length > 0))
-const expanded = computed(() => !props.collapsible || !narrow.value || focused.value || sheetOpen.value || text.value !== '' || chips.value.length > 0 || uploadError.value !== null || dragging.value)
+const expanded = computed(() => !props.collapsible || !narrow.value || focused.value || sheetOpen.value || text.value !== '' || chips.value.length > 0 || uploadError.value !== null || dragging.value || dictating.value)
 const showStop = computed(() => props.busy)
 const showSend = computed(() => !props.busy)
 
@@ -280,6 +299,15 @@ defineExpose({
       </ul>
       <p v-if="uploadError" role="alert" class="order-1 basis-full px-2 pb-1 text-xs leading-[1.45] text-danger-ink">{{ uploadError }}</p>
       <p v-if="dragging" class="order-1 basis-full px-2 pb-1 text-xs text-brand-ink">{{ t('chat.composer.drop_files') }}</p>
+      <p v-if="dictating" role="status" data-dictation class="order-1 flex basis-full flex-wrap items-center gap-x-2 px-2 pb-1 text-xs leading-[1.45] text-ink-secondary">
+        <template v-if="dictation.state.value === 'transcribing'">{{ t('chat.composer.dictation.transcribing') }}</template>
+        <template v-else>
+          <span class="h-2 w-2 shrink-0 animate-pulse rounded-full bg-danger" aria-hidden="true" />
+          <span class="tabular-nums">{{ t('chat.composer.dictation.recording', { elapsed: formatDuration(dictation.seconds.value), max: formatDuration(dictation.maxSeconds.value) }) }}</span>
+          <span v-if="dictation.external.value">{{ t('chat.composer.dictation.external') }}</span>
+          <button type="button" data-keep-keyboard class="ml-auto font-medium text-ink underline underline-offset-2" @click="dictation.cancel()">{{ t('common.cancel') }}</button>
+        </template>
+      </p>
 
       <!-- max-h is the growth cap: 6.5rem / 12.5rem are 4 / 8 lines of leading-6 plus py-1 at either root size -->
       <textarea
@@ -302,6 +330,23 @@ defineExpose({
         </Button>
 
         <div :class="['order-4 flex shrink-0 items-center gap-1.5', expanded && 'ml-auto']">
+          <Button
+            v-if="dictation.supported.value && !loading"
+            :variant="dictation.state.value === 'recording' ? 'danger' : 'ghost'"
+            size="icon"
+            compact
+            data-haptic
+            data-keep-keyboard
+            data-dictate
+            :aria-pressed="dictation.state.value === 'recording'"
+            :disabled="dictation.state.value === 'starting' || dictation.state.value === 'transcribing'"
+            :title="t(dictation.state.value === 'recording' ? 'chat.composer.dictation.stop' : 'chat.composer.dictation.start')"
+            :aria-label="t(dictation.state.value === 'recording' ? 'chat.composer.dictation.stop' : 'chat.composer.dictation.start')"
+            class="rounded-full pointer-coarse:h-9 pointer-coarse:w-9"
+            @click="dictation.toggle()"
+          >
+            <Icon :name="dictation.state.value === 'transcribing' ? 'lucide:loader-circle' : dictation.state.value === 'recording' ? 'lucide:square' : 'lucide:mic'" :class="['h-4 w-4', dictation.state.value === 'transcribing' && 'animate-spin']" />
+          </Button>
           <Button v-if="showSend" size="icon" compact type="submit" data-haptic="success" data-keep-keyboard :title="t('chat.composer.send')" :disabled="!hasContent" class="rounded-full pointer-coarse:h-9 pointer-coarse:w-9 relative before:absolute before:-inset-1 before:content-[''] disabled:bg-fill-strong disabled:text-ink-tertiary disabled:opacity-100 disabled:shadow-none">
             <Icon name="lucide:arrow-up" class="h-4 w-4" />
           </Button>

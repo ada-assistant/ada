@@ -5548,7 +5548,7 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
             </trans-unit>
             <trans-unit id="admin.models.output_help">
                 <source>admin.models.output_help</source>
-                <target>Un modèle qui produit des images, de l’audio ou de la vidéo sert l’outil correspondant, pas le sélecteur.</target>
+                <target>Un modèle qui produit des images, de l’audio ou de la vidéo sert l’outil correspondant, pas le sélecteur ; un modèle de transcription sert la dictée.</target>
             </trans-unit>
             <trans-unit id="admin.models.output_kind.text">
                 <source>admin.models.output_kind.text</source>
@@ -7349,6 +7349,126 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
             <trans-unit id="download.unsupported">
                 <source>download.unsupported</source>
                 <target>Cet appareil ne peut pas partager ce fichier.</target>
+            </trans-unit>
+            <trans-unit id="chat.composer.dictation.start">
+                <source>chat.composer.dictation.start</source>
+                <target>Dicter</target>
+            </trans-unit>
+            <trans-unit id="chat.composer.dictation.stop">
+                <source>chat.composer.dictation.stop</source>
+                <target>Arrêter et transcrire</target>
+            </trans-unit>
+            <trans-unit id="chat.composer.dictation.recording">
+                <source>chat.composer.dictation.recording</source>
+                <target>Enregistrement {elapsed} / {max}</target>
+            </trans-unit>
+            <trans-unit id="chat.composer.dictation.transcribing">
+                <source>chat.composer.dictation.transcribing</source>
+                <target>Transcription…</target>
+            </trans-unit>
+            <trans-unit id="chat.composer.dictation.external">
+                <source>chat.composer.dictation.external</source>
+                <target>L’enregistrement est envoyé à un service externe pour être transcrit.</target>
+            </trans-unit>
+            <trans-unit id="chat.composer.dictation.error.denied">
+                <source>chat.composer.dictation.error.denied</source>
+                <target>Le micro n’est pas autorisé pour ce site. Autorisez-le dans les réglages du navigateur pour dicter.</target>
+            </trans-unit>
+            <trans-unit id="chat.composer.dictation.error.no_microphone">
+                <source>chat.composer.dictation.error.no_microphone</source>
+                <target>Aucun micro n’a été trouvé.</target>
+            </trans-unit>
+            <trans-unit id="chat.composer.dictation.error.empty">
+                <source>chat.composer.dictation.error.empty</source>
+                <target>Rien n’a été entendu. Réessayez plus près du micro.</target>
+            </trans-unit>
+            <trans-unit id="chat.composer.dictation.error.quota">
+                <source>chat.composer.dictation.error.quota</source>
+                <target>Votre quota mensuel est épuisé : la dictée reviendra à sa remise à zéro.</target>
+            </trans-unit>
+            <trans-unit id="chat.composer.dictation.error.busy">
+                <source>chat.composer.dictation.error.busy</source>
+                <target>Trop de dictées d’affilée. Réessayez dans une minute.</target>
+            </trans-unit>
+            <trans-unit id="chat.composer.dictation.error.too_long">
+                <source>chat.composer.dictation.error.too_long</source>
+                <target>Cet enregistrement est trop long pour être transcrit.</target>
+            </trans-unit>
+            <trans-unit id="chat.composer.dictation.error.failed">
+                <source>chat.composer.dictation.error.failed</source>
+                <target>L’enregistrement n’a pas pu être transcrit.</target>
+            </trans-unit>
+            <trans-unit id="chat.assistant.read_aloud">
+                <source>chat.assistant.read_aloud</source>
+                <target>Lire à voix haute</target>
+            </trans-unit>
+            <trans-unit id="chat.assistant.read_aloud_stop">
+                <source>chat.assistant.read_aloud_stop</source>
+                <target>Arrêter la lecture</target>
+            </trans-unit>
+            <trans-unit id="chat.assistant.read_aloud_preparing">
+                <source>chat.assistant.read_aloud_preparing</source>
+                <target>Préparation de l’audio…</target>
+            </trans-unit>
+            <trans-unit id="chat.assistant.read_aloud_truncated">
+                <source>chat.assistant.read_aloud_truncated</source>
+                <target>Seul le début de cette réponse est lu.</target>
+            </trans-unit>
+            <trans-unit id="chat.assistant.read_aloud_confirm">
+                <source>chat.assistant.read_aloud_confirm</source>
+                <target>Cette réponse vient d’un modèle privé. La lire à voix haute envoie son texte à un service externe. Continuer ?</target>
+            </trans-unit>
+            <trans-unit id="chat.assistant.read_aloud_error.quota">
+                <source>chat.assistant.read_aloud_error.quota</source>
+                <target>Votre quota mensuel est épuisé : la lecture à voix haute reviendra à sa remise à zéro.</target>
+            </trans-unit>
+            <trans-unit id="chat.assistant.read_aloud_error.busy">
+                <source>chat.assistant.read_aloud_error.busy</source>
+                <target>Trop de lectures d’affilée. Réessayez dans une minute.</target>
+            </trans-unit>
+            <trans-unit id="chat.assistant.read_aloud_error.nothing">
+                <source>chat.assistant.read_aloud_error.nothing</source>
+                <target>Cette réponse ne contient rien à lire à voix haute.</target>
+            </trans-unit>
+            <trans-unit id="chat.assistant.read_aloud_error.failed">
+                <source>chat.assistant.read_aloud_error.failed</source>
+                <target>Cette réponse n’a pas pu être lue à voix haute.</target>
+            </trans-unit>
+            <trans-unit id="admin.models.output_kind.transcription">
+                <source>admin.models.output_kind.transcription</source>
+                <target>Transcription (voix vers texte)</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.group.voice">
+                <source>admin.advanced.group.voice</source>
+                <target>Voix</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.group_help.voice">
+                <source>admin.advanced.group_help.voice</source>
+                <target>La dictée apparaît dans le chat dès qu’un modèle est déclaré « Transcription » ; la lecture à voix haute demande un modèle audio qui soit une voix.</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.voice.max_seconds">
+                <source>admin.advanced.field.voice.max_seconds</source>
+                <target>Durée maximale d’une dictée (secondes)</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.help.voice.max_seconds">
+                <source>admin.advanced.help.voice.max_seconds</source>
+                <target>L’enregistrement s’arrête de lui-même à cette durée.</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.voice.read_aloud_max_chars">
+                <source>admin.advanced.field.voice.read_aloud_max_chars</source>
+                <target>Longueur maximale d’une lecture (caractères)</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.help.voice.read_aloud_max_chars">
+                <source>admin.advanced.help.voice.read_aloud_max_chars</source>
+                <target>Une réponse plus longue est lue jusqu’à la dernière phrase qui tient.</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.voice_read_aloud">
+                <source>admin.advanced.voice_read_aloud</source>
+                <target>Lire les réponses à voix haute</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.voice_read_aloud_help">
+                <source>admin.advanced.voice_read_aloud_help</source>
+                <target>À n’activer que si le modèle audio est une voix : un modèle de musique composerait au lieu de lire.</target>
             </trans-unit>
         </body>
     </file>

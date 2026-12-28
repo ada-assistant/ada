@@ -108,4 +108,24 @@ describe('AudioPlayer', () => {
     expect(w.find('audio').exists()).toBe(false)
     expect(w.text()).toContain('chat.assistant.audio_unavailable')
   })
+
+  it('starts by itself when asked to, with nothing to download', async () => {
+    const w = mount(AudioPlayer, { props: { src: '/speech/a', autoplay: true, download: false }, attachTo: document.body, global: { stubs: { Icon: true } } })
+    await w.vm.$nextTick()
+
+    expect(HTMLMediaElement.prototype.play).toHaveBeenCalledOnce()
+    expect(w.find('a[download]').exists()).toBe(false)
+  })
+
+  it('stays ready when the browser refuses to start by itself: the next tap plays', async () => {
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockRejectedValueOnce(Object.assign(new Error('gesture'), { name: 'NotAllowedError' }))
+    const w = mount(AudioPlayer, { props: { src: '/speech/a', autoplay: true }, attachTo: document.body, global: { stubs: { Icon: true } } })
+    await new Promise((resolve) => setTimeout(resolve))
+
+    expect(w.find('audio').exists()).toBe(true)
+    expect(w.find('button').attributes('aria-label')).toBe('chat.audio.play')
+
+    await w.find('button').trigger('click')
+    expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(2)
+  })
 })
