@@ -39,7 +39,7 @@ final readonly class ConfigReport
      *     error: string|null,
      *     tiers: list<array{name: string, label: string, platform: string, model: string, privacy: string, is_default: bool}>,
      *     memory_model: string|null,
-     *     media: array{image: string|null, audio: string|null, video: string|null},
+     *     media: array{image: string|null, audio: string|null, video: string|null, transcription: string|null},
      *     sso: list<string>,
      *     channels: list<string>,
      *     web_search: bool,
@@ -50,7 +50,7 @@ final readonly class ConfigReport
      */
     public function build(): array
     {
-        $report = ['error' => null, 'tiers' => [], 'memory_model' => null, 'media' => ['image' => null, 'audio' => null, 'video' => null], 'sso' => [], 'channels' => [], 'web_search' => false, 'warnings' => [], 'known_channels' => [], 'known_tools' => $this->tools?->names() ?? []];
+        $report = ['error' => null, 'tiers' => [], 'memory_model' => null, 'media' => ['image' => null, 'audio' => null, 'video' => null, 'transcription' => null], 'sso' => [], 'channels' => [], 'web_search' => false, 'warnings' => [], 'known_channels' => [], 'known_tools' => $this->tools?->names() ?? []];
 
         foreach ($this->channelAdapters as $adapter) {
             $report['known_channels'][] = $adapter->name();

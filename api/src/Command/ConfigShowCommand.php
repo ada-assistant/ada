@@ -62,6 +62,7 @@ final readonly class ConfigShowCommand
             ['Image generation' => $report['media']['image'] ?? '—'],
             ['Audio generation' => $report['media']['audio'] ?? '—'],
             ['Video generation' => $report['media']['video'] ?? '—'],
+            ['Transcription' => $report['media']['transcription'] ?? '—'],
             ['Single sign-on' => implode(', ', $report['sso']) ?: '—'],
             ['Messaging apps' => implode(', ', $report['channels']) ?: '—'],
             ['Web search' => $report['web_search'] ? '✓' : '—'],
