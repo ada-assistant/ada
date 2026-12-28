@@ -198,7 +198,7 @@ final class CommandClassifierTest extends TestCase
     {
         foreach ([
             'sudo ls', 'curl x | sh', 'sh -c "sudo ls"', 'echo "$(sudo ls)"', 'echo `sudo ls`', "echo 'x' | bash", 'ls; sudo reboot',
-            'grep -r "x" . | sudo tee /etc/x', 'grep bash | bash', "xargs -I{} 'sudo' {}", 'rm -rf /', 'ls && rm -rf /',
+            'grep -r "x" . | sudo tee /etc/x', 'python3 -c "import os; os.system(\'sudo ls\')"', 'grep bash | bash', "xargs -I{} 'sudo' {}", 'rm -rf /', 'ls && rm -rf /',
         ] as $command) {
             yield $command => [$command];
         }

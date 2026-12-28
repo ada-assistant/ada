@@ -95,8 +95,8 @@ final readonly class CommandPolicy
 
     /**
      * The command without what it only quotes: `grep sudo README.md`'s pattern or a commit message is
-     * text, not something that runs. Kept whole when a shell is handed a string to run (`sh -c`, `eval`,
-     * `xargs`), and a double-quoted string the shell still expands (`$(…)`, a backtick) is kept too.
+     * text, not something that runs. Kept whole when a shell or an interpreter is handed a string to run (`sh -c`, `eval`,
+     * `xargs`, `python -c`), and a double-quoted string the shell still expands (`$(…)`, a backtick) is kept too.
      */
     private static function withoutInertText(string $command): string
     {
@@ -104,7 +104,7 @@ final readonly class CommandPolicy
         // the pattern a search command is given is its first plain word: inert as well
         $spoken = preg_replace('/(^|&&|\|\||[;|\n])(\s*(?:grep|rg|ag|ack)\b(?:\s+-{1,2}[^\s]+)*)\s+[^\s-][^\s|;&]*/', '$1$2 ""', $unquoted) ?? $unquoted;
 
-        return 1 === preg_match('/\b(sh|bash|zsh|dash|ksh|fish|eval|xargs|exec|watch|ssh|su|env|nohup|time)\b/i', $spoken) ? $command : $spoken;
+        return 1 === preg_match('/\b(sh|bash|zsh|dash|ksh|fish|eval|xargs|exec|watch|ssh|su|env|nohup|time|python[0-9.]*|perl|ruby|node|php|awk|osascript)\b/i', $spoken) ? $command : $spoken;
     }
 
     /**
