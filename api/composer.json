@@ -35,9 +35,9 @@
         "dragonmantank/cron-expression": "^3.6.1",
         "guzzlehttp/psr7": "^3.7.0",
         "j0k3r/php-readability": "~2.0.11",
-        "league/commonmark": "^2.11.1",
+        "league/commonmark": "^2.11.4",
         "mcp/sdk": "~0.10.0",
-        "openspout/openspout": "^5.16.2",
+        "openspout/openspout": "^5.17.0",
         "phpoffice/phppresentation": "^1.2",
         "phpoffice/phpword": "^1.4",
         "phrity/websocket": "^4.1.1",
@@ -45,7 +45,7 @@
         "sentry/sentry-symfony": "~6.0.0",
         "smalot/pdfparser": "^2.15",
         "spomky-labs/otphp": "^11.6",
-        "spomky-labs/web-push": "~3.3.0",
+        "spomky-labs/web-push": "~3.3.1",
         "symfony/ai-agent": "~0.15.0",
         "symfony/ai-anthropic-platform": "~0.15.0",
         "symfony/ai-bundle": "~0.15.0",
@@ -79,9 +79,9 @@
         "symfony/uid": "8.2.*",
         "symfony/validator": "8.2.*",
         "symfony/yaml": "8.2.*",
-        "symfonycasts/reset-password-bundle": "~1.26.1",
-        "web-auth/webauthn-symfony-bundle": "~5.3.20",
-        "web-token/jwt-library": "^4.3"
+        "symfonycasts/reset-password-bundle": "~1.27.0",
+        "web-auth/webauthn-symfony-bundle": "~5.4.0",
+        "web-token/jwt-library": "^4.4"
     },
     "require-dev": {
         "dama/doctrine-test-bundle": "^8.8",
@@ -96,7 +96,7 @@
         "symfony/maker-bundle": "^1.68",
         "symfony/stopwatch": "8.2.*",
         "symfony/web-profiler-bundle": "8.2.*",
-        "zenstruck/foundry": "^2.17.1"
+        "zenstruck/foundry": "^2.18.0"
     },
     "config": {
         "allow-plugins": {
