@@ -6234,6 +6234,10 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
                 <source>admin.advanced.field.device.max_tool_calls</source>
                 <target>Tours d’outils par réponse du terminal</target>
             </trans-unit>
+            <trans-unit id="admin.advanced.field.device.subtask_tool_calls">
+                <source>admin.advanced.field.device.subtask_tool_calls</source>
+                <target>Tours d’outils par sous-tâche du terminal</target>
+            </trans-unit>
             <trans-unit id="admin.advanced.field.backup.keep">
                 <source>admin.advanced.field.backup.keep</source>
                 <target>Archives conservées</target>

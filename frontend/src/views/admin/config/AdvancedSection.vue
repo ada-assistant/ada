@@ -71,7 +71,7 @@ const GROUPS: Array<{ id: string; fields: NumberField[] }> = [
     ],
   },
   { id: 'artifacts', fields: [n('artifacts.max_content_kb', 512, { min: 1 }), n('artifacts.max_versions', 50, { min: 1 }), n('artifacts.max_file_chars', 400000, { min: 1000, max: 2000000 }), n('artifacts.max_storage_mb', 500, { min: 1 })] },
-  { id: 'device', fields: [n('device.call_timeout', 60, { min: 1 }), n('device.turn_budget', 900, { min: 1 }), n('device.online_grace', 45, { min: 1 }), n('device.max_tool_calls', 60, { min: 1 })] },
+  { id: 'device', fields: [n('device.call_timeout', 60, { min: 1 }), n('device.turn_budget', 900, { min: 1 }), n('device.online_grace', 45, { min: 1 }), n('device.max_tool_calls', 60, { min: 1 }), n('device.subtask_tool_calls', 30, { min: 1 })] },
   { id: 'backup', fields: [n('backup.keep', 7, { min: 1, max: 365 })] },
   { id: 'usage', fields: [n('usage.alert_threshold', 80, { max: 100, help: true }), n('usage.retention_months', 24, { min: 3, max: 120 })] },
   { id: 'quota', fields: [n('quota.default_input', 5000000, { max: 2147483647 }), n('quota.default_output', 1000000, { max: 2147483647 })] },

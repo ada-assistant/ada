@@ -6236,6 +6236,10 @@ The link works once, for {minutes} minutes.</target>
                 <source>admin.advanced.field.device.max_tool_calls</source>
                 <target>Tool rounds per terminal turn</target>
             </trans-unit>
+            <trans-unit id="admin.advanced.field.device.subtask_tool_calls">
+                <source>admin.advanced.field.device.subtask_tool_calls</source>
+                <target>Tool rounds per sub-task of a terminal</target>
+            </trans-unit>
             <trans-unit id="admin.advanced.field.backup.keep">
                 <source>admin.advanced.field.backup.keep</source>
                 <target>Archives kept</target>

@@ -65,6 +65,8 @@ final class AdaConfig
             'online_grace' => ['ADA_DEVICE_ONLINE_GRACE', '45', 'whole', 1],
             // a terminal turn reads, edits and checks: it needs far more rounds than a chat answer
             'max_tool_calls' => ['ADA_DEVICE_MAX_TOOL_CALLS', '60', 'whole', 1],
+            // a sub-task of a terminal explores a code base: three times what a sub-task of a scheduled run needs
+            'subtask_tool_calls' => ['ADA_DEVICE_SUBTASK_TOOL_CALLS', '30', 'whole', 1],
         ],
         'attachments' => [
             'max_file_size_mb' => ['ADA_ATTACHMENT_MAX_FILE_MB', '10', 'whole', 1],
@@ -1301,7 +1303,7 @@ final class AdaConfig
         }
 
         // the one compiled agent serves every surface: its own limit is the widest, each surface's is FinalRoundRoundProcessor's
-        $result['ADA_RUNNER_MAX_TOOL_CALLS'] = (string) max((int) $result['ADA_MAX_TOOL_CALLS'], (int) $result['ADA_DEVICE_MAX_TOOL_CALLS']);
+        $result['ADA_RUNNER_MAX_TOOL_CALLS'] = (string) max((int) $result['ADA_MAX_TOOL_CALLS'], (int) $result['ADA_DEVICE_MAX_TOOL_CALLS'], (int) $result['ADA_DEVICE_SUBTASK_TOOL_CALLS']);
 
         return $result;
     }

@@ -496,3 +496,4 @@ Machines connected with the [`ada` CLI](../cli.md).
 | `turn_budget` | `900` | Seconds one turn may spend waiting on a machine's tool calls, all together. Keep it under 1200, after which the queue hands the turn out again. |
 | `online_grace` | `45` | Seconds without a sign of life before a machine is treated as offline. |
 | `max_tool_calls` | `60` | Tool rounds one turn of a terminal may make: reading, editing and checking a change takes many more than a chat answer. |
+| `subtask_tool_calls` | `30` | Tool rounds one sub-task of a terminal gets, instead of `subagent.max_tool_calls`: it explores a project, which takes more than the reads of a scheduled task. |
