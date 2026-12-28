@@ -25,7 +25,7 @@ seconds.
 |---|---|
 | `GET /api/health/live` | The application answers. Nothing else is asked. |
 | `GET /api/health/ready` | This instance can serve: the database answers, every migration is applied, the queue table exists. This is the healthcheck of the `php` service. |
-| `GET /api/health` | Everything runs: `ready`, plus a live worker for every queue (`chat`, `background`, `scheduler_tasks`, `scheduler_memory`, and `channels` when messaging apps are set up), a live listener for every messaging app that keeps a connection open, no chat message waiting for more than 5 minutes, and the scheduled tasks looked at within the last 5 minutes. Point your monitor at this one. |
+| `GET /api/health` | Everything runs: `ready`, plus a live worker for every queue (`chat`, `background`, `scheduler_tasks`, `scheduler_memory`, and `channels` when messaging apps are set up), a live listener for every messaging app that keeps a connection open, no chat message or terminal turn waiting for more than 5 minutes, and the scheduled tasks looked at within the last 5 minutes. Point your monitor at this one. |
 
 The workers have their own healthcheck in `compose.yaml`: each one writes a heartbeat to the database every 20 seconds,
 and `ada:health:worker` fails when a worker or listener of the container has stopped writing it for 90 seconds. A
@@ -33,6 +33,20 @@ worker busy in one long job (a memory maintenance lasts minutes) is alive for as
 Docker does not restart an unhealthy container by itself: `docker compose ps` shows it, and so does `ada:status`.
 
 A worker that is killed (not stopped by its time or memory limit) is noticed within 90 seconds.
+
+### Who runs what
+
+| Service | Queue | What it runs |
+|---|---|---|
+| `worker-chat` | `chat` | The turns of the web chat, of the messaging apps and of the scheduled tasks, two at a time. |
+| `worker-cli` | `chat_cli` | The turns of the terminals (`ada`), two at a time. They last minutes (reading, editing, running commands): on a queue of their own they never keep everybody else waiting. |
+| `worker-scheduler` | `background` and the schedules | Titles, e-mails, memory, the clock of the scheduled tasks. |
+| `worker-channels` | `channels` | What messaging apps say and what Ada answers there. |
+
+A terminal turn goes to `chat_cli` only while a `worker-cli` is alive; otherwise it waits in `chat` with the
+others. An installation that does not run `worker-cli` (a compose file from before it existed) therefore keeps
+working, with terminal turns sharing the two places of `worker-chat`. To run more terminal turns at once, raise
+`--concurrency` on the `worker-cli` command.
 
 ## Logs
 

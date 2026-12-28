@@ -41,6 +41,10 @@ services:
     worker-channels:
         profiles: [unused]
 
+    # no terminal in the suite
+    worker-cli:
+        profiles: [unused]
+
     node:
         profiles: [build]
 

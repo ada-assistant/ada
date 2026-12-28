@@ -28,6 +28,7 @@ use App\Enum\ConversationSurface;
 use App\Mercure\ConversationEventPublisher;
 use App\Mercure\UserEventPublisher;
 use App\Message\UserMessage;
+use App\Messenger\ChatTurnRouter;
 use App\Repository\ChatMessageRepository;
 use App\Repository\ConversationRepository;
 use App\Schedule\TaskRunQuote;
@@ -35,6 +36,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\AI\Platform\Message\Role;
 use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Component\Messenger\Stamp\TransportNamesStamp;
 
 final readonly class MessageSubmitter
 {
@@ -49,6 +51,7 @@ final readonly class MessageSubmitter
         private UserEventPublisher $userEvents,
         private ManualEditNote $manualEdits,
         private ConfiguredTiers $tiers,
+        private ChatTurnRouter $turnRouter,
     ) {
     }
 
@@ -342,10 +345,13 @@ final readonly class MessageSubmitter
 
     private function dispatchTurn(string $origin, string $content, int $conversationId, ?int $ownerId, ?int $userMessageId): void
     {
-        $this->messageBus->dispatch(new UserMessage($content, $conversationId, $ownerId, $userMessageId));
+        // already loaded by every caller: the identity map answers
+        $transport = $this->turnRouter->transportFor($this->conversationRepository->find($conversationId));
+        $this->messageBus->dispatch(new UserMessage($content, $conversationId, $ownerId, $userMessageId), [new TransportNamesStamp([$transport])]);
 
         $this->logger->info('Chat turn dispatched to the worker.', [
             'origin' => $origin,
+            'transport' => $transport,
             'conversation_id' => $conversationId,
             'owner_id' => $ownerId,
             'chat_message_id' => $userMessageId,

@@ -20,6 +20,9 @@ back to an older release after its migrations ran is not supported: [restore the
 
 ## After an update
 
+- A release can add a service to `compose.yaml`: download the compose file of the release rather than keeping
+  yours. `worker-cli`, which runs the turns of the terminals on a queue of their own, is one of them; a compose
+  file that predates it keeps working, with those turns going through `worker-chat`.
 - Check the configuration against the new version: `ada:config:show` fails with the key a release no
   longer accepts, which is then fixed in Administration.
 

@@ -96,7 +96,7 @@ The restoration checks everything before it writes anything. It refuses, and say
   [update](updating.md) as usual (this is the way to go to a newer release);
 - the instance already holds data (an account, a file): add `--force` to replace it on purpose, and it asks you to confirm;
 - other connections are open on the database: stop the rest of Ada first (`docker compose stop php worker-chat
-  worker-scheduler worker-channels`);
+  worker-cli worker-scheduler worker-channels`);
 - the archive is truncated, altered, or holds anything Ada does not write: its manifest is signed with the encryption
   key of the instance, so an archive in clear that somebody rewrote, digests included, is refused too.
 

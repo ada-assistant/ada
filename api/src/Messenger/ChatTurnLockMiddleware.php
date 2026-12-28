@@ -25,6 +25,7 @@ use Symfony\Component\Messenger\Middleware\MiddlewareInterface;
 use Symfony\Component\Messenger\Middleware\StackInterface;
 use Symfony\Component\Messenger\Stamp\DelayStamp;
 use Symfony\Component\Messenger\Stamp\ReceivedStamp;
+use Symfony\Component\Messenger\Stamp\TransportNamesStamp;
 
 /**
  * Keeps two turns of one conversation (or of one device session, or of one scheduled task) from
@@ -103,7 +104,14 @@ final readonly class ChatTurnLockMiddleware implements MiddlewareInterface
             'delay' => $delay,
         ]);
 
-        $this->bus->dispatch(new Envelope($message, [new DelayStamp($delay * 1000), new ChatTurnBusyStamp($attempt + 1)]));
+        $stamps = [new DelayStamp($delay * 1000), new ChatTurnBusyStamp($attempt + 1)];
+        // back in the queue it came from: a terminal turn must not hop into the common one
+        $received = $envelope->last(ReceivedStamp::class);
+        if (null !== $received) {
+            $stamps[] = new TransportNamesStamp([$received->getTransportName()]);
+        }
+
+        $this->bus->dispatch(new Envelope($message, $stamps));
 
         return $envelope;
     }
