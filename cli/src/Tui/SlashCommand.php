@@ -15,18 +15,17 @@ final class SlashCommand
      */
     public static function parse(string $input): ?array
     {
-        if (!str_starts_with($input, '/')) {
+        // a lone slash is a command still being typed, never a message
+        if ('/' === $input) {
+            return ['name' => '', 'argument' => ''];
+        }
+
+        // a name, then nothing or a blank: `/etc/hosts is wrong` is a message that starts with a path
+        if (1 !== preg_match('#^/([A-Za-z0-9][A-Za-z0-9_-]*)(?:\s+(.*))?$#s', $input, $match)) {
             return null;
         }
 
-        $rest = substr($input, 1);
-        $spacePos = strpos($rest, ' ');
-
-        if (false === $spacePos) {
-            return ['name' => $rest, 'argument' => ''];
-        }
-
-        return ['name' => substr($rest, 0, $spacePos), 'argument' => trim(substr($rest, $spacePos + 1))];
+        return ['name' => $match[1], 'argument' => trim($match[2] ?? '')];
     }
 
     /**

@@ -97,6 +97,8 @@ final class ChatScreen
     /** after a reload mid-turn: the answer still to come belongs to a stream this screen never saw start */
     private bool $adoptNextStream = false;
     private bool $turnInFlight = false;
+    /** @var array{shown: string, prompt: string}|null typed while a turn runs: sent when it ends */
+    private ?array $queued = null;
     private bool $turnFailed = false;
     private bool $compacting = false;
     private ?float $lastProgressPaintAt = null;
@@ -445,6 +447,12 @@ final class ChatScreen
         $this->renderStatus();
     }
 
+    // what `ada --resume` takes to reopen what is on screen, null before the first message
+    public function conversationUuid(): ?string
+    {
+        return $this->conversationStarted ? $this->session?->currentConversation()?->uuid : null;
+    }
+
     public function closeSession(): void
     {
         $this->programStatus->clear();
@@ -557,6 +565,9 @@ final class ChatScreen
     {
         if ($this->settings->isOpen()) {
             $this->settings->close();
+        } elseif (!$this->turnInFlight && $this->prompts->cancelCurrentIfCancellable()) {
+            // a picker opened by hand: closing it stops nothing
+            $this->endCapture();
         } elseif ($this->turnInFlight || $this->prompts->isActive()) {
             $this->stopTurn();
         } elseif ($this->loginFlow->isActive()) {
@@ -615,6 +626,7 @@ final class ChatScreen
         $this->changes->recap();
         $this->statusBar->flash('Stopped');
         $this->cancelPrompts();
+        $this->unqueue();
         $this->questions->forget();
         $this->plans->forget();
         $this->layout->focusInput();
@@ -866,7 +878,8 @@ final class ChatScreen
             return;
         }
 
-        if ($event->isBlank() || $this->turnInFlight || $this->prompts->isActive()) {
+        // a message typed while a turn runs is not refused: sendTurn() keeps it for the end of the turn
+        if ($event->isBlank() || $this->prompts->isActive()) {
             return;
         }
 
@@ -932,6 +945,45 @@ final class ChatScreen
     }
 
     /**
+     * One message waits at most: what is typed next joins it, as it would in a single message.
+     */
+    private function queue(string $shown, string $prompt): void
+    {
+        $this->queued = null === $this->queued
+            ? ['shown' => $shown, 'prompt' => $prompt]
+            : ['shown' => $this->queued['shown']."\n\n".$shown, 'prompt' => $this->queued['prompt']."\n\n".$prompt];
+        $this->statusBar->flash('queued: sent when this turn ends · esc stops the turn and hands it back', self::CONFIRM_WINDOW_SECONDS);
+        $this->layout->input->setPlaceholder('1 message queued — it is sent when this turn ends (Esc stops the turn and hands it back)');
+    }
+
+    // back in the input, ahead of whatever is being typed
+    private function unqueue(): void
+    {
+        if (null === $this->queued) {
+            return;
+        }
+
+        $draft = $this->layout->input->getText();
+        $this->layout->input->setText('' === $draft ? $this->queued['shown'] : $this->queued['shown']."\n\n".$draft);
+        $this->queued = null;
+        if (null === $this->capture) {
+            $this->layout->input->setPlaceholder(ChatLayout::DEFAULT_PLACEHOLDER);
+        }
+    }
+
+    private function sendQueued(): void
+    {
+        if (null === $this->queued || $this->turnInFlight || $this->prompts->isActive() || null === $this->session) {
+            return;
+        }
+
+        $queued = $this->queued;
+        $this->queued = null;
+        $this->layout->input->setPlaceholder(ChatLayout::DEFAULT_PLACEHOLDER);
+        $this->sendTurn($queued['shown'], $queued['prompt']);
+    }
+
+    /**
      * `/name args` of a saved command: the transcript shows what was typed and the prompt the model
      * will read, since a project's file is not the user's own words.
      */
@@ -970,6 +1022,12 @@ final class ChatScreen
         if ($this->compacting) {
             $this->transcript->addError('✗ Message not sent: the conversation is being compacted. Wait a moment.');
             $this->layout->input->setText($shown);
+
+            return;
+        }
+
+        if ($this->turnInFlight) {
+            $this->queue($shown, $prompt);
 
             return;
         }
@@ -1531,6 +1589,16 @@ final class ChatScreen
             $this->questions->forget();
             $this->plans->forget();
             $this->runtime->planMode->leave();
+            // /new, /login or /logout while a turn runs: nobody reads it any more, and the screen must not wait for it
+            if ($this->turnInFlight) {
+                try {
+                    $this->session?->stopStreaming();
+                } catch (\Throwable) {
+                }
+                $this->turnInFlight = false;
+                $this->statusBar->stopActivity();
+            }
+            $this->unqueue();
         }
         $this->transcript->clear(keepWelcome: true);
         $this->layout->setTodos([]);
@@ -1564,7 +1632,7 @@ final class ChatScreen
         return $this->pendingTierName ?? $this->runtime->settings->defaultTier();
     }
 
-    private function openTierPicker(): void
+    private function openTierPicker(string $argument = ''): void
     {
         if (null === $this->session) {
             $this->transcript->addError('✗ Cannot pick a tier: this device is not connected.');
@@ -1580,6 +1648,21 @@ final class ChatScreen
             return;
         } catch (\Throwable $e) {
             $this->statusBar->flash('could not load tiers: '.TerminalText::sanitize($e->getMessage()));
+
+            return;
+        }
+
+        // `/model fast`: no picker for a name already known
+        if ('' !== $argument) {
+            $tier = array_find($tiers, static fn (Tier $tier): bool => $tier->name === $argument);
+            if (null === $tier) {
+                $this->transcript->addError(\sprintf('✗ No tier named "%s". Available: %s.', TerminalText::sanitize($argument), implode(', ', array_map(static fn (Tier $tier): string => TerminalText::sanitize($tier->name), $tiers))));
+
+                return;
+            }
+
+            $this->onTierPicked($tier, null);
+            $this->statusBar->flash('tier: '.TerminalText::sanitize($tier->name));
 
             return;
         }
@@ -1853,6 +1936,8 @@ final class ChatScreen
         if (!$this->prompts->isActive()) {
             $this->statusBar->stopActivity();
             $this->renderStatus();
+            // a turn that failed keeps the message: it may be the answer to what went wrong
+            $this->turnFailed ? $this->unqueue() : $this->sendQueued();
         }
     }
 

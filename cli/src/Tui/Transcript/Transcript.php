@@ -262,12 +262,13 @@ final class Transcript
             return (new ContainerWidget())->add($line);
         }
 
-        $container = (new ContainerWidget())->add(new MarkdownWidget(TerminalText::sanitize($text)));
-
         if (BlockRole::User === $role) {
-            $container->setStyle((new Style())->withBackground(self::USER_MESSAGE_BACKGROUND)->withPadding([0, 1]));
+            // shown as typed: Markdown would eat the `*` of `*.php`, the underscores of `__init__` or a `<div>`
+            return (new ContainerWidget())
+                ->add(new TextWidget(TerminalText::sanitize($text)))
+                ->setStyle((new Style())->withBackground(self::USER_MESSAGE_BACKGROUND)->withPadding([0, 1]));
         }
 
-        return $container;
+        return (new ContainerWidget())->add(new MarkdownWidget(TerminalText::sanitize($text)));
     }
 }

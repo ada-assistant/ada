@@ -195,6 +195,8 @@ final class PromptController
             ($this->captureLine)($step->freeTextPlaceholder, fn (string $text) => $this->apply($prompt, $prompt->onFreeText($text)));
         } else {
             $this->render($prompt);
+            // a free-text answer took the focus to the input: the next question needs it back
+            $this->layout->focusPrompt();
         }
     }
 

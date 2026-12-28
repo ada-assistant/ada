@@ -249,6 +249,83 @@ final class ChatScreenKeysTest extends TestCase
         self::assertStringNotContainsString('draft', $h->screen());
     }
 
+    public function testCtrlCClosesAPickerOpenedByHandWithoutStoppingAnything(): void
+    {
+        $h = $this->connected();
+        $h->session->tiers = [new Tier('fast', 'Fast', 'Quick answers', true, 'private', [])];
+        $h->submit('/model');
+
+        $h->ctrlC();
+
+        self::assertStringNotContainsString('Fast (private)', $h->screen());
+        self::assertSame([], $h->session->calls('stopStreaming'));
+    }
+
+    public function testAMessageTypedDuringATurnIsSentWhenTheTurnEnds(): void
+    {
+        $h = $this->connected();
+        $h->submit('first');
+        $h->emit(['type' => 'assistant_start', 'stream_id' => 's1']);
+
+        $h->submit('second');
+        $h->submit('and third');
+        self::assertCount(0, $h->session->calls('sendMessage'));
+        self::assertStringContainsString('1 message queued', $h->screen());
+
+        $h->emit(['type' => 'assistant_final', 'stream_id' => 's1', 'content' => 'done']);
+        $h->emit(['type' => 'turn_complete']);
+
+        self::assertSame([["second\n\nand third", null]], $h->session->calls('sendMessage'));
+        self::assertStringNotContainsString('1 message queued', $h->screen());
+    }
+
+    public function testStoppingTheTurnHandsTheQueuedMessageBack(): void
+    {
+        $h = $this->connected();
+        $h->submit('first');
+        $h->submit('not yet');
+
+        $h->esc();
+
+        self::assertSame([], $h->session->calls('sendMessage'));
+        self::assertStringContainsString('│ not yet', $h->screen());
+    }
+
+    public function testANewConversationDuringATurnStopsItAndTakesTheNextMessage(): void
+    {
+        $h = $this->connected();
+        $h->submit('first');
+
+        $h->submit('/new');
+        $h->submit('fresh start');
+
+        self::assertCount(1, $h->session->calls('stopStreaming'));
+        self::assertSame(['first', 'fresh start'], array_column($h->session->calls('startConversation'), 0));
+    }
+
+    public function testAMessageThatStartsWithAPathIsAMessage(): void
+    {
+        $h = $this->connected();
+
+        $h->submit('/etc/hosts looks wrong, can you check?');
+
+        self::assertSame([['/etc/hosts looks wrong, can you check?', null]], $h->session->calls('startConversation'));
+        self::assertStringNotContainsString('Unknown command', $h->screen());
+    }
+
+    public function testTheModelCommandTakesATierByName(): void
+    {
+        $h = $this->connected();
+        $h->session->tiers = [new Tier('fast', 'Fast', 'Quick answers', true, 'private', []), new Tier('deep', 'Deep', 'Thinks', false, 'private', [])];
+
+        $h->submit('/model deep');
+        $h->submit('hello');
+        $h->submit('/model nope');
+
+        self::assertSame([['hello', 'deep']], $h->session->calls('startConversation'));
+        self::assertStringContainsString('No tier named "nope". Available: fast, deep.', $h->screen());
+    }
+
     private function connected(): TuiHarness
     {
         $this->createWorkspace();

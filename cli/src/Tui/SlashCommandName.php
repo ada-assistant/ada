@@ -65,6 +65,7 @@ enum SlashCommandName: string
             self::Attach => 'path|clear',
             self::Diff => 'ada|--staged',
             self::Login => 'server',
+            self::Model => 'tier',
             self::Resume => 'uuid',
             default => null,
         };
