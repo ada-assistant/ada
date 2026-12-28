@@ -117,7 +117,7 @@ There is no sub-command: what follows `ada` is a prompt.
 | `ada` | Opens the chat in the current directory. |
 | `ada "explain this repo"` | Opens the chat and sends that first message. |
 | `ada -p "summarize"` | Prints one answer on stdout and exits (see [Scripting](#scripting)). |
-| `ada -c`, `--continue` | Reopens this device's most recent conversation. |
+| `ada -c`, `--continue` | Reopens the most recent conversation started in this directory. |
 | `ada -r <uuid>`, `--resume <uuid>` | Reopens a conversation by its id. |
 | `ada -m <tier>`, `--model <tier>` | Starts the conversation on that tier. |
 | `ada --doctor` | Checks that this machine can run `ada`, then exits. |
@@ -130,28 +130,32 @@ There is no sub-command: what follows `ada` is a prompt.
 | `--root=<path>` | Works in that directory instead of the current one. |
 | `--allow-home` | Accepts `$HOME` as the root. |
 | `--read-only`, `--no-read-only` | A session that can read anywhere on the machine and write nothing, for this run. |
-| `--no-sandbox` | Runs approved shell commands without the OS sandbox, with your full privileges. |
+| `--no-sandbox` | Runs approved shell commands without the OS sandbox, with your full privileges. Every command then asks first, the ones that only read included. |
 | `--attach <file>` | Sends a file with the first message (repeatable). |
 | `--tools`, `--allow`, `--allow-edits`, `--allow-moves`, `--allow-network`, `--output`, `--max-turn-seconds` | See [Scripting](#scripting). |
 
-Exit codes: `0` success, `1` failure (not connected, refused, timeout, an error from the assistant),
-`2` invalid usage.
+Exit codes: `0` success, `1` failure (not connected, refused, timeout, an error from the assistant, no
+answer), `2` invalid usage, `130` interrupted (Ctrl+C or a `kill` under `-p`: the turn is stopped on the
+server too).
 
 The directory `ada` starts in is the only one the assistant can read, write or run commands in. A
-`.env`, a key or a credential file stays out of reach even there, and shell commands run in an OS
-sandbox (`sandbox-exec` on macOS, `bwrap` on Linux) with no network unless you approve it.
+`.env`, a key or a credential file stays out of reach even there (a model such as `.env.example` or
+`.env.dist` is readable), and shell commands run in an OS sandbox (`sandbox-exec` on macOS, `bwrap` on
+Linux) with no network unless you approve it. Inside it git reads the repository's own config unless
+that file holds a credential (a token in a remote URL, an `extraheader`), and never writes it.
 
 ## The chat
 
 Type a message and press **Enter**; **Shift+Enter** adds a line break. A tool that changes a file or
-runs a command shows an approval card first.
+runs a command shows an approval card first. A message sent while the assistant is still working waits
+and leaves when the turn ends; **Esc** stops the turn and hands it back.
 
 | Command | What it does |
 |---|---|
 | `/login [server]`, `/logout` | Connects or disconnects this device. |
 | `/status` | Shows the connection, the tier and the workspace. |
-| `/model` | Switches the tier, and its reasoning mode, for your next message. |
-| `/new`, `/resume [uuid]` | Starts a conversation, or reopens one of this device. |
+| `/model [tier]` | Switches the tier, and its reasoning mode, for your next message; with a name, without the picker. |
+| `/new`, `/resume [uuid]` | Starts a conversation, or reopens one of this device (the ones of this directory first). |
 | `/attach <path>` | Sends a file with your next message; `/attach clear` drops the waiting files. |
 | `/plan` | Toggles plan mode: the assistant explores and proposes a plan before editing (also **Shift+Tab**). |
 | `/diff [ada] [--staged]` | Shows the uncommitted changes; `ada` keeps only the files `ada` changed. |
@@ -170,7 +174,7 @@ reach the network.
 |---|---|
 | **↑** / **↓** | Recalls the messages you sent before. |
 | **Ctrl+R** | Searches them. |
-| **Esc** | Closes a panel, interrupts a turn, or clears the input. |
+| **Esc** | Closes a panel, interrupts a turn or the command it is running, or clears the input. |
 | **Ctrl+C** | Stops a response; twice on an empty input to quit. |
 | **Ctrl+L** | Clears the transcript. |
 | **Tab** | Completes a command name. |
@@ -226,19 +230,21 @@ or both. No local tool is offered unless a flag allows it:
 | Flag | What it allows |
 |---|---|
 | `--tools` | The read-only tools: listing, reading and searching files. |
-| `--allow "<command words>"` | The shell commands starting with those words, e.g. `--allow "composer test"` (repeatable). Needs the OS sandbox. Refused for `rm`, `sudo`, `curl`, an interpreter and the like. |
+| `--allow "<command words>"` | The shell commands starting with those words, e.g. `--allow "composer test"`, `--allow "npm run build"`, `--allow "php bin/console cache:clear"` or `--allow "vendor/bin/phpunit"` (repeatable). Needs the OS sandbox. Refused for `rm`, `sudo`, `curl`, an interpreter running anything but a script of the project, and the like. |
 | `--allow-network` | Lets the commands given with `--allow` reach the network. |
 | `--allow-edits` | Writing and editing files. |
 | `--allow-moves` | Moving and renaming files, when nothing is overwritten. |
 
 A deletion is never pre-approved. Anything else the assistant asks for is refused, and stderr says
-which flag would allow it. The permissions saved from the chat are ignored.
+which flag would allow it; after ten refusals the run stops. The permissions saved from the chat are
+ignored.
 
 ```bash
 ada -p "run the tests and fix the failing one" --allow "composer test" --allow-edits
 ```
 
-`-p` gives up on a turn after 180 seconds; `--max-turn-seconds <n>` (up to 3600) waits longer.
+`-p` gives up on a turn after 180 seconds; `--max-turn-seconds <n>` (up to 3600) waits longer. A turn
+it gives up on is stopped on the server.
 
 ### JSON output
 
