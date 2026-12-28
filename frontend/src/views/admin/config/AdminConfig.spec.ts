@@ -318,6 +318,22 @@ describe('administration: configuration', () => {
     expect(saves()[1].body.value.small).toEqual({ platform: 'mistral', model: 'mistral-small-latest', privacy: 'public', modalities: { output: ['image'] }, path: '/v1/images', quota_cost: 2000, quota_multiplier: 1.5, future_key: 1 })
   })
 
+  it('declares a transcription model by what it reads, and reads it back as one', async () => {
+    const { wrapper } = await setup('models')
+    await press(wrapper, 'common.edit')
+
+    await wrapper.find('#output-small').setValue('transcription')
+    expect(wrapper.find('#path-small').attributes('placeholder')).toBe('/v1/audio/transcriptions')
+    await wrapper.find('#quota-cost-small').setValue('500')
+    await wrapper.find('[data-testid="entry-form-small"]').trigger('submit')
+    await flushPromises()
+
+    expect(saves()[0].body.value.small).toEqual({ platform: 'mistral', model: 'mistral-small-latest', privacy: 'public', modalities: { input: ['audio'] }, quota_cost: 500, future_key: 1 })
+
+    await press(wrapper, 'common.edit')
+    expect(wrapper.find<HTMLSelectElement>('#output-small').element.value).toBe('transcription')
+  })
+
   it('keeps the keys of a model no field edits', async () => {
     const { wrapper } = await setup('models')
     await press(wrapper, 'common.edit')
@@ -385,6 +401,8 @@ describe('administration: configuration', () => {
     await wrapper.find('#memory_options').setValue('{"temperature": 0.2}')
     await wrapper.find('#audit_retention_days').setValue('90')
     await wrapper.find('#audit_store_ip').setValue(false)
+    await wrapper.find('#voice_max_seconds').setValue('60')
+    await wrapper.find('#voice_read_aloud').setValue(true)
     await wrapper.find('form').trigger('submit')
     await flushPromises()
 
@@ -395,6 +413,7 @@ describe('administration: configuration', () => {
       subagent: { max_delegations: 2 },
       backup: { schedule: '0 2 * * *' },
       audit: { retention_days: 90, store_ip: false },
+      voice: { max_seconds: 60, read_aloud: true },
       future: { key: 1 },
     })
 
