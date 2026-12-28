@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ada\Cli\Agent;
 
+use Ada\Cli\Forge\Forge;
 use Ada\Cli\Policy\PathGuard;
 use Ada\Cli\Support\Clock;
 use Ada\Cli\Support\Git;
@@ -26,18 +27,20 @@ final readonly class AgentDefinition
     /**
      * @param (\Closure(list<string>): ?string)|null $run command runner for the session snapshot, the real one by default
      */
-    public static function forWorkspace(PathGuard $pathGuard, Clock $clock = new SystemClock(), ?string $personalPath = null, ?\Closure $run = null, bool $interactive = true, bool $readOnly = false): self
+    public static function forWorkspace(PathGuard $pathGuard, Clock $clock = new SystemClock(), ?string $personalPath = null, ?\Closure $run = null, bool $interactive = true, bool $readOnly = false, ?Forge $forge = null, bool $forgeWrites = true): self
     {
-        $session = SessionContext::gather($pathGuard, $clock, $run);
+        $session = SessionContext::gather($pathGuard, $clock, $run, $forge);
         $notes = WorkspaceContext::read($pathGuard, $personalPath, $clock);
         // chosen once, when the conversation starts: the prompt is frozen for it, so the cache prefix stays stable
         $repository = Git::isWorkTree($run ?? Git::runner($pathGuard->base(), 2.0), $pathGuard->base());
 
+        $remote = null === $forge ? null : ($forgeWrites ? 'write' : 'read');
+
         return new self(
-            SystemPrompt::for($pathGuard->base(), $interactive, $readOnly, $repository),
+            SystemPrompt::for($pathGuard->base(), $interactive, $readOnly, $repository, remote: $remote),
             self::join($session, $notes->full()),
             $repository,
-            SystemPrompt::for($pathGuard->base(), $interactive, $readOnly, $repository, compact: true),
+            SystemPrompt::for($pathGuard->base(), $interactive, $readOnly, $repository, compact: true, remote: $remote),
         );
     }
 

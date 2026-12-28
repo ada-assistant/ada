@@ -6,9 +6,11 @@ namespace Ada\Cli\Diagnostics;
 
 use Ada\Cli\Agent\WorkspaceContext;
 use Ada\Cli\Auth\CredentialsResolver;
+use Ada\Cli\Forge\ForgeDetector;
 use Ada\Cli\Policy\PolicyConfig;
 use Ada\Cli\Policy\PolicyException;
 use Ada\Cli\Sandbox\SandboxFactory;
+use Ada\Cli\Support\Git;
 use Ada\Cli\Support\XdgPaths;
 use Ada\Cli\Tool\Shell\ProcessGroup;
 use Ada\Cli\Tool\Trash;
@@ -61,6 +63,9 @@ final readonly class Doctor
             ProcessGroup::detect()->isAvailable()
                 ? 'Process groups: available (a stopped command takes its children along).'
                 : 'Process groups: neither `setsid` nor `perl` found — a stopped command leaves the children it started running.',
+            null !== ($forge = ForgeDetector::detect(Git::runner(getcwd() ?: '.', 2.0)))
+                ? \sprintf('Remote repository: %s, through `%s` (forge_read, forge_write).', $forge->describe(), $forge->type->binary())
+                : 'Remote repository: none detected here — the forge tools need a GitHub or GitLab remote and `gh` or `glab` on the PATH.',
         ];
 
         return new DoctorReport(\sprintf('ada doctor — %s', Version::TAG), $checks, $notes);

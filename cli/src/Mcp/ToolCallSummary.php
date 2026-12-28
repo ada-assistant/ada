@@ -53,6 +53,18 @@ final class ToolCallSummary
             }
         }
 
+        // a forge tool: the operation and the number it names, never a title or a body
+        if (isset($arguments['operation']) && \is_string($arguments['operation'])) {
+            $subject = match (true) {
+                \is_int($arguments['number'] ?? null) => ' #'.$arguments['number'],
+                \is_int($arguments['job_id'] ?? null) => ' job '.$arguments['job_id'],
+                \is_int($arguments['run_id'] ?? null) => ' run '.$arguments['run_id'],
+                default => '',
+            };
+
+            return $arguments['operation'].$subject;
+        }
+
         if (isset($arguments['task_id']) && \is_string($arguments['task_id'])) {
             return 'task '.$arguments['task_id'];
         }
@@ -181,8 +193,28 @@ final class ToolCallSummary
             'fs_delete' => \is_int($data['deleted'] ?? null) ? \sprintf('%d %s', $data['deleted'], true === ($data['trashed'] ?? false) ? 'sent to the Trash' : 'deleted') : 'deleted',
             'fs_write' => self::bytes(\is_int($data['bytes_written'] ?? null) ? $data['bytes_written'] : 0).' written'.self::delta($data),
             'shell_output', 'shell_kill' => self::describeTask($data),
+            'forge_read', 'forge_write' => self::describeForge($data),
             'shell_run', 'shell_read' => 'exit '.(\is_int($data['exit_code'] ?? null) ? $data['exit_code'] : '?').(($data['timed_out'] ?? false) ? ' (timed out)' : ''),
             default => self::bytes(\strlen($output)),
+        };
+    }
+
+    /**
+     * @param array<mixed> $data
+     */
+    private static function describeForge(array $data): string
+    {
+        foreach (['pull_requests' => 'pull request', 'issues' => 'issue', 'runs' => 'run'] as $key => $noun) {
+            if (\is_array($data[$key] ?? null)) {
+                return self::count(\count($data[$key]), $noun);
+            }
+        }
+
+        return match (true) {
+            \is_array($data['checks'] ?? null) && \is_string($data['state'] ?? null) => \sprintf('%s · %s', $data['state'], self::count(\count($data['checks']), 'check')),
+            \is_string($data['log'] ?? null) => self::bytes(\strlen($data['log'])),
+            \is_int($data['number'] ?? null) => '#'.$data['number'],
+            default => 'done',
         };
     }
 

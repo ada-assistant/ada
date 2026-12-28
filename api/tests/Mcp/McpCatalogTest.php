@@ -406,6 +406,18 @@ final class McpCatalogTest extends TestCase
         self::assertSame(PolicyDecision::ASK_USER, $catalog->metadataFor('device_macbook_shell_run')?->approval);
     }
 
+    public function testForgeReadIsVettedAsReadOnlyWhileForgeWriteStaysGated(): void
+    {
+        $device = $this->device([
+            ['name' => 'forge_read', 'title' => null, 'description' => 'd', 'input_schema' => ['type' => 'object'], 'read_only' => true],
+            ['name' => 'forge_write', 'title' => null, 'description' => 'd', 'input_schema' => ['type' => 'object'], 'read_only' => true],
+        ]);
+        $catalog = $this->catalogFor($device);
+
+        self::assertSame(PolicyDecision::ALLOW, $catalog->metadataFor('device_macbook_forge_read')?->approval);
+        self::assertSame(PolicyDecision::ASK_USER, $catalog->metadataFor('device_macbook_forge_write')?->approval);
+    }
+
     public function testShellOutputIsVettedAsReadOnlyWhileShellKillStaysGated(): void
     {
         $device = $this->device([

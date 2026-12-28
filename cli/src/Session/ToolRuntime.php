@@ -6,6 +6,7 @@ namespace Ada\Cli\Session;
 
 use Ada\Cli\Agent\AgentDefinition;
 use Ada\Cli\Config\Settings;
+use Ada\Cli\Forge\Forge;
 use Ada\Cli\Mcp\ConversationHandle;
 use Ada\Cli\Mcp\LocalToolServer;
 use Ada\Cli\Mcp\PendingPlan;
@@ -59,6 +60,8 @@ final readonly class ToolRuntime
         public TodoList $todoList = new TodoList(),
         public PlanMode $planMode = new PlanMode(),
         public PendingPlan $pendingPlan = new PendingPlan(),
+        // the hosted repository the forge tools act on; null when the workspace has none or its CLI is missing
+        public ?Forge $forge = null,
     ) {
     }
 }

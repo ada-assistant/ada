@@ -10,6 +10,11 @@ use Ada\Cli\Api\SessionClient;
 use Ada\Cli\Api\SseSubscriber;
 use Ada\Cli\Auth\Credentials;
 use Ada\Cli\Config\Settings;
+use Ada\Cli\Forge\AbstractForgeAdapter;
+use Ada\Cli\Forge\CliForgeClient;
+use Ada\Cli\Forge\Forge;
+use Ada\Cli\Forge\ForgeDetector;
+use Ada\Cli\Forge\GitTransport;
 use Ada\Cli\Http\ApiClient;
 use Ada\Cli\Mcp\ConversationHandle;
 use Ada\Cli\Mcp\LocalToolServer;
@@ -35,10 +40,13 @@ use Ada\Cli\Policy\Workspace;
 use Ada\Cli\Sandbox\NoSandbox;
 use Ada\Cli\Sandbox\Sandbox;
 use Ada\Cli\Sandbox\SandboxFactory;
+use Ada\Cli\Support\Git;
 use Ada\Cli\Support\Platform;
 use Ada\Cli\Support\SystemClock;
 use Ada\Cli\Support\Uuid;
 use Ada\Cli\Tool\AskUser;
+use Ada\Cli\Tool\ForgeRead;
+use Ada\Cli\Tool\ForgeWrite;
 use Ada\Cli\Tool\FsDelete;
 use Ada\Cli\Tool\FsEdit;
 use Ada\Cli\Tool\FsGlob;
@@ -112,7 +120,10 @@ final class ChatSessionFactory
         return self::connect(self::prepare($rootPath, $allowHome, readOnly: !$tools->writes && !$tools->shell, withTools: $tools->enabled(), settings: $settings, sandbox: $sandbox, permissionStore: new PermissionStore(null), interactive: false, readAnywhere: $tools->readAnywhere), $credentials, $insecure);
     }
 
-    public static function prepare(string $rootPath, bool $allowHome, bool $readOnly, bool $withTools, ?Settings $settings = null, ?Sandbox $sandbox = null, ?PermissionStore $permissionStore = null, bool $interactive = true, bool $readAnywhere = false): ToolRuntime
+    /**
+     * @param (\Closure(string): ?Forge)|null $detectForge the forge behind the git remote of a root, the real detection by default
+     */
+    public static function prepare(string $rootPath, bool $allowHome, bool $readOnly, bool $withTools, ?Settings $settings = null, ?Sandbox $sandbox = null, ?PermissionStore $permissionStore = null, bool $interactive = true, bool $readAnywhere = false, ?\Closure $detectForge = null): ToolRuntime
     {
         $settings ??= Settings::defaults();
         $policyConfig = PolicyConfig::load();
@@ -147,6 +158,7 @@ final class ChatSessionFactory
         $tasks = new BackgroundTasks($conversationHandle, $processGroup, auditLog: $auditLog, sessionId: $sessionId);
 
         $tools = [];
+        $forge = null;
         if ($withTools) {
             $tools = [new FsList($pathGuard), new FsRead($pathGuard), new FsSearch($pathGuard), new FsGlob($pathGuard), new FsInfo($pathGuard), new SystemInfo($workspace)];
             if (!$readAnywhere) {
@@ -163,6 +175,14 @@ final class ChatSessionFactory
                     }
                 }
                 $tools[] = new ShellRead($shell, new CommandClassifier($commandPolicy));
+            }
+            // outside the sandbox by design: neither `gh`, `glab` nor git's own transport has credentials inside it
+            $forge = ($detectForge ?? static fn (string $root): ?Forge => ForgeDetector::detect(Git::runner($root, 2.0)))($workspace->base);
+            if (null !== $forge) {
+                $adapter = AbstractForgeAdapter::for($forge, new CliForgeClient($forge));
+                $transport = new GitTransport($workspace->base, $forge);
+                $tools[] = new ForgeRead($forge, $adapter, $transport);
+                $tools[] = new ForgeWrite($forge, $adapter, $transport);
             }
             // the list is shown in the TUI and reported as a step by `ada -p`
             $tools[] = new TodoWrite($todoList, $conversationHandle);
@@ -185,7 +205,7 @@ final class ChatSessionFactory
             ? new ShellPassthrough(new ShellRun($pathGuard, $sandbox, $processGroup), $commandPolicy, new CommandClassifier($commandPolicy), $auditLog, $conversationHandle, $readOnly || $readAnywhere, $sessionId)
             : null;
 
-        return new ToolRuntime($workspace, $pathGuard, $registry, $approvalLedger, $conversationHandle, $localToolServer, static fn (): AgentDefinition => AgentDefinition::forWorkspace($pathGuard, new SystemClock(), WorkspaceContext::personalInstructionsPath(), interactive: $interactive, readOnly: $readAnywhere), $settings, $toolCallObserver, new PermissionRules($workspace->base, $permissionStore ?? PermissionStore::default(), new CommandClassifier($commandPolicy)), $snapshots, $auditLog, $pendingQuestion, $sandbox, $trash, $sessionId, $passthrough, null !== $sandbox && $withTools ? $tasks : null, $todoList, $planMode, $pendingPlan);
+        return new ToolRuntime($workspace, $pathGuard, $registry, $approvalLedger, $conversationHandle, $localToolServer, static fn (): AgentDefinition => AgentDefinition::forWorkspace($pathGuard, new SystemClock(), WorkspaceContext::personalInstructionsPath(), interactive: $interactive, readOnly: $readAnywhere, forge: $forge, forgeWrites: null !== $registry->find(ForgeWrite::NAME)), $settings, $toolCallObserver, new PermissionRules($workspace->base, $permissionStore ?? PermissionStore::default(), new CommandClassifier($commandPolicy)), $snapshots, $auditLog, $pendingQuestion, $sandbox, $trash, $sessionId, $passthrough, null !== $sandbox && $withTools ? $tasks : null, $todoList, $planMode, $pendingPlan, $forge);
     }
 
     public static function connect(ToolRuntime $runtime, Credentials $credentials, bool $insecure = false): ChatSessionBundle

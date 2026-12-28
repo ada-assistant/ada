@@ -44,7 +44,7 @@ final class ApprovalController
         private readonly \Closure $onRevoked,
         bool $color = true,
     ) {
-        $this->card = new ApprovalCard($runtime->pathGuard, null !== $runtime->trash, $color, $runtime->tasks);
+        $this->card = new ApprovalCard($runtime->pathGuard, null !== $runtime->trash, $color, $runtime->tasks, $runtime->forge);
         $this->gate = new ApprovalGate($runtime->permissions, $runtime->registry);
     }
 
