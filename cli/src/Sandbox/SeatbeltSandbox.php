@@ -22,7 +22,7 @@ final class SeatbeltSandbox implements Sandbox
         (deny default)
         (allow process-exec*)
         (allow process-fork)
-        (allow signal (target self))
+        (allow signal (target same-sandbox))
         (allow sysctl-read)
         (allow mach-lookup)
         (allow ipc-posix-shm)
@@ -41,7 +41,7 @@ final class SeatbeltSandbox implements Sandbox
         (deny default)
         (allow process-exec*)
         (allow process-fork)
-        (allow signal (target self))
+        (allow signal (target same-sandbox))
         (allow sysctl-read)
         (allow mach-lookup)
         (allow ipc-posix-shm)
@@ -54,18 +54,20 @@ final class SeatbeltSandbox implements Sandbox
     }
 
     /**
-     * @param list<string> $deniedRegexes
+     * The last matching rule wins: what part of is given back is denied first, the rest last.
+     *
+     * @param array{softened: list<string>, templates: list<string>, hard: list<string>} $rules
      */
-    private function profile(bool $network, array $deniedRegexes): string
+    private function profile(bool $network, array $rules, bool $gitConfigReadable): string
     {
         // SBPL refuses a regex literal past ~1 KiB: better no shell than a silently dropped rule
-        foreach ($deniedRegexes as $regex) {
+        foreach (array_merge(...array_values($rules)) as $regex) {
             if (\strlen($regex) > self::MAX_REGEX_LENGTH) {
                 throw new SandboxException('The workspace path is too long to protect its sensitive files; run from a shallower directory or with --no-sandbox.');
             }
         }
 
-        $denied = implode(' ', array_map(static fn (string $regex): string => '#"'.$regex.'"', $deniedRegexes));
+        $regexes = static fn (array $list): string => implode(' ', array_map(static fn (string $regex): string => '#"'.$regex.'"', $list));
         $toolchains = implode(' ', array_map(
             static fn (string $directory): string => \sprintf('(allow file-read* (subpath (string-append (param "HOME") "/%s")))', $directory),
             self::HOME_TOOLCHAIN_DIRECTORIES,
@@ -73,7 +75,23 @@ final class SeatbeltSandbox implements Sandbox
 
         $base = $this->readOnly ? self::PROFILE_READ_ONLY : \sprintf(self::PROFILE, $toolchains);
 
-        return $base.\sprintf("\n(deny file-read* file-write* (regex %s))", $denied).($network && !$this->readOnly ? "\n(allow network*)" : '');
+        $givenBack = [
+            // the models of a `.env` hold no secret; nothing is writable in a read-only session
+            \sprintf('(allow file-read*%s (regex %s))', $this->readOnly ? '' : ' file-write*', $regexes($rules['templates'])),
+            // git reads its exclude and attributes files on every status: they name no program
+            '(allow file-read* (subpath (string-append (param "ROOT") "/.git/info")))',
+        ];
+        if ($gitConfigReadable) {
+            // git stops at a config it may not open: readable when it holds no credential, never writable
+            $givenBack[] = '(allow file-read* (literal (string-append (param "ROOT") "/.git/config")))';
+        }
+
+        return implode("\n", [
+            $base,
+            \sprintf('(deny file-read* file-write* (regex %s))', $regexes($rules['softened'])),
+            ...$givenBack,
+            \sprintf('(deny file-read* file-write* (regex %s))', $regexes($rules['hard'])),
+        ]).($network && !$this->readOnly ? "\n(allow network*)" : '');
     }
 
     public function name(): string
@@ -85,7 +103,7 @@ final class SeatbeltSandbox implements Sandbox
     {
         return [
             self::BINARY,
-            '-p', $this->profile($network, $denyList->sandboxRegexes($root)),
+            '-p', $this->profile($network, $denyList->sandboxRules($root), DenyList::holdsNoCredential($root.'/.git/config')),
             '-D', 'ROOT='.$root,
             '-D', 'HOME='.$this->home,
             '-D', 'TMP='.$tmp,

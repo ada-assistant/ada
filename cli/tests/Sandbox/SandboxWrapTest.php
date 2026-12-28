@@ -53,6 +53,32 @@ final class SandboxWrapTest extends TestCase
         self::assertStringContainsString('^/work/([^/]*/)*([.][eE][nN][vV])(/.*)?$', $profile);
     }
 
+    public function testAGitConfigIsReadableOnlyWhenItHoldsNoCredential(): void
+    {
+        $root = sys_get_temp_dir().'/ada-wrap-'.bin2hex(random_bytes(4));
+        mkdir($root.'/.git', 0o755, true);
+        $allow = '(allow file-read* (literal (string-append (param "ROOT") "/.git/config")))';
+        $profile = static fn (): string => (new SeatbeltSandbox('/Users/me'))->wrap('x', $root, '/tmp/t', false, new DenyList())[2];
+        $bwrap = static fn (): array => (new BubblewrapSandbox('/usr/bin/bwrap', '/home/me'))->wrap('x', $root, '/tmp/t', false, new DenyList());
+
+        try {
+            file_put_contents($root.'/.git/config', "[remote \"origin\"]\n\turl = git@example.com:me/repo.git\n");
+            self::assertStringContainsString($allow, $profile());
+            // given back after the rule that denies it, and before the rules nothing overrides
+            self::assertGreaterThan(strpos($profile(), '(deny file-read* file-write* (regex'), strpos($profile(), $allow));
+            self::assertLessThan(strrpos($profile(), '(deny file-read* file-write* (regex'), strpos($profile(), $allow));
+            self::assertStringContainsString(implode(' ', ['--ro-bind', $root.'/.git/config', $root.'/.git/config']), implode(' ', $bwrap()));
+
+            file_put_contents($root.'/.git/config', "[remote \"origin\"]\n\turl = https://me:token@example.com/repo.git\n");
+            self::assertStringNotContainsString($allow, $profile());
+            self::assertStringContainsString(implode(' ', ['--ro-bind', '/dev/null', $root.'/.git/config']), implode(' ', $bwrap()));
+        } finally {
+            unlink($root.'/.git/config');
+            rmdir($root.'/.git');
+            rmdir($root);
+        }
+    }
+
     public function testBubblewrapBindsOnlyTheWorkspaceAndTheTemporaryDirectoryWritable(): void
     {
         $argv = (new BubblewrapSandbox('/usr/bin/bwrap', '/home/me'))->wrap('ls', '/work/app', '/tmp/ada-1', false, new DenyList());

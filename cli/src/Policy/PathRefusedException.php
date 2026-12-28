@@ -12,6 +12,6 @@ final class PathRefusedException extends PolicyException
 {
     public static function forPath(): self
     {
-        return new self('Refused by local policy: this path is outside the workspace root or denied.');
+        return new self('Refused by local policy: this path is outside the workspace root, or it is a protected file (a secret, a credential, git internals). Do not try another way to reach it: tell the user if you need it.');
     }
 }

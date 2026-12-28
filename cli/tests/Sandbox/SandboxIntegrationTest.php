@@ -113,6 +113,53 @@ final class SandboxIntegrationTest extends TestCase
         self::assertSame('fine', $this->shell('cat ok.txt')['stdout']);
     }
 
+    public function testTheModelOfAnEnvFileIsReadable(): void
+    {
+        file_put_contents($this->root.'/.env.example', 'APP_ENV=dev');
+
+        self::assertSame('APP_ENV=dev', $this->shell('cat .env.example')['stdout']);
+    }
+
+    public function testGitRunsWhileItsConfigStaysOutOfReachOfAWrite(): void
+    {
+        $this->initRepository();
+
+        $status = $this->shell('git status --short && git log --oneline');
+        $this->shell('echo "[core]" >> .git/config; echo x >> .git/config');
+
+        self::assertSame(0, $status['exit_code'], $status['stderr']);
+        self::assertStringContainsString('first', $status['stdout']);
+        self::assertStringNotContainsString("x\n", (string) file_get_contents($this->root.'/.git/config'));
+    }
+
+    public function testAGitConfigHoldingACredentialIsNotShown(): void
+    {
+        $this->initRepository();
+        file_put_contents($this->root.'/.git/config', "[remote \"origin\"]\n\turl = https://me:s3cr3t@example.com/repo.git\n", \FILE_APPEND);
+
+        $result = $this->shell('cat .git/config; git remote -v; true');
+
+        self::assertStringNotContainsString('s3cr3t', $result['stdout'].$result['stderr']);
+    }
+
+    public function testACommandStopsTheChildItStarted(): void
+    {
+        $result = $this->shell('sleep 30 & kill $! && echo stopped');
+
+        self::assertSame("stopped\n", $result['stdout'], $result['stderr']);
+    }
+
+    private function initRepository(): void
+    {
+        file_put_contents($this->root.'/a.txt', 'a');
+        foreach (['git init -q .', 'git add a.txt', 'git -c user.name=t -c user.email=t@example.com commit -q -m first'] as $command) {
+            exec('cd '.escapeshellarg($this->root).' && '.$command.' 2>&1', $output, $exitCode);
+            if (0 !== $exitCode) {
+                self::markTestSkipped('git is not usable here: '.implode("\n", $output));
+            }
+        }
+    }
+
     public function testAKilledBackgroundTaskTakesTheChildItDetachedAlongInsideTheSandbox(): void
     {
         $group = ProcessGroup::detect();
