@@ -15,13 +15,15 @@ namespace App\Media;
 
 use App\Enum\MediaKind;
 use App\Http\GuardedFetcher;
+use Symfony\Component\Mime\Part\DataPart;
+use Symfony\Component\Mime\Part\Multipart\FormDataPart;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
  * The provider behind one kind of generated media: a "models" entry whose "modalities.output" is "image",
- * "audio" or "video", in the configuration. $baseUrl, $apiKey, $model, $options and $path are injected by
- * AdaMediaModelPass; unconfigured, isConfigured() is false and the tool is gated out.
+ * "audio" or "video", in the configuration, or the one that transcribes a recording. Built by
+ * MediaEndpointFactory; unconfigured, isConfigured() is false and the tool is gated out.
  *
  * The plain HTTP client is used on purpose, not the retrying "app.ai.http_client": a retry after a
  * timeout would be a second paid generation. Every error is worded for the model to read.
@@ -113,6 +115,25 @@ final readonly class MediaEndpoint
             'json' => $body,
             'timeout' => $this->kind->timeout(),
             'max_duration' => $this->kind->maxDuration(),
+        ]);
+    }
+
+    /**
+     * A file sent as multipart/form-data (a recording to transcribe): one paid call like any other, never retried.
+     *
+     * @param array<string, string|DataPart> $fields
+     *
+     * @return array{status: int, contentType: string, body: string, retryAfter: int|null}
+     */
+    public function upload(array $fields, string $defaultPath, int $timeout): array
+    {
+        $form = new FormDataPart($fields);
+
+        return $this->send('POST', $this->url($defaultPath), [
+            'headers' => $form->getPreparedHeaders()->toArray(),
+            'body' => $form->bodyToIterable(),
+            'timeout' => $timeout,
+            'max_duration' => $timeout,
         ]);
     }
 
@@ -329,7 +350,7 @@ final readonly class MediaEndpoint
         }
 
         try {
-            $response = $this->httpClient->request($method, $url, ['headers' => $headers] + $options);
+            $response = $this->httpClient->request($method, $url, ['headers' => [...$options['headers'] ?? [], ...$headers]] + $options);
             $status = $response->getStatusCode();
             $responseHeaders = $response->getHeaders(false);
             $body = $response->getContent(false);
