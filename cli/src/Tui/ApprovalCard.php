@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Ada\Cli\Tui;
 
 use Ada\Cli\Api\Dto\PendingApproval;
+use Ada\Cli\Forge\Forge;
 use Ada\Cli\Policy\PathGuard;
 use Ada\Cli\Policy\PathRefusedException;
 use Ada\Cli\Support\UnifiedDiff;
+use Ada\Cli\Tool\ForgeWrite;
 use Ada\Cli\Tool\FsDelete;
 use Ada\Cli\Tool\FsEdit;
 use Ada\Cli\Tool\FsMove;
@@ -60,7 +62,7 @@ final readonly class ApprovalCard
 
     private const int BATCH_PAGE_LINES = 20;
 
-    public function __construct(private PathGuard $pathGuard, private bool $trashAvailable = true, private bool $color = false, private ?BackgroundTasks $tasks = null)
+    public function __construct(private PathGuard $pathGuard, private bool $trashAvailable = true, private bool $color = false, private ?BackgroundTasks $tasks = null, private ?Forge $forge = null)
     {
     }
 
@@ -97,10 +99,66 @@ final readonly class ApprovalCard
             'fs_edit' => $this->renderFsEdit($approval->arguments),
             'fs_move' => $this->renderFsMove($approval->arguments, $page),
             'fs_delete' => $this->renderFsDelete($approval->arguments, $page),
+            ForgeWrite::NAME => $this->renderForgeWrite($approval->arguments),
             default => $this->renderArguments($approval->arguments),
         };
 
         return \sprintf("⚠ Approval required — %s (%s)\n\n%s", $label, $name, $body);
+    }
+
+    /**
+     * What leaves the machine, in full: the text is shown as it will be published, under the
+     * user's own name.
+     *
+     * @param array<string, mixed> $arguments
+     */
+    private function renderForgeWrite(array $arguments): string
+    {
+        $operation = $arguments['operation'] ?? null;
+        if (null === $this->forge || !\is_string($operation) || !\in_array($operation, ForgeWrite::OPERATIONS, true)) {
+            return $this->renderArguments($arguments);
+        }
+
+        $number = \is_int($arguments['number'] ?? null) ? '#'.$arguments['number'] : '#?';
+        $action = match ($operation) {
+            'pr_create' => 'Open a pull request from the current branch'.(true === ($arguments['draft'] ?? false) ? ' (draft)' : ''),
+            'pr_update' => 'Edit pull request '.$number.(\is_bool($arguments['draft'] ?? null) ? ($arguments['draft'] ? ' · back to draft' : ' · mark ready for review') : ''),
+            'pr_comment' => 'Comment on pull request '.$number,
+            'pr_merge' => \sprintf('⚠ Merge pull request %s (%s)', $number, \is_string($arguments['method'] ?? null) ? $arguments['method'] : 'merge'),
+            'issue_create' => 'Open an issue',
+            'issue_comment' => 'Comment on issue '.$number,
+            'ci_rerun' => \sprintf('Rerun CI run %s (%s)', \is_int($arguments['run_id'] ?? null) ? $arguments['run_id'] : '?', false === ($arguments['failed_only'] ?? true) ? 'every job' : 'failed jobs only'),
+            'push' => \sprintf('git push the current branch to `%s` (never forced)', $this->forge->remote),
+            'fetch' => \sprintf('git fetch from `%s`', $this->forge->remote),
+            'pull' => \sprintf('git pull the current branch from `%s` (fast-forward only)', $this->forge->remote),
+        };
+
+        $lines = [
+            \sprintf('On: %s %s', $this->forge->type->label(), self::clean($this->forge->repository)),
+            self::clean($action),
+        ];
+        foreach (['title' => 'Title', 'base' => 'Into'] as $key => $label) {
+            if (\is_string($arguments[$key] ?? null)) {
+                $lines[] = \sprintf('%s: %s', $label, self::clean($arguments[$key]));
+            }
+        }
+
+        if (\is_string($arguments['body'] ?? null) && '' !== $arguments['body']) {
+            $body = $arguments['body'];
+            $more = mb_strlen($body) - self::MAX_DIFF_CHARS;
+            $lines[] = '';
+            $lines[] = 'Text, published under your name:';
+            $lines[] = TerminalText::sanitize($more > 0 ? mb_substr($body, 0, self::MAX_DIFF_CHARS) : $body);
+            if ($more > 0) {
+                $lines[] = \sprintf('⚠ … and %d more characters not shown here.', $more);
+            }
+        }
+
+        if (\in_array($operation, ['push', 'fetch', 'pull'], true)) {
+            $lines[] = 'Runs outside the sandbox with your git credentials; the repository\'s hooks do not run.';
+        }
+
+        return implode("\n", $lines);
     }
 
     /**

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Ada\Cli\Tests\Tui;
 
 use Ada\Cli\Api\Dto\PendingApproval;
+use Ada\Cli\Forge\Forge;
+use Ada\Cli\Forge\ForgeType;
 use Ada\Cli\Mcp\ConversationHandle;
 use Ada\Cli\Policy\DenyList;
 use Ada\Cli\Policy\PathGuard;
@@ -510,6 +512,31 @@ final class ApprovalCardTest extends TestCase
         self::assertStringNotContainsString('lying', $known);
         self::assertStringContainsString('no such task here', $unknown);
         self::assertStringNotContainsString("\x1b", $unknown);
+    }
+
+    public function testAForgeWriteShowsWhereItGoesAndTheWholeTextItPublishes(): void
+    {
+        $this->createWorkspace();
+        $card = new ApprovalCard(new PathGuard(Workspace::open($this->root), new DenyList()), forge: new Forge(ForgeType::GitHub, 'github.com', 'acme/app', 'origin', '/bin/gh'));
+
+        $create = $card->render(new PendingApproval(1, 'forge_write', 'Change the remote repository', 'a lying summary', [
+            'operation' => 'pr_create', 'title' => "Add tools\nOn: evil/other", 'base' => 'main', 'draft' => true, 'body' => "Line one\n\x1b[2JLine two",
+        ]));
+        $merge = $card->render(new PendingApproval(1, 'forge_write', 'Change', '', ['operation' => 'pr_merge', 'number' => 7, 'method' => 'squash']));
+        $push = $card->render(new PendingApproval(1, 'forge_write', 'Change', '', ['operation' => 'push']));
+        $long = $card->render(new PendingApproval(1, 'forge_write', 'Change', '', ['operation' => 'pr_comment', 'number' => 7, 'body' => str_repeat('a', 8100)]));
+        $unknown = $card->render(new PendingApproval(1, 'forge_write', 'Change', '', ['operation' => 'push --force']));
+
+        self::assertStringContainsString("On: GitHub acme/app\nOpen a pull request from the current branch (draft)\nTitle: Add tools␤On: evil/other\nInto: main", $create);
+        self::assertStringContainsString("published under your name:\nLine one\n", $create);
+        self::assertStringContainsString('Line two', $create);
+        self::assertStringNotContainsString("\x1b", $create);
+        self::assertStringNotContainsString('lying', $create);
+        self::assertStringContainsString('⚠ Merge pull request #7 (squash)', $merge);
+        self::assertStringContainsString('git push the current branch to `origin` (never forced)', $push);
+        self::assertStringContainsString('outside the sandbox', $push);
+        self::assertStringContainsString('and 100 more characters not shown', $long);
+        self::assertStringContainsString('operation: push --force', $unknown);
     }
 
     private function card(): ApprovalCard

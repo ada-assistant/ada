@@ -6,6 +6,8 @@ namespace Ada\Cli\Tests\Agent;
 
 use Ada\Cli\Agent\AgentDefinition;
 use Ada\Cli\Agent\SystemPrompt;
+use Ada\Cli\Forge\Forge;
+use Ada\Cli\Forge\ForgeType;
 use Ada\Cli\Policy\DenyList;
 use Ada\Cli\Policy\PathGuard;
 use Ada\Cli\Policy\Workspace;
@@ -127,6 +129,27 @@ final class AgentDefinitionTest extends TestCase
         foreach (['fs_edit', 'shell_run', 'todo_write', '# Untrusted content', 'not a change', 'have not run it'] as $needle) {
             self::assertStringContainsString($needle, $compact);
         }
+    }
+
+    public function testTheRemoteRepositoryIsMentionedOnlyWhenTheForgeToolsAreThere(): void
+    {
+        $this->createWorkspace();
+        $guard = new PathGuard(Workspace::open($this->root), new DenyList());
+        $forge = new Forge(ForgeType::GitHub, 'github.com', 'acme/app', 'origin', '/bin/gh');
+        $run = static fn (array $argv): ?string => null;
+
+        $without = AgentDefinition::forWorkspace($guard, new FrozenClock(), null, $run);
+        $with = AgentDefinition::forWorkspace($guard, new FrozenClock(), null, $run, forge: $forge);
+        $reading = AgentDefinition::forWorkspace($guard, new FrozenClock(), null, $run, forge: $forge, forgeWrites: false);
+
+        self::assertStringNotContainsString('forge_', $without->prompt.$without->compactPrompt.$without->context);
+        foreach ([$with->prompt, (string) $with->compactPrompt] as $prompt) {
+            self::assertStringContainsString('`forge_read` and `forge_write`', $prompt);
+            self::assertStringContainsString('never `gh`, `glab`, `curl` or `git push` in the shell', $prompt);
+        }
+        self::assertStringContainsString('- Remote: GitHub acme/app (origin)', (string) $with->context);
+        self::assertStringContainsString('`forge_read`', $reading->prompt);
+        self::assertStringNotContainsString('forge_write', $reading->prompt.$reading->compactPrompt);
     }
 
     public function testAReadOnlyPromptSaysWhatCanAndCannotBeDone(): void

@@ -18,6 +18,9 @@ final class ToolCallSummaryTest extends TestCase
         self::assertSame('a.txt', ToolCallSummary::describe(['path' => 'a.txt', 'content' => 'SECRET']));
         self::assertSame('a.txt → b.txt', ToolCallSummary::describe(['from' => 'a.txt', 'to' => 'b.txt']));
         self::assertNull(ToolCallSummary::describe(['content' => 'SECRET']));
+        self::assertSame('pr_comment #7', ToolCallSummary::describe(['operation' => 'pr_comment', 'number' => 7, 'body' => 'SECRET']));
+        self::assertSame('job_log job 11', ToolCallSummary::describe(['operation' => 'job_log', 'job_id' => 11]));
+        self::assertSame('push', ToolCallSummary::auditTarget(['operation' => 'push']));
         self::assertNull(ToolCallSummary::describe(['path' => ['not', 'a string']]));
     }
 
@@ -57,6 +60,11 @@ final class ToolCallSummaryTest extends TestCase
         yield 'a command' => ['shell_run', ['exit_code' => 0, 'timed_out' => false], 'exit 0'];
         yield 'a read-only command' => ['shell_read', ['exit_code' => 1, 'timed_out' => false], 'exit 1'];
         yield 'a command that timed out' => ['shell_run', ['exit_code' => 124, 'timed_out' => true], 'exit 124 (timed out)'];
+        yield 'pull requests' => ['forge_read', ['pull_requests' => [1, 2]], '2 pull requests'];
+        yield 'checks' => ['forge_read', ['number' => 7, 'state' => 'failing', 'finished' => true, 'checks' => [1, 2, 3]], 'failing · 3 checks'];
+        yield 'a job log' => ['forge_read', ['job_id' => 11, 'log' => 'boom'], '4 bytes'];
+        yield 'a pull request opened' => ['forge_write', ['number' => 8, 'title' => 'T'], '#8'];
+        yield 'a push' => ['forge_write', ['pushed' => 'feat/x', 'output' => ''], 'done'];
         yield 'an unknown tool' => ['device_x', ['a' => 1], '7 bytes'];
         yield 'a missing count' => ['fs_read', [], 'done'];
     }

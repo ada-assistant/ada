@@ -5,11 +5,15 @@ declare(strict_types=1);
 namespace Ada\Cli\Tests\Session;
 
 use Ada\Cli\Auth\Credentials;
+use Ada\Cli\Forge\Forge;
+use Ada\Cli\Forge\ForgeType;
+use Ada\Cli\Policy\PermissionRule;
 use Ada\Cli\Policy\PolicyException;
 use Ada\Cli\Sandbox\NoSandbox;
 use Ada\Cli\Sandbox\SandboxFactory;
 use Ada\Cli\Session\ChatSessionFactory;
 use Ada\Cli\Session\PrintToolOptions;
+use Ada\Cli\Session\ToolRuntime;
 use PHPUnit\Framework\Attributes\After;
 use PHPUnit\Framework\TestCase;
 
@@ -150,6 +154,38 @@ final class ChatSessionFactoryTest extends TestCase
         self::assertContains('fs_write', $names);
         self::assertNotContains('shell_run', $names);
         self::assertNotContains('shell_read', $names);
+    }
+
+    public function testTheForgeToolsAreAnnouncedOnlyWhenTheWorkspaceHasAForge(): void
+    {
+        $forge = new Forge(ForgeType::GitHub, 'github.com', 'acme/app', 'origin', '/bin/gh');
+        $names = static fn (ToolRuntime $runtime): array => array_map(static fn ($tool) => $tool->name(), $runtime->registry->all());
+
+        $without = ChatSessionFactory::prepare($this->root, allowHome: false, readOnly: false, withTools: true, detectForge: static fn (): ?Forge => null);
+        $with = ChatSessionFactory::prepare($this->root, allowHome: false, readOnly: false, withTools: true, detectForge: static fn (): Forge => $forge);
+        $readOnly = ChatSessionFactory::prepare($this->root, allowHome: false, readOnly: true, withTools: true, readAnywhere: true, detectForge: static fn (): Forge => $forge);
+        $noTools = ChatSessionFactory::prepare($this->root, allowHome: false, readOnly: false, withTools: false, detectForge: static fn (): Forge => $forge);
+
+        self::assertNotContains('forge_read', $names($without));
+        self::assertNull($without->forge);
+        self::assertContains('forge_read', $names($with));
+        self::assertContains('forge_write', $names($with));
+        self::assertSame($forge, $with->forge);
+        self::assertStringContainsString('`forge_read` and `forge_write`', ($with->agent)()->prompt);
+
+        self::assertContains('forge_read', $names($readOnly));
+        self::assertNotContains('forge_write', $names($readOnly));
+        self::assertStringNotContainsString('forge_write', ($readOnly->agent)()->prompt);
+        self::assertSame([], $names($noTools));
+    }
+
+    public function testAForgeWriteIsNeverCoveredByARememberedRule(): void
+    {
+        $forge = new Forge(ForgeType::GitHub, 'github.com', 'acme/app', 'origin', '/bin/gh');
+        $runtime = ChatSessionFactory::prepare($this->root, allowHome: false, readOnly: false, withTools: true, detectForge: static fn (): Forge => $forge);
+        $runtime->permissions->add(new PermissionRule(PermissionRule::FS_WRITE, [], false, persistent: false));
+
+        self::assertNull($runtime->permissions->coveringRule('forge_write', ['operation' => 'push']));
     }
 
     public function testPrepareBuildsTheToolRuntimeWithoutAnyCredentials(): void

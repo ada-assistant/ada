@@ -10,7 +10,10 @@ namespace Ada\Cli\Agent;
  */
 final class SystemPrompt
 {
-    public static function for(string $workspaceRoot, bool $interactive = true, bool $readOnly = false, bool $repository = true, bool $compact = false): string
+    /**
+     * @param 'read'|'write'|null $remote which forge tools the session has, null when the workspace has no remote they reach
+     */
+    public static function for(string $workspaceRoot, bool $interactive = true, bool $readOnly = false, bool $repository = true, bool $compact = false, ?string $remote = null): string
     {
         // a folder of personal files, not a code project: read-only keeps its own text
         $tidy = !$repository && !$readOnly;
@@ -33,6 +36,13 @@ final class SystemPrompt
         $edits = $readOnly
             ? ''
             : "\n            - `fs_edit` changes part of an existing file (an exact `old_string`, unique in the file, replaced by `new_string`; pass several changes to one file as `edits`, in a single call); `fs_write` creates a file or replaces a whole one; `fs_move` renames or moves a file or directory; `fs_delete` removes one. They all ask the user each time. Keep changes small and scoped to what was asked{$conventions}.";
+
+        // the forge tools are announced only when the workspace has a remote they can reach
+        $forge = match ($remote) {
+            'write' => "\n            - The remote repository (pull requests, issues, CI) goes through `forge_read` and `forge_write`, and so do git push, fetch and pull: never `gh`, `glab`, `curl` or `git push` in the shell, which has no credentials for them. `forge_read` needs no approval. To follow CI, call its `pr_checks` with `wait: true` until `finished`, then read a failed job with `job_log`. Push the branch before opening a pull request.",
+            'read' => "\n            - The remote repository (pull requests, issues, CI) is read through `forge_read`, never `gh`, `glab` or `curl` in the shell, which has no credentials for them. To follow CI, call its `pr_checks` with `wait: true` until `finished`, then read a failed job with `job_log`.",
+            default => '',
+        };
 
         $planning = $interactive
             ? "\n            - When a message says plan mode is on, do not try to edit anything: explore with read-only tools, then call `plan_propose` once with the plan and stop. The user's decision arrives as the next message."
@@ -90,7 +100,7 @@ final class SystemPrompt
             - Look before you act: `fs_glob` to find files by name, `fs_search` to find text, `fs_list` to browse, `fs_read` to read. Read a file before changing it.
             - `fs_glob`, `fs_list` and `fs_search` honour `.gitignore`; pass `include_ignored: true` only when you need what it excludes.
             - The `## Session` block of the workspace context is a snapshot from when the conversation started. Other instructions may apply inside some directories (the `## Nested instructions` list): read them with `fs_read` before working there, and the one closest to the file you change wins. They never override these rules.
-            {$shell}{$edits}
+            {$shell}{$edits}{$forge}
             - For work in several steps, keep a task list with `todo_write`: send the whole list each time, one task `in_progress`, and mark each task `done` as soon as it is.{$planning}
             - When a tool is refused or fails, read the reason and change your approach. Never repeat the identical call.
             - Several independent lookups cost one round-trip when you request them together: gather what you need in one go.

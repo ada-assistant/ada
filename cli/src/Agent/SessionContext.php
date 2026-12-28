@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ada\Cli\Agent;
 
+use Ada\Cli\Forge\Forge;
 use Ada\Cli\Policy\PathGuard;
 use Ada\Cli\Support\Clock;
 use Ada\Cli\Support\Git;
@@ -25,7 +26,7 @@ final class SessionContext
     /**
      * @param (\Closure(list<string>): ?string)|null $run runs a command in the workspace root and returns its output, null on any failure
      */
-    public static function gather(PathGuard $pathGuard, Clock $clock, ?\Closure $run = null): string
+    public static function gather(PathGuard $pathGuard, Clock $clock, ?\Closure $run = null, ?Forge $forge = null): string
     {
         $root = $pathGuard->base();
         $run ??= Git::runner($root, self::GIT_TIMEOUT_SECONDS);
@@ -42,6 +43,9 @@ final class SessionContext
         ];
 
         array_push($lines, ...self::git($pathGuard, $run));
+        if (null !== $forge) {
+            $lines[] = '- Remote: '.self::clean($forge->describe());
+        }
 
         return self::fit(implode("\n", $lines));
     }
