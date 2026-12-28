@@ -50,6 +50,9 @@ use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
  */
 final class ChatSession implements ChatSessionInterface
 {
+    private const int RPC_RESPONSE_ATTEMPTS = 4;
+    private const int RPC_RESPONSE_RETRY_MICROSECONDS = 500_000;
+
     private ?ConversationSnapshot $conversation = null;
     private ?string $hubUrl = null;
     private float $lastHeartbeatAt = 0.0;
@@ -86,6 +89,8 @@ final class ChatSession implements ChatSessionInterface
         private readonly ?BackgroundTasks $backgroundTasks = null,
         private readonly TodoList $todoList = new TodoList(),
         private readonly PendingPlan $pendingPlan = new PendingPlan(),
+        /** @var (\Closure(int): void)|null waits that many microseconds; a test passes its own */
+        private readonly ?\Closure $sleep = null,
     ) {
     }
 
@@ -473,12 +478,39 @@ final class ChatSession implements ChatSessionInterface
         }
 
         try {
-            $this->sessionClient->postRpcResponse($decoded);
+            $this->postRpcResponse($decoded);
         } catch (ApiProblemException) {
             // the server no longer waits for this answer (unknown or already answered), nothing to redo
         } finally {
             // the call may have run for a long while with nobody polling: that is not a quiet turn
             $this->monitor->noteEvent($this->clock->now());
+        }
+    }
+
+    /**
+     * An answer the server was too busy to take (a burst of calls past its rate limit) is offered
+     * again: dropped, the call would cost the model its whole timeout for a result that exists.
+     *
+     * @param array<string, mixed> $response
+     */
+    private function postRpcResponse(array $response): void
+    {
+        for ($attempt = 1;; ++$attempt) {
+            try {
+                $this->sessionClient->postRpcResponse($response);
+
+                return;
+            } catch (ApiProblemException $e) {
+                if (429 !== $e->status || $attempt >= self::RPC_RESPONSE_ATTEMPTS) {
+                    throw $e;
+                }
+            } catch (TransportExceptionInterface $e) {
+                if ($attempt >= self::RPC_RESPONSE_ATTEMPTS) {
+                    return;
+                }
+            }
+
+            ($this->sleep ?? usleep(...))(self::RPC_RESPONSE_RETRY_MICROSECONDS * $attempt);
         }
     }
 
@@ -530,9 +562,11 @@ final class ChatSession implements ChatSessionInterface
                 if (self::isUnknownSession($e)) {
                     $this->reannounce();
                 }
-            } catch (TransportExceptionInterface) {
-                // rate limited or unreachable: the next interval retries, a missed beat only delays the
-                // online mark — and an unreachable server shows up as a dropped stream anyway
+            } catch (SessionRevokedException|UpgradeRequiredException $e) {
+                throw $e;
+            } catch (TransportExceptionInterface|\RuntimeException) {
+                // rate limited, unreachable or restarting (a 5xx): the next interval retries, a missed beat
+                // only delays the online mark — and an unreachable server shows up as a dropped stream anyway
             }
         }
     }

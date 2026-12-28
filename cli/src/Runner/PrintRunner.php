@@ -51,7 +51,9 @@ final class PrintRunner
 {
     private const float POLL_INTERVAL_SECONDS = 0.1;
     private const float MAX_WAIT_SECONDS = 180.0;
-    private const int MAX_APPROVALS = 10;
+    private const int MAX_DENIALS = 10;
+    // a failed turn ends before the server says why: its `error` follows the `turn_complete`
+    private const float LATE_ERROR_GRACE_SECONDS = 1.0;
 
     private float $maxWait = self::MAX_WAIT_SECONDS;
     private ?StreamJsonWriter $stream = null;
@@ -135,17 +137,19 @@ final class PrintRunner
         $failed = false;
         $done = false;
         $stalled = false;
+        $answered = false;
+        $completedAt = null;
         // every decision re-runs the turn on the server, and each run ends with its own turn_complete
         $expectedTurns = 1;
         $deadline = $this->clock->now() + $this->maxWait;
 
-        $bundle->session->onEvent(function (array $event) use ($bundle, $gate, $io, &$approvals, &$answer, &$usage, &$counted, &$failure, &$failed, &$done, &$stalled, &$expectedTurns, &$deadline): void {
+        $bundle->session->onEvent(function (array $event) use ($bundle, $gate, $io, &$approvals, &$answer, &$usage, &$counted, &$failure, &$failed, &$done, &$stalled, &$answered, &$completedAt, &$expectedTurns, &$deadline): void {
             $this->stream($event);
             match ($event['type'] ?? null) {
-                'assistant_start' => $answer = '',
-                'assistant_final' => [$answer, $usage] = [(string) ($event['content'] ?? ''), self::addUsage($usage, $event, $counted)],
+                'assistant_start' => [$answer, $answered] = ['', false],
+                'assistant_final' => [$answer, $usage, $answered] = [(string) ($event['content'] ?? ''), self::addUsage($usage, $event, $counted), true],
                 'error' => [$failed, $done, $failure] = [true, true, isset($event['message']) ? (string) $event['message'] : null],
-                'turn_complete' => $done = --$expectedTurns <= 0,
+                'turn_complete' => $completedAt = --$expectedTurns <= 0 ? $this->clock->now() : null,
                 'cli.turn_stalled' => $stalled = true,
                 'approval_request' => $this->onApprovalRequest($event, $bundle->session, $gate, $io->getErrorStyle(), $approvals, $expectedTurns, $deadline, $failed, $done, $failure),
                 default => null,
@@ -173,25 +177,55 @@ final class PrintRunner
         $started = $bundle->session->currentConversation();
         $this->stream?->line('init', ['conversation' => null === $started ? null : ['uuid' => $started->uuid, 'model' => $started->model], 'version' => Version::TAG]);
 
-        while (true) {
-            $bundle->session->pump();
+        $interrupted = self::watchSignals();
 
-            if ($stalled && !$done) {
-                $stalled = false;
-                $answer = $this->answerIfTurnEnded($bundle->session) ?? $answer;
-                $done = '' !== $answer;
+        try {
+            while (true) {
+                $bundle->session->pump();
+
+                if ($stalled && !$done) {
+                    $stalled = false;
+                    $answer = $this->answerIfTurnEnded($bundle->session) ?? $answer;
+                    $done = '' !== $answer;
+                }
+
+                // a turn that ended without an answer is given a moment to say what went wrong
+                if (null !== $completedAt && ($answered || $this->clock->now() - $completedAt >= self::LATE_ERROR_GRACE_SECONDS)) {
+                    $done = true;
+                }
+
+                if ($done || $interrupted() || $this->clock->now() >= $deadline) {
+                    break;
+                }
+
+                null === $this->sleep ? usleep((int) (self::POLL_INTERVAL_SECONDS * 1_000_000)) : ($this->sleep)(self::POLL_INTERVAL_SECONDS);
             }
 
-            if ($done || $this->clock->now() >= $deadline) {
-                break;
+            if ($done && !$failed && !$answered && '' === $answer) {
+                [$failed, $failure] = [true, $this->errorOfTheLastTurn($bundle->session) ?? 'The assistant returned no answer.'];
             }
-
-            null === $this->sleep ? usleep((int) (self::POLL_INTERVAL_SECONDS * 1_000_000)) : ($this->sleep)(self::POLL_INTERVAL_SECONDS);
+        } catch (\Throwable $e) {
+            // a server that restarts mid-turn, a revoked token: the run still ends on a result
+            [$failed, $done, $failure] = [true, true, $e->getMessage()];
         }
 
         $conversation = $bundle->session->currentConversation();
+        if (!$done) {
+            // nobody waits for it any more: the turn would hold a worker, and this device, until its budget ran out
+            try {
+                $bundle->session->stopStreaming();
+            } catch (\Throwable) {
+            }
+        }
         $bundle->session->close();
         $summary = null === $conversation ? null : ['uuid' => $conversation->uuid, 'model' => $conversation->model];
+
+        if (!$done && $interrupted()) {
+            $io->error('Interrupted.');
+            $report('error', $answer, 'Interrupted.', $summary, $steps, $approvals, $usage);
+
+            return 130;
+        }
 
         if (!$done) {
             $io->error('Timed out waiting for a response.');
@@ -232,8 +266,10 @@ final class PrintRunner
             GateOutcome::Ask => [false, self::howToAllow($approval->toolName, $decision->suggestedPrefix)],
         };
 
-        if (\count($approvals) >= self::MAX_APPROVALS) {
-            [$failed, $done, $failure] = [true, true, \sprintf('More than %d approvals in one run: the assistant is stuck asking for the same thing.', self::MAX_APPROVALS)];
+        // what a flag covers is the work asked for, however long; a refusal the model keeps running into is a loop
+        $denials = \count(array_filter($approvals, static fn (array $decided): bool => 'denied' === $decided['decision']));
+        if (!$approve && $denials >= self::MAX_DENIALS) {
+            [$failed, $done, $failure] = [true, true, \sprintf('More than %d refused calls in one run: the assistant keeps asking for what the flags do not allow.', self::MAX_DENIALS)];
 
             return;
         }
@@ -378,9 +414,42 @@ final class PrintRunner
         return null;
     }
 
+    // what the server recorded for a turn that failed before this process heard why
+    private function errorOfTheLastTurn(ChatSessionInterface $session): ?string
+    {
+        try {
+            $messages = $session->refreshConversation()->messages;
+        } catch (\Throwable) {
+            return null;
+        }
+
+        $last = [] === $messages ? null : $messages[array_key_last($messages)];
+
+        return null !== $last && 'assistant' === $last->role && $last->isError && '' !== $last->content ? $last->content : null;
+    }
+
     /**
-     * @return bool false when `--continue` found nothing to continue
+     * Ctrl+C and a `kill` end the run through the same exit as a timeout, so the turn is stopped on the server too.
+     *
+     * @return \Closure(): bool whether one was received
      */
+    private static function watchSignals(): \Closure
+    {
+        $received = false;
+        if (\function_exists('pcntl_async_signals') && \function_exists('pcntl_signal')) {
+            pcntl_async_signals(true);
+            foreach ([\SIGINT, \SIGTERM, \SIGHUP] as $signal) {
+                pcntl_signal($signal, static function () use (&$received): void {
+                    $received = true;
+                });
+            }
+        }
+
+        return static function () use (&$received): bool {
+            return $received;
+        };
+    }
+
     /**
      * What `--attach` sends: every path goes through the workspace policy, then the limits and the tier decide,
      * so nothing leaves the machine that a human at the TUI could not have attached either.
@@ -427,6 +496,8 @@ final class PrintRunner
 
     /**
      * @param list<Attachment> $attachments
+     *
+     * @return bool false when `--continue` found nothing to continue
      */
     private function sendTurn(ChatSessionInterface $session, RunOptions $options, string $message, array $attachments = []): bool
     {

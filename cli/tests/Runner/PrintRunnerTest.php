@@ -132,6 +132,7 @@ final class PrintRunnerTest extends TestCase
 
     public function testAMessageMadeOfFilesAloneIsSent(): void
     {
+        $this->session->emit(['type' => 'assistant_final', 'content' => 'read']);
         $this->session->emit(['type' => 'turn_complete']);
         $this->beforeWorkspace = static fn (string $root) => file_put_contents($root.'/notes.txt', 'hello');
 
@@ -299,6 +300,7 @@ final class PrintRunnerTest extends TestCase
     public function testNoTraceWithoutVeryVerbose(): void
     {
         $this->session->emitToolCall('fs_read', ['path' => 'a.txt'], '{}');
+        $this->session->emit(['type' => 'assistant_final', 'content' => 'seen']);
         $this->session->emit(['type' => 'turn_complete']);
 
         $this->runPrint(new RunOptions(prompt: 'look', print: true));
@@ -435,17 +437,96 @@ final class PrintRunnerTest extends TestCase
         self::assertCount(2, $this->session->calls('decideApproval'));
     }
 
-    public function testARunThatKeepsAskingStopsInsteadOfLooping(): void
+    public function testARunThatKeepsAskingForWhatNoFlagAllowsStopsInsteadOfLooping(): void
     {
         for ($id = 1; $id <= 12; ++$id) {
             $this->session->emit(['type' => 'approval_request', 'id' => $id, 'tool_name' => 'fs_write', 'tool_label' => 'l', 'arguments_summary' => 'a', 'arguments' => ['path' => 'a']]);
         }
 
-        $exit = $this->runPrint(new RunOptions(prompt: 'go', print: true, allowEdits: true));
+        $exit = $this->runPrint(new RunOptions(prompt: 'go', print: true));
 
         self::assertSame(1, $exit);
-        self::assertStringContainsString('More than 10 approvals', $this->stderr->fetch());
+        self::assertStringContainsString('More than 10 refused calls', $this->stderr->fetch());
         self::assertCount(10, $this->session->calls('decideApproval'));
+    }
+
+    public function testALongRunOfCallsAFlagCoversIsNotALoop(): void
+    {
+        for ($id = 1; $id <= 25; ++$id) {
+            $this->session->emit(['type' => 'approval_request', 'id' => $id, 'tool_name' => 'fs_write', 'tool_label' => 'l', 'arguments_summary' => 'a', 'arguments' => ['path' => 'a'.$id]]);
+            $this->session->emit(['type' => 'turn_complete']);
+        }
+        $this->session->emit(['type' => 'assistant_final', 'content' => 'all written']);
+        $this->session->emit(['type' => 'turn_complete']);
+
+        $exit = $this->runPrint(new RunOptions(prompt: 'go', print: true, allowEdits: true));
+
+        self::assertSame(0, $exit);
+        self::assertSame("all written\n", $this->stdout->fetch());
+        self::assertCount(25, $this->session->calls('decideApproval'));
+    }
+
+    public function testAnErrorThatFollowsTheEndOfTheTurnStillFailsTheRun(): void
+    {
+        $this->session->emit(['type' => 'turn_complete']);
+        $this->session->emit(['type' => 'error', 'message' => 'An error occurred while communicating with the AI service.']);
+
+        $exit = $this->runPrint(new RunOptions(prompt: 'go', print: true, output: OutputFormat::Json));
+
+        $result = json_decode($this->stdout->fetch(), true, flags: \JSON_THROW_ON_ERROR);
+        self::assertSame(1, $exit);
+        self::assertSame(['error', 'An error occurred while communicating with the AI service.'], [$result['status'], $result['error']]);
+    }
+
+    public function testATurnThatEndedOnAnErrorNobodyAnnouncedFailsWithWhatTheServerRecorded(): void
+    {
+        $this->session->nextConversation = new ConversationSnapshot('u', 1, null, null, null, 'private', 'j', [], [new ConversationMessage(1, 'user', 'hi', null), new ConversationMessage(2, 'assistant', 'The AI service is overloaded.', null, true)], []);
+        $this->session->emit(['type' => 'turn_complete']);
+
+        $exit = $this->runPrint(new RunOptions(prompt: 'hi', print: true));
+
+        self::assertSame(1, $exit);
+        self::assertSame('', $this->stdout->fetch());
+        self::assertStringContainsString('The AI service is overloaded.', $this->stderr->fetch());
+    }
+
+    public function testATurnWithoutAnyAnswerIsAFailureNotAnEmptySuccess(): void
+    {
+        $this->session->emit(['type' => 'turn_complete']);
+
+        $exit = $this->runPrint(new RunOptions(prompt: 'hi', print: true));
+
+        self::assertSame(1, $exit);
+        self::assertStringContainsString('returned no answer', $this->stderr->fetch());
+    }
+
+    public function testAFailureWhileWaitingEndsOnAResultAndClosesTheSession(): void
+    {
+        $this->session->failNextPumpWith(new \RuntimeException('Ada server returned HTTP 502'));
+
+        $exit = $this->runPrint(new RunOptions(prompt: 'go', print: true, output: OutputFormat::Json));
+
+        $result = json_decode($this->stdout->fetch(), true, flags: \JSON_THROW_ON_ERROR);
+        self::assertSame(1, $exit);
+        self::assertSame(['error', 'Ada server returned HTTP 502'], [$result['status'], $result['error']]);
+        self::assertCount(1, $this->session->calls('close'));
+    }
+
+    public function testATimeoutStopsTheTurnOnTheServer(): void
+    {
+        $this->runPrint(new RunOptions(prompt: 'go', print: true));
+
+        self::assertCount(1, $this->session->calls('stopStreaming'));
+    }
+
+    public function testAFinishedRunStopsNothing(): void
+    {
+        $this->session->emit(['type' => 'assistant_final', 'content' => 'done']);
+        $this->session->emit(['type' => 'turn_complete']);
+
+        $this->runPrint(new RunOptions(prompt: 'go', print: true));
+
+        self::assertSame([], $this->session->calls('stopStreaming'));
     }
 
     public function testADecisionTheServerRefusesEndsTheRunWithItsReason(): void

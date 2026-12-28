@@ -259,6 +259,59 @@ final class ChatSessionTest extends TestCase
         self::assertSame('a.txt', $reports[0]->target);
     }
 
+    public function testAToolAnswerTheServerWasTooBusyToTakeIsOfferedAgain(): void
+    {
+        $posts = 0;
+        $apiClient = new MockHttpClient(static function (string $method, string $url) use (&$posts): MockResponse {
+            if (str_ends_with($url, '/api/cli/session')) {
+                return new MockResponse(self::sessionAnnounceResponse());
+            }
+            if (str_contains($url, '/rpc')) {
+                return ++$posts < 3
+                    ? new MockResponse('{"status":429,"detail":"Too Many Requests","code":"too_many_requests"}', ['http_code' => 429, 'response_headers' => ['Content-Type' => 'application/problem+json']])
+                    : new MockResponse('{}');
+            }
+
+            return new MockResponse(json_encode([
+                'uuid' => 'conv-1', 'id' => 1, 'privacy' => 'private',
+                'mercure' => ['jwt' => 'jwt-2', 'topics' => ['user/1/device/pub-1']],
+            ], \JSON_THROW_ON_ERROR));
+        });
+        $rpcRequest = ['jsonrpc' => '2.0', 'id' => 'r-1', 'method' => 'tools/call', 'params' => ['name' => 'fs_read', 'arguments' => ['path' => 'a.txt']]];
+        $sseClient = new MockHttpClient(static fn (): MockResponse => new MockResponse(
+            ['data: '.json_encode($rpcRequest, \JSON_THROW_ON_ERROR)."\n\n"],
+            ['response_headers' => ['content-type' => 'text/event-stream']],
+        ));
+        $waits = [];
+
+        $session = $this->session($apiClient, $sseClient, [new FakeTool('fs_read', readOnly: true)], sleep: static function (int $microseconds) use (&$waits): void {
+            $waits[] = $microseconds;
+        });
+        $session->announce();
+        $session->startConversation('hello');
+        $session->pump();
+
+        self::assertSame(3, $posts);
+        self::assertSame([500_000, 1_000_000], $waits);
+    }
+
+    public function testAServerThatRestartsDoesNotBreakTheHeartbeat(): void
+    {
+        $apiClient = new MockHttpClient(static function (string $method, string $url): MockResponse {
+            return str_ends_with($url, '/api/cli/session')
+                ? new MockResponse(self::sessionAnnounceResponse())
+                : new MockResponse('Bad Gateway', ['http_code' => 502]);
+        });
+        $sseClient = new MockHttpClient(static fn (): MockResponse => new MockResponse([], ['response_headers' => ['content-type' => 'text/event-stream']]));
+
+        $session = $this->session($apiClient, $sseClient, [], heartbeatIntervalSeconds: 0.0);
+        $session->announce();
+
+        $session->pump();
+
+        $this->expectNotToPerformAssertions();
+    }
+
     public function testPumpDispatchesAConversationEventToTheListener(): void
     {
         $apiClient = new MockHttpClient(static function (string $method, string $url): MockResponse {
@@ -797,7 +850,7 @@ final class ChatSessionTest extends TestCase
     /**
      * @param list<\Ada\Cli\Tool\LocalToolInterface> $tools
      */
-    private function session(MockHttpClient $apiHttpClient, MockHttpClient $sseHttpClient, array $tools, ?ApprovalLedger $ledger = null, float $heartbeatIntervalSeconds = 20.0, ?ConnectionMonitor $monitor = null, ?Clock $clock = null, ?PendingQuestion $pending = null, ?ConversationHandle $conversationHandle = null, ?TodoList $todoList = null, ?PendingPlan $pendingPlan = null): ChatSession
+    private function session(MockHttpClient $apiHttpClient, MockHttpClient $sseHttpClient, array $tools, ?ApprovalLedger $ledger = null, float $heartbeatIntervalSeconds = 20.0, ?ConnectionMonitor $monitor = null, ?Clock $clock = null, ?PendingQuestion $pending = null, ?ConversationHandle $conversationHandle = null, ?TodoList $todoList = null, ?PendingPlan $pendingPlan = null, ?\Closure $sleep = null): ChatSession
     {
         $conversationHandle ??= new ConversationHandle();
         $registry = new ToolRegistry($tools);
@@ -829,6 +882,7 @@ final class ChatSessionTest extends TestCase
             pendingQuestion: $pending ?? new PendingQuestion(),
             todoList: $todoList ?? new TodoList(),
             pendingPlan: $pendingPlan ?? new PendingPlan(),
+            sleep: $sleep ?? static function (int $microseconds): void {},
         );
     }
 }
