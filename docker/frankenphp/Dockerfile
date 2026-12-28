@@ -1,4 +1,4 @@
-FROM dunglas/frankenphp:1.14.2-php8.6-alpine AS base
+FROM dunglas/frankenphp:1.14.3-php8.6-alpine AS base
 
 # persistent / runtime deps
 # postgresql18-client: ada:backup:* runs pg_dump and pg_restore, the same major version as the postgres image
