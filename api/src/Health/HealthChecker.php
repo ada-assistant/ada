@@ -15,6 +15,7 @@ namespace App\Health;
 
 use App\Channel\ChannelRegistry;
 use App\Channel\ChannelSettingsProvider;
+use App\Messenger\ChatTurnRouter;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\Migrations\DependencyFactory;
@@ -117,6 +118,13 @@ class HealthChecker
             $wait = $this->oldestWaiting('chat', $now);
 
             return null === $wait || $wait < self::QUEUE_MAX_WAIT ? '' : \sprintf('the oldest message has waited %d s', $wait);
+        });
+
+        // no worker is expected for it (an installation may not run worker-cli), but a turn left waiting there is a fault
+        $checks[] = $this->probe('queue.chat_cli', function () use ($now): string {
+            $wait = $this->oldestWaiting(ChatTurnRouter::TERMINAL, $now);
+
+            return null === $wait || $wait < self::QUEUE_MAX_WAIT ? '' : \sprintf('the oldest terminal turn has waited %d s: is worker-cli running?', $wait);
         });
 
         $job = null;

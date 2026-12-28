@@ -12,6 +12,7 @@ use Ada\Cli\Api\Dto\MeInfo;
 use Ada\Cli\Api\Dto\SessionInfo;
 use Ada\Cli\Api\Dto\Tier;
 use Ada\Cli\Http\ApiClient;
+use Ada\Cli\Http\ApiProblemException;
 use Ada\Cli\Http\PendingCall;
 
 /**
@@ -111,6 +112,27 @@ final readonly class SessionClient
         $conversations = $this->client->get('/api/cli/conversations?limit='.$limit.(null === $workspace ? '' : '&workspace='.rawurlencode($workspace)))['conversations'] ?? [];
 
         return array_map(ConversationSummary::fromArray(...), \is_array($conversations) ? array_values($conversations) : []);
+    }
+
+    /**
+     * The calls the server still waits on for this process: the ones published while the event stream
+     * was down. A server older than the endpoint has none to give.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function pendingRpcCalls(): array
+    {
+        try {
+            $calls = $this->client->get('/api/cli/rpc/pending')['calls'] ?? [];
+        } catch (ApiProblemException $e) {
+            if (404 === $e->status || 405 === $e->status) {
+                return [];
+            }
+
+            throw $e;
+        }
+
+        return \is_array($calls) ? array_values(array_filter($calls, \is_array(...))) : [];
     }
 
     public function showConversation(string $uuid): ConversationSnapshot

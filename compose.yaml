@@ -85,6 +85,33 @@ services:
             timeout: 30s
             start_period: 60s
 
+    # the turns of a terminal (ada): a queue of their own, so that they never hold the two turns above
+    worker-cli:
+        build:
+            context: .
+            dockerfile: docker/frankenphp/Dockerfile
+            target: dev
+        restart: always
+        depends_on:
+            database:
+                condition: service_healthy
+            php:
+                condition: service_started
+        environment:
+            SERVER_NAME: worker-cli
+            MERCURE_PUBLISHER_JWT_KEY: ${CADDY_MERCURE_JWT_SECRET:-!ChangeThisMercureHubJWTSecretKey!}
+            MERCURE_SUBSCRIBER_JWT_KEY: ${CADDY_MERCURE_JWT_SECRET:-!ChangeThisMercureHubJWTSecretKey!}
+            MERCURE_JWT_SECRET: ${CADDY_MERCURE_JWT_SECRET:-!ChangeThisMercureHubJWTSecretKey!}
+        volumes:
+            - ./:/srv/app
+        entrypoint: []
+        command: php bin/console messenger:consume chat_cli -vv --concurrency=2 --time-limit=180 --memory-limit=256M
+        healthcheck:
+            test: ["CMD", "php", "bin/console", "ada:health:worker"]
+            interval: 60s
+            timeout: 30s
+            start_period: 60s
+
     # the messaging apps of the "channels" section of the configuration: one listener per platform that
     # keeps a connection open, and the consumer of their queue. Idle when the section is empty.
     worker-channels:

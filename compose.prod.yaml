@@ -100,6 +100,24 @@ services:
         # session locks keep two turns of one conversation apart
         command: php bin/console messenger:consume chat --concurrency=2 --time-limit=3600 --memory-limit=256M
 
+    # the turns of a terminal (ada) have a queue and a worker of their own: long turns that read, edit
+    # and run commands never hold the two turns worker-chat runs for everybody else. Without this
+    # service they simply go through worker-chat, as they did before it existed.
+    worker-cli:
+        <<: *ada
+        # alive while every worker and listener of this container keeps writing its heartbeat
+        healthcheck:
+            test: ["CMD", "php", "bin/console", "ada:health:worker"]
+            interval: 60s
+            timeout: 30s
+            retries: 3
+            start_period: 60s
+        depends_on:
+            php:
+                condition: service_healthy
+        # two terminal turns at a time
+        command: php bin/console messenger:consume chat_cli --concurrency=2 --time-limit=3600 --memory-limit=256M
+
     worker-scheduler:
         <<: *ada
         # alive while every worker and listener of this container keeps writing its heartbeat

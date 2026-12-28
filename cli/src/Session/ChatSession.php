@@ -52,6 +52,10 @@ final class ChatSession implements ChatSessionInterface
 {
     private const int RPC_RESPONSE_ATTEMPTS = 4;
     private const int RPC_RESPONSE_RETRY_MICROSECONDS = 500_000;
+    private const int REMEMBERED_CALLS = 200;
+
+    /** @var array<string, true> the ids of the calls already run, newest first */
+    private array $handledCalls = [];
 
     private ?ConversationSnapshot $conversation = null;
     private ?string $hubUrl = null;
@@ -414,6 +418,25 @@ final class ChatSession implements ChatSessionInterface
         if ($this->monitor->isDropped() && $this->subscriber->isEstablished()) {
             $this->monitor->noteReconnected($now);
             $this->emitLocal(['type' => 'cli.reconnected']);
+            $this->recoverMissedCalls();
+        }
+    }
+
+    /**
+     * A call published while the stream was down never arrived: without this the worker waits out
+     * its whole patience and the model is told the device did not answer. Never fatal: the stream is
+     * back, and a call that cannot be recovered times out as it did before.
+     */
+    private function recoverMissedCalls(): void
+    {
+        try {
+            $calls = $this->sessionClient->pendingRpcCalls();
+        } catch (\Throwable) {
+            return;
+        }
+
+        foreach ($calls as $call) {
+            $this->handleRpcMessage($call);
         }
     }
 
@@ -475,6 +498,15 @@ final class ChatSession implements ChatSessionInterface
      */
     private function handleRpcMessage(array $event): void
     {
+        // the same call can come twice: on the stream, and again when the missed ones are asked for
+        $id = \is_scalar($event['id'] ?? null) ? (string) $event['id'] : null;
+        if (null !== $id) {
+            if (isset($this->handledCalls[$id])) {
+                return;
+            }
+            $this->handledCalls = [$id => true] + \array_slice($this->handledCalls, 0, self::REMEMBERED_CALLS - 1, true);
+        }
+
         $response = $this->localToolServer->handle(json_encode($event, \JSON_THROW_ON_ERROR));
         if (null === $response) {
             return;

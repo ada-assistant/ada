@@ -17,6 +17,7 @@ use App\Entity\DeviceRpcCall;
 use App\Entity\UserDevice;
 use App\Security\SecretCipher;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\DBAL\Types\Types;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -24,6 +25,10 @@ use Doctrine\Persistence\ManagerRegistry;
  */
 class DeviceRpcCallRepository extends ServiceEntityRepository
 {
+    // a worker says it still waits every WAITING_BEAT_SECONDS; past the TTL it is taken for dead
+    public const int WAITING_BEAT_SECONDS = 5;
+    public const int WAITING_TTL_SECONDS = 20;
+
     public function __construct(
         ManagerRegistry $registry,
         private readonly SecretCipher $cipher,
@@ -82,6 +87,37 @@ class DeviceRpcCallRepository extends ServiceEntityRepository
         $this->getEntityManager()->getConnection()->executeStatement(
             'DELETE FROM device_rpc_call WHERE device_id = ? AND request_id = ?',
             [$deviceId, $requestId],
+        );
+    }
+
+    /**
+     * What a worker still waits on, oldest first (GET /api/cli/rpc/pending). Bounded: a turn has one
+     * call in flight, a delegated sub-task a few.
+     *
+     * @return list<DeviceRpcCall>
+     */
+    public function findUnanswered(UserDevice $device, \DateTimeImmutable $now, int $limit = 20): array
+    {
+        return $this->createQueryBuilder('c')
+            ->andWhere('c.device = :device')
+            ->andWhere('c.response IS NULL')
+            // its worker said so moments ago (stillWaiting()): one that died left nobody to read the answer
+            ->andWhere('c.waitedAt >= :alive')
+            ->setParameter('device', $device)
+            ->setParameter('alive', $now->modify(\sprintf('-%d seconds', self::WAITING_TTL_SECONDS)))
+            ->orderBy('c.id', 'ASC')
+            ->setMaxResults($limit)
+            ->getQuery()
+            ->getResult();
+    }
+
+    // a targeted write from the worker's polling loop: the entity is not loaded there
+    public function stillWaiting(int $deviceId, string $requestId, \DateTimeImmutable $now): void
+    {
+        $this->getEntityManager()->getConnection()->executeStatement(
+            'UPDATE device_rpc_call SET waited_at = :now WHERE device_id = :device AND request_id = :request AND response IS NULL',
+            ['now' => $now, 'device' => $deviceId, 'request' => $requestId],
+            ['now' => Types::DATETIME_IMMUTABLE],
         );
     }
 

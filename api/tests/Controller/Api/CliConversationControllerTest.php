@@ -22,6 +22,7 @@ use App\Entity\User;
 use App\Entity\UserDevice;
 use App\Enum\ConversationSurface;
 use App\Factory\UserFactory;
+use App\Health\HeartbeatRepository;
 use App\Message\UserMessage;
 use App\Tests\Attachment\AttachmentFixture;
 use Doctrine\ORM\EntityManagerInterface;
@@ -468,6 +469,23 @@ final class CliConversationControllerTest extends WebTestCase
 
         $client->request('GET', '/api/cli/conversations/'.$started, server: $server);
         self::assertSame($here, json_decode((string) $client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR)['workspace']);
+    }
+
+    public function testATerminalTurnGoesToItsOwnQueueOnlyWhileItsWorkerIsAlive(): void
+    {
+        $client = self::createClient();
+        $client->disableReboot();
+        [$token] = $this->createDevice(UserFactory::createOne());
+        $server = ['HTTP_AUTHORIZATION' => 'Bearer '.$token, 'CONTENT_TYPE' => 'application/json'];
+        $queued = static fn (string $transport): int => \count(self::getContainer()->get('messenger.transport.'.$transport)->getSent());
+
+        $client->request('POST', '/api/cli/conversations', server: $server, content: json_encode(['message' => 'no worker yet', 'prompt' => 'p'], \JSON_THROW_ON_ERROR));
+        self::assertSame([1, 0], [$queued('chat'), $queued('chat_cli')]);
+
+        self::getContainer()->get(HeartbeatRepository::class)->beat('worker:host-b:chat_cli', new \DateTimeImmutable());
+        $client->request('POST', '/api/cli/conversations', server: $server, content: json_encode(['message' => 'the worker is there', 'prompt' => 'p'], \JSON_THROW_ON_ERROR));
+        // the transports of the test are emptied at each request
+        self::assertSame([0, 1], [$queued('chat'), $queued('chat_cli')]);
     }
 
     public function testStartRefusesAFolderThatIsNotAHash(): void

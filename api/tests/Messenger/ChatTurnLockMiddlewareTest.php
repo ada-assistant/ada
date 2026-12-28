@@ -32,6 +32,7 @@ use Symfony\Component\Messenger\Middleware\StackMiddleware;
 use Symfony\Component\Messenger\Stamp\DelayStamp;
 use Symfony\Component\Messenger\Stamp\ReceivedStamp;
 use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
+use Symfony\Component\Messenger\Stamp\TransportNamesStamp;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
 #[Group('postgres')]
@@ -76,6 +77,8 @@ final class ChatTurnLockMiddlewareTest extends KernelTestCase
         // a new job: no stamp of the delivery that was refused travels with it
         self::assertNull($copy->last(ReceivedStamp::class));
         self::assertNull($copy->last(TransportMessageIdStamp::class));
+        // in the queue it came from: a terminal turn does not hop into the common one
+        self::assertSame([$this->received(1)->last(ReceivedStamp::class)?->getTransportName()], $copy->last(TransportNamesStamp::class)?->getTransportNames());
     }
 
     public function testTheDelayDoublesUpToThirtySeconds(): void

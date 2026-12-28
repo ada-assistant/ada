@@ -21,6 +21,17 @@ framework:
                     get_notify_timeout: 1000
                 retry_strategy:
                     max_retries: 0
+            # the turns of a terminal (App\Messenger\ChatTurnRouter), consumed by worker-cli: long, and
+            # never in the way of the turns above. Same options, for the same reasons.
+            chat_cli:
+                dsn: 'doctrine://default'
+                sign: true
+                options:
+                    queue_name: chat_cli
+                    redeliver_timeout: 1200
+                    get_notify_timeout: 1000
+                retry_strategy:
+                    max_retries: 0
             background:
                 dsn: 'doctrine://default'
                 sign: true
@@ -64,6 +75,7 @@ when@test:
             transports:
                 # The worker is not run in tests: chat messages stay queued in-memory.
                 chat: 'in-memory://'
+                chat_cli: 'in-memory://'
                 background: 'in-memory://'
                 channels: 'in-memory://'
                 sync: 'sync://'

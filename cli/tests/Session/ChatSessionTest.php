@@ -472,6 +472,76 @@ final class ChatSessionTest extends TestCase
         self::assertSame(['cli.connection_lost', 'cli.reconnecting', 'cli.reconnected', 'assistant_update'], $this->types($events));
     }
 
+    public function testACallMissedWhileTheStreamWasDownIsRunOnceItIsBack(): void
+    {
+        $clock = new FrozenClock(1000.0);
+        $call = ['jsonrpc' => '2.0', 'id' => 'missed-1', 'method' => 'tools/call', 'params' => ['name' => 'fs_read', 'arguments' => ['path' => 'a.txt']]];
+        $answers = [];
+        $asked = 0;
+        $apiClient = new MockHttpClient(static function (string $method, string $url, array $options) use ($call, &$answers, &$asked): MockResponse {
+            return match (true) {
+                str_ends_with($url, '/api/cli/session') => new MockResponse(self::sessionAnnounceResponse()),
+                str_ends_with($url, '/api/cli/rpc/pending') => new MockResponse(json_encode(['calls' => 1 === ++$asked ? [$call] : []], \JSON_THROW_ON_ERROR)),
+                str_ends_with($url, '/api/cli/rpc') => (static function () use ($options, &$answers): MockResponse {
+                    $answers[] = json_decode((string) $options['body'], true, flags: \JSON_THROW_ON_ERROR)['id'];
+
+                    return new MockResponse('{}');
+                })(),
+                default => new MockResponse(json_encode(['uuid' => 'conv-1', 'id' => 1, 'privacy' => 'private', 'mercure' => ['jwt' => 'jwt-2', 'topics' => ['user/1/device/pub-1']]], \JSON_THROW_ON_ERROR)),
+            };
+        });
+        // the stream of the conversation ends, comes back, and then delivers the very call that was already recovered
+        $streams = [
+            new MockResponse([], ['response_headers' => ['content-type' => 'text/event-stream']]),
+            new MockResponse([], ['response_headers' => ['content-type' => 'text/event-stream']]),
+            new MockResponse(['data: {"type":"typing"}'."\n\n", 'data: '.json_encode($call, \JSON_THROW_ON_ERROR)."\n\n"], ['response_headers' => ['content-type' => 'text/event-stream']]),
+        ];
+        $sseClient = new MockHttpClient(static function () use (&$streams): MockResponse {
+            return array_shift($streams) ?? new MockResponse([], ['response_headers' => ['content-type' => 'text/event-stream']]);
+        });
+        $session = $this->session($apiClient, $sseClient, [new FakeTool('fs_read', readOnly: true)], monitor: new ConnectionMonitor(), clock: $clock);
+        $session->announce();
+        $session->startConversation('hello');
+
+        $session->pump();
+        $clock->advance(1.0);
+        $session->pump();
+        $session->pump();
+        $session->pump();
+
+        self::assertSame(1, $asked);
+        self::assertSame(['missed-1'], $answers);
+    }
+
+    public function testAServerWithoutTheRecoveryEndpointChangesNothing(): void
+    {
+        $clock = new FrozenClock(1000.0);
+        $apiClient = new MockHttpClient(static function (string $method, string $url): MockResponse {
+            return match (true) {
+                str_ends_with($url, '/api/cli/session') => new MockResponse(self::sessionAnnounceResponse()),
+                str_ends_with($url, '/api/cli/rpc/pending') => new MockResponse('{"status":404,"code":"not_found","detail":"Not Found"}', ['http_code' => 404, 'response_headers' => ['Content-Type' => 'application/problem+json']]),
+                default => new MockResponse('{}'),
+            };
+        });
+        $streams = [
+            new MockResponse([], ['response_headers' => ['content-type' => 'text/event-stream']]),
+            new MockResponse(['data: {"type":"typing"}'."\n\n"], ['response_headers' => ['content-type' => 'text/event-stream']]),
+        ];
+        $sseClient = new MockHttpClient(static function () use (&$streams): MockResponse {
+            return array_shift($streams) ?? new MockResponse([], ['response_headers' => ['content-type' => 'text/event-stream']]);
+        });
+        $session = $this->session($apiClient, $sseClient, [], monitor: new ConnectionMonitor(), clock: $clock);
+        $events = [];
+        $this->collect($session, $events);
+        $session->announce();
+
+        $session->pump();
+        $clock->advance(1.0);
+        $session->pump();
+
+        self::assertContains('cli.reconnected', $this->types($events));
+    }
+
     public function testAnEventThatArrivesOnAHealthyStreamIsNotAReconnection(): void
     {
         $connects = 0;
