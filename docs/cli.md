@@ -194,6 +194,24 @@ description: Review the diff and propose a commit message
 Read the uncommitted changes, then propose a commit message. Focus: $ARGUMENTS
 ```
 
+### GitHub and GitLab
+
+When the project's git remote is on GitHub or GitLab (self-hosted included) and `gh` or `glab` is
+installed, the assistant can work with the remote repository. Sign in once, in your own terminal:
+`gh auth login` or `glab auth login`. `ada --doctor` says which repository was found.
+
+| What | Asks first |
+|---|---|
+| Read pull requests (merge requests), their comments and diff, issues, CI runs (pipelines) and job logs; wait for CI to finish | No |
+| Open, edit, comment or merge a pull request; open or comment an issue; rerun CI | Yes, each time, with the text shown as it will be published |
+| `git push` (the current branch, never forced), `git fetch`, `git pull` (fast-forward only) | Yes, each time |
+
+These go through `gh` / `glab` and git with your own sign-in, outside the sandbox, because the
+sandbox hides your credentials: `gh`, `glab` or `git push` typed by the assistant in a shell command
+cannot authenticate. Only the repository of the project's remote is reachable, the repository's git
+hooks do not run on these transfers, and a transfer is refused when the repository's own git config
+names a command, a proxy or a rewritten URL. Under `ada -p --tools` only the reading is available.
+
 ## Scripting
 
 ```bash
