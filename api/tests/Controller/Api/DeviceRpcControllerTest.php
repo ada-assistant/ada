@@ -45,6 +45,26 @@ final class DeviceRpcControllerTest extends WebTestCase
         self::assertSame(['jsonrpc' => '2.0', 'id' => 'req-1', 'result' => ['ok' => true]], $call->getResponse());
     }
 
+    public function testAnAnswerMarksTheDeviceAlive(): void
+    {
+        $client = self::createClient();
+        [$token, $device] = $this->createDevice(UserFactory::createOne());
+        $this->createPendingCall($device, 'req-1');
+        // a command that ran for minutes: nothing was heard from the device meanwhile
+        $device->setLastSeenAt(new \DateTimeImmutable('-10 minutes'));
+        self::getContainer()->get(EntityManagerInterface::class)->flush();
+
+        $client->request('POST', '/api/cli/rpc', server: [
+            'HTTP_AUTHORIZATION' => 'Bearer '.$token,
+            'CONTENT_TYPE' => 'application/json',
+        ], content: json_encode(['jsonrpc' => '2.0', 'id' => 'req-1', 'result' => ['ok' => true]], \JSON_THROW_ON_ERROR));
+
+        self::assertResponseStatusCodeSame(204);
+        $em = self::getContainer()->get(EntityManagerInterface::class);
+        $em->refresh($device);
+        self::assertTrue($device->isAvailable(new \DateTimeImmutable(), 45));
+    }
+
     public function testAnUnknownRequestIdIs404(): void
     {
         $client = self::createClient();

@@ -58,6 +58,10 @@ final class ReverseTransport extends BaseTransport
     /** @var array<string, string> */
     private array $externalIds = [];
 
+    // what the SDK said when it last suspended: the request it waits for and, for a call given its
+    // own timeout (App\Mcp\McpConnection::call()), the moment it gives up
+    private mixed $awaiting = null;
+
     public function __construct(
         private readonly UserDevice $device,
         private readonly DeviceRpcCallRepository $rpcCalls,
@@ -163,7 +167,7 @@ final class ReverseTransport extends BaseTransport
         $deadline = $this->deadline ??= microtime(true) + max(0.0, $this->turnBudgetRemaining);
 
         if (!$fiber->isStarted()) {
-            $fiber->start();
+            $this->awaiting = $fiber->start();
         }
 
         while (!$fiber->isTerminated()) {
@@ -209,28 +213,30 @@ final class ReverseTransport extends BaseTransport
 
             $response = $this->state->consumeResponse($requestId);
             if (null !== $response) {
-                $fiber->resume($response);
+                $this->awaiting = $fiber->resume($response);
 
                 return;
             }
 
             if ($this->cancellation->isRequested($this->conversationId)) {
                 $this->logger->info('A device tool call was cancelled by the user.', $this->callContext($requestId, $pending['timestamp']));
-                $fiber->resume(Error::forInternalError('Cancelled by the user.', $requestId));
+                $this->awaiting = $fiber->resume(Error::forInternalError('Cancelled by the user.', $requestId));
 
                 return;
             }
 
             if (microtime(true) >= $deadline) {
                 $this->warn('The device tool budget for this turn was exhausted while a call was waiting.', $this->callContext($requestId, $pending['timestamp']));
-                $fiber->resume(Error::forInternalError('The device tool budget for this turn has been exhausted.', $requestId));
+                $this->awaiting = $fiber->resume(Error::forInternalError('The device tool budget for this turn has been exhausted.', $requestId));
 
                 return;
             }
 
-            if (time() - $pending['timestamp'] >= $pending['timeout']) {
+            // a call given its own timeout is waited for until then, not for the usual patience
+            $ownDeadline = \is_array($this->awaiting) && $requestId === ($this->awaiting['request_id'] ?? null) ? ($this->awaiting['deadline'] ?? null) : null;
+            if (\is_float($ownDeadline) ? microtime(true) >= $ownDeadline : time() - $pending['timestamp'] >= $pending['timeout']) {
                 $this->warn('The device did not answer a call in time.', $this->callContext($requestId, $pending['timestamp']) + ['timeout' => $pending['timeout']]);
-                $fiber->resume(Error::forInternalError('The device did not respond in time.', $requestId));
+                $this->awaiting = $fiber->resume(Error::forInternalError('The device did not respond in time.', $requestId));
 
                 return;
             }

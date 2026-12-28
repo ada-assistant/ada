@@ -104,6 +104,11 @@ final class DeviceRpcController extends AbstractController
         }
 
         $call->setResponse($decoded);
+        // a command that ran for minutes kept the process from heartbeating: its answer proves it is
+        // alive, before the next round asks whether the device still lends its tools
+        $now = new \DateTimeImmutable();
+        $this->currentDevice->session()?->touch($now);
+        $device->setLastSeenAt($now);
         $this->em->flush();
     }
 }

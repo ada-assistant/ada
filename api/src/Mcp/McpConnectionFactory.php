@@ -127,6 +127,6 @@ class McpConnectionFactory
             ->setLogger($this->logger)
             ->build();
 
-        return new McpConnection($device, $client, $transport);
+        return new McpConnection($device, $client, $transport, (float) $this->callTimeout);
     }
 }
