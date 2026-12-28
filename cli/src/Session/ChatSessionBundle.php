@@ -8,6 +8,7 @@ use Ada\Cli\Mcp\ToolRegistry;
 use Ada\Cli\Policy\PathGuard;
 use Ada\Cli\Policy\PermissionRules;
 use Ada\Cli\Policy\Workspace;
+use Ada\Cli\Tool\Shell\Interruption;
 
 /**
  * What ChatSessionFactory::create() hands back: the session itself, plus the pieces
@@ -22,6 +23,7 @@ final readonly class ChatSessionBundle
         public PathGuard $pathGuard,
         public ToolRegistry $registry,
         public PermissionRules $permissions,
+        public ?Interruption $interruption = null,
     ) {
     }
 }

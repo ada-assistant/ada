@@ -558,6 +558,18 @@ final class ChatSession implements ChatSessionInterface
         return 409 === $e->status && 'unknown_session' === $e->problemCode;
     }
 
+    /**
+     * The heartbeat, from inside a tool call that keeps pump() from running. Never throws: a command
+     * must not fail because the server could not be told this process is alive.
+     */
+    public function keepAlive(): void
+    {
+        try {
+            $this->heartbeatIfDue($this->clock->now());
+        } catch (\Throwable) {
+        }
+    }
+
     private function heartbeatIfDue(float $now): void
     {
         if ($now - $this->lastHeartbeatAt >= $this->heartbeatIntervalSeconds) {

@@ -7,6 +7,7 @@ namespace Ada\Cli\Tests\Tui;
 use Ada\Cli\Auth\Credentials;
 use Ada\Cli\Auth\CredentialsResolver;
 use Ada\Cli\Auth\CredentialStore;
+use Ada\Cli\Config\Settings;
 use Ada\Cli\Config\SettingsStore;
 use Ada\Cli\Diagnostics\Doctor;
 use Ada\Cli\Policy\PermissionStore;
@@ -40,7 +41,7 @@ final class TuiHarness
     ) {
     }
 
-    public static function boot(string $root, int $cols = 100, int $rows = 40, ?InputHistory $history = null, bool $withTools = false, bool $readOnly = true, ?Sandbox $sandbox = null, ?PermissionStore $permissionStore = null, ?\Closure $git = null, ?\Closure $legacyGuard = null, ?string $userCommandsDir = null): self
+    public static function boot(string $root, int $cols = 100, int $rows = 40, ?InputHistory $history = null, bool $withTools = false, bool $readOnly = true, ?Sandbox $sandbox = null, ?PermissionStore $permissionStore = null, ?\Closure $git = null, ?\Closure $legacyGuard = null, ?string $userCommandsDir = null, ?Settings $settings = null): self
     {
         $terminal = new VirtualTerminal($cols, $rows);
         $keybindings = Keymap::sharedKeybindings();
@@ -49,7 +50,7 @@ final class TuiHarness
         $session = new FakeChatSession();
         $credentialStore = new CredentialStore(pathOverride: $root.'/credentials.json');
 
-        $runtime = ChatSessionFactory::prepare($root, allowHome: false, readOnly: $readOnly, withTools: $withTools, sandbox: $sandbox, permissionStore: $permissionStore ?? new PermissionStore(null));
+        $runtime = ChatSessionFactory::prepare($root, allowHome: false, readOnly: $readOnly, withTools: $withTools, settings: $settings, sandbox: $sandbox, permissionStore: $permissionStore ?? new PermissionStore(null));
         $screen = new ChatScreen($tui, $keybindings, $runtime, static fn (): FakeChatSession => $session, $credentialStore, new SettingsStore(pathOverride: $root.'/config.json'), new Doctor(new CredentialsResolver($credentialStore)), clock: $clock, history: $history ?? new InputHistory(null), gitRunner: $git, legacyInstanceGuard: $legacyGuard, customCommands: new CustomCommands($runtime->pathGuard, $userCommandsDir));
         $screen->boot();
         $tui->start();

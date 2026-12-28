@@ -9,6 +9,7 @@ use Ada\Cli\Policy\PathGuard;
 use Ada\Cli\Sandbox\Sandbox;
 use Ada\Cli\Sandbox\SandboxException;
 use Ada\Cli\Tool\Shell\BackgroundTasks;
+use Ada\Cli\Tool\Shell\Interruption;
 use Ada\Cli\Tool\Shell\ProcessGroup;
 use Symfony\Component\Process\Exception\ProcessTimedOutException;
 use Symfony\Component\Process\Process;
@@ -51,7 +52,7 @@ final class ShellRun implements StreamingToolInterface
 
     private readonly ProcessGroup $group;
 
-    public function __construct(private readonly PathGuard $pathGuard, private readonly Sandbox $sandbox, ?ProcessGroup $group = null, private readonly ?BackgroundTasks $tasks = null)
+    public function __construct(private readonly PathGuard $pathGuard, private readonly Sandbox $sandbox, ?ProcessGroup $group = null, private readonly ?BackgroundTasks $tasks = null, private readonly ?Interruption $interruption = null)
     {
         $this->group = $group ?? ProcessGroup::detect();
     }
@@ -204,9 +205,18 @@ final class ShellRun implements StreamingToolInterface
 
         $sizes = ['stdout' => 0, 'stderr' => 0];
         $timedOut = false;
+        $interrupted = false;
+        $this->interruption?->consume();
         try {
             while ($process->isRunning()) {
                 $process->checkTimeout(); // throws ProcessTimedOutException past the call's timeout, matching run()'s own contract
+
+                // Esc, Ctrl+C or a signal: the command and what it started stop now, what it printed is kept
+                if (true === $this->interruption?->poll()) {
+                    $interrupted = true;
+                    $this->group->terminate($process, $pgid);
+                    break;
+                }
 
                 $tail = '';
                 clearstatcache();
@@ -242,6 +252,7 @@ final class ShellRun implements StreamingToolInterface
             'cwd' => $cwdArgument,
             'exit_code' => $process->getExitCode(),
             'timed_out' => $timedOut,
+            ...($interrupted ? ['interrupted' => 'stopped by the user before it finished'] : []),
             'stdout' => self::truncate($stdout),
             'stderr' => self::truncate($stderr),
             'truncated' => \strlen($stdout) > self::MAX_OUTPUT_CHARS || \strlen($stderr) > self::MAX_OUTPUT_CHARS,

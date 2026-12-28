@@ -178,6 +178,12 @@ final class PrintRunner
         $this->stream?->line('init', ['conversation' => null === $started ? null : ['uuid' => $started->uuid, 'model' => $started->model], 'version' => Version::TAG]);
 
         $interrupted = self::watchSignals();
+        // a command running in the foreground stops too: the loop below does not turn while it runs
+        $bundle->interruption?->whileWaiting(static function () use ($interrupted, $bundle): void {
+            if ($interrupted()) {
+                $bundle->interruption?->request();
+            }
+        });
 
         try {
             while (true) {

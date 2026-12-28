@@ -58,6 +58,7 @@ use Ada\Cli\Tool\FsSearch;
 use Ada\Cli\Tool\FsWrite;
 use Ada\Cli\Tool\PlanPropose;
 use Ada\Cli\Tool\Shell\BackgroundTasks;
+use Ada\Cli\Tool\Shell\Interruption;
 use Ada\Cli\Tool\Shell\ProcessGroup;
 use Ada\Cli\Tool\ShellKill;
 use Ada\Cli\Tool\ShellOutput;
@@ -156,6 +157,7 @@ final class ChatSessionFactory
         $sessionId = Uuid::v4();
         $auditLog = AuditLog::default($settings);
         $tasks = new BackgroundTasks($conversationHandle, $processGroup, auditLog: $auditLog, sessionId: $sessionId);
+        $interruption = new Interruption();
 
         $tools = [];
         $forge = null;
@@ -166,7 +168,7 @@ final class ChatSessionFactory
             }
             // without a sandbox the shell is not announced at all: `--no-sandbox` is the explicit opt-out
             if (null !== $sandbox) {
-                $shell = new ShellRun($pathGuard, $sandbox, $processGroup, $tasks);
+                $shell = new ShellRun($pathGuard, $sandbox, $processGroup, $tasks, $interruption);
                 if (!$readAnywhere) {
                     $tools[] = $shell;
                     $tools[] = new ShellKill($tasks);
@@ -205,14 +207,14 @@ final class ChatSessionFactory
 
         // `!command` in the chat goes through the same sandboxed shell as the model's, announced or not
         $passthrough = null !== $sandbox && $interactive
-            ? new ShellPassthrough(new ShellRun($pathGuard, $sandbox, $processGroup), $commandPolicy, new CommandClassifier($commandPolicy), $auditLog, $conversationHandle, $readOnly || $readAnywhere, $sessionId)
+            ? new ShellPassthrough(new ShellRun($pathGuard, $sandbox, $processGroup, interruption: $interruption), $commandPolicy, new CommandClassifier($commandPolicy), $auditLog, $conversationHandle, $readOnly || $readAnywhere, $sessionId)
             : null;
 
         return new ToolRuntime($workspace, $pathGuard, $registry, $approvalLedger, $conversationHandle, $localToolServer, static fn (): AgentDefinition => AgentDefinition::forWorkspace($pathGuard, new SystemClock(), WorkspaceContext::personalInstructionsPath(), interactive: $interactive, readOnly: $readAnywhere, forge: $forge, forgeWrites: null !== $registry->find(ForgeWrite::NAME), shell: match (true) {
             null === $registry->find('shell_run') && null === $registry->find('shell_read') => null,
             null === $registry->find('shell_read') => 'unconfined',
             default => 'sandboxed',
-        }), $settings, $toolCallObserver, new PermissionRules($workspace->base, $permissionStore ?? PermissionStore::default(), new CommandClassifier($commandPolicy)), $snapshots, $auditLog, $pendingQuestion, $sandbox, $trash, $sessionId, $passthrough, null !== $sandbox && $withTools ? $tasks : null, $todoList, $planMode, $pendingPlan, $forge);
+        }), $settings, $toolCallObserver, new PermissionRules($workspace->base, $permissionStore ?? PermissionStore::default(), new CommandClassifier($commandPolicy)), $snapshots, $auditLog, $pendingQuestion, $sandbox, $trash, $sessionId, $passthrough, null !== $sandbox && $withTools ? $tasks : null, $todoList, $planMode, $pendingPlan, $forge, $interruption);
     }
 
     public static function connect(ToolRuntime $runtime, Credentials $credentials, bool $insecure = false): ChatSessionBundle
@@ -239,6 +241,9 @@ final class ChatSessionFactory
             workspaceKey: hash('sha256', $runtime->pathGuard->base()),
         );
 
-        return new ChatSessionBundle($session, $runtime->workspace, $runtime->pathGuard, $runtime->registry, $runtime->permissions);
+        // a command that runs for minutes must not make the device look gone
+        $runtime->interruption->whileWaiting($session->keepAlive(...));
+
+        return new ChatSessionBundle($session, $runtime->workspace, $runtime->pathGuard, $runtime->registry, $runtime->permissions, $runtime->interruption);
     }
 }

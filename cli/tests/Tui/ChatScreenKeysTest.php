@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ada\Cli\Tests\Tui;
 
 use Ada\Cli\Api\Dto\Tier;
+use Ada\Cli\Config\Settings;
 use Ada\Cli\Tests\Tool\WorkspaceFixtureTrait;
 use PHPUnit\Framework\TestCase;
 
@@ -324,6 +325,22 @@ final class ChatScreenKeysTest extends TestCase
 
         self::assertSame([['hello', 'deep']], $h->session->calls('startConversation'));
         self::assertStringContainsString('No tier named "nope". Available: fast, deep.', $h->screen());
+    }
+
+    public function testThePublicTierWarningSaysWhetherTheToolsStillRun(): void
+    {
+        $this->createWorkspace();
+        $tier = new Tier('open', 'Open', '', true, 'public', []);
+
+        $blocked = TuiHarness::boot($this->root)->connect();
+        $blocked->session->tiers = [$tier];
+        self::assertStringContainsString('Local tools are disabled', $blocked->submit('/model open')->screen());
+
+        $allowed = TuiHarness::boot($this->root, settings: new Settings(['block_tools_on_public_tier' => 'off'] + Settings::defaults()->toArray()))->connect();
+        $allowed->session->tiers = [$tier];
+        $screen = $allowed->submit('/model open')->screen();
+        self::assertStringNotContainsString('Local tools are disabled', $screen);
+        self::assertStringContainsString('what the local tools read is sent to it', $screen);
     }
 
     private function connected(): TuiHarness

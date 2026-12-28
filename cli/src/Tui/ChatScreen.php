@@ -34,6 +34,7 @@ use Ada\Cli\Tui\Completion\CompletionAction;
 use Ada\Cli\Tui\Completion\CompletionPanels;
 use Ada\Cli\Tui\Completion\FileCompletion;
 use Ada\Cli\Tui\Completion\SlashCompletion;
+use Ada\Cli\Tui\Input\CancelKeyWatcher;
 use Ada\Cli\Tui\Input\InputHistory;
 use Ada\Cli\Tui\Login\LoginFlowController;
 use Ada\Cli\Tui\Login\LoginStep;
@@ -97,6 +98,7 @@ final class ChatScreen
     /** after a reload mid-turn: the answer still to come belongs to a stream this screen never saw start */
     private bool $adoptNextStream = false;
     private bool $turnInFlight = false;
+    private readonly CancelKeyWatcher $cancelKeys;
     /** @var array{shown: string, prompt: string}|null typed while a turn runs: sent when it ends */
     private ?array $queued = null;
     private bool $turnFailed = false;
@@ -154,6 +156,7 @@ final class ChatScreen
         private readonly bool $color = true,
         ?CustomCommands $customCommands = null,
     ) {
+        $this->cancelKeys = new CancelKeyWatcher($this->runtime->interruption);
         $this->customCommands = $customCommands ?? CustomCommands::default($this->runtime->pathGuard);
         $this->attachments = new Attachments($this->runtime->pathGuard);
         $this->layout = new ChatLayout($tui, SettingsController::items($this->runtime->settings), $this->runtime->settings->inputLines());
@@ -461,6 +464,8 @@ final class ChatScreen
 
     public function boot(): void
     {
+        $this->runtime->interruption->whileWaiting(($this->cancelKeys)(...));
+
         $this->tui->onTick(function (): bool {
             try {
                 if (null !== $this->armedAction && $this->clock->now() >= $this->armedUntil) {
@@ -476,6 +481,13 @@ final class ChatScreen
 
                 $this->session?->pump();
                 $this->lastSurfacedError = null;
+                // what was pressed while a local command kept this loop from turning
+                if ($this->runtime->interruption->consume() && $this->turnInFlight) {
+                    $this->stopTurn();
+                }
+                if ('' !== $typed = $this->cancelKeys->takeTypedAhead()) {
+                    $this->tui->handleInput($typed);
+                }
                 // a task that ended in this very pump must not keep its count until the next tick,
                 // which will not come once nothing is left running
                 $this->statusBar->setBackgroundTasks($this->runtime->tasks?->runningCount() ?? 0);
@@ -2090,7 +2102,7 @@ final class ChatScreen
 
     private function renderBanner(): void
     {
-        $this->layout->setPublicTierWarning($this->currentTierIsPublic);
+        $this->layout->setPublicTierWarning($this->currentTierIsPublic, $this->runtime->settings->blockToolsOnPublicTier());
     }
 
     /**
