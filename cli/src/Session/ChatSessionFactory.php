@@ -174,7 +174,10 @@ final class ChatSessionFactory
                         $tools[] = new ShellOutput($tasks);
                     }
                 }
-                $tools[] = new ShellRead($shell, new CommandClassifier($commandPolicy));
+                // nothing would keep an unasked `cat ~/.ssh/id_rsa` from a secret without the sandbox: every command asks
+                if (!$sandbox instanceof NoSandbox) {
+                    $tools[] = new ShellRead($shell, new CommandClassifier($commandPolicy));
+                }
             }
             // outside the sandbox by design: neither `gh`, `glab` nor git's own transport has credentials inside it
             $forge = ($detectForge ?? static fn (string $root): ?Forge => ForgeDetector::detect(Git::runner($root, 2.0)))($workspace->base);
@@ -205,7 +208,11 @@ final class ChatSessionFactory
             ? new ShellPassthrough(new ShellRun($pathGuard, $sandbox, $processGroup), $commandPolicy, new CommandClassifier($commandPolicy), $auditLog, $conversationHandle, $readOnly || $readAnywhere, $sessionId)
             : null;
 
-        return new ToolRuntime($workspace, $pathGuard, $registry, $approvalLedger, $conversationHandle, $localToolServer, static fn (): AgentDefinition => AgentDefinition::forWorkspace($pathGuard, new SystemClock(), WorkspaceContext::personalInstructionsPath(), interactive: $interactive, readOnly: $readAnywhere, forge: $forge, forgeWrites: null !== $registry->find(ForgeWrite::NAME)), $settings, $toolCallObserver, new PermissionRules($workspace->base, $permissionStore ?? PermissionStore::default(), new CommandClassifier($commandPolicy)), $snapshots, $auditLog, $pendingQuestion, $sandbox, $trash, $sessionId, $passthrough, null !== $sandbox && $withTools ? $tasks : null, $todoList, $planMode, $pendingPlan, $forge);
+        return new ToolRuntime($workspace, $pathGuard, $registry, $approvalLedger, $conversationHandle, $localToolServer, static fn (): AgentDefinition => AgentDefinition::forWorkspace($pathGuard, new SystemClock(), WorkspaceContext::personalInstructionsPath(), interactive: $interactive, readOnly: $readAnywhere, forge: $forge, forgeWrites: null !== $registry->find(ForgeWrite::NAME), shell: match (true) {
+            null === $registry->find('shell_run') && null === $registry->find('shell_read') => null,
+            null === $registry->find('shell_read') => 'unconfined',
+            default => 'sandboxed',
+        }), $settings, $toolCallObserver, new PermissionRules($workspace->base, $permissionStore ?? PermissionStore::default(), new CommandClassifier($commandPolicy)), $snapshots, $auditLog, $pendingQuestion, $sandbox, $trash, $sessionId, $passthrough, null !== $sandbox && $withTools ? $tasks : null, $todoList, $planMode, $pendingPlan, $forge);
     }
 
     public static function connect(ToolRuntime $runtime, Credentials $credentials, bool $insecure = false): ChatSessionBundle

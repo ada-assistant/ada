@@ -14,6 +14,7 @@ use Ada\Cli\Sandbox\SandboxFactory;
 use Ada\Cli\Session\ChatSessionFactory;
 use Ada\Cli\Session\PrintToolOptions;
 use Ada\Cli\Session\ToolRuntime;
+use Ada\Cli\Tests\Tool\RecordingSandbox;
 use PHPUnit\Framework\Attributes\After;
 use PHPUnit\Framework\TestCase;
 
@@ -142,7 +143,20 @@ final class ChatSessionFactoryTest extends TestCase
 
         self::assertContains('fs_write', $names);
         self::assertContains('shell_run', $names);
-        self::assertContains('shell_read', $names);
+        // without a sandbox nothing keeps an unasked read away from a secret: every command asks
+        self::assertNotContains('shell_read', $names);
+        // and the prompt names only what is announced
+        $prompt = (ChatSessionFactory::prepare($this->root, allowHome: false, readOnly: false, withTools: true, sandbox: new NoSandbox())->agent)()->prompt;
+        self::assertStringNotContainsString('shell_read', $prompt);
+        self::assertStringContainsString('no sandbox', $prompt);
+    }
+
+    public function testASandboxedSessionReadsWithoutAsking(): void
+    {
+        $runtime = ChatSessionFactory::prepare($this->root, allowHome: false, readOnly: false, withTools: true, sandbox: new RecordingSandbox());
+
+        self::assertNotNull($runtime->registry->find('shell_read'));
+        self::assertStringContainsString('shell_read', ($runtime->agent)()->prompt);
     }
 
     public function testTheShellToolIsNotAnnouncedWithoutASandbox(): void
@@ -154,6 +168,8 @@ final class ChatSessionFactoryTest extends TestCase
         self::assertContains('fs_write', $names);
         self::assertNotContains('shell_run', $names);
         self::assertNotContains('shell_read', $names);
+        self::assertStringContainsString('There is no shell in this session', ($runtime->agent)()->prompt);
+        self::assertStringNotContainsString('shell_r', ($runtime->agent)()->prompt);
     }
 
     public function testTheForgeToolsAreAnnouncedOnlyWhenTheWorkspaceHasAForge(): void

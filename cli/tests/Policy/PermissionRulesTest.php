@@ -33,18 +33,29 @@ final class PermissionRulesTest extends TestCase
         yield 'bare unknown command' => ['make', null];
         yield 'flags only on an unknown command' => ['make -j4', null];
         yield 'rm' => ['rm -rf build', null];
-        yield 'a script runner' => ['npm run build', null];
+        yield 'a named script of the package' => ['npm run build -- --watch', ['npm', 'run', 'build']];
+        yield 'a script runner alone' => ['npm run', null];
+        yield 'a runner with a flag' => ['npm run --silent build', null];
         yield 'a runner of anything' => ['uv run script.py', null];
         yield 'a command wrapper' => ['timeout 10 npm test', null];
         yield 'git config' => ['git config core.hooksPath x', null];
         yield 'a copy' => ['cp a b', null];
         yield 'rm even with a subword' => ['rm build', null];
         yield 'curl' => ['curl https://example.com', null];
-        yield 'interpreter' => ['php artisan migrate', null];
-        yield 'node script' => ['node build.js', null];
+        yield 'a console of the project and its command' => ['php bin/console cache:clear --env=test', ['php', 'bin/console', 'cache:clear']];
+        yield 'a script in the working directory' => ['php artisan migrate', ['php', 'artisan', 'migrate']];
+        yield 'node script' => ['node build.js', ['node', 'build.js']];
+        yield 'an interpreter running inline code' => ['php -r "unlink(1);"', null];
+        yield 'an interpreter on a file outside the project' => ['php /tmp/x.php', null];
+        yield 'an interpreter climbing out of the project' => ['node ../x.js', null];
+        yield 'a tool of the project' => ['vendor/bin/phpunit --filter Foo tests/A.php', ['vendor/bin/phpunit']];
+        yield 'a tool outside the project' => ['/usr/local/bin/tool run', null];
+        yield 'docker compose on the services' => ['docker compose exec php bin/console about', ['docker', 'compose', 'exec']];
+        yield 'docker compose mounting at will' => ['docker compose run -v /:/host x', null];
+        yield 'docker alone' => ['docker run --rm x', null];
         yield 'git push' => ['git push origin main', null];
         yield 'git reset' => ['git reset --hard', null];
-        yield 'path command' => ['./scripts/deploy.sh now', null];
+        yield 'path command' => ['./scripts/deploy.sh now', ['./scripts/deploy.sh', 'now']];
         yield 'env assignment' => ['FOO=1 npm test', null];
         yield 'second word is a path' => ['composer ./x', null];
         yield 'chain' => ['npm test && npm run build', null];
@@ -70,13 +81,15 @@ final class PermissionRulesTest extends TestCase
         yield 'extra blanks' => ['  npm   test ', ['npm', 'test']];
         yield 'a read-only command alone' => ['ls', ['ls']];
         yield 'a command that needs a subcommand' => ['composer', null];
-        yield 'three words' => ['npm run build', null];
+        yield 'a named script' => ['npm run build', ['npm', 'run', 'build']];
+        yield 'a console command' => ['php bin/console cache:clear', ['php', 'bin/console', 'cache:clear']];
+        yield 'four words' => ['php bin/console cache:clear now', null];
         yield 'a flag' => ['npm test --watch', null];
         yield 'empty' => ['   ', null];
         yield 'rm' => ['rm build', null];
         yield 'git push' => ['git push', null];
         yield 'a chain' => ['npm test && npm run build', null];
-        yield 'a path' => ['./deploy.sh now', null];
+        yield 'a path' => ['./deploy.sh now', ['./deploy.sh', 'now']];
     }
 
     public function testARuleCoversEveryCommandStartingWithItsWords(): void
