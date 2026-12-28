@@ -32,12 +32,18 @@ final readonly class ConversationHistoryBuilder
     }
 
     /**
+     * @param ChatMessage|null $except a row left out, as if it had not been written
+     *
      * @return list<MessageInterface>
      */
-    public function buildWindow(Conversation $conversation): array
+    public function buildWindow(Conversation $conversation, ?ChatMessage $except = null): array
     {
         $afterId = $conversation->getSummarizedUntilId() ?? 0;
         $chatMessages = $this->chatMessageRepository->findNonErrorAfterId($conversation, $afterId);
+        // the answer a resumed turn replaces: its calls come back as the turn itself (ApprovalResumption)
+        if (null !== $except) {
+            $chatMessages = array_values(array_filter($chatMessages, static fn (ChatMessage $row): bool => $row !== $except));
+        }
 
         $attachments = $this->attachmentRepository->findByMessages($chatMessages);
 

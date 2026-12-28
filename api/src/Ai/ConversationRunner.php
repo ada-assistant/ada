@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace App\Ai;
 
 use App\Ai\Event\ConversationTurnEnded;
+use App\Ai\History\ApprovalResumption;
 use App\Ai\History\ConversationHistoryBuilder;
 use App\Ai\History\ToolRounds;
 use App\Ai\Multimodal\UserMessageComposer;
@@ -72,6 +73,7 @@ readonly class ConversationRunner
         private RunningTurnStore $runningTurns,
         private EventDispatcherInterface $eventDispatcher,
         private ScheduledRunScope $runScope,
+        private ApprovalResumption $approvalResumption,
     ) {
     }
 
@@ -170,8 +172,13 @@ readonly class ConversationRunner
             $this->compact($conversation, $userId, $conversationId);
         }
 
-        $history = $this->historyBuilder->buildWindow($conversation);
-        $messages = new MessageBag(...$history, ...[$this->currentUserMessage($message, $conversation, $tier->vision)]);
+        // decided on an approval: the turn that waited goes on, instead of starting over under its own leftovers
+        $resumed = null === $message->resumedApprovalId || null === $message->chatMessageId
+            ? null
+            : $this->approvalResumption->prepare($conversation, $message->chatMessageId, $message->resumedApprovalId);
+
+        $history = $this->historyBuilder->buildWindow($conversation, $resumed?->row);
+        $messages = new MessageBag(...$history, ...[$this->currentUserMessage($message, $conversation, $tier->vision)], ...($resumed->messages ?? []));
 
         $owningUser = $convOwner ?? $owner;
 
@@ -187,6 +194,13 @@ readonly class ConversationRunner
         }
 
         $assistantMessage = $this->persistAssistantResponse($conversation, $streamResult);
+
+        // the answer that goes on holds the whole turn, the waiting one included: one row, not two.
+        // A turn that left nothing keeps the waiting row, so that the next attempt finds the same state.
+        if (null !== $resumed && null !== $assistantMessage) {
+            $assistantMessage->setToolRounds(ToolRounds::encode($streamResult->toolRounds, [...$resumed->sources, ...$streamResult->toolSources]));
+            $this->entityManager->remove($resumed->row);
+        }
 
         // a tool-only turn persists no row and shows the user nothing: not activity. The flush
         // still has to happen — SkillUnlockListener may have left $unlockedSkills dirty.

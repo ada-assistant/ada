@@ -35,6 +35,11 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 #[AsEventListener]
 final readonly class ToolCallApprovalListener
 {
+    // what a call is told when another call of the same tool already waits for the user: no approval is
+    // asked for this one, so a turn that goes on after the decision must be told to make it again
+    // (App\Ai\History\ApprovalResumption)
+    public const string SET_ASIDE = 'Waiting for user confirmation. Do not retry this action.';
+
     public function __construct(
         private ConversationContext $conversationContext,
         private SubagentScope $subagentScope,
@@ -153,7 +158,7 @@ final readonly class ToolCallApprovalListener
         }
 
         if (null !== $this->repository->findPending($conversation, $toolName)) {
-            $event->deny('Waiting for user confirmation. Do not retry this action.');
+            $event->deny(self::SET_ASIDE);
 
             return;
         }

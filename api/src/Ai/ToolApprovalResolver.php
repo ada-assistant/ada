@@ -66,7 +66,7 @@ final readonly class ToolApprovalResolver
         $this->resolved($request, true);
 
         if (null !== $conversationId) {
-            $this->messageSubmitter->resubmitLastUserMessage($conversationId, $ownerId);
+            $this->messageSubmitter->resubmitLastUserMessage($conversationId, $ownerId, $requestId);
         }
     }
 
@@ -98,7 +98,7 @@ final readonly class ToolApprovalResolver
             $this->streamPublisher->removeToolApprovalRequest($ownerId, $conversationId, $requestId);
         }
 
-        $this->messageSubmitter->resubmitLastUserMessage($conversationId, $ownerId);
+        $this->messageSubmitter->resubmitLastUserMessage($conversationId, $ownerId, $requestId);
     }
 
     private function resolved(ToolApprovalRequest $request, bool $approved): void
