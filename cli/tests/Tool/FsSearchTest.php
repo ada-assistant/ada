@@ -8,6 +8,7 @@ use Ada\Cli\Policy\DenyList;
 use Ada\Cli\Policy\PathGuard;
 use Ada\Cli\Policy\Workspace;
 use Ada\Cli\Tool\FsSearch;
+use Ada\Cli\Tool\ToolCallException;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\ExecutableFinder;
 
@@ -63,7 +64,7 @@ final class FsSearchTest extends TestCase
 
         $tool = new FsSearch(new PathGuard(Workspace::open($this->root), new DenyList()), $this->noRipgrep());
 
-        $this->expectException(\Ada\Cli\Tool\ToolCallException::class);
+        $this->expectException(ToolCallException::class);
         $tool->call(['pattern' => '(unclosed', 'is_regex' => true]);
     }
 
@@ -222,5 +223,80 @@ final class FsSearchTest extends TestCase
         $finder->method('find')->willReturn(null);
 
         return $finder;
+    }
+
+    public function testSearchesASingleFile(): void
+    {
+        $this->createWorkspace();
+        mkdir($this->root.'/src');
+        file_put_contents($this->root.'/src/a.php', "one\nNeedle\nthree\n");
+        file_put_contents($this->root.'/src/b.php', "needle\n");
+
+        $tool = new FsSearch(new PathGuard(Workspace::open($this->root), new DenyList()), $this->noRipgrep());
+        $result = json_decode($tool->call(['pattern' => 'needle', 'path' => 'src/a.php', 'case_insensitive' => true, 'context' => 1]), true);
+
+        self::assertSame([['file' => 'src/a.php', 'line' => 2, 'text' => 'Needle', 'context' => "1: one\n2> Needle\n3: three\n"]], $result['results']);
+    }
+
+    public function testResultsAreNamedFromTheWorkspaceRootWhateverTheEngine(): void
+    {
+        $this->createWorkspace();
+        mkdir($this->root.'/src/deep', 0o755, true);
+        file_put_contents($this->root.'/src/deep/a.php', "needle\n");
+        $guard = new PathGuard(Workspace::open($this->root), new DenyList());
+
+        foreach ([$this->noRipgrep(), new ExecutableFinder()] as $finder) {
+            $result = json_decode((new FsSearch($guard, $finder))->call(['pattern' => 'needle', 'path' => 'src']), true);
+
+            self::assertSame('src/deep/a.php', $result['results'][0]['file']);
+        }
+    }
+
+    public function testSearchesHiddenFilesWhateverTheEngine(): void
+    {
+        $this->createWorkspace();
+        mkdir($this->root.'/.github');
+        file_put_contents($this->root.'/.github/ci.yml', "name: ci\n");
+        $guard = new PathGuard(Workspace::open($this->root), new DenyList());
+
+        foreach ([$this->noRipgrep(), new ExecutableFinder()] as $finder) {
+            $tool = new FsSearch($guard, $finder);
+
+            self::assertSame('.github/ci.yml', json_decode($tool->call(['pattern' => 'name: ci']), true)['results'][0]['file']);
+            self::assertSame('.github/ci.yml', json_decode($tool->call(['pattern' => 'name', 'glob' => '.github/*.yml']), true)['results'][0]['file']);
+            self::assertSame([], json_decode($tool->call(['pattern' => 'name', 'glob' => 'docs/*.yml']), true)['results']);
+        }
+    }
+
+    public function testAPatternRipgrepRefusesIsAnsweredByThePhpEngine(): void
+    {
+        $this->createWorkspace();
+        file_put_contents($this->root.'/a.php', "add(1)\nadd\n");
+
+        $tool = new FsSearch(new PathGuard(Workspace::open($this->root), new DenyList()));
+        $result = json_decode($tool->call(['pattern' => 'add(?=\()', 'is_regex' => true]), true);
+
+        self::assertSame([1], array_column($result['results'], 'line'));
+    }
+
+    public function testAnInvalidRegexSaysWhyWhateverTheEngine(): void
+    {
+        $this->createWorkspace();
+
+        $this->expectException(ToolCallException::class);
+        $this->expectExceptionMessage('missing closing parenthesis');
+        (new FsSearch(new PathGuard(Workspace::open($this->root), new DenyList())))->call(['pattern' => 'add(', 'is_regex' => true]);
+    }
+
+    public function testAVeryLongLineIsCut(): void
+    {
+        $this->createWorkspace();
+        file_put_contents($this->root.'/min.js', 'needle'.str_repeat('x', 5000)."\n");
+
+        $tool = new FsSearch(new PathGuard(Workspace::open($this->root), new DenyList()), $this->noRipgrep());
+        $text = json_decode($tool->call(['pattern' => 'needle']), true)['results'][0]['text'];
+
+        self::assertLessThan(450, mb_strlen($text));
+        self::assertStringEndsWith('[…]', $text);
     }
 }

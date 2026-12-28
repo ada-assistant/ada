@@ -72,4 +72,53 @@ final class FsReadTest extends TestCase
         $this->expectException(ToolCallException::class);
         $tool->call([]);
     }
+
+    public function testAnEmptyFileIsReadAsEmpty(): void
+    {
+        $this->createWorkspace();
+        touch($this->root.'/empty.txt');
+
+        $result = json_decode((new FsRead(new PathGuard(Workspace::open($this->root), new DenyList())))->call(['path' => 'empty.txt']), true);
+
+        self::assertSame(['path' => 'empty.txt', 'content' => '', 'total_lines' => 0, 'truncated' => false, 'next_offset' => null], $result);
+    }
+
+    public function testWindowsLineEndingsAndAMissingFinalNewlineAreRead(): void
+    {
+        $this->createWorkspace();
+        file_put_contents($this->root.'/crlf.txt', "one\r\ntwo\r\nthree");
+
+        $result = json_decode((new FsRead(new PathGuard(Workspace::open($this->root), new DenyList())))->call(['path' => 'crlf.txt']), true);
+
+        self::assertSame("     1\tone\n     2\ttwo\n     3\tthree\n", $result['content']);
+        self::assertSame(3, $result['total_lines']);
+    }
+
+    public function testAnEndlessLineIsCutAndTheNextOnesStillNumbered(): void
+    {
+        $this->createWorkspace();
+        file_put_contents($this->root.'/min.js', str_repeat('x', 200_000)."\nsecond\n");
+
+        $result = json_decode((new FsRead(new PathGuard(Workspace::open($this->root), new DenyList())))->call(['path' => 'min.js']), true);
+
+        self::assertLessThan(3000, \strlen($result['content']));
+        self::assertStringContainsString('line cut, 200000 bytes in all', $result['content']);
+        self::assertStringContainsString("     2\tsecond\n", $result['content']);
+        self::assertSame(2, $result['total_lines']);
+    }
+
+    public function testALongFileStopsAtTheCharacterBudgetAndSaysWhereToGoOn(): void
+    {
+        $this->createWorkspace();
+        file_put_contents($this->root.'/big.txt', str_repeat(str_repeat('y', 99)."\n", 1000));
+
+        $tool = new FsRead(new PathGuard(Workspace::open($this->root), new DenyList()));
+        $first = json_decode($tool->call(['path' => 'big.txt', 'limit' => 2000]), true);
+        $next = json_decode($tool->call(['path' => 'big.txt', 'offset' => $first['next_offset'], 'limit' => 1]), true);
+
+        self::assertTrue($first['truncated']);
+        self::assertSame(1000, $first['total_lines']);
+        self::assertLessThanOrEqual(16_000, \strlen($first['content']));
+        self::assertStringStartsWith(\sprintf('%6d', $first['next_offset']), $next['content']);
+    }
 }

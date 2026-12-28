@@ -221,4 +221,33 @@ final class FsEditTest extends TestCase
 
         return new FsEdit(new PathGuard(Workspace::open($this->root), new DenyList()));
     }
+
+    public function testTextCopiedFromAReadMatchesAFileWithWindowsLineEndings(): void
+    {
+        $tool = $this->tool();
+        file_put_contents($this->root.'/a.txt', "one\r\ntwo\r\nthree\r\n");
+
+        $tool->call(['path' => 'a.txt', 'old_string' => "one\ntwo", 'new_string' => "1\n2\n2b"]);
+
+        self::assertSame("1\r\n2\r\n2b\r\nthree\r\n", file_get_contents($this->root.'/a.txt'));
+    }
+
+    public function testATextThatIsNotThereSaysWhatToChange(): void
+    {
+        $before = "<?php\n\nfunction a()\n{\n    return 1;\n}\n";
+
+        foreach ([
+            "     5\t    return 1;" => 'without the number and the tab',
+            "{\n  return 1;\n  }" => 'at lines 4-6, with other spaces or indentation',
+            "function a()\n{\n    return 2;" => 'Its first line is at line 3',
+            'nowhere' => 'Read the file again',
+        ] as $old => $hint) {
+            try {
+                FsEdit::apply($before, $old, 'x', false);
+                self::fail('The edit should have been refused.');
+            } catch (ToolCallException $e) {
+                self::assertStringContainsString($hint, $e->getMessage());
+            }
+        }
+    }
 }

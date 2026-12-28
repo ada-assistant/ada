@@ -15,7 +15,9 @@ use Ada\Cli\Support\Dataless;
  */
 final class FsRead implements LocalToolInterface
 {
-    private const int MAX_CHARS = 12_000;
+    private const int MAX_CHARS = 16_000;
+    private const int MAX_LINE_CHARS = 2000;
+    private const int CHUNK_BYTES = 65_536;
     private const int MAX_LIMIT = 2000;
 
     /**
@@ -52,7 +54,7 @@ final class FsRead implements LocalToolInterface
             'properties' => [
                 'path' => ['type' => 'string', 'description' => 'Path relative to the workspace root.'],
                 'offset' => ['type' => 'integer', 'description' => 'First line to read (1-based).', 'default' => 1, 'minimum' => 1],
-                'limit' => ['type' => 'integer', 'description' => 'Maximum number of lines to read.', 'default' => 200, 'minimum' => 1],
+                'limit' => ['type' => 'integer', 'description' => 'Maximum number of lines to read. When "truncated" is true, read on from "next_offset".', 'default' => 200, 'minimum' => 1],
             ],
             'required' => ['path'],
         ];
@@ -87,30 +89,37 @@ final class FsRead implements LocalToolInterface
             throw ToolCallException::because(\sprintf('"%s" is not downloaded on this machine (cloud storage); it cannot be read until it is.', $path));
         }
 
-        if ($this->looksBinary($resolved)) {
+        // finfo calls an empty file binary
+        if (0 !== filesize($resolved) && $this->looksBinary($resolved)) {
             throw ToolCallException::because(\sprintf('"%s" looks like a binary file; refusing to read it as text.', $path));
         }
 
-        $lines = file($resolved, \FILE_IGNORE_NEW_LINES);
-        if (false === $lines) {
+        $handle = @fopen($resolved, 'r');
+        if (false === $handle) {
             throw ToolCallException::because(\sprintf('Could not read "%s".', $path));
         }
 
-        $total = \count($lines);
-        $slice = \array_slice($lines, $offset - 1, $limit);
-
         $rendered = '';
-        $charCount = 0;
+        $total = 0;
         $linesEmitted = 0;
-        foreach ($slice as $line) {
-            $formatted = \sprintf("%6d\t%s\n", $offset + $linesEmitted, $line);
-            if ($charCount + \strlen($formatted) > self::MAX_CHARS && $linesEmitted > 0) {
-                break;
+        $full = false;
+        foreach (self::lines($handle) as [$line, $length]) {
+            ++$total;
+            if ($full || $total < $offset || $linesEmitted >= $limit) {
+                continue;
+            }
+
+            $text = $length > self::MAX_LINE_CHARS ? mb_strcut($line, 0, self::MAX_LINE_CHARS).\sprintf(' […line cut, %d bytes in all]', $length) : $line;
+            $formatted = \sprintf("%6d\t%s\n", $total, $text);
+            if (\strlen($rendered) + \strlen($formatted) > self::MAX_CHARS && $linesEmitted > 0) {
+                $full = true;
+
+                continue;
             }
             $rendered .= $formatted;
-            $charCount += \strlen($formatted);
             ++$linesEmitted;
         }
+        fclose($handle);
 
         $nextOffset = $offset + $linesEmitted;
         $truncated = $nextOffset <= $total;
@@ -122,6 +131,40 @@ final class FsRead implements LocalToolInterface
             'truncated' => $truncated,
             'next_offset' => $truncated ? $nextOffset : null,
         ]);
+    }
+
+    /**
+     * Each line with its real length, read in pieces: a log of several gigabytes, or one endless
+     * line, is never loaded whole. Only the start of a line longer than the cap is kept.
+     *
+     * @param resource $handle
+     *
+     * @return \Generator<int, array{string, int}>
+     */
+    private static function lines($handle): \Generator
+    {
+        $line = '';
+        $length = 0;
+        $open = false;
+
+        while (false !== $chunk = fgets($handle, self::CHUNK_BYTES)) {
+            $endsLine = str_ends_with($chunk, "\n");
+            $piece = $endsLine ? rtrim($chunk, "\r\n") : $chunk;
+            $length += \strlen($piece);
+            if (\strlen($line) <= self::MAX_LINE_CHARS) {
+                $line .= $piece;
+            }
+            $open = !$endsLine;
+
+            if ($endsLine) {
+                yield [$line, $length];
+                [$line, $length] = ['', 0];
+            }
+        }
+
+        if ($open) {
+            yield [$line, $length];
+        }
     }
 
     private function looksBinary(string $path): bool

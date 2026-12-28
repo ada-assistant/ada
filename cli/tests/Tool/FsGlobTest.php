@@ -97,7 +97,7 @@ final class FsGlobTest extends TestCase
 
         $result = json_decode($tool->call(['pattern' => '*.php', 'path' => 'src']), true);
 
-        self::assertSame(['Foo.php', 'FooTest.php'], $result['files']);
+        self::assertSame(['src/Foo.php', 'src/FooTest.php'], $result['files']);
     }
 
     public function testStopsAtTheLimitAndSaysSo(): void
@@ -149,5 +149,17 @@ final class FsGlobTest extends TestCase
         }
 
         return new FsGlob(new PathGuard(Workspace::open($this->root), new DenyList()));
+    }
+
+    public function testResultsAreNamedFromTheWorkspaceRoot(): void
+    {
+        $this->createWorkspace();
+        mkdir($this->root.'/src/deep', 0o755, true);
+        touch($this->root.'/src/deep/a.php');
+
+        $tool = new FsGlob(new PathGuard(Workspace::open($this->root), new DenyList()));
+
+        self::assertSame(['src/deep/a.php'], json_decode($tool->call(['pattern' => '**/*.php', 'path' => 'src']), true)['files']);
+        self::assertSame(['src/deep/a.php'], json_decode($tool->call(['pattern' => '**/*.php']), true)['files']);
     }
 }

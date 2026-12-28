@@ -97,8 +97,12 @@ final class FsGlob implements LocalToolInterface
         // every match is collected and sorted first, so a page is stable whatever the walk order was
         sort($files);
 
+        // from the workspace root, so that a result can be handed to another tool as it is
+        $base = rtrim($this->pathGuard->base(), '/');
+        $prefix = str_starts_with($resolved, $base.'/') ? substr($resolved, \strlen($base) + 1).'/' : ('/' === $base || $resolved === $base ? '' : $resolved.'/');
+
         $total = \count($files);
-        $page = \array_slice($files, $offset, $maxResults);
+        $page = array_map(static fn (string $file): string => $prefix.$file, \array_slice($files, $offset, $maxResults));
         $next = $offset + \count($page);
 
         return ToolOutput::encode([
@@ -111,7 +115,7 @@ final class FsGlob implements LocalToolInterface
         ]);
     }
 
-    private static function toRegex(string $glob): string
+    public static function toRegex(string $glob): string
     {
         $regex = '';
         $length = \strlen($glob);
