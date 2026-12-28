@@ -17,7 +17,7 @@ interface Sandbox
      * Read-only exceptions inside the otherwise hidden home directory: version managers and
      * toolchains, so `node`, `php`, `cargo`… installed there still run. Never a credential folder.
      */
-    public const array HOME_TOOLCHAIN_DIRECTORIES = ['.nvm', '.volta', '.asdf', '.rbenv', '.pyenv', '.rustup', '.cargo/bin', '.bun', '.local/bin', '.config/git/config', '.config/git/ignore', '.config/git/attributes'];
+    public const array HOME_TOOLCHAIN_DIRECTORIES = ['.nvm', '.volta', '.asdf', '.rbenv', '.pyenv', '.rustup', '.cargo/bin', '.bun', '.local/bin', '.docker/cli-plugins', '.config/git/config', '.config/git/ignore', '.config/git/attributes'];
 
     public function name(): string;
 

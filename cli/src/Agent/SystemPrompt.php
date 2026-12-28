@@ -11,9 +11,10 @@ namespace Ada\Cli\Agent;
 final class SystemPrompt
 {
     /**
-     * @param 'read'|'write'|null $remote which forge tools the session has, null when the workspace has no remote they reach
+     * @param 'read'|'write'|null           $remote which forge tools the session has, null when the workspace has no remote they reach
+     * @param 'sandboxed'|'unconfined'|null $shell  how commands run: in the OS sandbox, without one (`--no-sandbox`: every command asks), or not at all
      */
-    public static function for(string $workspaceRoot, bool $interactive = true, bool $readOnly = false, bool $repository = true, bool $compact = false, ?string $remote = null): string
+    public static function for(string $workspaceRoot, bool $interactive = true, bool $readOnly = false, bool $repository = true, bool $compact = false, ?string $remote = null, ?string $shell = 'sandboxed'): string
     {
         // a folder of personal files, not a code project: read-only keeps its own text
         $tidy = !$repository && !$readOnly;
@@ -29,9 +30,17 @@ final class SystemPrompt
         $scope = $readOnly
             ? '- This session is read-only. Relative paths start at the working directory, and you can read anywhere on the machine with absolute paths, but you cannot change anything: no file is written, edited, moved or deleted, and the shell has no network. Secrets (credentials, keys, `.env` files) are refused. If a change is needed, say what it is and let the user make it.'
             : '- Every path is relative to the project root. The root is the limit: a path outside it is refused, so never try one.';
-        $shell = $readOnly
-            ? '- Use `shell_read` for read-only commands (git status, git diff, ls, cat…); it needs no approval and runs in a read-only sandbox.'
-            : '- Use `shell_read` for read-only commands (git status, git diff, ls, cat…); it needs no approval. Use `shell_run` only for what changes something (running tests, installing, building). It asks the user, has no network unless you set `network: true`, and the user sees the command: say in one sentence what it does before you run it. A dev server, a watcher or a command that runs for minutes goes in the background with `background: true`: you get a `task_id` at once, read what it printed with `shell_output` (it never waits: look again later, do not poll in a tight loop) and stop it with `shell_kill`. At most 4 run at a time and all end with ada.';
+        // the prompt names only the tools the session announces: a call to one that is not there costs a round
+        $background = 'A dev server, a watcher or a command that runs for minutes goes in the background with `background: true`: you get a `task_id` at once, read what it printed with `shell_output` (it never waits: look again later, do not poll in a tight loop) and stop it with `shell_kill`. At most 4 run at a time and all end with ada.';
+        if (null === $shell) {
+            $shell = '- There is no shell in this session: work with the file tools, and give the user the exact command when one has to be run.';
+        } elseif ('unconfined' === $shell && !$readOnly) {
+            $shell = "- Run commands with `shell_run`. This session has no sandbox, so every command asks the user, the ones that only read included: prefer `fs_read`, `fs_search` and `fs_glob` to look at files, and say in one sentence what a command does before you run it. {$background}";
+        } else {
+            $shell = $readOnly
+                ? '- Use `shell_read` for read-only commands (git status, git diff, ls, cat…); it needs no approval and runs in a read-only sandbox.'
+                : "- Use `shell_read` for read-only commands (git status, git diff, ls, cat…); it needs no approval. Use `shell_run` only for what changes something (running tests, installing, building). It asks the user, has no network unless you set `network: true`, and the user sees the command: say in one sentence what it does before you run it. {$background}";
+        }
         $conventions = $tidy ? '' : ', and follow the conventions of the code around them';
         $edits = $readOnly
             ? ''

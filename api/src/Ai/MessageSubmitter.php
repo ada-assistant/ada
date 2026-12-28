@@ -80,6 +80,7 @@ final readonly class MessageSubmitter
             $conversation->setDevice($cli->device);
             $conversation->setDeviceSession($cli->session);
             $conversation->setAgentDefinition($cli->prompt, $cli->context);
+            $conversation->setWorkspaceKey($cli->workspaceKey);
         }
         if ($channel instanceof ChannelOrigin) {
             $conversation->setSurface($channel->surface);

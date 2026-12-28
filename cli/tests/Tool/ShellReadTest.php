@@ -37,12 +37,12 @@ final class ShellReadTest extends TestCase
         $sandbox = new RecordingSandbox();
         $tool = $this->tool($sandbox);
 
-        foreach (['rm a.txt', 'echo x > a.txt', 'sudo ls'] as $command) {
+        foreach (['rm a.txt' => 'shell_run', 'echo x > a.txt' => 'shell_run', 'sudo ls' => 'no tool will run it'] as $command => $advice) {
             try {
                 $tool->call(['command' => $command]);
                 self::fail('Expected a refusal for: '.$command);
             } catch (ToolCallException $e) {
-                self::assertStringContainsString('shell_run', $e->getMessage());
+                self::assertStringContainsString($advice, $e->getMessage());
             }
         }
 

@@ -50,6 +50,9 @@ use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
  */
 final class ChatSession implements ChatSessionInterface
 {
+    private const int RPC_RESPONSE_ATTEMPTS = 4;
+    private const int RPC_RESPONSE_RETRY_MICROSECONDS = 500_000;
+
     private ?ConversationSnapshot $conversation = null;
     private ?string $hubUrl = null;
     private float $lastHeartbeatAt = 0.0;
@@ -86,6 +89,10 @@ final class ChatSession implements ChatSessionInterface
         private readonly ?BackgroundTasks $backgroundTasks = null,
         private readonly TodoList $todoList = new TodoList(),
         private readonly PendingPlan $pendingPlan = new PendingPlan(),
+        /** @var (\Closure(int): void)|null waits that many microseconds; a test passes its own */
+        private readonly ?\Closure $sleep = null,
+        // a hash of the folder this process works in: the path itself never leaves the machine
+        private readonly ?string $workspaceKey = null,
     ) {
     }
 
@@ -128,7 +135,7 @@ final class ChatSession implements ChatSessionInterface
      */
     public function startConversation(string $message, ?string $tier = null, ?string $reasoning = null, array $attachments = []): ConversationSnapshot
     {
-        $conversation = $this->attach($this->announcingAgainIfUnknown(fn (): ConversationSnapshot => $this->sessionClient->startConversation($message, ($this->agent)(), $tier, $reasoning, $attachments)));
+        $conversation = $this->attach($this->announcingAgainIfUnknown(fn (): ConversationSnapshot => $this->sessionClient->startConversation($message, ($this->agent)(), $tier, $reasoning, $attachments, $this->workspaceKey)));
         $this->monitor->turnStarted($this->clock->now());
 
         return $conversation;
@@ -147,9 +154,15 @@ final class ChatSession implements ChatSessionInterface
         return $this->sessionClient->listConversations($limit);
     }
 
+    public function workspaceKey(): ?string
+    {
+        return $this->workspaceKey;
+    }
+
+    // of this folder: another project's conversation carries that project's instructions and git state
     public function resumeLatestConversation(): ?ConversationSnapshot
     {
-        $latest = $this->recentConversations(1)[0] ?? null;
+        $latest = $this->sessionClient->listConversations(1, $this->workspaceKey)[0] ?? null;
 
         return null === $latest ? null : $this->resumeConversation($latest->uuid);
     }
@@ -473,12 +486,39 @@ final class ChatSession implements ChatSessionInterface
         }
 
         try {
-            $this->sessionClient->postRpcResponse($decoded);
+            $this->postRpcResponse($decoded);
         } catch (ApiProblemException) {
             // the server no longer waits for this answer (unknown or already answered), nothing to redo
         } finally {
             // the call may have run for a long while with nobody polling: that is not a quiet turn
             $this->monitor->noteEvent($this->clock->now());
+        }
+    }
+
+    /**
+     * An answer the server was too busy to take (a burst of calls past its rate limit) is offered
+     * again: dropped, the call would cost the model its whole timeout for a result that exists.
+     *
+     * @param array<string, mixed> $response
+     */
+    private function postRpcResponse(array $response): void
+    {
+        for ($attempt = 1;; ++$attempt) {
+            try {
+                $this->sessionClient->postRpcResponse($response);
+
+                return;
+            } catch (ApiProblemException $e) {
+                if (429 !== $e->status || $attempt >= self::RPC_RESPONSE_ATTEMPTS) {
+                    throw $e;
+                }
+            } catch (TransportExceptionInterface $e) {
+                if ($attempt >= self::RPC_RESPONSE_ATTEMPTS) {
+                    return;
+                }
+            }
+
+            ($this->sleep ?? usleep(...))(self::RPC_RESPONSE_RETRY_MICROSECONDS * $attempt);
         }
     }
 
@@ -518,6 +558,18 @@ final class ChatSession implements ChatSessionInterface
         return 409 === $e->status && 'unknown_session' === $e->problemCode;
     }
 
+    /**
+     * The heartbeat, from inside a tool call that keeps pump() from running. Never throws: a command
+     * must not fail because the server could not be told this process is alive.
+     */
+    public function keepAlive(): void
+    {
+        try {
+            $this->heartbeatIfDue($this->clock->now());
+        } catch (\Throwable) {
+        }
+    }
+
     private function heartbeatIfDue(float $now): void
     {
         if ($now - $this->lastHeartbeatAt >= $this->heartbeatIntervalSeconds) {
@@ -530,9 +582,11 @@ final class ChatSession implements ChatSessionInterface
                 if (self::isUnknownSession($e)) {
                     $this->reannounce();
                 }
-            } catch (TransportExceptionInterface) {
-                // rate limited or unreachable: the next interval retries, a missed beat only delays the
-                // online mark — and an unreachable server shows up as a dropped stream anyway
+            } catch (SessionRevokedException|UpgradeRequiredException $e) {
+                throw $e;
+            } catch (TransportExceptionInterface|\RuntimeException) {
+                // rate limited, unreachable or restarting (a 5xx): the next interval retries, a missed beat
+                // only delays the online mark — and an unreachable server shows up as a dropped stream anyway
             }
         }
     }

@@ -28,6 +28,8 @@ final readonly class CliOrigin
         public string $prompt,
         public ?string $context = null,
         public ?DeviceSession $session = null,
+        // the folder the terminal works in, as the hash the CLI sends
+        public ?string $workspaceKey = null,
     ) {
     }
 }

@@ -22,6 +22,7 @@ use Ada\Cli\Policy\PlanMode;
 use Ada\Cli\Policy\Workspace;
 use Ada\Cli\Sandbox\Sandbox;
 use Ada\Cli\Tool\Shell\BackgroundTasks;
+use Ada\Cli\Tool\Shell\Interruption;
 use Ada\Cli\Tool\Trash;
 use Ada\Cli\Tool\Undo\TurnSnapshots;
 use Ada\Cli\Tui\Shell\ShellPassthrough;
@@ -62,6 +63,8 @@ final readonly class ToolRuntime
         public PendingPlan $pendingPlan = new PendingPlan(),
         // the hosted repository the forge tools act on; null when the workspace has none or its CLI is missing
         public ?Forge $forge = null,
+        // consulted by a command running in the foreground: the heartbeat and a pressed Esc go through it
+        public Interruption $interruption = new Interruption(),
     ) {
     }
 }

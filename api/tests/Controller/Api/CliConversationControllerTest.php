@@ -46,7 +46,8 @@ final class CliConversationControllerTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(201);
         $data = json_decode((string) $client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
-        self::assertSame(['uuid', 'id', 'privacy', 'mercure', 'awaiting_reply'], array_keys($data));
+        self::assertSame(['uuid', 'id', 'privacy', 'mercure', 'awaiting_reply', 'model', 'reasoning'], array_keys($data));
+        self::assertNotNull($data['model']);
         self::assertSame(['jwt', 'topics'], array_keys($data['mercure']));
 
         $em = self::getContainer()->get(EntityManagerInterface::class);
@@ -410,7 +411,7 @@ final class CliConversationControllerTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         $data = json_decode((string) $client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
-        self::assertSame(['uuid', 'id', 'title', 'model', 'reasoning', 'privacy', 'messages', 'pending_approvals', 'awaiting_reply', 'mercure', 'context_tokens', 'open_elsewhere'], array_keys($data));
+        self::assertSame(['uuid', 'id', 'title', 'model', 'reasoning', 'privacy', 'messages', 'pending_approvals', 'awaiting_reply', 'mercure', 'context_tokens', 'open_elsewhere', 'workspace'], array_keys($data));
         self::assertSame((string) $conversation->getUuid(), $data['uuid']);
         self::assertNull($data['context_tokens']);
         self::assertSame(['jwt', 'topics'], array_keys($data['mercure']));
@@ -440,7 +441,43 @@ final class CliConversationControllerTest extends WebTestCase
         $data = json_decode((string) $client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
         self::assertSame(['conversations'], array_keys($data));
         self::assertSame([(string) $newer->getUuid(), (string) $older->getUuid()], array_column($data['conversations'], 'uuid'));
-        self::assertSame(['uuid', 'id', 'title', 'title_pending', 'model', 'last_activity_at', 'created_at'], array_keys($data['conversations'][0]));
+        self::assertSame(['uuid', 'id', 'title', 'title_pending', 'model', 'last_activity_at', 'created_at', 'workspace'], array_keys($data['conversations'][0]));
+    }
+
+    public function testListKeepsToOneFolderWhenAsked(): void
+    {
+        $client = self::createClient();
+        $user = UserFactory::createOne();
+        [$token, $device] = $this->createDevice($user);
+        // one older than the field belongs to no folder
+        $this->conversationFor($user, $device);
+        $here = hash('sha256', '/work/here');
+        $server = ['HTTP_AUTHORIZATION' => 'Bearer '.$token, 'CONTENT_TYPE' => 'application/json'];
+
+        $client->request('POST', '/api/cli/conversations', server: $server, content: json_encode(['message' => 'in this folder', 'prompt' => 'p', 'workspace' => $here], \JSON_THROW_ON_ERROR));
+        self::assertResponseStatusCodeSame(201);
+        $started = json_decode((string) $client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR)['uuid'];
+        $client->request('POST', '/api/cli/conversations', server: $server, content: json_encode(['message' => 'elsewhere', 'prompt' => 'p', 'workspace' => hash('sha256', '/work/there')], \JSON_THROW_ON_ERROR));
+
+        $client->request('GET', '/api/cli/conversations?workspace='.$here, server: $server);
+        $data = json_decode((string) $client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        self::assertSame([[$started, $here]], array_map(static fn (array $c): array => [$c['uuid'], $c['workspace']], $data['conversations']));
+
+        $client->request('GET', '/api/cli/conversations', server: $server);
+        self::assertCount(3, json_decode((string) $client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR)['conversations']);
+
+        $client->request('GET', '/api/cli/conversations/'.$started, server: $server);
+        self::assertSame($here, json_decode((string) $client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR)['workspace']);
+    }
+
+    public function testStartRefusesAFolderThatIsNotAHash(): void
+    {
+        $client = self::createClient();
+        [$token] = $this->createDevice(UserFactory::createOne());
+
+        $client->request('POST', '/api/cli/conversations', server: ['HTTP_AUTHORIZATION' => 'Bearer '.$token, 'CONTENT_TYPE' => 'application/json'], content: json_encode(['message' => 'hi', 'prompt' => 'p', 'workspace' => '/Users/jane/project'], \JSON_THROW_ON_ERROR));
+
+        self::assertResponseStatusCodeSame(422);
     }
 
     public function testListCapsTheLimit(): void

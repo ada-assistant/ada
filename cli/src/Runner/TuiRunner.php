@@ -22,6 +22,7 @@ use Ada\Cli\Tui\ChatScreen;
 use Ada\Cli\Tui\Input\InputHistory;
 use Ada\Cli\Tui\Keymap;
 use Ada\Cli\Update\ReleaseChecker;
+use Revolt\EventLoop;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
@@ -132,12 +133,32 @@ final class TuiRunner
             $screen->requestInitialMessage($options->prompt);
         }
 
+        // a `kill` or a closed terminal leaves through the same door as /quit: the terminal is given
+        // back in its normal mode, the background commands are stopped and the server told
+        $signals = [];
+        foreach (['SIGTERM', 'SIGHUP'] as $name) {
+            try {
+                $signals[] = \defined($name) ? EventLoop::onSignal(\constant($name), static fn () => $tui->stop()) : null;
+            } catch (\Throwable) {
+                // no signal support on this runtime: the shutdown function of the Tui still restores the terminal
+            }
+        }
+
+        $resume = null;
         try {
             $tui->run();
         } finally {
+            foreach (array_filter($signals) as $id) {
+                EventLoop::cancel($id);
+            }
+            $resume = $screen->conversationUuid();
             $screen->closeSession();
             // Tui::stop() restores the cursor/raw mode but never erases what it drew
             $io->write("\x1b[2J\x1b[H", false, OutputInterface::OUTPUT_RAW);
+        }
+
+        if (null !== $resume) {
+            $io->writeln(\sprintf('Resume this conversation with: <info>ada --resume %s</info>', $resume));
         }
 
         return Command::SUCCESS;

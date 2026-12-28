@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\Mcp;
 
+use App\Entity\UserDevice;
 use App\Mcp\Exception\McpException;
 use Mcp\Client\Client;
 use Mcp\Client\Exception\ExceptionInterface;
@@ -32,12 +33,17 @@ use Mcp\Schema\Tool as SdkTool;
  */
 class McpConnection
 {
+    private const int ANSWER_MARGIN_SECONDS = 15;
+    private const int MAX_OWN_TIMEOUT_SECONDS = 3600;
+
     private bool $connected = false;
 
     public function __construct(
         private readonly RemoteToolSourceInterface $source,
         private readonly Client $client,
         private readonly TransportInterface $transport,
+        // how long an ordinary call is waited for; a device's command may be given longer (see call())
+        private readonly float $usualTimeout = 0.0,
     ) {
     }
 
@@ -75,7 +81,25 @@ class McpConnection
     {
         $this->connect();
 
-        return $this->guard(fn () => $this->client->callTool($name, $arguments));
+        return $this->guard(fn () => $this->client->callTool($name, $arguments, timeoutSeconds: $this->ownTimeout($arguments)));
+    }
+
+    /**
+     * A device runs a command for as long as the call gives it (`timeout`, in seconds): the answer is
+     * waited for that long, plus the time to send it back. The turn budget still bounds the whole.
+     *
+     * @param array<string, mixed> $arguments
+     */
+    private function ownTimeout(array $arguments): ?float
+    {
+        $asked = $arguments['timeout'] ?? null;
+        if (!$this->source instanceof UserDevice || !\is_int($asked) || $asked <= 0) {
+            return null;
+        }
+
+        $own = (float) (min($asked, self::MAX_OWN_TIMEOUT_SECONDS) + self::ANSWER_MARGIN_SECONDS);
+
+        return $own > $this->usualTimeout ? $own : null;
     }
 
     public function disconnect(): void

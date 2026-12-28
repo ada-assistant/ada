@@ -26,6 +26,8 @@ final class FakeChatSession implements ChatSessionInterface
     /** @var list<array{method: string, args: list<mixed>}> */
     public array $calls = [];
 
+    public ?string $workspaceKey = 'here';
+
     public SessionInfo $info;
     public ConversationSnapshot $nextConversation;
     public MeInfo $me;
@@ -197,6 +199,11 @@ final class FakeChatSession implements ChatSessionInterface
         $this->record(__FUNCTION__);
 
         return [] === $this->conversations ? null : ($this->current = $this->nextConversation);
+    }
+
+    public function workspaceKey(): ?string
+    {
+        return $this->workspaceKey;
     }
 
     public function me(): MeInfo

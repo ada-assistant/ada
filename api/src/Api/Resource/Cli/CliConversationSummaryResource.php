@@ -28,6 +28,8 @@ final readonly class CliConversationSummaryResource
         public ?string $lastActivityAt,
         #[SerializedName('created_at')]
         public ?string $createdAt,
+        // the hash of the folder it was started in, null for one older than this field
+        public ?string $workspace = null,
     ) {
     }
 }

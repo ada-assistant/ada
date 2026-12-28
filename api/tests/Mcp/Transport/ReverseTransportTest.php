@@ -18,6 +18,8 @@ use App\Ai\Subagent\SubagentScope;
 use App\Entity\DeviceSession;
 use App\Entity\User;
 use App\Entity\UserDevice;
+use App\Mcp\Exception\McpException;
+use App\Mcp\McpConnection;
 use App\Mcp\Transport\DeviceRpcPublisher;
 use App\Mcp\Transport\ReverseTransport;
 use App\Messenger\ChatTurnLock;
@@ -212,6 +214,51 @@ final class ReverseTransportTest extends TestCase
             self::assertStringContainsString('Cancelled', $e->getMessage());
         }
         self::assertLessThan(1.0, microtime(true) - $start);
+    }
+
+    public function testACommandGivenMoreTimeThanAnOrdinaryCallIsWaitedFor(): void
+    {
+        $device = $this->device();
+        $answerAt = null;
+        $rpcCalls = $this->createStub(DeviceRpcCallRepository::class);
+        $rpcCalls->method('create')->willReturnCallback(function (UserDevice $d, string $requestId, array $request) use (&$answerAt): void {
+            // the handshake is answered at once, the command two seconds later: past the one-second patience
+            $this->deviceResponses[$requestId] = $this->fakeDeviceAnswer($requestId, $request);
+            $answerAt = 'tools/call' === $request['method'] ? microtime(true) + 2.0 : 0.0;
+        });
+        $rpcCalls->method('pollResponse')->willReturnCallback(function (int $deviceId, string $requestId) use (&$answerAt): ?string {
+            return microtime(true) >= $answerAt ? ($this->deviceResponses[$requestId] ?? null) : null;
+        });
+        $transport = new ReverseTransport($device, $rpcCalls, new DeviceRpcPublisher($this->hubCapturingPublishedUpdates()), new ChatCancellation(new ArrayAdapter()), conversationId: 1, turnBudgetRemaining: 60.0, pollIntervalSeconds: 0.02);
+        $client = Client::builder()->setInitTimeout(1)->setRequestTimeout(1)->setMaxRetries(0)->setProtocolVersion(ProtocolVersion::V2025_11_25)->build();
+
+        $result = (new McpConnection($device, $client, $transport, 1.0))->call('shell_run', ['command' => 'make test', 'timeout' => 30]);
+
+        self::assertFalse($result->isError);
+    }
+
+    public function testAnOrdinaryCallKeepsTheUsualPatience(): void
+    {
+        $device = $this->device();
+        $rpcCalls = $this->createStub(DeviceRpcCallRepository::class);
+        $rpcCalls->method('create')->willReturnCallback(function (UserDevice $d, string $requestId, array $request): void {
+            if ('initialize' === $request['method']) {
+                $this->deviceResponses[$requestId] = $this->fakeDeviceAnswer($requestId, $request);
+            }
+        });
+        $rpcCalls->method('pollResponse')->willReturnCallback(fn (int $deviceId, string $requestId): ?string => $this->deviceResponses[$requestId] ?? null);
+        $transport = new ReverseTransport($device, $rpcCalls, new DeviceRpcPublisher($this->hubCapturingPublishedUpdates()), new ChatCancellation(new ArrayAdapter()), conversationId: 1, turnBudgetRemaining: 60.0, pollIntervalSeconds: 0.02);
+        $client = Client::builder()->setInitTimeout(1)->setRequestTimeout(1)->setMaxRetries(0)->setProtocolVersion(ProtocolVersion::V2025_11_25)->build();
+        $connection = new McpConnection($device, $client, $transport, 1.0);
+
+        $start = microtime(true);
+        try {
+            // a command given less than the usual patience does not shorten it either
+            $connection->call('shell_run', ['command' => 'true', 'timeout' => 0]);
+            self::fail('The call should have timed out.');
+        } catch (McpException) {
+            self::assertLessThan(4.0, microtime(true) - $start);
+        }
     }
 
     // C18: the turn budget guards the redelivery timeout — an exhausted budget must fail the call

@@ -55,9 +55,15 @@ interface ChatSessionInterface
     public function recentConversations(int $limit = 20): array;
 
     /**
-     * The conversation `ada --continue` reopens: this device's most recent one, null when it has none.
+     * The conversation `ada --continue` reopens: the most recent one this device started in this
+     * folder, null when there is none.
      */
     public function resumeLatestConversation(): ?ConversationSnapshot;
+
+    /**
+     * What names this folder in a conversation's `workspace`: a hash, the path stays here.
+     */
+    public function workspaceKey(): ?string;
 
     public function me(): MeInfo;
 

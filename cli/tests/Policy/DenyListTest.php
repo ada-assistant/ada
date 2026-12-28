@@ -297,4 +297,57 @@ final class DenyListTest extends TestCase
         self::assertFalse($denyList->matches('/work/src/profile.php', '/work'));
         self::assertFalse($denyList->matches('/work/docs/auth-flow.md', '/work'));
     }
+
+    public function testTheModelsOfAnEnvFileAreNotSecrets(): void
+    {
+        $denyList = new DenyList();
+
+        foreach (['.env.example', '.env.dist', '.ENV.Sample', 'api/.env.local.example', '.env.template'] as $template) {
+            self::assertFalse($denyList->matches('/work/'.$template, '/work'), $template);
+        }
+        foreach (['.env', '.env.local', '.env.production', '.env.example.local', '.ssh/.env.example'] as $secret) {
+            self::assertTrue($denyList->matches('/work/'.$secret, '/work'), $secret);
+        }
+        self::assertTrue((new DenyList(['.env.example']))->matches('/work/.env.example', '/work'));
+    }
+
+    public function testAProjectDockerFolderIsReadableButNotItsCredentials(): void
+    {
+        $denyList = new DenyList();
+
+        self::assertFalse($denyList->matches('/work/.docker/php/Dockerfile', '/work'));
+        self::assertTrue($denyList->matches('/work/.docker/config.json', '/work'));
+    }
+
+    public function testTheSandboxRulesKeepAPatternOfTheUserAmongTheOnesNothingOverrides(): void
+    {
+        $rules = (new DenyList(['.env.example']))->sandboxRules('/work');
+
+        self::assertCount(3, $rules['softened']);
+        self::assertContains('^/work/([^/]*/)*([.][eE][nN][vV][.][eE][xX][aA][mM][pP][lL][eE])$', $rules['templates']);
+        self::assertContains('^/work/([^/]*/)*([.][eE][nN][vV][.][eE][xX][aA][mM][pP][lL][eE])(/.*)?$', $rules['hard']);
+        self::assertNotContains('^/work/([^/]*/)*([.][eE][nN][vV][.][^/]*)(/.*)?$', $rules['hard']);
+    }
+
+    public function testAGitConfigIsShownOnlyWhenItHoldsNoCredential(): void
+    {
+        $file = sys_get_temp_dir().'/ada-gitconfig-'.bin2hex(random_bytes(4));
+
+        try {
+            foreach ([
+                "[remote \"origin\"]\n\turl = git@github.com:me/repo.git\n" => true,
+                "[remote \"origin\"]\n\turl = https://github.com/me/repo.git\n[user]\n\temail = me@example.com\n" => true,
+                "[remote \"origin\"]\n\turl = https://me:ghp_abc@github.com/me/repo.git\n" => false,
+                "[remote \"origin\"]\n\turl = https://oauth2@gitlab.com/me/repo.git\n" => false,
+                "[http \"https://example.com/\"]\n\textraheader = AUTHORIZATION: basic abc\n" => false,
+            ] as $content => $plain) {
+                file_put_contents($file, $content);
+                self::assertSame($plain, DenyList::holdsNoCredential($file), $content);
+            }
+        } finally {
+            unlink($file);
+        }
+
+        self::assertFalse(DenyList::holdsNoCredential($file));
+    }
 }

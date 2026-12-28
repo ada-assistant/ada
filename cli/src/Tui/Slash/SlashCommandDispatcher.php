@@ -63,6 +63,11 @@ final class SlashCommandDispatcher
         $command = SlashCommandName::tryFrom($slash['name']);
         if (null === $command) {
             $custom = $this->customCommands?->find($slash['name']);
+            if (null === $custom && null !== $this->customCommands) {
+                // a file added since the chat opened
+                $this->customCommands->reload();
+                $custom = $this->customCommands->find($slash['name']);
+            }
             if (null !== $custom && null !== $this->customHandler) {
                 ($this->customHandler)($custom, $slash['argument']);
 

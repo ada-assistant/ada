@@ -175,13 +175,20 @@ class ConversationRepository extends ServiceEntityRepository
     /**
      * @return list<Conversation>
      */
-    public function findRecentByDevice(UserDevice $device, int $limit = 20): array
+    public function findRecentByDevice(UserDevice $device, int $limit = 20, ?string $workspaceKey = null): array
     {
-        return $this->createQueryBuilder('c')
+        $qb = $this->createQueryBuilder('c')
             ->andWhere('c.device = :device')
             ->andWhere('c.type = :type')
             ->setParameter('device', $device)
-            ->setParameter('type', ConversationType::CHAT)
+            ->setParameter('type', ConversationType::CHAT);
+
+        // one folder of the device only: a conversation started elsewhere describes another project
+        if (null !== $workspaceKey) {
+            $qb->andWhere('c.workspaceKey = :workspace')->setParameter('workspace', $workspaceKey);
+        }
+
+        return $qb
             ->orderBy('c.lastActivityAt', \SortDirection::Descending)
             ->setMaxResults($limit)
             ->getQuery()

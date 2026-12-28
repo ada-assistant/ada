@@ -25,10 +25,11 @@ final class TerminalText
         // it has no legitimate use in a single-line header or a Markdown transcript.
         $stripped = (string) preg_replace('/[\x00-\x08\x0B-\x1F\x7F]/', '', $text);
 
+        // the joiners (U+200C, U+200D) stay: an emoji sequence and several scripts are built with them
         // bidirectional overrides and zero-width characters render as nothing yet reorder or hide
         // what a human reads ("Trojan Source"): a command can look different from what runs. Invalid
         // UTF-8 is scrubbed first so the /u pass cannot fail and blank the whole text.
         // The C1 controls go with them: some terminals read U+009B as CSI and U+009D as OSC.
-        return (string) preg_replace('/[\x{80}-\x{9F}\x{200B}-\x{200F}\x{2028}-\x{202E}\x{2060}-\x{2064}\x{2066}-\x{2069}\x{FEFF}]/u', '', mb_scrub($stripped));
+        return (string) preg_replace('/[\x{80}-\x{9F}\x{200B}\x{200E}\x{200F}\x{2028}-\x{202E}\x{2060}-\x{2064}\x{2066}-\x{2069}\x{FEFF}]/u', '', mb_scrub($stripped));
     }
 }

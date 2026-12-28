@@ -28,7 +28,11 @@ final class ChatInputWidget extends EditorWidget
 
     public function setPlaceholder(string $placeholder): static
     {
-        $this->placeholder = $placeholder;
+        if ($placeholder !== $this->placeholder) {
+            $this->placeholder = $placeholder;
+            // drawn only while the editor is empty, which the editor itself does not watch
+            $this->invalidate();
+        }
 
         return $this;
     }

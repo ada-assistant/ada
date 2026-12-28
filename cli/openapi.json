@@ -107,6 +107,17 @@
                             "maximum": 50,
                             "minimum": 1
                         }
+                    },
+                    {
+                        "name": "workspace",
+                        "in": "query",
+                        "description": "Only the conversations started in this folder: the SHA-256 the CLI sent as `workspace` when it started them",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "nullable": true,
+                            "default": null
+                        }
                     }
                 ],
                 "responses": {
@@ -925,6 +936,12 @@
                         "nullable": true,
                         "default": null,
                         "maxLength": 255
+                    },
+                    "workspace": {
+                        "type": "string",
+                        "pattern": "[a-f0-9]{64}",
+                        "nullable": true,
+                        "default": null
                     }
                 },
                 "type": "object"
@@ -1127,6 +1144,11 @@
                     "created_at": {
                         "type": "string",
                         "nullable": true
+                    },
+                    "workspace": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
                     }
                 },
                 "type": "object"
@@ -1186,6 +1208,16 @@
                     "awaiting_reply": {
                         "type": "boolean",
                         "default": true
+                    },
+                    "model": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
+                    },
+                    "reasoning": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
                     }
                 },
                 "type": "object"
@@ -1562,6 +1594,11 @@
                     "open_elsewhere": {
                         "type": "boolean",
                         "default": false
+                    },
+                    "workspace": {
+                        "type": "string",
+                        "nullable": true,
+                        "default": null
                     }
                 },
                 "type": "object"

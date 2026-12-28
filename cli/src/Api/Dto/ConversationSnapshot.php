@@ -30,6 +30,8 @@ final readonly class ConversationSnapshot
         public ?int $contextTokens = null,
         // another live ada process holds this conversation's tools
         public bool $openElsewhere = false,
+        // the hash of the folder it was started in, null when the server does not say
+        public ?string $workspace = null,
     ) {
     }
 
@@ -47,8 +49,8 @@ final readonly class ConversationSnapshot
             (string) $data['uuid'],
             (int) $data['id'],
             null,
-            null,
-            null,
+            isset($data['model']) ? (string) $data['model'] : null,
+            isset($data['reasoning']) ? (string) $data['reasoning'] : null,
             (string) ($data['privacy'] ?? 'public'),
             (string) $data['mercure']['jwt'],
             self::topicsFrom($data),
@@ -80,6 +82,7 @@ final readonly class ConversationSnapshot
             (bool) ($data['awaiting_reply'] ?? false),
             isset($data['context_tokens']) ? (int) $data['context_tokens'] : null,
             (bool) ($data['open_elsewhere'] ?? false),
+            isset($data['workspace']) ? (string) $data['workspace'] : null,
         );
     }
 

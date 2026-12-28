@@ -39,6 +39,8 @@ final readonly class CliConversationResource
         // another live ada process holds this conversation's tools (they follow whoever writes last)
         #[SerializedName('open_elsewhere')]
         public bool $openElsewhere = false,
+        // the hash of the folder it was started in, null for one older than this field
+        public ?string $workspace = null,
     ) {
     }
 }

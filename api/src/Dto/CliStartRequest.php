@@ -41,6 +41,9 @@ final readonly class CliStartRequest
         public ?string $tier = null,
         #[Assert\Length(max: 255)]
         public ?string $reasoning = null,
+        // a SHA-256 of the folder the terminal works in: the path itself stays on the device
+        #[Assert\Regex('/^[a-f0-9]{64}$/')]
+        public ?string $workspace = null,
     ) {
     }
 }

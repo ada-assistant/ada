@@ -237,6 +237,24 @@ final class ChatScreenPromptsTest extends TestCase
         return ['question' => $text, 'options' => $options, 'allow_other' => $allowOther];
     }
 
+    public function testAFreeTextAnswerLeadsToTheNextQuestionWithItsKeys(): void
+    {
+        $h = $this->connected();
+        $this->ask($h, [
+            $this->question('Which colour?', ['red'], allowOther: true),
+            $this->question('Which size?', ['S', 'L'], allowOther: false),
+        ]);
+
+        // "Other…" is the last choice: its answer is typed in the input
+        $h->down()->enter();
+        $h->type('teal')->enter();
+        self::assertStringContainsString('Which size?', $h->screen());
+        // the arrows and Enter are the question's again, not the editor's
+        $h->down()->enter();
+
+        self::assertSame([["Answers to your questions:\n1. Which colour? — Other: teal\n2. Which size? — L", null]], $h->session->calls('sendMessage'));
+    }
+
     private function connected(): TuiHarness
     {
         $this->createWorkspace();

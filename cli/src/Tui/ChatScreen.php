@@ -34,6 +34,7 @@ use Ada\Cli\Tui\Completion\CompletionAction;
 use Ada\Cli\Tui\Completion\CompletionPanels;
 use Ada\Cli\Tui\Completion\FileCompletion;
 use Ada\Cli\Tui\Completion\SlashCompletion;
+use Ada\Cli\Tui\Input\CancelKeyWatcher;
 use Ada\Cli\Tui\Input\InputHistory;
 use Ada\Cli\Tui\Login\LoginFlowController;
 use Ada\Cli\Tui\Login\LoginStep;
@@ -97,6 +98,9 @@ final class ChatScreen
     /** after a reload mid-turn: the answer still to come belongs to a stream this screen never saw start */
     private bool $adoptNextStream = false;
     private bool $turnInFlight = false;
+    private readonly CancelKeyWatcher $cancelKeys;
+    /** @var array{shown: string, prompt: string}|null typed while a turn runs: sent when it ends */
+    private ?array $queued = null;
     private bool $turnFailed = false;
     private bool $compacting = false;
     private ?float $lastProgressPaintAt = null;
@@ -152,6 +156,7 @@ final class ChatScreen
         private readonly bool $color = true,
         ?CustomCommands $customCommands = null,
     ) {
+        $this->cancelKeys = new CancelKeyWatcher($this->runtime->interruption);
         $this->customCommands = $customCommands ?? CustomCommands::default($this->runtime->pathGuard);
         $this->attachments = new Attachments($this->runtime->pathGuard);
         $this->layout = new ChatLayout($tui, SettingsController::items($this->runtime->settings), $this->runtime->settings->inputLines());
@@ -238,6 +243,9 @@ final class ChatScreen
     {
         $this->conversationStarted = true;
         $this->currentTierIsPublic = $conversation->isPublic();
+        // the conversation goes on with its own tier unless one was picked here: a stored default must not switch it
+        $this->pendingTierName ??= $conversation->model;
+        $this->pendingReasoning ??= $conversation->reasoning;
         $this->gauge->set($conversation->contextTokens);
 
         foreach ($conversation->messages as $message) {
@@ -249,6 +257,10 @@ final class ChatScreen
         }
         $this->renderBanner();
         $this->renderStatus();
+
+        if (null !== $conversation->workspace && null !== $this->session?->workspaceKey() && $conversation->workspace !== $this->session->workspaceKey()) {
+            $this->transcript->addSystem('_This conversation was started in another folder: the instructions and the git state it knows are that folder\'s, while the tools work here. `/new` starts one for this folder._');
+        }
 
         if ($conversation->openElsewhere) {
             $this->transcript->addSystem('_This conversation is also open in another terminal; the local tools run in the one that sends the last message._');
@@ -438,6 +450,12 @@ final class ChatScreen
         $this->renderStatus();
     }
 
+    // what `ada --resume` takes to reopen what is on screen, null before the first message
+    public function conversationUuid(): ?string
+    {
+        return $this->conversationStarted ? $this->session?->currentConversation()?->uuid : null;
+    }
+
     public function closeSession(): void
     {
         $this->programStatus->clear();
@@ -446,6 +464,8 @@ final class ChatScreen
 
     public function boot(): void
     {
+        $this->runtime->interruption->whileWaiting(($this->cancelKeys)(...));
+
         $this->tui->onTick(function (): bool {
             try {
                 if (null !== $this->armedAction && $this->clock->now() >= $this->armedUntil) {
@@ -461,6 +481,13 @@ final class ChatScreen
 
                 $this->session?->pump();
                 $this->lastSurfacedError = null;
+                // what was pressed while a local command kept this loop from turning
+                if ($this->runtime->interruption->consume() && $this->turnInFlight) {
+                    $this->stopTurn();
+                }
+                if ('' !== $typed = $this->cancelKeys->takeTypedAhead()) {
+                    $this->tui->handleInput($typed);
+                }
                 // a task that ended in this very pump must not keep its count until the next tick,
                 // which will not come once nothing is left running
                 $this->statusBar->setBackgroundTasks($this->runtime->tasks?->runningCount() ?? 0);
@@ -550,6 +577,9 @@ final class ChatScreen
     {
         if ($this->settings->isOpen()) {
             $this->settings->close();
+        } elseif (!$this->turnInFlight && $this->prompts->cancelCurrentIfCancellable()) {
+            // a picker opened by hand: closing it stops nothing
+            $this->endCapture();
         } elseif ($this->turnInFlight || $this->prompts->isActive()) {
             $this->stopTurn();
         } elseif ($this->loginFlow->isActive()) {
@@ -608,6 +638,7 @@ final class ChatScreen
         $this->changes->recap();
         $this->statusBar->flash('Stopped');
         $this->cancelPrompts();
+        $this->unqueue();
         $this->questions->forget();
         $this->plans->forget();
         $this->layout->focusInput();
@@ -859,7 +890,8 @@ final class ChatScreen
             return;
         }
 
-        if ($event->isBlank() || $this->turnInFlight || $this->prompts->isActive()) {
+        // a message typed while a turn runs is not refused: sendTurn() keeps it for the end of the turn
+        if ($event->isBlank() || $this->prompts->isActive()) {
             return;
         }
 
@@ -925,6 +957,45 @@ final class ChatScreen
     }
 
     /**
+     * One message waits at most: what is typed next joins it, as it would in a single message.
+     */
+    private function queue(string $shown, string $prompt): void
+    {
+        $this->queued = null === $this->queued
+            ? ['shown' => $shown, 'prompt' => $prompt]
+            : ['shown' => $this->queued['shown']."\n\n".$shown, 'prompt' => $this->queued['prompt']."\n\n".$prompt];
+        $this->statusBar->flash('queued: sent when this turn ends · esc stops the turn and hands it back', self::CONFIRM_WINDOW_SECONDS);
+        $this->layout->input->setPlaceholder('1 message queued — it is sent when this turn ends (Esc stops the turn and hands it back)');
+    }
+
+    // back in the input, ahead of whatever is being typed
+    private function unqueue(): void
+    {
+        if (null === $this->queued) {
+            return;
+        }
+
+        $draft = $this->layout->input->getText();
+        $this->layout->input->setText('' === $draft ? $this->queued['shown'] : $this->queued['shown']."\n\n".$draft);
+        $this->queued = null;
+        if (null === $this->capture) {
+            $this->layout->input->setPlaceholder(ChatLayout::DEFAULT_PLACEHOLDER);
+        }
+    }
+
+    private function sendQueued(): void
+    {
+        if (null === $this->queued || $this->turnInFlight || $this->prompts->isActive() || null === $this->session) {
+            return;
+        }
+
+        $queued = $this->queued;
+        $this->queued = null;
+        $this->layout->input->setPlaceholder(ChatLayout::DEFAULT_PLACEHOLDER);
+        $this->sendTurn($queued['shown'], $queued['prompt']);
+    }
+
+    /**
      * `/name args` of a saved command: the transcript shows what was typed and the prompt the model
      * will read, since a project's file is not the user's own words.
      */
@@ -963,6 +1034,12 @@ final class ChatScreen
         if ($this->compacting) {
             $this->transcript->addError('✗ Message not sent: the conversation is being compacted. Wait a moment.');
             $this->layout->input->setText($shown);
+
+            return;
+        }
+
+        if ($this->turnInFlight) {
+            $this->queue($shown, $prompt);
 
             return;
         }
@@ -1011,6 +1088,8 @@ final class ChatScreen
                 $conversation = $this->session->startConversation($outgoing, $this->effectiveTierName(), $this->pendingReasoning, $files);
                 $this->conversationStarted = true;
                 $this->currentTierIsPublic = $conversation->isPublic();
+                // fixed for the conversation: a default changed in /config applies to the next one
+                $this->pendingTierName ??= $conversation->model ?? $this->runtime->settings->defaultTier();
                 $this->renderBanner();
             }
             $this->attachments->clear();
@@ -1025,10 +1104,8 @@ final class ChatScreen
             $this->turnInFlight = false;
             $this->statusBar->stopActivity();
             $this->transcript->addError('✗ Error sending your message: '.TerminalText::sanitize($e->getMessage()));
-            // the files and the text stay as they were, so a refusal costs a retry, not a rewrite
-            if ([] !== $files) {
-                $this->layout->input->setText($shown);
-            }
+            // the files and the text stay as they were, so a failure costs a retry, not a rewrite
+            $this->layout->input->setText($shown);
         }
 
         $this->renderStatus();
@@ -1326,7 +1403,7 @@ final class ChatScreen
         }
 
         if (null === $conversation) {
-            $this->transcript->addSystem('_No previous conversation on this device — starting a new one._');
+            $this->transcript->addSystem('_No previous conversation in this folder — starting a new one. `/resume` lists the ones of this device._');
 
             return;
         }
@@ -1461,6 +1538,9 @@ final class ChatScreen
         }
 
         $now = $this->clock->now();
+        $here = $this->session->workspaceKey();
+        // this folder's first: they are the ones a tool call can go on with
+        usort($conversations, static fn (ConversationSummary $a, ConversationSummary $b): int => ($b->workspace === $here) <=> ($a->workspace === $here));
         $items = array_map(
             static fn (ConversationSummary $conversation): array => [
                 'value' => $conversation->uuid,
@@ -1468,6 +1548,7 @@ final class ChatScreen
                 'description' => implode(' · ', array_filter([
                     null === $conversation->model ? null : TerminalText::sanitize($conversation->model),
                     Display::ago($conversation->lastActivityAt, $now),
+                    null !== $conversation->workspace && null !== $here && $conversation->workspace !== $here ? 'another folder' : null,
                 ])),
             ],
             $conversations,
@@ -1520,6 +1601,16 @@ final class ChatScreen
             $this->questions->forget();
             $this->plans->forget();
             $this->runtime->planMode->leave();
+            // /new, /login or /logout while a turn runs: nobody reads it any more, and the screen must not wait for it
+            if ($this->turnInFlight) {
+                try {
+                    $this->session?->stopStreaming();
+                } catch (\Throwable) {
+                }
+                $this->turnInFlight = false;
+                $this->statusBar->stopActivity();
+            }
+            $this->unqueue();
         }
         $this->transcript->clear(keepWelcome: true);
         $this->layout->setTodos([]);
@@ -1553,7 +1644,7 @@ final class ChatScreen
         return $this->pendingTierName ?? $this->runtime->settings->defaultTier();
     }
 
-    private function openTierPicker(): void
+    private function openTierPicker(string $argument = ''): void
     {
         if (null === $this->session) {
             $this->transcript->addError('✗ Cannot pick a tier: this device is not connected.');
@@ -1569,6 +1660,21 @@ final class ChatScreen
             return;
         } catch (\Throwable $e) {
             $this->statusBar->flash('could not load tiers: '.TerminalText::sanitize($e->getMessage()));
+
+            return;
+        }
+
+        // `/model fast`: no picker for a name already known
+        if ('' !== $argument) {
+            $tier = array_find($tiers, static fn (Tier $tier): bool => $tier->name === $argument);
+            if (null === $tier) {
+                $this->transcript->addError(\sprintf('✗ No tier named "%s". Available: %s.', TerminalText::sanitize($argument), implode(', ', array_map(static fn (Tier $tier): string => TerminalText::sanitize($tier->name), $tiers))));
+
+                return;
+            }
+
+            $this->onTierPicked($tier, null);
+            $this->statusBar->flash('tier: '.TerminalText::sanitize($tier->name));
 
             return;
         }
@@ -1842,6 +1948,8 @@ final class ChatScreen
         if (!$this->prompts->isActive()) {
             $this->statusBar->stopActivity();
             $this->renderStatus();
+            // a turn that failed keeps the message: it may be the answer to what went wrong
+            $this->turnFailed ? $this->unqueue() : $this->sendQueued();
         }
     }
 
@@ -1994,7 +2102,7 @@ final class ChatScreen
 
     private function renderBanner(): void
     {
-        $this->layout->setPublicTierWarning($this->currentTierIsPublic);
+        $this->layout->setPublicTierWarning($this->currentTierIsPublic, $this->runtime->settings->blockToolsOnPublicTier());
     }
 
     /**

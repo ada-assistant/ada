@@ -39,7 +39,15 @@ final class BubblewrapSandbox implements Sandbox
         $masked = $denyList->existingMatches($root) ?? throw new SandboxException('This workspace is too large to mask its protected files; run with --no-sandbox or from a smaller root.');
         $masks = [];
         foreach ($masked as $path) {
-            array_push($masks, ...(is_dir($path) ? ['--tmpfs', $path] : ['--ro-bind', '/dev/null', $path]));
+            // git loses its remotes and identity with an emptied config: kept readable when it holds no credential
+            $source = $path === $root.'/.git/config' && DenyList::holdsNoCredential($path) ? $path : '/dev/null';
+            $mask = match (true) {
+                // its exclude and attributes files name no program: read-only, not hidden
+                $path === $root.'/.git/info' => ['--ro-bind', $path, $path],
+                is_dir($path) => ['--tmpfs', $path],
+                default => ['--ro-bind', $source, $path],
+            };
+            array_push($masks, ...$mask);
         }
 
         $argv = [

@@ -26,11 +26,25 @@ final readonly class CommandClassifier
         'sort' => ['-o', '--output', '-T', '--temporary-directory', '--compress-program'],
         'shasum' => [], 'md5' => [], 'md5sum' => [], 'sha1sum' => [], 'sha256sum' => [],
         'grep' => [], 'rg' => ['--pre', '--pre-glob', '--hostname-bin'],
+        'date' => ['-s', '--set'], 'true' => [], 'false' => [], 'test' => [], 'whoami' => [], 'uname' => [], 'nl' => [], 'tr' => [],
+        'column' => [], 'comm' => [], 'cmp' => [], 'df' => [], 'jq' => [], 'tac' => [], 'rev' => [], 'printf' => [],
     ];
 
     private const array FIND_UNSAFE_FLAGS = ['-exec', '-execdir', '-ok', '-okdir', '-delete', '-fprint', '-fprint0', '-fprintf', '-fls'];
 
-    private const array GIT_READ_ONLY_SUBCOMMANDS = ['status', 'diff', 'log', 'show', 'blame', 'rev-parse', 'ls-files', 'branch'];
+    private const array GIT_READ_ONLY_SUBCOMMANDS = ['status', 'diff', 'log', 'show', 'blame', 'rev-parse', 'ls-files', 'branch', 'grep', 'describe', 'shortlog', 'ls-tree', 'cat-file', 'merge-base', 'rev-list', 'name-rev', 'tag', 'stash', 'remote', 'worktree', 'reflog'];
+
+    /** the subcommands that also write: only these exact forms of theirs read */
+    private const array GIT_LISTING_FORMS = [
+        'tag' => [[], ['-l'], ['--list'], ['-n']],
+        'stash' => [['list'], ['show'], ['show', '-p']],
+        'remote' => [[], ['-v'], ['--verbose']],
+        'worktree' => [['list']],
+        'reflog' => [[], ['show']],
+    ];
+
+    // what a line may carry besides words and operators: a stream sent nowhere, or errors joined to the output
+    private const string HARMLESS_REDIRECTION = '~(?<=\s|^)(?:[12]?>\s?/dev/null|&>\s?/dev/null|2>&1)(?=\s|$|[|;&])~';
 
     private const array GIT_BRANCH_LISTING_FLAGS = ['-a', '-r', '-v', '-vv', '--list', '--show-current', '--all', '--remotes', '--verbose'];
 
@@ -44,7 +58,7 @@ final readonly class CommandClassifier
             return CommandClass::Forbidden;
         }
 
-        $segments = self::splitSegments($command);
+        $segments = self::splitSegments(preg_replace(self::HARMLESS_REDIRECTION, ' ', $command) ?? $command);
         if (null === $segments || [] === $segments) {
             return CommandClass::NeedsApproval;
         }
@@ -118,7 +132,8 @@ final readonly class CommandClassifier
                 return null;
             }
 
-            if (str_contains('*?[', $char) && ('' === $word || '-' === $word[0])) {
+            // after the `=` of a long flag the name is fixed: `--include=*.php` cannot turn into another flag
+            if (str_contains('*?[', $char) && ('' === $word || ('-' === $word[0] && !(str_starts_with($word, '--') && str_contains($word, '='))))) {
                 return null;
             }
 
@@ -200,7 +215,13 @@ final readonly class CommandClassifier
         return match ($name) {
             'find' => [] === array_intersect(self::FIND_UNSAFE_FLAGS, $arguments),
             'git' => self::isReadOnlyGit($arguments),
-            'php', 'node' => \in_array($arguments, [['-v'], ['--version']], true),
+            // moves the following commands, changes nothing
+            'cd' => 1 === \count($arguments) && !str_starts_with($arguments[0], '-'),
+            // printing a range of lines is the one thing sed does without a way to write or run (`w`, `e`)
+            'sed' => 2 <= \count($arguments) && '-n' === $arguments[0] && 1 === preg_match('/^\d+(,\d+)?p$/', $arguments[1]) && [] === array_filter(\array_slice($arguments, 2), static fn (string $argument): bool => str_starts_with($argument, '-')),
+            // a syntax check runs nothing of the file
+            'php' => \in_array($arguments, [['-v'], ['--version']], true) || (2 === \count($arguments) && '-l' === $arguments[0] && !str_starts_with($arguments[1], '-')),
+            'node' => \in_array($arguments, [['-v'], ['--version']], true),
             'npm' => \in_array($arguments[0] ?? '', ['ls', 'list'], true),
             default => false,
         };
@@ -254,7 +275,10 @@ final readonly class CommandClassifier
      */
     private static function isReadOnlyGit(array $arguments): bool
     {
-        // a flag before the subcommand (`-c`, `-C`, `--exec-path`) can change what runs
+        // a flag before the subcommand (`-c`, `--exec-path`) can change what runs; `-C <dir>` only says where
+        while ('-C' === ($arguments[0] ?? null) && isset($arguments[1]) && !str_starts_with($arguments[1], '-')) {
+            $arguments = \array_slice($arguments, 2);
+        }
         $subcommand = $arguments[0] ?? '';
         if (!\in_array($subcommand, self::GIT_READ_ONLY_SUBCOMMANDS, true)) {
             return false;
@@ -262,9 +286,13 @@ final readonly class CommandClassifier
 
         $rest = \array_slice($arguments, 1);
         foreach ($rest as $argument) {
-            if (str_starts_with($argument, '--output') || str_starts_with($argument, '--ext-diff') || str_starts_with($argument, '--exec')) {
+            if (str_starts_with($argument, '--output') || str_starts_with($argument, '--ext-diff') || str_starts_with($argument, '--exec') || str_starts_with($argument, '--open-files-in-pager') || 1 === preg_match('/^-[a-zA-Z]*O/', $argument)) {
                 return false;
             }
+        }
+
+        if (isset(self::GIT_LISTING_FORMS[$subcommand])) {
+            return \in_array($rest, self::GIT_LISTING_FORMS[$subcommand], true);
         }
 
         // `git branch <name>` creates, `-d`/`-m`/`-c` delete or copy: only the listing forms

@@ -25,9 +25,10 @@ final readonly class AgentDefinition
     }
 
     /**
-     * @param (\Closure(list<string>): ?string)|null $run command runner for the session snapshot, the real one by default
+     * @param (\Closure(list<string>): ?string)|null $run   command runner for the session snapshot, the real one by default
+     * @param 'sandboxed'|'unconfined'|null          $shell see SystemPrompt::for()
      */
-    public static function forWorkspace(PathGuard $pathGuard, Clock $clock = new SystemClock(), ?string $personalPath = null, ?\Closure $run = null, bool $interactive = true, bool $readOnly = false, ?Forge $forge = null, bool $forgeWrites = true): self
+    public static function forWorkspace(PathGuard $pathGuard, Clock $clock = new SystemClock(), ?string $personalPath = null, ?\Closure $run = null, bool $interactive = true, bool $readOnly = false, ?Forge $forge = null, bool $forgeWrites = true, ?string $shell = 'sandboxed'): self
     {
         $session = SessionContext::gather($pathGuard, $clock, $run, $forge);
         $notes = WorkspaceContext::read($pathGuard, $personalPath, $clock);
@@ -37,10 +38,10 @@ final readonly class AgentDefinition
         $remote = null === $forge ? null : ($forgeWrites ? 'write' : 'read');
 
         return new self(
-            SystemPrompt::for($pathGuard->base(), $interactive, $readOnly, $repository, remote: $remote),
+            SystemPrompt::for($pathGuard->base(), $interactive, $readOnly, $repository, remote: $remote, shell: $shell),
             self::join($session, $notes->full()),
             $repository,
-            SystemPrompt::for($pathGuard->base(), $interactive, $readOnly, $repository, compact: true, remote: $remote),
+            SystemPrompt::for($pathGuard->base(), $interactive, $readOnly, $repository, compact: true, remote: $remote, shell: $shell),
         );
     }
 

@@ -62,7 +62,11 @@ final readonly class ShellRead implements StreamingToolInterface
     {
         $command = isset($arguments['command']) ? (string) $arguments['command'] : throw ToolCallException::because('"command" is required.');
 
-        if (CommandClass::ReadOnly !== $this->classifier->classify($command)) {
+        $class = $this->classifier->classify($command);
+        if (CommandClass::Forbidden === $class) {
+            throw ToolCallException::because('This command is refused by the local policy (sudo, a pipe into a shell, a destructive form): no tool will run it. Do it another way, or tell the user what to run themselves.');
+        }
+        if (CommandClass::ReadOnly !== $class) {
             throw ToolCallException::because('This command is not provably read-only, so shell_read does not run it. Use shell_run: it asks the user first.');
         }
 

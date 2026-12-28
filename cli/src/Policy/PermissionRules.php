@@ -29,6 +29,12 @@ final class PermissionRules
     /** a second word that hands the rest of the line to whatever it names (`npm run x`, `uv run x`, `composer exec x`) */
     private const array NEVER_REMEMBERED_SECOND = ['run', 'exec', 'x', 'dlx', 'config'];
 
+    /** run a script of the project when their first argument is one (`php bin/console`, `node scripts/build.js`) */
+    private const array SCRIPT_RUNNERS = ['php', 'node', 'python', 'python3', 'ruby', 'perl'];
+
+    /** the `docker compose` commands that act on the project's own services; never `run` or `cp`, which mount and copy at will */
+    private const array DOCKER_COMPOSE_REMEMBERED = ['ps', 'logs', 'config', 'images', 'top', 'ls', 'exec', 'up', 'down', 'build', 'restart', 'stop', 'start', 'pull'];
+
     /** @var list<PermissionRule> */
     private array $rules;
 
@@ -92,7 +98,7 @@ final class PermissionRules
         foreach ($segments as $words) {
             $rule = $this->firstRule(static fn (PermissionRule $rule): bool => PermissionRule::SHELL_RUN === $rule->tool
                 && (!$network || $rule->network)
-                && ($readOnly || \count($rule->prefix) > 1)
+                && ($readOnly || \count($rule->prefix) > 1 || self::isProjectScript($rule->prefix[0]))
                 && \array_slice($words, 0, \count($rule->prefix)) === $rule->prefix);
             if (null === $rule) {
                 return null;
@@ -118,20 +124,50 @@ final class PermissionRules
 
         $words = $segments[0];
         $first = $words[0];
+        $second = $words[1] ?? null;
+        $third = $words[2] ?? null;
+
+        // a script of the project is as much the project's own as `make test`: itself, or with its sub-command
+        if (self::isProjectScript($first)) {
+            return self::isPlainWord($second) ? [$first, $second] : [$first];
+        }
+        // `python3 manage.py`, `php artisan`: a file of the working directory is a script of the project too
+        if (\in_array($first, self::SCRIPT_RUNNERS, true) && null !== $second && (self::isProjectScript($second) || 1 === preg_match('/^[A-Za-z0-9_][A-Za-z0-9_-]*(\.[a-z0-9]+)?$/', $second))) {
+            return self::isPlainWord($third) ? [$first, $second, $third] : [$first, $second];
+        }
+        if ('docker' === $first && 'compose' === $second && \in_array($third, self::DOCKER_COMPOSE_REMEMBERED, true)) {
+            return [$first, $second, $third];
+        }
+
         if (\in_array($first, self::NEVER_REMEMBERED, true) || 1 === preg_match('#[/=]#', $first)) {
             return null;
         }
 
-        $second = $words[1] ?? null;
-        if (null !== $second && !str_starts_with($second, '-') && 1 !== preg_match('#[/.\\\\~$*?]#', $second)) {
-            if (\in_array($second, self::NEVER_REMEMBERED_SECOND, true) || ('git' === $first && \in_array($second, self::NEVER_REMEMBERED_GIT, true))) {
+        if (self::isPlainWord($second)) {
+            if ('git' === $first && \in_array($second, self::NEVER_REMEMBERED_GIT, true)) {
                 return null;
+            }
+            if (\in_array($second, self::NEVER_REMEMBERED_SECOND, true)) {
+                // `npm run test`, `composer exec phpunit`: the script it names is remembered, never the launcher alone
+                return 'config' !== $second && self::isPlainWord($third) ? [$first, $second, $third] : null;
             }
 
             return [$first, $second];
         }
 
         return CommandClass::ReadOnly === $this->classifier->classify($command) ? [$first] : null;
+    }
+
+    // a file inside the project, named by a relative path: `bin/console`, `vendor/bin/phpunit`, `./gradlew`
+    private static function isProjectScript(string $word): bool
+    {
+        return 1 === preg_match('#^(\./)?[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*)+$|^\./[A-Za-z0-9_][A-Za-z0-9_.-]*$#', $word) && !str_contains($word, '..');
+    }
+
+    // a sub-command or a script name: no flag, no path, nothing the shell expands
+    private static function isPlainWord(?string $word): bool
+    {
+        return null !== $word && !str_starts_with($word, '-') && 1 !== preg_match('#[/.\\\\~$*?=]#', $word);
     }
 
     /**

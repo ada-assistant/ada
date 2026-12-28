@@ -27,7 +27,7 @@ final readonly class DenyList
         '.env', '.env.*', '*.pem', '*.key', 'id_rsa*', 'id_ed25519*', '.git/config', '.git/hooks/',
         '.git-credentials', '.npmrc', '.pypirc', '.netrc', '.pgpass', '.my.cnf', '*.p12', '*.pfx',
         '*.jks', '*.kdbx', 'credentials.json', '.aws/', '.ssh/', '.gnupg/', '.config/gh/',
-        '.config/ada/', '.local/state/ada/', '.docker/', '.kube/', '.config/gcloud/', '.azure/',
+        '.config/ada/', '.local/state/ada/', '.docker/config.json', '.kube/', '.config/gcloud/', '.azure/',
         '.cargo/credentials', '.composer/auth.json', '.bashrc', '.zshrc', '.gitconfig', '.envrc',
         'auth.json', 'id_ecdsa*', 'id_dsa*', '*.tfstate', '.vault-token', '.s3cfg', '.boto', '.htpasswd',
         '.zshenv', '.zprofile', '.bash_profile', '.profile', '.git/info/', '.husky/',
@@ -38,6 +38,13 @@ final readonly class DenyList
     ];
 
     private const string KEY_PATTERN = '*.key';
+    private const string ENV_PATTERN = '.env.*';
+
+    // the committed models of a `.env`: they document the variables and hold no value worth hiding
+    private const array ENV_TEMPLATES = ['.env.example', '.env.sample', '.env.dist', '.env.template', '.env.defaults', '.env.*.example', '.env.*.sample', '.env.*.dist'];
+
+    // denied first in a sandbox profile, so that a narrower rule can give part of them back
+    private const array SOFTENED_PATTERNS = [self::ENV_PATTERN, '.git/config', '.git/info/'];
 
     /**
      * @param list<string>                  $extra
@@ -77,6 +84,9 @@ final readonly class DenyList
                 if (self::KEY_PATTERN === $pattern && $this->isKeynoteDocument($resolvedPath)) {
                     continue;
                 }
+                if (self::ENV_PATTERN === $pattern && self::isEnvTemplate($basename)) {
+                    continue;
+                }
 
                 return true;
             }
@@ -91,6 +101,23 @@ final readonly class DenyList
     }
 
     /**
+     * Whether a git config can be shown to a sandboxed command: no address carrying a login, no
+     * header, password or token. A file that cannot be read whole is not shown.
+     */
+    public static function holdsNoCredential(string $gitConfig): bool
+    {
+        if (is_link($gitConfig) || !is_file($gitConfig) || filesize($gitConfig) > 262_144) {
+            return false;
+        }
+
+        $content = @file_get_contents($gitConfig);
+
+        return false !== $content
+            && 0 === preg_match('~https?://[^/\s@]+@~i', $content)
+            && 0 === preg_match('/^\s*[a-z0-9.-]*(extraheader|password|token|secret)[a-z0-9-]*\s*=/mi', $content);
+    }
+
+    /**
      * One case-insensitive extended regex per pattern, each matching the paths under `$root` that
      * the pattern denies (the root itself excluded), for a sandbox that enforces the list on
      * whatever a shell opens. Written without backslashes or quotes — every special character is a
@@ -101,12 +128,43 @@ final readonly class DenyList
      */
     public function sandboxRegexes(string $root): array
     {
+        return self::regexesFor($root, $this->patterns());
+    }
+
+    /**
+     * The same regexes in the order a last-match-wins profile needs them: the patterns part of
+     * which is given back (`softened`), what is given back whole (`templates`, the models of a
+     * `.env`), then everything else, which nothing overrides — a pattern of the user's included.
+     *
+     * @return array{softened: list<string>, templates: list<string>, hard: list<string>}
+     */
+    public function sandboxRules(string $root): array
+    {
+        return [
+            'softened' => self::regexesFor($root, self::SOFTENED_PATTERNS),
+            'templates' => self::regexesFor($root, self::ENV_TEMPLATES, '$'),
+            'hard' => self::regexesFor($root, array_values(array_diff($this->patterns(), self::SOFTENED_PATTERNS))),
+        ];
+    }
+
+    /**
+     * @param list<string> $patterns
+     *
+     * @return list<string>
+     */
+    private static function regexesFor(string $root, array $patterns, string $tail = '(/.*)?$'): array
+    {
         $prefix = '^'.self::regexFor(rtrim($root, '/'), foldCase: false).'/([^/]*/)*(';
 
         return array_map(
-            static fn (string $pattern): string => $prefix.self::regexFor(rtrim($pattern, '/'), foldCase: true).')(/.*)?$',
-            $this->patterns(),
+            static fn (string $pattern): string => $prefix.self::regexFor(rtrim($pattern, '/'), foldCase: true).')'.$tail,
+            $patterns,
         );
+    }
+
+    private static function isEnvTemplate(string $foldedBasename): bool
+    {
+        return array_any(self::ENV_TEMPLATES, static fn (string $template): bool => fnmatch($template, $foldedBasename));
     }
 
     /**

@@ -192,10 +192,13 @@ final class ChatLayout
         $this->attachmentsLine->setStyle(new Style());
     }
 
-    public function setPublicTierWarning(bool $visible): void
+    public function setPublicTierWarning(bool $visible, bool $toolsBlocked = true): void
     {
         if ($visible) {
-            $this->bannerLine->setText('⚠ Local tools are disabled: the selected tier is not private.');
+            // with the setting off the tools do run: the warning is then about where what they read goes
+            $this->bannerLine->setText($toolsBlocked
+                ? '⚠ Local tools are disabled: the selected tier is not private.'
+                : '⚠ The selected tier is not private: what the local tools read is sent to it.');
             $this->bannerLine->setStyle((new Style())->withColor(self::DANGER_COLOR));
         } else {
             $this->bannerLine->setText('');

@@ -76,7 +76,7 @@ final readonly class SessionClient
     /**
      * @param list<Attachment> $attachments
      */
-    public function startConversation(string $message, AgentDefinition $agent, ?string $tier = null, ?string $reasoning = null, array $attachments = []): ConversationSnapshot
+    public function startConversation(string $message, AgentDefinition $agent, ?string $tier = null, ?string $reasoning = null, array $attachments = [], ?string $workspace = null): ConversationSnapshot
     {
         return ConversationSnapshot::fromStartResponse($this->send('/api/cli/conversations', self::withoutNulls([
             'message' => $message,
@@ -85,6 +85,7 @@ final readonly class SessionClient
             'context' => $agent->context,
             'tier' => $tier,
             'reasoning' => $reasoning,
+            'workspace' => $workspace,
         ]), $attachments));
     }
 
@@ -105,9 +106,9 @@ final readonly class SessionClient
      *
      * @return list<ConversationSummary>
      */
-    public function listConversations(int $limit = 20): array
+    public function listConversations(int $limit = 20, ?string $workspace = null): array
     {
-        $conversations = $this->client->get('/api/cli/conversations?limit='.$limit)['conversations'] ?? [];
+        $conversations = $this->client->get('/api/cli/conversations?limit='.$limit.(null === $workspace ? '' : '&workspace='.rawurlencode($workspace)))['conversations'] ?? [];
 
         return array_map(ConversationSummary::fromArray(...), \is_array($conversations) ? array_values($conversations) : []);
     }

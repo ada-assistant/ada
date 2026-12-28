@@ -46,11 +46,22 @@ final readonly class CommandPolicy
 
     public function isAllowed(string $command): bool
     {
-        if ($this->removesTheFilesystemRoot($command)) {
-            return false;
+        $spoken = self::withoutInertText($command);
+
+        foreach (preg_split('/&&|\|\||[;|\n]/', $spoken) ?: [] as $segment) {
+            if ($this->removesTheFilesystemRoot($segment)) {
+                return false;
+            }
         }
 
-        foreach ([...self::DEFAULT_DENY_PATTERNS, ...$this->compiledExtra()] as $pattern) {
+        foreach (self::DEFAULT_DENY_PATTERNS as $pattern) {
+            if (1 === preg_match($pattern, $spoken)) {
+                return false;
+            }
+        }
+
+        // the user's own strings are looked for everywhere: they wrote them to be found
+        foreach ($this->compiledExtra() as $pattern) {
             if (1 === preg_match($pattern, $command)) {
                 return false;
             }
@@ -80,6 +91,20 @@ final readonly class CommandPolicy
         }
 
         return false;
+    }
+
+    /**
+     * The command without what it only quotes: `grep sudo README.md`'s pattern or a commit message is
+     * text, not something that runs. Kept whole when a shell or an interpreter is handed a string to run (`sh -c`, `eval`,
+     * `xargs`, `python -c`), and a double-quoted string the shell still expands (`$(…)`, a backtick) is kept too.
+     */
+    private static function withoutInertText(string $command): string
+    {
+        $unquoted = preg_replace(['/\'[^\']*\'/', '/"(?:[^"\\\\$`]|\\\\.)*"/'], ' "" ', $command) ?? $command;
+        // the pattern a search command is given is its first plain word: inert as well
+        $spoken = preg_replace('/(^|&&|\|\||[;|\n])(\s*(?:grep|rg|ag|ack)\b(?:\s+-{1,2}[^\s]+)*)\s+[^\s-][^\s|;&]*/', '$1$2 ""', $unquoted) ?? $unquoted;
+
+        return 1 === preg_match('/\b(sh|bash|zsh|dash|ksh|fish|eval|xargs|exec|watch|ssh|su|env|nohup|time|python[0-9.]*|perl|ruby|node|php|awk|osascript)\b/i', $spoken) ? $command : $spoken;
     }
 
     /**

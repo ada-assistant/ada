@@ -89,9 +89,15 @@ final class FsEdit implements LocalToolInterface, UndoableToolInterface
             throw ToolCallException::because('"old_string" and "new_string" are identical: nothing to change.');
         }
 
+        // fs_read shows no carriage return: text copied from it is given the file's own line endings
+        if (str_contains($before, "\r\n") && !str_contains($old, "\r")) {
+            $old = str_replace("\n", "\r\n", $old);
+            $new = str_replace("\n", "\r\n", str_replace("\r\n", "\n", $new));
+        }
+
         $occurrences = substr_count($before, $old);
         if (0 === $occurrences) {
-            throw ToolCallException::because('"old_string" was not found in the file. Read it again and copy the text exactly, indentation included.');
+            throw ToolCallException::because('"old_string" was not found in the file. '.self::whyNotFound($before, $old));
         }
 
         if ($occurrences > 1 && !$replaceAll) {
@@ -99,6 +105,32 @@ final class FsEdit implements LocalToolInterface, UndoableToolInterface
         }
 
         return str_replace($old, $new, $before);
+    }
+
+    // what a model most often got wrong, so that its next call differs from this one
+    private static function whyNotFound(string $before, string $old): string
+    {
+        $oldLines = explode("\n", str_replace("\r\n", "\n", $old));
+
+        if ([] === array_filter($oldLines, static fn (string $line): bool => 1 !== preg_match('/^\s*\d+\t/', $line))) {
+            return 'It starts each line with the line number fs_read shows: pass the text alone, without the number and the tab.';
+        }
+
+        $trimmed = array_map(trim(...), $oldLines);
+        $fileLines = array_map(trim(...), explode("\n", str_replace("\r\n", "\n", $before)));
+        $count = \count($trimmed);
+        for ($start = 0; $start <= \count($fileLines) - $count; ++$start) {
+            if (\array_slice($fileLines, $start, $count) === $trimmed) {
+                return \sprintf('The same text is at line%s, with other spaces or indentation: read %s again and copy %s exactly.', 1 === $count ? ' '.($start + 1) : \sprintf('s %d-%d', $start + 1, $start + $count), 1 === $count ? 'that line' : 'those lines', 1 === $count ? 'it' : 'them');
+            }
+        }
+
+        $first = array_find($trimmed, static fn (string $line): bool => '' !== $line);
+        $at = null === $first ? false : array_search($first, $fileLines, true);
+
+        return false === $at
+            ? 'Read the file again and copy the text exactly, indentation included.'
+            : \sprintf('Its first line is at line %d, but what follows differs: read from there again and copy the text exactly.', $at + 1);
     }
 
     /**

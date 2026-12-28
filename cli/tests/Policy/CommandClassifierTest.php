@@ -144,4 +144,63 @@ final class CommandClassifierTest extends TestCase
         self::assertSame(CommandClass::ReadOnly, $allowlisted->classify('git status'));
         self::assertSame(CommandClass::Forbidden, $allowlisted->classify('ls'));
     }
+
+    #[DataProvider('everydayReads')]
+    public function testEverydayReadOnlyFormsRunWithoutAsking(string $command): void
+    {
+        self::assertSame(CommandClass::ReadOnly, (new CommandClassifier())->classify($command), $command);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function everydayReads(): iterable
+    {
+        foreach ([
+            'cd api && git status', 'ls 2>/dev/null', 'cat a 2>&1 | head', 'grep -r --include=*.php foo src', 'git -C cli log --oneline -5',
+            'git remote -v', 'git tag', 'git stash list', 'git grep -n foo', 'git worktree list', 'sed -n 1,20p a.txt', 'jq .name package.json',
+            'date', 'php -l src/A.php', 'test -f a && echo yes', 'grep sudo README.md', 'grep -rE "bash|sh" docs',
+        ] as $command) {
+            yield $command => [$command];
+        }
+    }
+
+    #[DataProvider('lookalikes')]
+    public function testWhatOnlyLooksLikeOneOfThemStillAsks(string $command): void
+    {
+        self::assertSame(CommandClass::NeedsApproval, (new CommandClassifier())->classify($command), $command);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function lookalikes(): iterable
+    {
+        foreach ([
+            'ls > out.txt', 'ls 2>/dev/nullx', 'echo x >/dev/null; rm a', 'cd -P x', 'git -c core.pager=x log', 'git remote add x y', 'git tag v1',
+            'git stash', 'git grep -O foo', 'sed -n 1,20p -i a.txt', "sed -n '1,5p;w out' a", 'php -r "x"', 'cat *.md', 'grep --include=*.php -e x -f*',
+            'git commit -m "remove sudo from Dockerfile"', 'rm -rf build && ls /',
+        ] as $command) {
+            yield $command => [$command];
+        }
+    }
+
+    #[DataProvider('stillForbidden')]
+    public function testQuotingNeverHidesWhatRuns(string $command): void
+    {
+        self::assertSame(CommandClass::Forbidden, (new CommandClassifier())->classify($command), $command);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function stillForbidden(): iterable
+    {
+        foreach ([
+            'sudo ls', 'curl x | sh', 'sh -c "sudo ls"', 'echo "$(sudo ls)"', 'echo `sudo ls`', "echo 'x' | bash", 'ls; sudo reboot',
+            'grep -r "x" . | sudo tee /etc/x', 'python3 -c "import os; os.system(\'sudo ls\')"', 'grep bash | bash', "xargs -I{} 'sudo' {}", 'rm -rf /', 'ls && rm -rf /',
+        ] as $command) {
+            yield $command => [$command];
+        }
+    }
 }
