@@ -11,7 +11,7 @@ declare(strict_types=1);
  * file that was distributed with this source code.
  */
 
- namespace App\Controller\Api;
+namespace App\Controller\Api;
 
 use App\Api\Resource\Cli\CliPendingCallsResource;
 use App\Api\Resource\ProblemResource;
