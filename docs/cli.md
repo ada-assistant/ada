@@ -142,7 +142,11 @@ The directory `ada` starts in is the only one the assistant can read, write or r
 `.env`, a key or a credential file stays out of reach even there (a model such as `.env.example` or
 `.env.dist` is readable), and shell commands run in an OS sandbox (`sandbox-exec` on macOS, `bwrap` on
 Linux) with no network unless you approve it. Inside it git reads the repository's own config unless
-that file holds a credential (a token in a remote URL, an `extraheader`), and never writes it.
+that file holds a credential (a token in a remote URL, an `extraheader`), and never writes it. Package
+managers (npm, yarn, bun, Composer, pip, uv, Go, Cargo, Gradle) keep their downloads in a cache of `ada`'s
+own, one per project, under `~/.cache/ada/packages/` (`$XDG_CACHE_HOME/ada/` when set): their usual caches
+are in your home directory, which a sandboxed command cannot reach. Installing still needs the network,
+which you approve.
 
 ## The chat
 

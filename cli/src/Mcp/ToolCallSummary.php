@@ -28,6 +28,13 @@ final class ToolCallSummary
             return \sprintf('%d paths', \count($arguments['paths']));
         }
 
+        // one edit across several files
+        if (isset($arguments['files']) && \is_array($arguments['files'])) {
+            $names = array_values(array_filter(array_map(static fn (mixed $file): mixed => \is_array($file) ? ($file['path'] ?? null) : null, $arguments['files']), '\is_string'));
+
+            return \sprintf('%d files: %s%s', \count($arguments['files']), implode(', ', \array_slice($names, 0, 2)), \count($names) > 2 ? \sprintf(', +%d', \count($names) - 2) : '');
+        }
+
         if (isset($arguments['moves']) && \is_array($arguments['moves'])) {
             $folders = [];
             foreach ($arguments['moves'] as $move) {
@@ -133,6 +140,16 @@ final class ToolCallSummary
             return array_values(array_unique($files));
         }
 
+        if ('fs_edit' === $toolName && isset($arguments['files']) && \is_array($arguments['files'])) {
+            foreach ($arguments['files'] as $file) {
+                if (\is_array($file) && \is_string($file['path'] ?? null)) {
+                    $files[] = $file['path'];
+                }
+            }
+
+            return array_values(array_unique($files));
+        }
+
         foreach ($keys as $key) {
             if (isset($arguments[$key]) && \is_string($arguments[$key])) {
                 $files[] = $arguments[$key];
@@ -185,7 +202,7 @@ final class ToolCallSummary
             'fs_search' => self::count(\is_array($data['results'] ?? null) ? \count($data['results']) : null, 'match', 'matches'),
             'fs_info' => self::count(\is_array($data['files'] ?? null) ? \count($data['files']) : null, 'file'),
             'fs_glob' => self::count(\is_array($data['files'] ?? null) ? \count($data['files']) : null, 'file'),
-            'fs_edit' => self::count($data['replacements'] ?? null, 'replacement').self::delta($data),
+            'fs_edit' => (\is_int($data['files_changed'] ?? null) ? \sprintf('%d files, ', $data['files_changed']) : '').self::count($data['replacements'] ?? null, 'replacement').self::delta($data),
             'ask_user' => self::count($data['questions'] ?? null, 'question'),
             'plan_propose' => 'plan proposed',
             'todo_write' => self::count($data['tasks'] ?? null, 'task'),

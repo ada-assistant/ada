@@ -539,6 +539,38 @@ final class ApprovalCardTest extends TestCase
         self::assertStringContainsString('operation: push --force', $unknown);
     }
 
+    public function testAnEditAcrossSeveralFilesShowsTheDiffOfEachOne(): void
+    {
+        $this->createWorkspace();
+        file_put_contents($this->root.'/a.php', "function total() {}\n");
+        file_put_contents($this->root.'/b.php', "total();\n");
+
+        $card = $this->card()->render(new PendingApproval(1, 'fs_edit', 'Edit a file', '', ['files' => [
+            ['path' => 'a.php', 'old_string' => 'total()', 'new_string' => 'sum()'],
+            ['path' => 'b.php', 'old_string' => 'total();', 'new_string' => 'sum();'],
+        ]]));
+
+        self::assertStringContainsString('2 files, changed together or not at all', $card);
+        self::assertStringContainsString('a.php', $card);
+        self::assertStringContainsString('function sum() {}', $card);
+        self::assertStringContainsString('b.php', $card);
+        self::assertStringContainsString('sum();', $card);
+    }
+
+    public function testAnEditAcrossFilesThatCannotApplySaysSoOnTheCard(): void
+    {
+        $this->createWorkspace();
+        file_put_contents($this->root.'/a.php', 'one');
+
+        $card = $this->card()->render(new PendingApproval(1, 'fs_edit', 'Edit a file', '', ['files' => [
+            ['path' => 'a.php', 'old_string' => 'missing', 'new_string' => 'x'],
+            ['path' => 'gone.php', 'old_string' => 'a', 'new_string' => 'b'],
+        ]]));
+
+        self::assertStringContainsString('This edit will fail', $card);
+        self::assertStringContainsString('does not exist', $card);
+    }
+
     private function card(): ApprovalCard
     {
         return new ApprovalCard(new PathGuard(Workspace::open($this->root), new DenyList()));

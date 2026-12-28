@@ -44,7 +44,7 @@ final class SystemPrompt
         $conventions = $tidy ? '' : ', and follow the conventions of the code around them';
         $edits = $readOnly
             ? ''
-            : "\n            - `fs_edit` changes part of an existing file (an exact `old_string`, unique in the file, replaced by `new_string`; pass several changes to one file as `edits`, in a single call); `fs_write` creates a file or replaces a whole one; `fs_move` renames or moves a file or directory; `fs_delete` removes one. They all ask the user each time. Keep changes small and scoped to what was asked{$conventions}.";
+            : "\n            - `fs_edit` changes part of an existing file (an exact `old_string`, unique in the file, replaced by `new_string`; pass several changes to one file as `edits`, and one change that spans several files as `files`, in a single call the user approves once); `fs_write` creates a file or replaces a whole one; `fs_move` renames or moves a file or directory; `fs_delete` removes one. They all ask the user each time. Keep changes small and scoped to what was asked{$conventions}.";
 
         // the forge tools are announced only when the workspace has a remote they can reach
         $forge = match ($remote) {

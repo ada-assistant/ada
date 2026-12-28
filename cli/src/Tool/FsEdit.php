@@ -21,6 +21,8 @@ final class FsEdit implements LocalToolInterface, UndoableToolInterface
     private const int MAX_BYTES = 1_000_000;
     private const int MAX_DIFF_CHARS = 4000;
     public const int MAX_EDITS = 20;
+    public const int MAX_FILES = 10;
+    private const int MIN_DIFF_CHARS_PER_FILE = 600;
 
     public function __construct(private readonly PathGuard $pathGuard)
     {
@@ -41,6 +43,7 @@ final class FsEdit implements LocalToolInterface, UndoableToolInterface
         return 'Replaces exact pieces of an existing text file, relative to the workspace root. Give "old_string" and "new_string" for one '
             .'change, or "edits" for several changes to the same file in one call (applied in order, all or nothing). An "old_string" must '
             .'appear exactly once (include enough surrounding lines to make it unique), or set replace_all. Read the file first. '
+            .'A change that spans several files goes in one call with "files": the user approves it once and it is applied to all of them or to none. '
             .'Always asks for approval.';
     }
 
@@ -54,7 +57,22 @@ final class FsEdit implements LocalToolInterface, UndoableToolInterface
         return [
             'type' => 'object',
             'properties' => [
-                'path' => ['type' => 'string', 'description' => 'Path relative to the workspace root.'],
+                'path' => ['type' => 'string', 'description' => 'Path relative to the workspace root. Not with "files".'],
+                'files' => [
+                    'type' => 'array',
+                    'description' => \sprintf('One change across several files (2 to %d), instead of "path": each item names its "path" and carries either "old_string"/"new_string" or "edits". Nothing is written unless every edit of every file applies.', self::MAX_FILES),
+                    'items' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'path' => ['type' => 'string', 'description' => 'Path relative to the workspace root.'],
+                            'old_string' => ['type' => 'string', 'description' => 'The exact text to replace.'],
+                            'new_string' => ['type' => 'string', 'description' => 'The text to put in its place.'],
+                            'replace_all' => ['type' => 'boolean', 'default' => false],
+                            'edits' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => ['old_string' => ['type' => 'string'], 'new_string' => ['type' => 'string'], 'replace_all' => ['type' => 'boolean', 'default' => false]], 'required' => ['old_string', 'new_string']]],
+                        ],
+                        'required' => ['path'],
+                    ],
+                ],
                 'old_string' => ['type' => 'string', 'description' => 'The exact text to replace, whitespace and indentation included. Not with "edits".'],
                 'new_string' => ['type' => 'string', 'description' => 'The text to put in its place. Not with "edits".'],
                 'replace_all' => ['type' => 'boolean', 'description' => 'Replace every occurrence instead of requiring a single one. Not with "edits".', 'default' => false],
@@ -72,7 +90,8 @@ final class FsEdit implements LocalToolInterface, UndoableToolInterface
                     ],
                 ],
             ],
-            'required' => ['path'],
+            // "path", or "files": the call says which
+            'required' => [],
         ];
     }
 
@@ -180,6 +199,54 @@ final class FsEdit implements LocalToolInterface, UndoableToolInterface
     }
 
     /**
+     * The files a call changes and the edits of each: the one "path", or the "files" list, never both.
+     *
+     * @param array<string, mixed> $arguments
+     *
+     * @return non-empty-list<array{path: string, edits: list<array{old_string: string, new_string: string, replace_all: bool}>}>
+     *
+     * @throws ToolCallException
+     */
+    public static function filesFrom(array $arguments): array
+    {
+        if (!isset($arguments['files'])) {
+            $path = isset($arguments['path']) && \is_string($arguments['path']) && '' !== $arguments['path'] ? $arguments['path'] : throw ToolCallException::because('"path" is required (or "files" for a change across several files).');
+
+            return [['path' => $path, 'edits' => self::editsFrom($arguments)]];
+        }
+
+        if ([] !== array_intersect(array_keys($arguments), ['path', 'old_string', 'new_string', 'replace_all', 'edits'])) {
+            throw ToolCallException::because('With "files", each file carries its own "path" and edits: pass nothing else beside it.');
+        }
+
+        $files = $arguments['files'];
+        if (!\is_array($files) || !array_is_list($files) || [] === $files) {
+            throw ToolCallException::because('"files" must be a non-empty list.');
+        }
+        if (\count($files) > self::MAX_FILES) {
+            throw ToolCallException::because(\sprintf('At most %d files per call; split the rest into another call.', self::MAX_FILES));
+        }
+
+        $normalized = [];
+        foreach ($files as $i => $file) {
+            if (!\is_array($file) || !\is_string($file['path'] ?? null) || '' === $file['path']) {
+                throw ToolCallException::because(\sprintf('file #%d needs a "path".', $i + 1));
+            }
+            if (isset($normalized[$file['path']])) {
+                throw ToolCallException::because(\sprintf('"%s" is listed twice: put all its changes in one item, as "edits".', $file['path']));
+            }
+
+            try {
+                $normalized[$file['path']] = ['path' => $file['path'], 'edits' => self::editsFrom($file)];
+            } catch (ToolCallException $e) {
+                throw ToolCallException::because(\sprintf('"%s": %s', $file['path'], $e->getMessage()));
+            }
+        }
+
+        return array_values($normalized);
+    }
+
+    /**
      * @param list<array{old_string: string, new_string: string, replace_all: bool}> $edits
      *
      * @return array{content: string, replacements: int}
@@ -223,58 +290,102 @@ final class FsEdit implements LocalToolInterface, UndoableToolInterface
 
     public function snapshot(array $arguments): array
     {
-        $path = (string) ($arguments['path'] ?? '');
-        $resolved = $this->pathGuard->resolve($path);
-        if ('' === $path || is_link($resolved) || !is_file($resolved)) {
-            return [];
+        $entries = [];
+        foreach (self::filesFrom($arguments) as $file) {
+            $resolved = $this->pathGuard->resolve($file['path']);
+            if (is_link($resolved) || !is_file($resolved)) {
+                continue;
+            }
+
+            if (filesize($resolved) > self::MAX_BYTES) {
+                $entries[] = UndoEntry::irreversible($file['path'], 'too large to have been kept');
+
+                continue;
+            }
+
+            $before = (string) file_get_contents($resolved);
+            $entries[] = new UndoEntry(UndoKind::Write, $file['path'], $before, self::applyAll($before, $file['edits'])['content'], fileperms($resolved) & 0777);
         }
 
-        if (filesize($resolved) > self::MAX_BYTES) {
-            return [UndoEntry::irreversible($path, 'too large to have been kept')];
-        }
-
-        $before = (string) file_get_contents($resolved);
-        $after = self::applyAll($before, self::editsFrom($arguments))['content'];
-
-        return [new UndoEntry(UndoKind::Write, $path, $before, $after, fileperms($resolved) & 0777)];
+        return $entries;
     }
 
     public function call(array $arguments): string
     {
-        $path = isset($arguments['path']) ? (string) $arguments['path'] : throw ToolCallException::because('"path" is required.');
-        $edits = self::editsFrom($arguments);
+        $files = self::filesFrom($arguments);
+        $several = isset($arguments['files']);
 
-        $resolved = $this->pathGuard->resolve($path);
+        // every file is read and every edit applied in memory before the first write: all or nothing
+        $plans = [];
+        foreach ($files as $file) {
+            $path = $file['path'];
+            $resolved = $this->pathGuard->resolve($path);
 
-        // see FsWrite: a symlink swapped in after resolve() must not redirect the read below
-        if (is_link($resolved)) {
-            throw ToolCallException::because(\sprintf('"%s" is a symlink; refusing to edit through it.', $path));
+            // see FsWrite: a symlink swapped in after resolve() must not redirect the read below
+            if (is_link($resolved)) {
+                throw ToolCallException::because(\sprintf('"%s" is a symlink; refusing to edit through it.', $path));
+            }
+
+            if (!is_file($resolved)) {
+                throw ToolCallException::because(\sprintf('"%s" is not a file. Use fs_write to create one.', $path));
+            }
+
+            if (filesize($resolved) > self::MAX_BYTES) {
+                throw ToolCallException::because(\sprintf('Refusing to edit a file larger than %d bytes%s.', self::MAX_BYTES, $several ? \sprintf(' ("%s")', $path) : ''));
+            }
+
+            $before = (string) file_get_contents($resolved);
+            try {
+                ['content' => $after, 'replacements' => $replacements] = self::applyAll($before, $file['edits']);
+            } catch (ToolCallException $e) {
+                throw $several ? ToolCallException::because(\sprintf('"%s": %s Nothing was written.', $path, $e->getMessage())) : $e;
+            }
+
+            $plans[] = ['path' => $path, 'resolved' => $resolved, 'before' => $before, 'after' => $after, 'replacements' => $replacements, 'edits' => \count($file['edits']), 'mode' => fileperms($resolved) & 0777];
         }
 
-        if (!is_file($resolved)) {
-            throw ToolCallException::because(\sprintf('"%s" is not a file. Use fs_write to create one.', $path));
+        foreach ($plans as $index => $plan) {
+            try {
+                AtomicFileWriter::write($plan['resolved'], $plan['after'], $plan['path'], $plan['mode']);
+            } catch (\Throwable $e) {
+                // the files already written go back to what they held: a change across files is not left half done
+                foreach (\array_slice($plans, 0, $index) as $written) {
+                    try {
+                        AtomicFileWriter::write($written['resolved'], $written['before'], $written['path'], $written['mode']);
+                    } catch (\Throwable) {
+                    }
+                }
+
+                throw $e;
+            }
         }
 
-        if (filesize($resolved) > self::MAX_BYTES) {
-            throw ToolCallException::because(\sprintf('Refusing to edit a file larger than %d bytes.', self::MAX_BYTES));
+        $budget = max(self::MIN_DIFF_CHARS_PER_FILE, intdiv(self::MAX_DIFF_CHARS, \count($plans)));
+        $reports = [];
+        foreach ($plans as $plan) {
+            $diff = UnifiedDiff::compute($plan['before'], $plan['after'], $budget);
+            ['added' => $added, 'removed' => $removed] = UnifiedDiff::countChanges($plan['before'], $plan['after']);
+            $reports[] = [
+                'path' => $plan['path'],
+                'replacements' => $plan['replacements'],
+                'edits_applied' => $plan['edits'],
+                'added' => $added,
+                'removed' => $removed,
+                'diff' => $diff,
+                'truncated' => \strlen($diff) >= $budget,
+            ];
         }
 
-        $before = (string) file_get_contents($resolved);
-        ['content' => $after, 'replacements' => $replacements] = self::applyAll($before, $edits);
-
-        AtomicFileWriter::write($resolved, $after, $path, fileperms($resolved) & 0777);
-
-        $diff = UnifiedDiff::compute($before, $after, self::MAX_DIFF_CHARS);
-        ['added' => $added, 'removed' => $removed] = UnifiedDiff::countChanges($before, $after);
+        if (!$several) {
+            return ToolOutput::encode($reports[0]);
+        }
 
         return ToolOutput::encode([
-            'path' => $path,
-            'replacements' => $replacements,
-            'edits_applied' => \count($edits),
-            'added' => $added,
-            'removed' => $removed,
-            'diff' => $diff,
-            'truncated' => \strlen($diff) >= self::MAX_DIFF_CHARS,
+            'files' => $reports,
+            'files_changed' => \count($reports),
+            'replacements' => array_sum(array_column($reports, 'replacements')),
+            'added' => array_sum(array_column($reports, 'added')),
+            'removed' => array_sum(array_column($reports, 'removed')),
         ]);
     }
 }

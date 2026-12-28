@@ -238,6 +238,27 @@ final readonly class ApprovalCard
      */
     private function renderFsEdit(array $arguments): string
     {
+        if (!isset($arguments['files'])) {
+            return $this->renderFileEdit($arguments);
+        }
+
+        try {
+            $files = FsEdit::filesFrom($arguments);
+        } catch (ToolCallException $e) {
+            return '⚠ This edit will fail: '.TerminalText::sanitize($e->getMessage());
+        }
+
+        // each file with its own diff: what is approved once must be seen whole
+        $cards = array_map(fn (array $file): string => $this->renderFileEdit(['path' => $file['path'], 'edits' => $file['edits']]), $files);
+
+        return \sprintf("%d files, changed together or not at all\n\n%s", \count($files), implode("\n\n", $cards));
+    }
+
+    /**
+     * @param array<string, mixed> $arguments
+     */
+    private function renderFileEdit(array $arguments): string
+    {
         $path = $arguments['path'] ?? null;
         if (!\is_string($path)) {
             return $this->renderArguments($arguments);
