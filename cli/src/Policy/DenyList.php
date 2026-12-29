@@ -207,6 +207,39 @@ final readonly class DenyList
         return $found;
     }
 
+    /**
+     * Whether moving the directory `$source` to `$target` would take something protected by where it
+     * is (`.git/config`, `.git/hooks/`) to a path no pattern names any more. Null past `$limit` entries.
+     */
+    public function movingUnprotects(string $source, string $target, string $root, int $limit = 200_000): ?bool
+    {
+        $seen = 0;
+        $pending = [$source];
+
+        while ([] !== $pending) {
+            $directory = array_pop($pending);
+            foreach (@scandir($directory) ?: [] as $entry) {
+                if ('.' === $entry || '..' === $entry) {
+                    continue;
+                }
+                if (++$seen > $limit) {
+                    return null;
+                }
+
+                $path = $directory.'/'.$entry;
+                if ($this->matches($path, $root)) {
+                    if (!$this->matches($target.substr($path, \strlen($source)), $root)) {
+                        return true;
+                    }
+                } elseif (is_dir($path) && !is_link($path)) {
+                    $pending[] = $path;
+                }
+            }
+        }
+
+        return false;
+    }
+
     // a Keynote presentation is a zip archive named `*.key`; a private key never starts with the zip signature.
     // A file not downloaded yet is not opened (that would block): it stays denied.
     private function isKeynoteDocument(string $path): bool

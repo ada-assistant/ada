@@ -191,6 +191,14 @@ final class FsMove implements LocalToolInterface, UndoableToolInterface
             }
         }
 
+        if (null === $item['problem'] && 'directory' === $item['kind']) {
+            $item['problem'] = match ($pathGuard->denyList()->movingUnprotects($source, $target, $pathGuard->root())) {
+                true => 'holds files that are protected by where they are (git internals, credentials): it stays in place',
+                null => 'is too large to check for protected files',
+                false => null,
+            };
+        }
+
         if (null === $item['problem']) {
             $dir = \dirname($target);
             $existing = $dir;
@@ -334,6 +342,10 @@ final class FsMove implements LocalToolInterface, UndoableToolInterface
         $isDirectory = is_dir($source);
         if ($isDirectory && str_starts_with($target.'/', $source.'/')) {
             throw ToolCallException::because(\sprintf('Cannot move "%s" into itself.', $from));
+        }
+
+        if ($isDirectory && false !== ($unprotects = $this->pathGuard->denyList()->movingUnprotects($source, $target, $root))) {
+            throw ToolCallException::because(\sprintf('"%s" %s.', $from, null === $unprotects ? 'is too large to check for protected files' : 'holds files that are protected by where they are (git internals, credentials): it stays in place'));
         }
 
         if (file_exists($target)) {
