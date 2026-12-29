@@ -25,7 +25,8 @@ use Symfony\AI\Platform\Tool\Tool;
  * the configuration, so the block stays byte-identical from one turn to the next.
  *
  * Priority -59: first of the chain, so the later processors never see an excluded tool. It only
- * filters what is announced, like the other gates: the toolbox itself holds no allow-list.
+ * filters what is announced, like the other gates; App\EventListener\WithheldToolListener refuses the
+ * call of a tool this left out.
  */
 #[AsRoundProcessor(priority: -59)]
 final readonly class ModelToolFilterRoundProcessor implements RoundProcessorInterface
@@ -37,12 +38,24 @@ final readonly class ModelToolFilterRoundProcessor implements RoundProcessorInte
 
     public function process(Round $round): void
     {
-        $excluded = $this->activeTier->resolve()->excludedTools ?? [];
+        $excluded = $this->excluded();
         if ([] === $excluded) {
             return;
         }
 
-        $excluded = array_flip($excluded);
         $round->filterTools(static fn (Tool $tool): bool => !isset($excluded[$tool->getName()]));
+    }
+
+    public function keeps(Tool $tool): bool
+    {
+        return !isset($this->excluded()[$tool->getName()]);
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function excluded(): array
+    {
+        return array_flip($this->activeTier->resolve()->excludedTools ?? []);
     }
 }
