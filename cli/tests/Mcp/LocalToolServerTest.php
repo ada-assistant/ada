@@ -199,6 +199,21 @@ final class LocalToolServerTest extends TestCase
         self::assertFalse($executed, 'a notification must never trigger a tool execution');
     }
 
+    public function testAResultThatIsNotValidUtf8IsStillAnswered(): void
+    {
+        $server = $this->server([new FakeTool('fs_read', readOnly: true, handler: static fn (array $arguments): string => "caf\xE9")]);
+
+        $response = json_decode((string) $server->handle(json_encode([
+            'jsonrpc' => '2.0',
+            'id' => 9,
+            'method' => 'tools/call',
+            'params' => ['name' => 'fs_read', 'arguments' => ['path' => 'a.txt']],
+        ], \JSON_THROW_ON_ERROR)), true);
+
+        self::assertSame(9, $response['id']);
+        self::assertStringStartsWith('caf', $response['result']['content'][0]['text']);
+    }
+
     public function testAnUnknownMethodIsAJsonRpcMethodNotFoundError(): void
     {
         $server = $this->server([]);
