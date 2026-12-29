@@ -24,7 +24,15 @@ final readonly class GitTransport
 
     private const array HARDENING = ['-c', 'core.hooksPath=/dev/null', '-c', 'protocol.ext.allow=never', '-c', 'protocol.file.allow=never'];
 
-    private const string UNSAFE_LOCAL_KEYS = '/^(?:core\.(?:sshcommand|gitproxy|askpass)|credential\.|url\.|protocol\.|http\.|gpg\.|filter\.|remote\..*\.(?:receivepack|uploadpack|vcs|proxy))/';
+    // what a repository may set for itself and still be transferred from outside the sandbox: a key no line
+    // names (`core.alternateRefsCommand`, `core.worktree`, a section of a tool of tomorrow) is refused
+    private const string SAFE_LOCAL_KEYS = '/^(?:'
+        .'core\.(?:repositoryformatversion|filemode|bare|logallrefupdates|ignorecase|precomposeunicode|symlinks|autocrlf|eol|safecrlf|quotepath|longpaths|untrackedcache|splitindex|commitgraph|multipackindex|sparsecheckout|sparsecheckoutcone|compression|loosecompression|abbrev|protectntfs|protecthfs|excludesfile|whitespace|preloadindex|fscache|trustctime|checkstat|bigfilethreshold|commentchar|hidedotfiles|hookspath|fsmonitor)'
+        .'|remote\..+\.(?:url|pushurl|fetch|push|prune|prunetags|tagopt|mirror|skipdefaultupdate|skipfetchall|promisor|partialclonefilter|gh-resolved)'
+        .'|(?:branch|user|author|committer|color|advice|alias|init|pull|push|fetch|gc|pack|commit|tag|rebase|merge|diff|status|log|format|rerere|index|feature|lfs|gui|gitflow|extensions|maintenance|blame|grep|help|column|apply|am|stash|checkout|clone|submodule|versionsort|pretty|notes|receive|transfer|i18n)\..+'
+        .')$/';
+
+    private const string RUNS_A_PROGRAM = '/\.(?:driver|command|textconv|program|external|helper)$/';
 
     /**
      * @param (\Closure(list<string>, array<string, string|false>): array{int, string, string})|null $execute runs the argv in the workspace root, returns exit code, stdout and stderr
@@ -115,16 +123,23 @@ final readonly class GitTransport
             }
 
             foreach (explode("\n", strtolower($output)) as $key) {
-                if (1 === preg_match(self::UNSAFE_LOCAL_KEYS, trim($key))) {
-                    throw new ForgeException(\sprintf('The repository\'s own git config sets `%s`, which could run a program or redirect the transfer outside the sandbox. Nothing was sent: the user must run the git command themselves.', trim($key)));
+                $key = trim($key);
+                if ('' !== $key && (1 !== preg_match(self::SAFE_LOCAL_KEYS, $key) || 1 === preg_match(self::RUNS_A_PROGRAM, $key))) {
+                    throw new ForgeException(\sprintf('The repository\'s own git config sets `%s`, which could run a program or redirect the transfer outside the sandbox. Nothing was sent: the user must run the git command themselves.', mb_substr($key, 0, 120)));
                 }
             }
         }
 
-        [$exitCode, $url] = $this->git(['remote', 'get-url', '--push', $this->forge->remote]);
-        $parsed = 0 === $exitCode ? ForgeDetector::parse($url) : null;
-        if (null === $parsed || $parsed[0] !== $this->forge->host) {
-            throw new ForgeException(\sprintf('The remote `%s` no longer points at %s. Nothing was sent.', $this->forge->remote, $this->forge->host));
+        // every address git would use, not the first one: a push goes to each `pushurl`
+        foreach ([[], ['--push']] as $direction) {
+            [$exitCode, $urls] = $this->git(['remote', 'get-url', ...$direction, '--all', $this->forge->remote]);
+            $urls = 0 === $exitCode ? array_filter(array_map(trim(...), explode("\n", $urls)), static fn (string $url): bool => '' !== $url) : [];
+            foreach ([] === $urls ? [''] : $urls as $url) {
+                $parsed = ForgeDetector::parse($url);
+                if (null === $parsed || $parsed[0] !== $this->forge->host || 0 !== strcasecmp($parsed[1], $this->forge->repository)) {
+                    throw new ForgeException(\sprintf('The remote `%s` no longer points only at %s on %s. Nothing was sent.', $this->forge->remote, $this->forge->repository, $this->forge->host));
+                }
+            }
         }
     }
 
