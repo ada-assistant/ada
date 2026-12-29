@@ -49,7 +49,10 @@ final class SeatbeltSandbox implements Sandbox
         (allow file-write* (subpath (param "TMP")) (literal "/dev/null") (literal "/dev/dtracehelper") (regex #"^/dev/tty"))
         SBPL;
 
-    public function __construct(private readonly string $home, private readonly bool $readOnly = false)
+    /**
+     * @param list<string> $readable files of the home directory a command may read
+     */
+    public function __construct(private readonly string $home, private readonly bool $readOnly = false, private readonly array $readable = [])
     {
     }
 
@@ -72,6 +75,9 @@ final class SeatbeltSandbox implements Sandbox
             static fn (string $directory): string => \sprintf('(allow file-read* (subpath (string-append (param "HOME") "/%s")))', $directory),
             self::HOME_TOOLCHAIN_DIRECTORIES,
         ));
+        foreach ($this->readable as $file) {
+            $toolchains .= \sprintf(' (allow file-read* (literal "%s"))', addcslashes($file, '"\\'));
+        }
 
         $base = $this->readOnly ? self::PROFILE_READ_ONLY : \sprintf(self::PROFILE, $toolchains);
 
