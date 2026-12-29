@@ -40,6 +40,9 @@ final readonly class ToolCallApprovalListener
     // (App\Ai\History\ApprovalResumption)
     public const string SET_ASIDE = 'Waiting for user confirmation. Do not retry this action.';
 
+    // how the result of a call that waits for its approval starts: what App\Ai\History\ApprovalResumption recognises it by
+    public const string WAITING = 'Awaiting user confirmation.';
+
     public function __construct(
         private ConversationContext $conversationContext,
         private SubagentScope $subagentScope,
@@ -185,7 +188,7 @@ final readonly class ToolCallApprovalListener
             'approval_id' => $request->getId(),
         ]);
 
-        $event->deny('Awaiting user confirmation. Stop here — do not retry this action or generate any further output; wait for the user to respond to the approval prompt.');
+        $event->deny(self::WAITING.' Stop here — do not retry this action or generate any further output; wait for the user to respond to the approval prompt.');
     }
 
     /**

@@ -15,6 +15,7 @@ namespace App\Tests\Ai\History;
 
 use App\Ai\AgentFactory;
 use App\Ai\ConversationRunner;
+use App\Ai\History\ApprovalResumption;
 use App\Ai\History\ApprovedCallRunner;
 use App\Ai\History\ToolRounds;
 use App\Entity\ChatMessage;
@@ -146,6 +147,54 @@ final class ApprovalResumptionKernelTest extends KernelTestCase
         self::assertContains($waiting->getId(), array_map(static fn (ChatMessage $row): ?int => $row->getId(), $this->answersOf($conversation)));
     }
 
+    public function testACallThatAlreadyHoldsItsResultIsNeverRunAgain(): void
+    {
+        // a second decision resumed the same approval: the first one already ran the call
+        [$conversation, $user, $question, $waiting, $approval] = $this->aTurnWaitingForAnApproval(ApprovalStatus::APPROVED);
+        $rounds = ToolRounds::decode($waiting->getToolRounds());
+        $last = array_key_last($rounds);
+        foreach ($rounds[$last]['results'] as $index => $result) {
+            $rounds[$last]['results'][$index]['content'] = 'edited calc.php';
+        }
+        $waiting->setToolRounds(ToolRounds::encode($rounds));
+        self::getContainer()->get(EntityManagerInterface::class)->flush();
+
+        $this->runWith($conversation, $user, new UserMessage('Fix the bug', (int) $conversation->getId(), $user->getId(), $question->getId(), $approval->getId()));
+
+        self::assertSame([], $this->executed);
+    }
+
+    public function testAnApprovedCallThatRanIsRememberedWhenTheTurnThenFails(): void
+    {
+        [$conversation, $user, $question, $waiting, $approval] = $this->aTurnWaitingForAnApproval(ApprovalStatus::APPROVED);
+        $this->runWith($conversation, $user, new UserMessage('Fix the bug', (int) $conversation->getId(), $user->getId(), $question->getId(), $approval->getId()), providerFails: true);
+
+        self::assertCount(1, $this->executed);
+        $rows = array_values(array_filter($this->answersOf($conversation), static fn (ChatMessage $row): bool => !$row->isError()));
+        self::assertSame($waiting->getId(), $rows[0]->getId());
+        self::assertSame(['<?php // calc', 'edited calc.php'], array_column(ToolRounds::decode($rows[0]->getToolRounds())[0]['results'], 'content'));
+
+        // the next attempt finds a call that ran: there is nothing left to run in the model's place
+        $fresh = self::getContainer()->get(EntityManagerInterface::class)->find(Conversation::class, $conversation->getId());
+        self::assertNull(self::getContainer()->get(ApprovalResumption::class)->prepare($fresh, (int) $question->getId(), (int) $approval->getId()));
+    }
+
+    public function testTheAnswerThatGoesOnKeepsTheStepsOfTheFirstHalf(): void
+    {
+        [$conversation, $user, $question, $waiting, $approval] = $this->aTurnWaitingForAnApproval(ApprovalStatus::APPROVED);
+        $step = static fn (string $tool, ?bool $ok): array => ['tool' => $tool, 'detail' => null, 'started_at' => '2026-12-29T10:00:00+00:00', 'ended_at' => '2026-12-29T10:00:01+00:00', 'ok' => $ok];
+        $waiting->setSteps([$step('fs_read', true), $step('fs_edit', false)]);
+        self::getContainer()->get(EntityManagerInterface::class)->flush();
+
+        $this->runWith($conversation, $user, new UserMessage('Fix the bug', (int) $conversation->getId(), $user->getId(), $question->getId(), $approval->getId()));
+
+        $rows = $this->answersOf($conversation);
+        self::assertCount(1, $rows);
+        $tools = array_column($rows[0]->getSteps() ?? [], 'tool');
+        self::assertSame('fs_read', $tools[0]);
+        self::assertNotContains(false, array_column($rows[0]->getSteps() ?? [], 'ok'), 'the step of the call that waited is not kept beside the one that ran');
+    }
+
     public function testAnOrdinaryTurnIsUntouched(): void
     {
         [$conversation, $user, $question] = $this->aTurnWaitingForAnApproval(ApprovalStatus::APPROVED);
@@ -185,12 +234,12 @@ final class ApprovalResumptionKernelTest extends KernelTestCase
     /**
      * @return list<\Symfony\AI\Platform\Message\MessageInterface> what the model was sent
      */
-    private function runWith(Conversation $conversation, User $user, UserMessage $message, bool $realToolbox = false): array
+    private function runWith(Conversation $conversation, User $user, UserMessage $message, bool $realToolbox = false, bool $providerFails = false): array
     {
         $sent = [];
-        $agent = new class($sent) implements AgentInterface {
+        $agent = new class($sent, $providerFails) implements AgentInterface {
             /** @param list<\Symfony\AI\Platform\Message\MessageInterface> $sent */
-            public function __construct(private array &$sent)
+            public function __construct(private array &$sent, private bool $fails)
             {
             }
 
@@ -199,6 +248,10 @@ final class ApprovalResumptionKernelTest extends KernelTestCase
                 \assert($input instanceof MessageBag);
                 // the system prompt is the pipeline's business, not this test's
                 $this->sent = array_values(array_filter($input->getMessages(), static fn ($m): bool => $m instanceof AiUserMessage || $m instanceof AssistantMessage || $m instanceof ToolCallMessage));
+
+                if ($this->fails) {
+                    throw new \RuntimeException('429 Too Many Requests');
+                }
 
                 return new Execution(static function (): \Generator {
                     yield new Progress('delta', 'Received a streamed delta.', new TextDelta('Fixed.'));

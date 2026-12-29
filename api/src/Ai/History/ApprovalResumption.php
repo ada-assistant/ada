@@ -85,6 +85,29 @@ final readonly class ApprovalResumption
     }
 
     /**
+     * The approved call ran and the turn then left no answer (the provider failed, the user stopped it):
+     * the row that waited now holds what the call answered, so that the next attempt reads it instead of
+     * "waiting for the user" and does not make the call a second time.
+     */
+    public function keepResult(ResumedTurn $turn, string $result): void
+    {
+        if (null === $turn->approvedCall) {
+            return;
+        }
+
+        $rounds = ToolRounds::decode($turn->row->getToolRounds());
+        foreach ($rounds as $r => $round) {
+            foreach ($round['results'] as $i => $stored) {
+                if ($stored['id'] === $turn->approvedCall->getId()) {
+                    $rounds[$r]['results'][$i]['content'] = $result;
+                }
+            }
+        }
+
+        $turn->row->setToolRounds(ToolRounds::encode($rounds, ToolRounds::decodeSources($turn->row->getToolRounds())));
+    }
+
+    /**
      * @param list<array{calls: list<array{id: string, name: string, arguments: array<string, mixed>, signature?: string}>, results: list<array{id: string, content: string}>}> $rounds
      *
      * @return list<array{calls: list<array{id: string, name: string, arguments: array<string, mixed>, signature?: string}>, results: list<array{id: string, content: string}>}>|null null when the last round does not hold the call that waited
@@ -104,7 +127,8 @@ final readonly class ApprovalResumption
             }
 
             foreach ($rounds[$last]['results'] as $index => $result) {
-                if ($result['id'] === $call['id'] && !$found) {
+                // only a call that still waits: one that already holds its result ran, and is never run again
+                if ($result['id'] === $call['id'] && !$found && str_starts_with($result['content'], ToolCallApprovalListener::WAITING)) {
                     $rounds[$last]['results'][$index]['content'] = $decision;
                     $callId = $call['id'];
                     $found = true;

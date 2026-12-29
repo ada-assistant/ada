@@ -39,15 +39,20 @@ final readonly class ApprovedCallRunner
     ) {
     }
 
-    public function run(ResumedTurn $turn, MessageBag $bag): void
+    /**
+     * @return ?string what the call answered, null when there was none to run
+     */
+    public function run(ResumedTurn $turn, MessageBag $bag): ?string
     {
         if (null === $turn->approvedCall || null === $turn->waiting) {
-            return;
+            return null;
         }
 
-        $result = $this->converter->convert($this->toolbox->execute($turn->approvedCall));
-        $message = Message::ofToolCall($turn->approvedCall, $result ?? '');
+        $result = $this->converter->convert($this->toolbox->execute($turn->approvedCall)) ?? '';
+        $message = Message::ofToolCall($turn->approvedCall, $result);
         ToolRounds::markReplayed($message);
         $bag->replace($turn->waiting->getId(), $message);
+
+        return $result;
     }
 }
