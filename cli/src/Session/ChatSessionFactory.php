@@ -38,6 +38,7 @@ use Ada\Cli\Policy\PolicyConfig;
 use Ada\Cli\Policy\PolicyException;
 use Ada\Cli\Policy\Workspace;
 use Ada\Cli\Sandbox\NoSandbox;
+use Ada\Cli\Sandbox\PackageCaches;
 use Ada\Cli\Sandbox\Sandbox;
 use Ada\Cli\Sandbox\SandboxFactory;
 use Ada\Cli\Support\Git;
@@ -159,6 +160,9 @@ final class ChatSessionFactory
         $tasks = new BackgroundTasks($conversationHandle, $processGroup, auditLog: $auditLog, sessionId: $sessionId);
         $interruption = new Interruption();
 
+        // without a sandbox the managers reach their own caches; a read-only session writes nowhere
+        $caches = $readAnywhere || null === $sandbox || $sandbox instanceof NoSandbox ? null : PackageCaches::forWorkspace($workspace->root);
+
         $tools = [];
         $forge = null;
         if ($withTools) {
@@ -168,7 +172,7 @@ final class ChatSessionFactory
             }
             // without a sandbox the shell is not announced at all: `--no-sandbox` is the explicit opt-out
             if (null !== $sandbox) {
-                $shell = new ShellRun($pathGuard, $sandbox, $processGroup, $tasks, $interruption);
+                $shell = new ShellRun($pathGuard, $sandbox, $processGroup, $tasks, $interruption, $caches);
                 if (!$readAnywhere) {
                     $tools[] = $shell;
                     $tools[] = new ShellKill($tasks);
@@ -207,7 +211,7 @@ final class ChatSessionFactory
 
         // `!command` in the chat goes through the same sandboxed shell as the model's, announced or not
         $passthrough = null !== $sandbox && $interactive
-            ? new ShellPassthrough(new ShellRun($pathGuard, $sandbox, $processGroup, interruption: $interruption), $commandPolicy, new CommandClassifier($commandPolicy), $auditLog, $conversationHandle, $readOnly || $readAnywhere, $sessionId)
+            ? new ShellPassthrough(new ShellRun($pathGuard, $sandbox, $processGroup, interruption: $interruption, caches: $caches), $commandPolicy, new CommandClassifier($commandPolicy), $auditLog, $conversationHandle, $readOnly || $readAnywhere, $sessionId)
             : null;
 
         return new ToolRuntime($workspace, $pathGuard, $registry, $approvalLedger, $conversationHandle, $localToolServer, static fn (): AgentDefinition => AgentDefinition::forWorkspace($pathGuard, new SystemClock(), WorkspaceContext::personalInstructionsPath(), interactive: $interactive, readOnly: $readAnywhere, forge: $forge, forgeWrites: null !== $registry->find(ForgeWrite::NAME), shell: match (true) {

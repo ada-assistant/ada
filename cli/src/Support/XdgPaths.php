@@ -17,6 +17,13 @@ final class XdgPaths
         return $base.'/'.$app;
     }
 
+    public static function cacheDir(string $app = 'ada'): string
+    {
+        $base = self::env('XDG_CACHE_HOME') ?? self::env('HOME').'/.cache';
+
+        return $base.'/'.$app;
+    }
+
     public static function stateDir(string $app = 'ada'): string
     {
         $base = self::env('XDG_STATE_HOME') ?? self::env('HOME').'/.local/state';

@@ -129,4 +129,13 @@ final class ToolCallSummaryTest extends TestCase
         self::assertSame('refused: denied', ToolCallSummary::summarize('shell_run', new ToolCallResult('denied', true), AuditDecision::RefusedPolicy));
         self::assertSame('refused: no approval', ToolCallSummary::summarize('fs_write', new ToolCallResult('no approval', true), AuditDecision::RefusedNoApproval));
     }
+
+    public function testAnEditAcrossSeveralFilesNamesThemAll(): void
+    {
+        $arguments = ['files' => [['path' => 'a.php'], ['path' => 'src/b.php'], ['path' => 'c.php']]];
+
+        self::assertSame('3 files: a.php, src/b.php, +1', ToolCallSummary::describe($arguments));
+        self::assertSame(['a.php', 'src/b.php', 'c.php'], ToolCallSummary::files('fs_edit', $arguments));
+        self::assertSame(['added' => 4, 'removed' => 2], ToolCallSummary::changes('fs_edit', (string) json_encode(['files_changed' => 3, 'replacements' => 5, 'added' => 4, 'removed' => 2])));
+    }
 }

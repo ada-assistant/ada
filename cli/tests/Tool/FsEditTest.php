@@ -215,6 +215,91 @@ final class FsEditTest extends TestCase
         self::assertFalse($this->tool()->readOnly());
     }
 
+    public function testOneCallChangesSeveralFilesAndReportsEach(): void
+    {
+        $tool = $this->tool();
+        file_put_contents($this->root.'/a.php', "<?php\nfunction total() {}\n");
+        file_put_contents($this->root.'/b.php', "<?php\ntotal();\ntotal();\n");
+
+        $result = json_decode($tool->call(['files' => [
+            ['path' => 'a.php', 'old_string' => 'function total()', 'new_string' => 'function sum()'],
+            ['path' => 'b.php', 'edits' => [['old_string' => 'total();', 'new_string' => 'sum();', 'replace_all' => true]]],
+        ]]), true, flags: \JSON_THROW_ON_ERROR);
+
+        self::assertSame("<?php\nfunction sum() {}\n", file_get_contents($this->root.'/a.php'));
+        self::assertSame("<?php\nsum();\nsum();\n", file_get_contents($this->root.'/b.php'));
+        self::assertSame([2, 3, 3, 3], [$result['files_changed'], $result['replacements'], $result['added'], $result['removed']]);
+        self::assertSame(['a.php', 'b.php'], array_column($result['files'], 'path'));
+        self::assertStringContainsString('+function sum()', $result['files'][0]['diff']);
+    }
+
+    public function testAnEditThatFailsInOneFileWritesNoneOfThem(): void
+    {
+        $tool = $this->tool();
+        file_put_contents($this->root.'/a.php', 'one');
+        file_put_contents($this->root.'/b.php', 'two');
+
+        try {
+            $tool->call(['files' => [
+                ['path' => 'a.php', 'old_string' => 'one', 'new_string' => 'ONE'],
+                ['path' => 'b.php', 'old_string' => 'missing', 'new_string' => 'x'],
+            ]]);
+            self::fail('The call should have been refused.');
+        } catch (ToolCallException $e) {
+            self::assertStringContainsString('"b.php": "old_string" was not found', $e->getMessage());
+            self::assertStringContainsString('Nothing was written', $e->getMessage());
+        }
+
+        self::assertSame('one', file_get_contents($this->root.'/a.php'));
+    }
+
+    public function testAProtectedFileAmongSeveralRefusesTheWholeCall(): void
+    {
+        $tool = $this->tool();
+        file_put_contents($this->root.'/a.php', 'one');
+        file_put_contents($this->root.'/.env', 'SECRET=1');
+
+        try {
+            $tool->call(['files' => [['path' => 'a.php', 'old_string' => 'one', 'new_string' => 'ONE'], ['path' => '.env', 'old_string' => '1', 'new_string' => '2']]]);
+            self::fail('The call should have been refused.');
+        } catch (PathRefusedException) {
+            self::assertSame('one', file_get_contents($this->root.'/a.php'));
+        }
+    }
+
+    public function testTheSeveralFilesFormIsBoundedAndNeverMixed(): void
+    {
+        $edit = ['old_string' => 'a', 'new_string' => 'b'];
+
+        foreach ([
+            'pass nothing else beside it' => ['path' => 'a.php', 'files' => [['path' => 'b.php'] + $edit]],
+            'is listed twice' => ['files' => [['path' => 'a.php'] + $edit, ['path' => 'a.php'] + $edit]],
+            'needs a "path"' => ['files' => [$edit]],
+            'At most 10 files' => ['files' => array_map(static fn (int $i): array => ['path' => "f{$i}.php"] + $edit, range(1, 11))],
+            '"a.php": "old_string" and "new_string" are required' => ['files' => [['path' => 'a.php']]],
+            'must be a non-empty list' => ['files' => []],
+            '"path" is required' => $edit,
+        ] as $message => $arguments) {
+            try {
+                FsEdit::filesFrom($arguments);
+                self::fail('Expected a refusal: '.$message);
+            } catch (ToolCallException $e) {
+                self::assertStringContainsString($message, $e->getMessage());
+            }
+        }
+    }
+
+    public function testEveryFileOfTheCallCanBeUndone(): void
+    {
+        $tool = $this->tool();
+        file_put_contents($this->root.'/a.php', 'one');
+        file_put_contents($this->root.'/b.php', 'two');
+
+        $entries = $tool->snapshot(['files' => [['path' => 'a.php', 'old_string' => 'one', 'new_string' => 'ONE'], ['path' => 'b.php', 'old_string' => 'two', 'new_string' => 'TWO']]]);
+
+        self::assertSame([['a.php', 'one', 'ONE'], ['b.php', 'two', 'TWO']], array_map(static fn ($entry): array => [$entry->display, $entry->before, $entry->after], $entries));
+    }
+
     private function tool(): FsEdit
     {
         $this->createWorkspace();
