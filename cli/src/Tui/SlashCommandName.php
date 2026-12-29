@@ -25,6 +25,8 @@ enum SlashCommandName: string
     case Undo = 'undo';
     case Compact = 'compact';
     case Plan = 'plan';
+    case Init = 'init';
+    case Remember = 'remember';
     case Doctor = 'doctor';
     case Help = 'help';
     case New = 'new';
@@ -46,6 +48,8 @@ enum SlashCommandName: string
             self::Diff => 'show the uncommitted changes (`ada`: only the files ada changed, `--staged`: the index)',
             self::Undo => 'revert the files ada changed since your last message',
             self::Plan => 'toggle plan mode: explore and propose a plan before editing (also Shift+Tab)',
+            self::Init => 'explore the project and write its AGENTS.md (build and test commands, conventions)',
+            self::Remember => 'add a note to the project\'s AGENTS.md, read at the start of every conversation here',
             self::Compact => 'fold the older messages into a summary to free room in the context',
             self::Doctor => 'check that this machine can run ada',
             self::Help => 'show this message',
@@ -66,6 +70,7 @@ enum SlashCommandName: string
             self::Diff => 'ada|--staged',
             self::Login => 'server',
             self::Model => 'tier',
+            self::Remember => 'note',
             self::Resume => 'uuid',
             default => null,
         };

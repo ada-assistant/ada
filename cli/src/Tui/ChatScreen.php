@@ -9,6 +9,7 @@ use Ada\Cli\Agent\AttachmentRefusedException;
 use Ada\Cli\Agent\Attachments;
 use Ada\Cli\Agent\FileIndex;
 use Ada\Cli\Agent\FileMentions;
+use Ada\Cli\Agent\ProjectMemory;
 use Ada\Cli\Api\Dto\ConversationSnapshot;
 use Ada\Cli\Api\Dto\ConversationSummary;
 use Ada\Cli\Api\Dto\PendingApproval;
@@ -23,11 +24,13 @@ use Ada\Cli\Http\SessionRevokedException;
 use Ada\Cli\Http\UpgradeRequiredException;
 use Ada\Cli\Mcp\ToolCallPhase;
 use Ada\Cli\Mcp\ToolCallReport;
+use Ada\Cli\Policy\PathRefusedException;
 use Ada\Cli\Session\ChatSessionInterface;
 use Ada\Cli\Session\ToolRuntime;
 use Ada\Cli\Support\Clock;
 use Ada\Cli\Support\SystemClock;
 use Ada\Cli\Tool\LocalToolInterface;
+use Ada\Cli\Tool\ToolCallException;
 use Ada\Cli\Tui\Approval\ApprovalController;
 use Ada\Cli\Tui\Changes\ChangeTracker;
 use Ada\Cli\Tui\Completion\CompletionAction;
@@ -126,6 +129,19 @@ final class ChatScreen
     private ?string $pendingResumeUuid = null;
     private bool $pendingContinue = false;
     private const float CONFIRM_WINDOW_SECONDS = 0.8;
+    private const string INIT_PROMPT = <<<'TXT'
+        Write the AGENTS.md of this project: what an agent starting here with no memory needs to work in it, and nothing it can see by itself.
+
+        1. Explore first, with the read-only tools: the README, the manifests and lock files (composer.json, package.json, pyproject.toml, Cargo.toml, go.mod, Makefile…), the CI configuration, the folder layout, an existing AGENTS.md, CLAUDE.md, .cursorrules or CONTRIBUTING.md.
+        2. Then write AGENTS.md at the root with fs_write (if one exists, improve it with fs_edit and keep what is still true):
+           - the commands to install, build, lint, run the tests, and run one test alone, exactly as this project runs them;
+           - the layout in a few lines: what lives where, only what is not obvious from the names;
+           - the conventions the code really follows (naming, structure, error handling, tests) and what must not be done;
+           - anything surprising: required services, generated files not to edit, an order to respect.
+
+        Keep it under 150 lines, as short lists. State only what you read in the project: no generic advice, no guess presented as a fact. If something essential cannot be found, say so in your answer instead of inventing it.
+        TXT;
+
     private const string PLAN_MODE_NOTE = 'Plan mode is on: explore with read-only tools only, then call `plan_propose` with a Markdown plan and stop. Writing tools and `shell_run` are refused until the user approves the plan.';
     private const float PROGRESS_PAINT_INTERVAL = 0.1;
 
@@ -211,6 +227,8 @@ final class ChatScreen
             ->register(SlashCommandName::Undo, $this->changes->undo(...))
             ->register(SlashCommandName::Compact, $this->handleCompactCommand(...))
             ->register(SlashCommandName::Plan, $this->togglePlanMode(...))
+            ->register(SlashCommandName::Init, $this->handleInitCommand(...))
+            ->register(SlashCommandName::Remember, $this->handleRememberCommand(...))
             ->register(SlashCommandName::Doctor, $this->showDoctor(...))
             ->register(SlashCommandName::Help, $this->showHelp(...))
             ->register(SlashCommandName::New, $this->handleNewCommand(...))
@@ -999,6 +1017,30 @@ final class ChatScreen
      * `/name args` of a saved command: the transcript shows what was typed and the prompt the model
      * will read, since a project's file is not the user's own words.
      */
+    private function handleInitCommand(string $argument): void
+    {
+        $this->sendTurn('/init'.('' === $argument ? '' : ' '.$argument), self::INIT_PROMPT.('' === $argument ? '' : "\n\nThe user adds: ".$argument));
+    }
+
+    private function handleRememberCommand(string $argument): void
+    {
+        if ($this->runtime->registry->isReadOnlyMode()) {
+            $this->transcript->addError('✗ This session is read-only: nothing was added.');
+
+            return;
+        }
+
+        try {
+            $file = ProjectMemory::remember($this->runtime->pathGuard, $argument);
+        } catch (PathRefusedException|ToolCallException $e) {
+            $this->transcript->addError('✗ '.$e->getMessage());
+
+            return;
+        }
+
+        $this->transcript->addSystem(\sprintf('Added to `%s`. Conversations started here from now on read it; this one already knows.', $file));
+    }
+
     private function runCustomCommand(CustomCommand $command, string $argument): void
     {
         $shown = '/'.$command->name.('' === $argument ? '' : ' '.$argument);
