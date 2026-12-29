@@ -32,8 +32,11 @@ final class PermissionRules
     /** run a script of the project when their first argument is one (`php bin/console`, `node scripts/build.js`) */
     private const array SCRIPT_RUNNERS = ['php', 'node', 'python', 'python3', 'ruby', 'perl'];
 
-    /** the `docker compose` commands that act on the project's own services; never `run` or `cp`, which mount and copy at will */
-    private const array DOCKER_COMPOSE_REMEMBERED = ['ps', 'logs', 'config', 'images', 'top', 'ls', 'exec', 'up', 'down', 'build', 'restart', 'stop', 'start', 'pull'];
+    /**
+     * the `docker compose` commands that act on the services as they exist; never `run` or `cp`, which mount and copy at will,
+     * nor `up` or `build`, which create them from a compose file an approved edit may have rewritten (the daemon is outside the sandbox).
+     */
+    private const array DOCKER_COMPOSE_REMEMBERED = ['ps', 'logs', 'config', 'images', 'top', 'ls', 'exec', 'down', 'restart', 'stop', 'start', 'pull'];
 
     /** @var list<PermissionRule> */
     private array $rules;

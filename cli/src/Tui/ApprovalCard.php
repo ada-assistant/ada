@@ -701,7 +701,8 @@ final readonly class ApprovalCard
 
         $basename = basename($normalized);
 
-        if (\in_array($basename, self::EXECUTION_RELEVANT_SUFFIXES, true)) {
+        // the Docker daemon builds and mounts what these say, outside the sandbox
+        if (\in_array($basename, self::EXECUTION_RELEVANT_SUFFIXES, true) || 1 === preg_match('/^(?:Dockerfile(?:\..+)?|(?:docker-)?compose(?:\..+)?\.ya?ml)$/i', $basename)) {
             return true;
         }
 

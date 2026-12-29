@@ -52,6 +52,8 @@ final class PermissionRulesTest extends TestCase
         yield 'a tool outside the project' => ['/usr/local/bin/tool run', null];
         yield 'docker compose on the services' => ['docker compose exec php bin/console about', ['docker', 'compose', 'exec']];
         yield 'docker compose mounting at will' => ['docker compose run -v /:/host x', null];
+        yield 'docker compose creating from the file' => ['docker compose up -d', null];
+        yield 'docker compose building from the file' => ['docker compose build php', null];
         yield 'docker alone' => ['docker run --rm x', null];
         yield 'git push' => ['git push origin main', null];
         yield 'git reset' => ['git reset --hard', null];

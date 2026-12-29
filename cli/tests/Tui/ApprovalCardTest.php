@@ -159,6 +159,9 @@ final class ApprovalCardTest extends TestCase
         yield 'vscode settings' => ['.vscode/settings.json'];
         yield 'bin script' => ['bin/console'];
         yield 'nested makefile' => ['sub/Makefile'];
+        yield 'compose file' => ['compose.yaml'];
+        yield 'compose override' => ['docker-compose.override.yml'];
+        yield 'dockerfile' => ['docker/php/Dockerfile'];
     }
 
     public function testDoesNotWarnForAnOrdinaryFile(): void
