@@ -21,8 +21,18 @@ final readonly class CliForgeClient implements ForgeClientInterface
 
     private const int MAX_ERROR_LENGTH = 300;
 
-    /** the variables either CLI reads a token from: stripped from every other child process */
-    private const array CREDENTIAL_VARIABLES = ['GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHUB_ENTERPRISE_TOKEN', 'GITLAB_TOKEN', 'GITLAB_ACCESS_TOKEN'];
+    /**
+     * the variables either CLI reads a token from, stripped from every other child process, and the variable naming
+     * the host each token was made for when it is not the public one: a CLI would send it to whatever `--hostname` says.
+     */
+    private const array CREDENTIAL_VARIABLES = [
+        'GH_TOKEN' => ['github.com', null],
+        'GITHUB_TOKEN' => ['github.com', null],
+        'GH_ENTERPRISE_TOKEN' => [null, 'GH_HOST'],
+        'GITHUB_ENTERPRISE_TOKEN' => [null, 'GH_HOST'],
+        'GITLAB_TOKEN' => ['gitlab.com', 'GITLAB_HOST'],
+        'GITLAB_ACCESS_TOKEN' => ['gitlab.com', 'GITLAB_HOST'],
+    ];
 
     private const array FIXED_ENVIRONMENT = ['GH_PROMPT_DISABLED' => '1', 'GH_NO_UPDATE_NOTIFIER' => '1', 'NO_PROMPT' => '1', 'NO_COLOR' => '1', 'PAGER' => 'cat'];
 
@@ -47,7 +57,7 @@ final readonly class CliForgeClient implements ForgeClientInterface
         [$exitCode, $output, $error] = ($this->execute ?? self::execute(...))(
             $argv,
             null === $body ? null : json_encode($body, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_UNICODE | \JSON_INVALID_UTF8_SUBSTITUTE),
-            self::environment(),
+            self::environment($this->forge->host),
         );
 
         if (0 !== $exitCode) {
@@ -60,12 +70,15 @@ final readonly class CliForgeClient implements ForgeClientInterface
     /**
      * @return array<string, string|false>
      */
-    public static function environment(): array
+    public static function environment(string $host): array
     {
         $environment = EnvironmentFilter::forProcess();
-        foreach (self::CREDENTIAL_VARIABLES as $name) {
+        foreach (self::CREDENTIAL_VARIABLES as $name => [$publicHost, $hostVariable]) {
             $value = getenv($name);
-            if (false !== $value && '' !== $value) {
+            $declared = null === $hostVariable ? '' : strtolower((string) getenv($hostVariable));
+            // `GITLAB_HOST` may be written as an address
+            $declared = (string) (parse_url($declared, \PHP_URL_HOST) ?? $declared);
+            if (false !== $value && '' !== $value && ($host === $publicHost || ('' !== $declared && $host === $declared))) {
                 $environment[$name] = $value;
             }
         }
