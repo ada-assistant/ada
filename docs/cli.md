@@ -164,6 +164,7 @@ and leaves when the turn ends; **Esc** stops the turn and hands it back.
 | `/plan` | Toggles plan mode: the assistant explores and proposes a plan before editing (also **Shift+Tab**). |
 | `/diff [ada] [--staged]` | Shows the uncommitted changes; `ada` keeps only the files `ada` changed. |
 | `/undo` | Reverts the files `ada` changed since your last message. |
+| `/hooks [approve\|revoke]` | Lists the hooks; approves or turns off the project's. |
 | `/compact` | Folds the older messages into a summary to free room in the context. |
 | `/init` | Asks the assistant to explore the project and write its `AGENTS.md`. |
 | `/remember <note>` | Adds a note to the project's `AGENTS.md`, read at the start of every conversation there. |
@@ -218,6 +219,37 @@ description: Review the diff and propose a commit message
 ---
 Read the uncommitted changes, then propose a commit message. Focus: $ARGUMENTS
 ```
+
+### Hooks
+
+A hook is a command of yours that runs around what the assistant does. `~/.config/ada/hooks.json` holds
+yours; a project may ship its own in `.agents/hooks.json`.
+
+```json
+{
+  "before_tool": [{ "tools": ["shell_run"], "run": "scripts/guard.sh" }],
+  "after_tool": [{ "tools": ["fs_edit", "fs_write"], "run": "vendor/bin/php-cs-fixer fix \"$ADA_HOOK_PATH\"" }],
+  "turn_end": [{ "run": "say done" }]
+}
+```
+
+| Event | What it does |
+|---|---|
+| `before_tool` | A non-zero exit refuses the call; what the hook printed is given to the assistant. |
+| `after_tool` | Runs after a call that went through; what it printed is added to the result, so the assistant sees what a formatter changed. `/undo` still reverts the file. |
+| `turn_end` | Runs when a turn is over (10 seconds at most). |
+
+`tools` names the tools a hook applies to; without it, all of them. A hook runs like a command of the
+assistant: in the sandbox (even with `--no-sandbox`), without network, from the project folder, 30 seconds
+at most. It reads the
+call from variables, never from its command line: `ADA_HOOK_TOOL`, `ADA_HOOK_PATH` (the first path of the
+call), `ADA_HOOK_PATHS` (one per line), `ADA_HOOK_COMMAND` (a shell command) and `ADA_HOOK_ARGUMENTS`
+(the arguments, as JSON). Quote them: `"$ADA_HOOK_PATH"`.
+
+**A project's hooks do nothing until you approve them**: `/hooks` shows them, `/hooks approve` accepts the
+file as it is, and any change to it asks again; `/hooks revoke` turns them off. A hook can refuse a call or
+add to its result, never allow what would have been refused. Where no sandbox is available, hooks do not
+run and a tool guarded by a `before_tool` hook is refused.
 
 ### GitHub and GitLab
 

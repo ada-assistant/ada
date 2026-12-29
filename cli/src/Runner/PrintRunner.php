@@ -225,6 +225,13 @@ final class PrintRunner
             }
         }
         $bundle->session->close();
+        if ($done) {
+            try {
+                $bundle->hooks?->turnEnded();
+            } catch (\Throwable) {
+                // a hook never changes how the run ends
+            }
+        }
         $summary = null === $conversation ? null : ['uuid' => $conversation->uuid, 'model' => $conversation->model];
 
         if (!$done && $interrupted()) {
