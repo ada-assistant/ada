@@ -195,10 +195,29 @@ final class ReverseTransport extends BaseTransport
                 throw new ConnectionException('The device tool budget for this turn has been exhausted.');
             }
 
-            usleep((int) ($this->pollIntervalSeconds * 1_000_000));
+            $this->pause();
         }
 
         return $fiber->getReturn();
+    }
+
+    /**
+     * Between two looks at the mailbox. A sub-task running beside others gives them the hand meanwhile
+     * (App\Ai\Toolbox\DelegationInterleavingExecutor resumes it), and still only looks again once the
+     * interval has passed: the mailbox is a table.
+     */
+    private function pause(): void
+    {
+        if (null === $this->subagentScope?->slot()) {
+            usleep((int) ($this->pollIntervalSeconds * 1_000_000));
+
+            return;
+        }
+
+        $until = microtime(true) + $this->pollIntervalSeconds;
+        do {
+            \Fiber::suspend();
+        } while (microtime(true) < $until);
     }
 
     /**
