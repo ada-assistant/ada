@@ -60,7 +60,7 @@ final class UsageApiTest extends WebTestCase
         $this->record($this->admin, UsageSource::CHAT, 'big', 500);
         $this->record(null, UsageSource::UTILITY, 'small', 50, '');
         // what is left of a deleted account
-        self::getContainer()->get(Connection::class)->insert('usage_record', ['day' => date('Y-m-d'), 'source' => 'chat', 'tier' => 'fast', 'model' => 'big', 'input_tokens' => 7]);
+        self::getContainer()->get(Connection::class)->insert('usage_record', ['day' => gmdate('Y-m-d'), 'source' => 'chat', 'tier' => 'fast', 'model' => 'big', 'input_tokens' => 7]);
     }
 
     public function testTheInstanceUsageIsTheAdministratorsOnly(): void
@@ -114,7 +114,7 @@ final class UsageApiTest extends WebTestCase
 
         $data = $this->api($this->client, 'GET', '/api/web/admin/usage?group_by=month&user='.$this->user->getId());
 
-        self::assertSame([date('Y-m')], array_column($data['rows'], 'key'));
+        self::assertSame([gmdate('Y-m')], array_column($data['rows'], 'key'));
         self::assertSame(100, $data['total']['input_tokens']);
     }
 
@@ -145,7 +145,7 @@ final class UsageApiTest extends WebTestCase
         $lines = array_map(static fn (string $line) => str_getcsv($line, ',', '"', ''), explode("\n", trim((string) $this->client->getInternalResponse()->getContent())));
         self::assertSame(['day', 'account', 'source'], \array_slice($lines[0], 0, 3));
         self::assertEqualsCanonicalizing(["'=cmd@example.test", 'boss@example.test', 'instance', 'deleted account'], array_column(\array_slice($lines, 1), 1));
-        self::assertSame(['from' => date('Y-m-01'), 'to' => date('Y-m-d')], $this->journal('admin.usage_exported')[0]['context']);
+        self::assertSame(['from' => gmdate('Y-m-01'), 'to' => gmdate('Y-m-d')], $this->journal('admin.usage_exported')[0]['context']);
     }
 
     public function testSomeoneReadsTheirOwnHistoryOnly(): void
@@ -155,7 +155,7 @@ final class UsageApiTest extends WebTestCase
 
         $data = $this->api($this->client, 'GET', '/api/web/me/usage/history');
 
-        self::assertSame([date('Y-m')], array_column($data['months'], 'month'));
+        self::assertSame([gmdate('Y-m')], array_column($data['months'], 'month'));
         self::assertSame(100, $data['months'][0]['total']['input_tokens']);
         self::assertSame([['small', 100]], array_map(static fn (array $row) => [$row['model'], $row['input_tokens']], $data['months'][0]['rows']));
     }

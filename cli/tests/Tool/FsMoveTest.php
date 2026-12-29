@@ -28,6 +28,24 @@ final class FsMoveTest extends TestCase
         self::assertSame('a', file_get_contents($this->root.'/b.txt'));
     }
 
+    public function testASymlinkIsNotMovedNorWhatItPointsAt(): void
+    {
+        $tool = $this->tool();
+        file_put_contents($this->root.'/real.txt', 'a');
+        symlink($this->root.'/real.txt', $this->root.'/link.txt');
+
+        try {
+            $tool->call(['from' => 'link.txt', 'to' => 'b.txt']);
+            self::fail('Expected a ToolCallException.');
+        } catch (ToolCallException $e) {
+            self::assertStringContainsString('symlink', $e->getMessage());
+        }
+
+        self::assertFileExists($this->root.'/real.txt');
+        self::assertTrue(is_link($this->root.'/link.txt'));
+        self::assertFileDoesNotExist($this->root.'/b.txt');
+    }
+
     public function testMovesADirectoryWithItsContent(): void
     {
         $tool = $this->tool();

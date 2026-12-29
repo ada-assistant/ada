@@ -8,8 +8,8 @@ use Ada\Cli\Session\ChatSessionInterface;
 
 /**
  * What the last request weighed (the tokens the model read: prompt, tools, history, tool results) and
- * the ceiling the server puts on it. The ceiling is asked once per login, on first use: a server that
- * cannot say leaves the gauge with the size alone.
+ * the ceiling the server puts on it: the one of the conversation's tier, else the instance's. Both are
+ * asked once per login, on first use: a server that cannot say leaves the gauge with the size alone.
  */
 final class ContextGauge
 {
@@ -17,10 +17,15 @@ final class ContextGauge
     private bool $ceilingLoaded = false;
     private ?int $ceiling = null;
 
+    /** @var array<string, int> */
+    private array $byTier = [];
+    private ?string $defaultTier = null;
+
     /**
      * @param \Closure(): ?ChatSessionInterface $session
+     * @param (\Closure(): ?string)|null        $tier    the name of the conversation's tier, null for the server's default
      */
-    public function __construct(private readonly \Closure $session)
+    public function __construct(private readonly \Closure $session, private readonly ?\Closure $tier = null)
     {
     }
 
@@ -70,9 +75,26 @@ final class ContextGauge
             } catch (\Throwable) {
                 $this->ceiling = null;
             }
+
+            $this->byTier = [];
+            $this->defaultTier = null;
+            try {
+                foreach ($session->tiers() as $tier) {
+                    if (null !== $tier->contextBudget && $tier->contextBudget > 0) {
+                        $this->byTier[$tier->name] = $tier->contextBudget;
+                    }
+
+                    if ($tier->isDefault) {
+                        $this->defaultTier = $tier->name;
+                    }
+                }
+            } catch (\Throwable) {
+            }
         }
 
-        return $this->ceiling;
+        $name = (null === $this->tier ? null : ($this->tier)()) ?? $this->defaultTier;
+
+        return $this->byTier[$name ?? ''] ?? $this->ceiling;
     }
 
     public function forgetCeiling(): void

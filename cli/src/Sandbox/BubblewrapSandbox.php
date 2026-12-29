@@ -16,7 +16,10 @@ final class BubblewrapSandbox implements Sandbox
     /** cap on the entries scanned under the working directory to mask what the deny list protects */
     private const int MAX_SCANNED_ENTRIES = 200_000;
 
-    public function __construct(private readonly string $binary, private readonly string $home, private readonly bool $readOnly = false)
+    /**
+     * @param list<string> $readable files of the home directory a command may read
+     */
+    public function __construct(private readonly string $binary, private readonly string $home, private readonly bool $readOnly = false, private readonly array $readable = [])
     {
     }
 
@@ -34,6 +37,9 @@ final class BubblewrapSandbox implements Sandbox
         $toolchains = [];
         foreach (self::HOME_TOOLCHAIN_DIRECTORIES as $directory) {
             array_push($toolchains, '--ro-bind-try', $this->home.'/'.$directory, $this->home.'/'.$directory);
+        }
+        foreach ($this->readable as $file) {
+            array_push($toolchains, '--ro-bind-try', $file, $file);
         }
 
         $masked = $denyList->existingMatches($root) ?? throw new SandboxException('This workspace is too large to mask its protected files; run with --no-sandbox or from a smaller root.');

@@ -163,7 +163,7 @@ final class ChatScreen
         $this->welcome = new WelcomeBanner($this->runtime->workspace->base);
         $this->transcript = new Transcript($this->layout->transcriptContainer, $this->welcome);
         $this->statusBar = new StatusBar($this->layout->statusLine, $this->clock, $this->runtime->workspace->base);
-        $this->gauge = new ContextGauge(fn (): ?ChatSessionInterface => $this->session);
+        $this->gauge = new ContextGauge(fn (): ?ChatSessionInterface => $this->session, fn (): ?string => $this->effectiveTierName());
         $this->notifier = new Notifier($tui->getTerminal(), $this->runtime->settings);
         $this->programStatus = new ProgramStatusReporter($tui->getTerminal(), $this->runtime->settings);
         $this->loginFlow = new LoginFlowController($this->clock, $this->insecure, $this->say(...), $this->setLoginActivity(...));

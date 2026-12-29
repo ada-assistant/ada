@@ -324,6 +324,43 @@ final class ChatSessionTest extends TestCase
         self::assertSame([500_000, 1_000_000], $waits);
     }
 
+    public function testAToolAnswerTooLargeForTheServerIsSaidInItsPlace(): void
+    {
+        $bodies = [];
+        $apiClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$bodies): MockResponse {
+            if (str_ends_with($url, '/api/cli/session')) {
+                return new MockResponse(self::sessionAnnounceResponse());
+            }
+            if (str_contains($url, '/rpc')) {
+                $bodies[] = json_decode((string) $options['body'], true);
+
+                return 1 === \count($bodies)
+                    ? new MockResponse('{"status":413,"detail":"Too large","code":"payload_too_large"}', ['http_code' => 413, 'response_headers' => ['Content-Type' => 'application/problem+json']])
+                    : new MockResponse('{}');
+            }
+
+            return new MockResponse(json_encode([
+                'uuid' => 'conv-1', 'id' => 1, 'privacy' => 'private',
+                'mercure' => ['jwt' => 'jwt-2', 'topics' => ['user/1/device/pub-1']],
+            ], \JSON_THROW_ON_ERROR));
+        });
+        $rpcRequest = ['jsonrpc' => '2.0', 'id' => 'r-1', 'method' => 'tools/call', 'params' => ['name' => 'fs_read', 'arguments' => ['path' => 'a.txt']]];
+        $sseClient = new MockHttpClient(static fn (): MockResponse => new MockResponse(
+            ['data: '.json_encode($rpcRequest, \JSON_THROW_ON_ERROR)."\n\n"],
+            ['response_headers' => ['content-type' => 'text/event-stream']],
+        ));
+
+        $session = $this->session($apiClient, $sseClient, [new FakeTool('fs_read', readOnly: true)]);
+        $session->announce();
+        $session->startConversation('hello');
+        $session->pump();
+
+        self::assertCount(2, $bodies);
+        self::assertSame('r-1', $bodies[1]['id']);
+        self::assertTrue($bodies[1]['result']['isError']);
+        self::assertStringContainsString('too large', $bodies[1]['result']['content'][0]['text']);
+    }
+
     public function testAServerThatRestartsDoesNotBreakTheHeartbeat(): void
     {
         $apiClient = new MockHttpClient(static function (string $method, string $url): MockResponse {

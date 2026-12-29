@@ -6,7 +6,8 @@ namespace Ada\Cli\Tool;
 
 /**
  * Writes through a temp file + `rename()`, so a crash or a killed process never leaves the target
- * half-written.
+ * half-written. A file with several names is written in place instead: a rename would give this name
+ * a new inode and leave the other ones on the old content.
  */
 final class AtomicFileWriter
 {
@@ -17,6 +18,19 @@ final class AtomicFileWriter
      */
     public static function write(string $resolved, string $content, string $displayPath, ?int $mode = null): void
     {
+        $stat = is_file($resolved) && !is_link($resolved) ? @stat($resolved) : false;
+        if (false !== $stat && $stat['nlink'] > 1) {
+            if (false === @file_put_contents($resolved, $content, \LOCK_EX)) {
+                throw ToolCallException::because(\sprintf('Could not write "%s".', $displayPath));
+            }
+
+            if (null !== $mode) {
+                @chmod($resolved, $mode);
+            }
+
+            return;
+        }
+
         $temporary = \dirname($resolved).'/.'.basename($resolved).'.ada-tmp-'.bin2hex(random_bytes(4));
         if (false === file_put_contents($temporary, $content)) {
             throw ToolCallException::because(\sprintf('Could not write "%s".', $displayPath));

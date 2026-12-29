@@ -70,7 +70,7 @@ final class FsWrite implements LocalToolInterface, UndoableToolInterface
         }
 
         if (!is_file($resolved)) {
-            return [new UndoEntry(UndoKind::Write, $path, null, (string) $arguments['content'])];
+            return [new UndoEntry(UndoKind::Write, $path, null, (string) $arguments['content'], createdDirs: FsMove::missingDirsOf([$resolved], $this->pathGuard))];
         }
 
         if (filesize($resolved) > self::MAX_BYTES) {

@@ -22,6 +22,7 @@ final readonly class Tier
         public string $privacy,
         public array $reasoningModes,
         public bool $vision = false,
+        public ?int $contextBudget = null,
     ) {
     }
 
@@ -57,6 +58,7 @@ final readonly class Tier
             (string) ($data['privacy'] ?? 'public'),
             array_map(ReasoningMode::fromArray(...), $reasoning),
             (bool) ($data['vision'] ?? false),
+            isset($data['context_budget']) ? (int) $data['context_budget'] : null,
         );
     }
 }

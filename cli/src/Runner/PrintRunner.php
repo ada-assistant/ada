@@ -52,6 +52,7 @@ final class PrintRunner
     private const float POLL_INTERVAL_SECONDS = 0.1;
     private const float MAX_WAIT_SECONDS = 180.0;
     private const int MAX_DENIALS = 10;
+    private const int STDIN_GRACE_SECONDS = 2;
     // a failed turn ends before the server says why: its `error` follows the `turn_complete`
     private const float LATE_ERROR_GRACE_SECONDS = 1.0;
 
@@ -60,7 +61,7 @@ final class PrintRunner
 
     /**
      * @param (\Closure(\Ada\Cli\Auth\Credentials, string, bool, PrintToolOptions, bool, Settings): ChatSessionBundle)|null $sessionFactory
-     * @param (\Closure(): ?string)|null                                                                                    $readStdin      the piped input, null when stdin is a terminal
+     * @param (\Closure(bool): ?string)|null                                                                                $readStdin      the piped input, null when stdin is a terminal
      * @param (\Closure(float): void)|null                                                                                  $sleep
      */
     public function __construct(
@@ -530,17 +531,28 @@ final class PrintRunner
     private function resolveMessage(?string $prompt): ?string
     {
         $parts = array_filter(
-            [null === $prompt ? '' : trim($prompt), trim((string) ($this->readStdin ?? self::readPipedStdin(...))())],
+            [null === $prompt ? '' : trim($prompt), trim((string) ($this->readStdin ?? self::readPipedStdin(...))(null !== $prompt && '' !== trim($prompt)))],
             static fn (string $part): bool => '' !== $part,
         );
 
         return [] === $parts ? null : implode("\n\n", $parts);
     }
 
-    private static function readPipedStdin(): ?string
+    /**
+     * @param bool $optional a message was already given: an input left open and silent (a CI runner's) is not waited for
+     */
+    private static function readPipedStdin(bool $optional = false): ?string
     {
         if (stream_isatty(\STDIN)) {
             return null;
+        }
+
+        if ($optional) {
+            $read = [\STDIN];
+            $write = $except = null;
+            if (1 !== @stream_select($read, $write, $except, self::STDIN_GRACE_SECONDS)) {
+                return null;
+            }
         }
 
         $piped = stream_get_contents(\STDIN);

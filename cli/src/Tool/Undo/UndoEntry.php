@@ -15,7 +15,7 @@ final readonly class UndoEntry
      * @param ?string                                                                                             $before      content before a write (null: the file did not exist), or what a move overwrote
      * @param ?string                                                                                             $after       content a write produced: `/undo` only reverts a file still in that state
      * @param ?string                                                                                             $to          where a move went
-     * @param list<string>                                                                                        $createdDirs folders a batch of moves created, deepest first: removed again if still empty
+     * @param list<string>                                                                                        $createdDirs folders the call created, deepest first: removed again if still empty
      * @param list<array{path: string, kind: 'file'|'dir'|'link', content: ?string, mode: ?int, target: ?string}> $tree        what a delete removed, children before their directory
      */
     public function __construct(
