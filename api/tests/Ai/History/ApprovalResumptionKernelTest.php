@@ -27,6 +27,7 @@ use App\Enum\ApprovalStatus;
 use App\EventListener\ToolCallApprovalListener;
 use App\Factory\UserFactory;
 use App\Message\UserMessage;
+use App\Tests\Double\NullMercureHub;
 use App\Tests\Double\StubAgentFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\AI\Agent\AgentInterface;
@@ -193,6 +194,36 @@ final class ApprovalResumptionKernelTest extends KernelTestCase
         $tools = array_column($rows[0]->getSteps() ?? [], 'tool');
         self::assertSame('fs_read', $tools[0]);
         self::assertNotContains(false, array_column($rows[0]->getSteps() ?? [], 'ok'), 'the step of the call that waited is not kept beside the one that ran');
+    }
+
+    public function testTheBubbleThatWaitedIsToldToGoOnWithItsSteps(): void
+    {
+        [$conversation, $user, $question, $waiting, $approval] = $this->aTurnWaitingForAnApproval(ApprovalStatus::APPROVED);
+        $step = static fn (string $tool, ?bool $ok): array => ['tool' => $tool, 'detail' => null, 'started_at' => '2026-12-29T10:00:00+00:00', 'ended_at' => '2026-12-29T10:00:01+00:00', 'ok' => $ok];
+        $waiting->setSteps([$step('fs_read', true), $step('fs_edit', false)]);
+        self::getContainer()->get(EntityManagerInterface::class)->flush();
+        $waitingId = $waiting->getId();
+
+        $this->runWith($conversation, $user, new UserMessage('Fix the bug', (int) $conversation->getId(), $user->getId(), $question->getId(), $approval->getId()));
+
+        $hub = self::getContainer()->get(NullMercureHub::class);
+        $resumed = $hub->events('assistant_resumed');
+        self::assertCount(1, $resumed);
+        self::assertSame($waitingId, $resumed[0]['message_id']);
+        self::assertSame(['fs_read'], array_column($resumed[0]['steps'], 'tool'), 'the step of the call that waited comes back when it runs');
+
+        $final = $hub->events('assistant_final');
+        self::assertCount(1, $final);
+        self::assertSame($resumed[0]['stream_id'], $final[0]['stream_id']);
+        self::assertSame('fs_read', $final[0]['steps'][0]['tool'], 'the answer still shows what the first half did');
+    }
+
+    public function testAnOrdinaryTurnAnnouncesNoResumption(): void
+    {
+        [$conversation, $user, $question] = $this->aTurnWaitingForAnApproval(ApprovalStatus::APPROVED);
+        $this->runWith($conversation, $user, new UserMessage('Fix the bug', (int) $conversation->getId(), $user->getId(), $question->getId()));
+
+        self::assertSame([], self::getContainer()->get(NullMercureHub::class)->events('assistant_resumed'));
     }
 
     public function testAnOrdinaryTurnIsUntouched(): void

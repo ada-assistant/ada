@@ -36,17 +36,23 @@ final readonly class RunningTurnStore
 
     /**
      * @param list<Step> $steps
+     * @param ?int       $resumes the answer this turn goes on from and will replace (ApprovalResumption); kept by the later saves of the same stream
      */
-    public function save(int $conversationId, string $streamId, array $steps): void
+    public function save(int $conversationId, string $streamId, array $steps, ?int $resumes = null): void
     {
         $item = $this->cache->getItem($this->key($conversationId));
-        $item->set(['stream_id' => $streamId, 'steps' => $steps]);
+        $known = $item->isHit() ? $item->get() : null;
+        if (null === $resumes && \is_array($known) && $streamId === ($known['stream_id'] ?? null)) {
+            $resumes = $known['resumes'] ?? null;
+        }
+
+        $item->set(['stream_id' => $streamId, 'steps' => $steps, 'resumes' => $resumes]);
         $item->expiresAfter(self::TTL_SECONDS);
         $this->cache->save($item);
     }
 
     /**
-     * @return array{stream_id: string, steps: list<Step>}|null
+     * @return array{stream_id: string, steps: list<Step>, resumes?: ?int}|null
      */
     public function get(int $conversationId): ?array
     {

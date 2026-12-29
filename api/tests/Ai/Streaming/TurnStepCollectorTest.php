@@ -32,6 +32,22 @@ final class TurnStepCollectorTest extends TestCase
         self::assertSame([1, 2, '2-0'], [$collector->userId(), $collector->conversationId(), $collector->streamId()]);
     }
 
+    public function testATurnThatGoesOnAfterAnApprovalKeepsWhatItAlreadyShowed(): void
+    {
+        $earlier = ['tool' => 'fs_read', 'detail' => 'calc.php', 'started_at' => '2026-10-05T09:59:00+00:00', 'ended_at' => '2026-10-05T09:59:01+00:00', 'ok' => true];
+        $collector = new TurnStepCollector(new MockClock('2026-10-05T10:00:00+00:00'));
+        $collector->begin(1, 2, '2-2', [$earlier]);
+        $collector->open('fs_edit', 'calc.php');
+        $collector->close(true);
+
+        self::assertSame(['fs_read', 'fs_edit'], array_column($collector->steps(), 'tool'));
+        self::assertSame($earlier, $collector->steps()[0]);
+
+        $collector->begin(1, 2, '2-2', [$earlier]);
+
+        self::assertSame([$earlier], $collector->steps(), 'a replayed attempt starts from the same steps');
+    }
+
     public function testAStretchOfThinkingIsAStepWithItsTimesOnly(): void
     {
         $clock = new MockClock('2026-10-05T10:00:00+00:00');

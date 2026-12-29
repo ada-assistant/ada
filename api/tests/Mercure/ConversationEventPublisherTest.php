@@ -85,6 +85,17 @@ final class ConversationEventPublisherTest extends TestCase
         self::assertNull($decoded['steps'][0]['ok']);
     }
 
+    public function testAResumedTurnNamesTheAnswerItGoesOnFromAndItsSteps(): void
+    {
+        $step = ['tool' => 'web_search', 'detail' => null, 'started_at' => '2026-10-05T10:00:00+00:00', 'ended_at' => '2026-10-05T10:00:01+00:00', 'ok' => true];
+
+        $decoded = $this->publishedPayload(static fn (ConversationEventPublisher $p) => $p->resumeAssistantStream(1, 42, '42-2', 17, [$step]));
+
+        self::assertSame(['assistant_resumed', '42-2', 17], [$decoded['type'], $decoded['stream_id'], $decoded['message_id']]);
+        self::assertSame(['web_search'], array_column($decoded['steps'], 'tool'));
+        self::assertArrayHasKey('label', $decoded['steps'][0]);
+    }
+
     public function testADelegationCarriesTheCallsOfItsSubTask(): void
     {
         $call = ['tool' => 'web_fetch', 'detail' => 'example.org', 'started_at' => '2026-10-05T10:00:01+00:00', 'ended_at' => null, 'ok' => null];

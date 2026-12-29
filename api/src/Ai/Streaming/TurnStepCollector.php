@@ -51,10 +51,13 @@ class TurnStepCollector implements ResetInterface
     {
     }
 
-    public function begin(int $userId, int $conversationId, string $streamId): void
+    /**
+     * @param list<Step> $earlier what the turn already showed before it stopped on an approval: it goes on under the same list
+     */
+    public function begin(int $userId, int $conversationId, string $streamId, array $earlier = []): void
     {
         $this->delegations = [];
-        $this->steps = [];
+        $this->steps = $earlier;
         $this->userId = $userId;
         $this->conversationId = $conversationId;
         $this->streamId = $streamId;
