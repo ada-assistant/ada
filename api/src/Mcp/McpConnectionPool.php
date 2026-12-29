@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\Mcp;
 
+use App\Ai\Subagent\DelegationSlot;
 use Symfony\Contracts\Service\ResetInterface;
 
 /**
@@ -27,7 +28,7 @@ class McpConnectionPool implements ResetInterface
     /** @var array<string, McpConnection> */
     private array $connections = [];
 
-    public function __construct(private readonly McpConnectionFactory $factory)
+    public function __construct(private readonly McpConnectionFactory $factory, private readonly ?DelegationSlot $slot = null)
     {
     }
 
@@ -39,6 +40,12 @@ class McpConnectionPool implements ResetInterface
         // keyed by the source's tool prefix too: two source types would have independent
         // auto-increment sequences
         $key = $source->toolPrefix().':'.$id;
+
+        // sub-tasks running side by side each get a connection of their own: one transport waits for one
+        // answer at a time, and two of them would be waiting on it
+        if (null !== ($slot = $this->slot?->current())) {
+            $key .= ':'.$slot;
+        }
 
         return $this->connections[$key] ??= $this->factory->create($source);
     }

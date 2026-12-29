@@ -38,12 +38,12 @@ use Symfony\Contracts\Service\ResetInterface;
  */
 class SubagentScope implements ResetInterface
 {
-    private bool $active = false;
-    private int $iteration = 0;
+    // what belongs to one running sub-task, by its slot ('' when delegations do not overlap): several
+    // of one round run side by side (App\Ai\Toolbox\DelegationInterleavingExecutor)
+    /** @var array<int|string, array{iteration: int, tier: ?Tier, sliceEndsAt: ?float}> */
+    private array $running = [];
     private int $delegations = 0;
     private ?\DateTimeImmutable $turnStartedAt = null;
-    private ?Tier $tier = null;
-    private ?float $sliceEndsAt = null;
     /** @var list<string> */
     private array $reports = [];
 
@@ -54,6 +54,7 @@ class SubagentScope implements ResetInterface
         private readonly float $maxDuration = 600.0,
         #[Autowire('%env(int:ada:ADA_SUBAGENT_MAX_DELEGATIONS)%')]
         private readonly int $maxDelegations = 3,
+        private readonly ?DelegationSlot $slot = null,
     ) {
     }
 
@@ -65,28 +66,22 @@ class SubagentScope implements ResetInterface
     // caller, SubagentRunner, always passes one.
     public function enter(?Tier $tier = null): void
     {
-        $this->active = true;
-        $this->iteration = 0;
-        $this->tier = $tier;
-        $this->sliceEndsAt = $this->sliceEnd();
+        $this->running[$this->key()] = ['iteration' => 0, 'tier' => $tier, 'sliceEndsAt' => $this->sliceEnd()];
     }
 
     public function leave(): void
     {
-        $this->active = false;
-        $this->iteration = 0;
-        $this->tier = null;
-        $this->sliceEndsAt = null;
+        unset($this->running[$this->key()]);
     }
 
     public function isActive(): bool
     {
-        return $this->active;
+        return isset($this->running[$this->key()]);
     }
 
     public function activeTier(): ?Tier
     {
-        return $this->tier;
+        return $this->running[$this->key()]['tier'] ?? null;
     }
 
     /**
@@ -94,7 +89,12 @@ class SubagentScope implements ResetInterface
      */
     public function nextIteration(): int
     {
-        return ++$this->iteration;
+        $key = $this->key();
+        if (!isset($this->running[$key])) {
+            return 1;
+        }
+
+        return ++$this->running[$key]['iteration'];
     }
 
     /**
@@ -153,8 +153,9 @@ class SubagentScope implements ResetInterface
      */
     public function isTimeExhausted(): bool
     {
-        if (null !== $this->sliceEndsAt) {
-            return $this->now() >= $this->sliceEndsAt;
+        $sliceEndsAt = $this->running[$this->key()]['sliceEndsAt'] ?? null;
+        if (null !== $sliceEndsAt) {
+            return $this->now() >= $sliceEndsAt;
         }
 
         return $this->maxDuration > 0 && null !== $this->turnStartedAt && $this->elapsedSeconds() >= $this->maxDuration;
@@ -182,12 +183,24 @@ class SubagentScope implements ResetInterface
 
     public function reset(): void
     {
-        $this->active = false;
-        $this->iteration = 0;
+        $this->running = [];
         $this->delegations = 0;
         $this->turnStartedAt = null;
-        $this->tier = null;
-        $this->sliceEndsAt = null;
         $this->reports = [];
+    }
+
+    /**
+     * The delegation that has the hand while several run side by side, null otherwise: code that waits
+     * (the device transport) gives the hand back instead of sleeping, and what is kept per sub-task
+     * (its connection to the device) is filed under it.
+     */
+    public function slot(): ?int
+    {
+        return $this->slot?->current();
+    }
+
+    private function key(): int|string
+    {
+        return $this->slot?->current() ?? '';
     }
 }
