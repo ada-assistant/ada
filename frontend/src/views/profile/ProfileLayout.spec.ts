@@ -45,7 +45,7 @@ let wide = true
 
 // the real profile routes, under a stand-in login: what the page does depends on how they nest
 async function setup(path = '/profile/account', settle = true) {
-  vi.stubGlobal('matchMedia', (query: string) => ({ matches: wide && query.includes('1200px'), addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: wide && query.includes('1280px'), addEventListener: vi.fn(), removeEventListener: vi.fn() }))
   const profile = routes.filter((r) => r.path === '/profile')
   const router = createRouter({ history: createMemoryHistory(), routes: [...profile, { path: '/login', name: 'login', component: { template: '<i />' } }] })
   await router.push(path)
@@ -90,6 +90,7 @@ describe('profile', () => {
     const { wrapper } = await setup('/profile/security')
     expect(wrapper.find('#security').exists()).toBe(true)
     expect(wrapper.find('#account').exists()).toBe(false)
+    expect(wrapper.find('nav').attributes('aria-label')).toBe('profile.heading')
     const links = wrapper.findAll('nav a')
     expect(links.map((a) => a.attributes('href'))).toEqual(['account', 'preferences', 'notifications', 'assistant', 'security', 'devices', 'channels', 'usage'].map((id) => `/profile/${id}`))
     expect(wrapper.find('nav [aria-current="page"]').attributes('href')).toBe('/profile/security')

@@ -3,8 +3,8 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useScrollEdge } from '@/composables/useScrollEdge'
 import { registerScroller } from '@/lib/pageScroll'
 
-const props = withDefaults(defineProps<{ width?: 'narrow' | 'wide' | '2xl' | '3xl' | '4xl' | '5xl'; description?: string | null }>(), { width: '3xl' })
-const maxWidth = computed(() => ({ narrow: 'max-w-2xl', wide: 'max-w-5xl', '2xl': 'max-w-2xl', '3xl': 'max-w-3xl', '4xl': 'max-w-4xl', '5xl': 'max-w-5xl' })[props.width])
+const props = withDefaults(defineProps<{ width?: 'narrow' | 'wide' | 'split' | '2xl' | '3xl' | '4xl' | '5xl'; description?: string | null }>(), { width: '3xl' })
+const maxWidth = computed(() => ({ narrow: 'max-w-2xl', wide: 'max-w-5xl', split: 'max-w-6xl', '2xl': 'max-w-2xl', '3xl': 'max-w-3xl', '4xl': 'max-w-4xl', '5xl': 'max-w-5xl' })[props.width])
 const el = ref<HTMLElement | null>(null)
 useScrollEdge(el)
 let unregister: (() => void) | undefined

@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { api, ApiError, call } from '@/api/client'
+import SplitLayout from '@/components/layout/SplitLayout.vue'
 import FactRow from '@/components/memory/FactRow.vue'
 import MemorySkeleton from '@/components/memory/MemorySkeleton.vue'
 import MemoryTransfer from '@/components/memory/MemoryTransfer.vue'
@@ -136,7 +137,7 @@ watch(
   </PageHeader>
   <PageHeader v-else leading="menu" :title="t('memory.heading')" title-on-scroll />
 
-  <PageBody width="wide">
+  <PageBody width="split">
     <ErrorState v-if="loadError" :error="loadError" @retry="load" />
     <template v-else-if="!store.loaded">
       <!-- the page's own header is static: only the figures and the two columns' content are still on their way -->
@@ -186,8 +187,8 @@ watch(
       </FormSection>
 
       <!-- with no theme yet there is no second column to keep room for -->
-      <div :class="cn('items-start gap-8', desktop && store.themes.length > 0 && 'grid [grid-template-columns:240px_minmax(0,1fr)]')">
-        <aside v-if="showList" class="flex flex-col gap-6 md:sticky md:top-[calc(var(--app-header-h)+1.5rem)]">
+      <SplitLayout :split="desktop && store.themes.length > 0" list-as="aside">
+        <template v-if="showList" #list>
           <div v-if="store.themes.length > 0">
             <SectionHeading class="mb-2 px-2.5">{{ t('memory.themes') }}</SectionHeading>
             <ul class="flex flex-col gap-0.5">
@@ -222,7 +223,7 @@ watch(
               <Button :as="RouterLink" :to="{ name: 'profile-assistant' }" variant="secondary">{{ t('memory.generation_off.action') }}</Button>
             </template>
           </div>
-        </aside>
+        </template>
 
         <section v-if="showPanel" class="min-w-0">
           <template v-if="searching">
@@ -243,7 +244,7 @@ watch(
           </template>
           <ThemePanel v-else-if="selected" :key="selected.id ?? 0" :theme="selected" v-model:audience="audience" :filter="filter" @deleted="afterDelete" />
         </section>
-      </div>
+      </SplitLayout>
     </template>
   </PageBody>
 </template>
