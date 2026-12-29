@@ -54,8 +54,16 @@ final class BackgroundTasks
             throw ToolCallException::because(\sprintf('%d background tasks are already running: kill one (shell_kill) or wait for it to end.', self::MAX_RUNNING));
         }
 
+        // the output goes straight to the task: read back from the process and then cleared, what arrived in between was lost
+        $early = '';
+        $write = static function (string $data) use (&$early): void {
+            $early .= $data;
+        };
         try {
-            $process->start();
+            $process->disableOutput();
+            $process->start(static function (string $type, string $data) use (&$write): void {
+                $write($data);
+            });
         } catch (\Throwable $e) {
             ShellRun::removeDirectory($tmp);
 
@@ -63,6 +71,8 @@ final class BackgroundTasks
         }
 
         $task = new BackgroundTask(bin2hex(random_bytes(6)), $this->conversation->uuid() ?? '', $command, $cwd, $process, $process->getPid(), $tmp, $this->clock->now());
+        $task->append($early);
+        $write = $task->append(...);
         $this->tasks[$task->id] = $task;
         $this->prune();
 
@@ -72,12 +82,9 @@ final class BackgroundTasks
     public function poll(): void
     {
         foreach ($this->tasks as $task) {
-            if ($task->isRunning()) {
-                $this->drain($task);
-                if (!$task->process->isRunning()) {
-                    $this->drain($task);
-                    $this->finish($task, TaskStatus::Exited);
-                }
+            // asking the process is what reads its pipes, the last bytes included once it has ended
+            if ($task->isRunning() && !$task->process->isRunning()) {
+                $this->finish($task, TaskStatus::Exited);
             }
         }
     }
@@ -139,7 +146,7 @@ final class BackgroundTasks
         }
 
         $this->group->terminate($task->process, $task->pgid);
-        $this->drain($task);
+        $task->process->isRunning();
         $this->finish($task, TaskStatus::Killed);
     }
 
@@ -165,14 +172,6 @@ final class BackgroundTasks
     }
 
     // Symfony\Process keeps everything it read: clearing it is what bounds the memory
-    private function drain(BackgroundTask $task): void
-    {
-        $task->append($task->process->getIncrementalOutput());
-        $task->append($task->process->getIncrementalErrorOutput());
-        $task->process->clearOutput();
-        $task->process->clearErrorOutput();
-    }
-
     private function finish(BackgroundTask $task, TaskStatus $status): void
     {
         $now = $this->clock->now();
