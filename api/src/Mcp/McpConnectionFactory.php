@@ -113,6 +113,7 @@ class McpConnectionFactory
             turnLock: $this->turnLock,
             subagentScope: $this->subagentScope,
             logger: $this->logger,
+            callTimeout: $this->callTimeout,
         );
 
         $client = Client::builder()

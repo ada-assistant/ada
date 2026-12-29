@@ -28,6 +28,9 @@ final class StdioClient
     /** @var array<int, array<string, mixed>> */
     private array $answers = [];
 
+    /** @var array<int, true> the requests still waited for: an answer to anything else is dropped, not kept */
+    private array $waiting = [];
+
     /**
      * @param (\Closure(Process): void)|null $terminate stops the server and what it started; the process alone by default
      */
@@ -56,6 +59,7 @@ final class StdioClient
     public function send(string $method, array $params = []): int
     {
         $id = $this->nextId++;
+        $this->waiting[$id] = true;
         $this->write(['jsonrpc' => '2.0', 'id' => $id, 'method' => $method, 'params' => (object) $params]);
 
         return $id;
@@ -91,7 +95,7 @@ final class StdioClient
                 continue;
             }
 
-            if (\is_int($message['id'] ?? null)) {
+            if (\is_int($message['id'] ?? null) && isset($this->waiting[$message['id']])) {
                 $this->answers[$message['id']] = $message;
             }
         }
@@ -119,7 +123,7 @@ final class StdioClient
             return null;
         }
 
-        unset($this->answers[$id]);
+        unset($this->answers[$id], $this->waiting[$id]);
         if (isset($answer['error'])) {
             $message = \is_array($answer['error']) && \is_string($answer['error']['message'] ?? null) ? $answer['error']['message'] : 'unknown error';
 
@@ -148,6 +152,7 @@ final class StdioClient
 
             $gaveUp = null !== $cancelled && $cancelled();
             if ($gaveUp || microtime(true) >= $deadline) {
+                unset($this->waiting[$id]);
                 $this->notify('notifications/cancelled', ['requestId' => $id, 'reason' => $gaveUp ? 'cancelled by the user' : 'timed out']);
 
                 throw new McpException($gaveUp ? 'Stopped by the user before the server answered.' : \sprintf('The server did not answer within %d s.', (int) $timeoutSeconds));

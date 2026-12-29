@@ -240,8 +240,8 @@ development database, an internal tool speaking MCP over its standard input and 
   (Docker, a browser) will not work here.
 - Its tools are offered to the assistant as `x_<server>_<tool>`, 40 at most. **Every call asks you**; "Approve
   all its calls" remembers one tool until you quit.
-- **A project's servers are not started until you approve the file**: `/mcp` shows what they run,
-  `/mcp approve` accepts the file as it is (they start the next time `ada` does), and any change to it asks
+- **A project's servers are not started until you approve the file**: `/mcp` shows what they run and with which `env`,
+  `/mcp approve` accepts the file as `/mcp` last showed it (they start the next time `ada` does), and any change to it asks
   again. `/mcp restart <name>` starts a server again.
 - `env` is given as written; no variable of yours is expanded into it. Only programs are supported, not a
   server reached at an address: declare that one as a connector of your account.
@@ -268,13 +268,17 @@ yours; a project may ship its own in `.agents/hooks.json`.
 
 `tools` names the tools a hook applies to; without it, all of them. A hook runs like a command of the
 assistant: in the sandbox (even with `--no-sandbox`), without network, from the project folder, 30 seconds
-at most. It reads the
+at most, and never past the time the server waits for the call (`advanced.device.call_timeout`, 60 seconds
+by default; a tool of a local MCP server is held to the same limit). It reads the
 call from variables, never from its command line: `ADA_HOOK_TOOL`, `ADA_HOOK_PATH` (the first path of the
 call), `ADA_HOOK_PATHS` (one per line), `ADA_HOOK_COMMAND` (a shell command) and `ADA_HOOK_ARGUMENTS`
 (the arguments, as JSON). Quote them: `"$ADA_HOOK_PATH"`.
 
 **A project's hooks do nothing until you approve them**: `/hooks` shows them, `/hooks approve` accepts the
-file as it is, and any change to it asks again; `/hooks revoke` turns them off. A hook can refuse a call or
+file as `/hooks` last showed it (a file that changed in between is shown again instead), and any change to it asks again; `/hooks revoke` turns them off. When the file changes or
+goes away while `ada` runs, its `before_tool` hooks as you approved them keep applying until you approve or
+revoke: the assistant cannot turn a guard off by rewriting it. An edit under `.agents/` always shows its
+card, whatever you approved for the session. A hook can refuse a call or
 add to its result, never allow what would have been refused. Where no sandbox is available, hooks do not
 run and a tool guarded by a `before_tool` hook is refused.
 

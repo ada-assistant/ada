@@ -129,6 +129,35 @@ final class FsMoveTest extends TestCase
         $tool->call(['from' => 'a.txt', 'to' => '.env']);
     }
 
+    public function testAFolderIsNotMovedOutOfThePathThatProtectsItsFiles(): void
+    {
+        $tool = $this->tool();
+        mkdir($this->root.'/.git/hooks', 0o700, true);
+        file_put_contents($this->root.'/.git/config', '[core]');
+        mkdir($this->root.'/app');
+        file_put_contents($this->root.'/app/.env', 'A=1');
+
+        try {
+            $tool->call(['from' => '.git', 'to' => 'g']);
+            self::fail('Expected a ToolCallException.');
+        } catch (ToolCallException $e) {
+            self::assertStringContainsString('protected', $e->getMessage());
+        }
+        self::assertFileExists($this->root.'/.git/config');
+
+        try {
+            $tool->call(['moves' => [['from' => '.git', 'to' => 'g']]]);
+            self::fail('Expected a ToolCallException.');
+        } catch (ToolCallException $e) {
+            self::assertStringContainsString('protected', $e->getMessage());
+        }
+        self::assertFileExists($this->root.'/.git/config');
+
+        // a file protected by its own name stays protected wherever its folder goes
+        $tool->call(['from' => 'app', 'to' => 'api']);
+        self::assertFileExists($this->root.'/api/.env');
+    }
+
     public function testRefusesTheRootTheMissingSourceAndAMoveIntoItself(): void
     {
         $tool = $this->tool();

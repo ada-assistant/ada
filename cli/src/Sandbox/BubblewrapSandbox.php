@@ -69,6 +69,8 @@ final class BubblewrapSandbox implements Sandbox
             ...(null === $cache ? [] : ['--bind', $cache, $cache]),
             '--bind', $root, $root,
             '--bind', $tmp, $tmp,
+            // a mount point cannot be renamed: the masks below name paths, which a moved directory would leave behind
+            ...(is_dir($root.'/.git') && !is_link($root.'/.git') ? ['--bind', $root.'/.git', $root.'/.git'] : []),
             ...$masks,
         ];
 

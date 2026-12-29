@@ -109,9 +109,13 @@ final class FsEdit implements LocalToolInterface, UndoableToolInterface
         }
 
         // fs_read shows no carriage return: text copied from it is given the file's own line endings
+        // (a file of mixed endings keeps the text as given where that is what its lines hold)
         if (str_contains($before, "\r\n") && !str_contains($old, "\r")) {
-            $old = str_replace("\n", "\r\n", $old);
-            $new = str_replace("\n", "\r\n", str_replace("\r\n", "\n", $new));
+            $converted = str_replace("\n", "\r\n", $old);
+            if ($converted === $old || str_contains($before, $converted) || !str_contains($before, $old)) {
+                $old = $converted;
+                $new = str_replace("\n", "\r\n", str_replace("\r\n", "\n", $new));
+            }
         }
 
         $occurrences = substr_count($before, $old);
@@ -332,6 +336,11 @@ final class FsEdit implements LocalToolInterface, UndoableToolInterface
 
             if (filesize($resolved) > self::MAX_BYTES) {
                 throw ToolCallException::because(\sprintf('Refusing to edit a file larger than %d bytes%s.', self::MAX_BYTES, $several ? \sprintf(' ("%s")', $path) : ''));
+            }
+
+            // `a.php` and `./a.php`: the second write would silently undo the first
+            if (\in_array($resolved, array_column($plans, 'resolved'), true)) {
+                throw ToolCallException::because(\sprintf('"%s" is listed twice: put all its changes in one item, as "edits".', $path));
             }
 
             $before = (string) file_get_contents($resolved);

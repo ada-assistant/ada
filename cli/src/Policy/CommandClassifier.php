@@ -285,10 +285,9 @@ final readonly class CommandClassifier
         }
 
         $rest = \array_slice($arguments, 1);
-        foreach ($rest as $argument) {
-            if (str_starts_with($argument, '--output') || str_starts_with($argument, '--ext-diff') || str_starts_with($argument, '--exec') || str_starts_with($argument, '--open-files-in-pager') || 1 === preg_match('/^-[a-zA-Z]*O/', $argument)) {
-                return false;
-            }
+        // git accepts any unambiguous abbreviation of a long option: `--op=<cmd>` is `--open-files-in-pager`
+        if (self::carriesFlag($rest, ['--output', '--ext-diff', '--exec', '--open-files-in-pager', '-O'])) {
+            return false;
         }
 
         if (isset(self::GIT_LISTING_FORMS[$subcommand])) {

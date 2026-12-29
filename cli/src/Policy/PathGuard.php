@@ -65,6 +65,21 @@ final readonly class PathGuard
     }
 
     /**
+     * resolve() for what ada reads by itself, unasked (instructions, their imports, skills): in a
+     * read-only session, whose root is the whole disk, such a file is still the project's own.
+     */
+    public function resolveOwn(string $path): string
+    {
+        $resolved = $this->resolve($path);
+        $base = $this->workspace->base;
+        if ('/' === $this->workspace->root && '/' !== $base && $resolved !== $base && !str_starts_with($resolved, $base.'/')) {
+            throw PathRefusedException::forPath();
+        }
+
+        return $resolved;
+    }
+
+    /**
      * Whether an already-resolved absolute path (typically discovered while walking a directory —
      * `fs_list`, `fs_search` — rather than requested directly) is on the deny list. `resolve()`
      * checks this too, but only for the single path a tool call names; a recursive walk visits many

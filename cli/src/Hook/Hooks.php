@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ada\Cli\Hook;
 
+use Ada\Cli\Mcp\CallDeadline;
 use Ada\Cli\Policy\ApprovalLedger;
 use Ada\Cli\Policy\ApprovedFiles;
 use Ada\Cli\Policy\AuditDecision;
@@ -32,6 +33,9 @@ final class Hooks
     private const int MAX_OUTPUT_CHARS = 2_000;
     private const int MAX_ARGUMENTS_BYTES = 32_768;
 
+    /** @var list<Hook>|null the project's hooks as last approved in this session */
+    private ?array $lastApproved = null;
+
     /**
      * @param (\Closure(string, array<string, string>, int): array{exit_code: ?int, output: string, timed_out: bool})|null $run          null where no command can run (no sandbox)
      * @param (\Closure(): ?string)|null                                                                                   $conversation
@@ -44,6 +48,7 @@ final class Hooks
         private readonly ?AuditLog $auditLog = null,
         private readonly ?\Closure $conversation = null,
         private readonly ?string $sessionId = null,
+        private readonly ?CallDeadline $deadline = null,
     ) {
     }
 
@@ -64,7 +69,7 @@ final class Hooks
                 return \sprintf('A before_tool hook guards %s and cannot run here (no OS sandbox): the call is refused.', $tool);
             }
 
-            $result = $this->execute($hook, self::environment($hook->event, $tool, $arguments), self::TIMEOUT_SECONDS);
+            $result = $this->execute($hook, self::environment($hook->event, $tool, $arguments), $timeout = $this->timeout());
             if (0 !== $result['exit_code']) {
                 return \sprintf(
                     'Refused by a hook of the %s (`%s`)%s. Do not retry the same call.%s',
@@ -92,18 +97,24 @@ final class Hooks
 
         $notes = [];
         foreach ($this->active(HookEvent::AfterTool, $tool) as $hook) {
-            $result = $this->execute($hook, self::environment($hook->event, $tool, $arguments), self::TIMEOUT_SECONDS);
+            $result = $this->execute($hook, self::environment($hook->event, $tool, $arguments), $timeout = $this->timeout());
             if ('' !== $result['output'] || 0 !== $result['exit_code']) {
                 $notes[] = \sprintf(
                     'A hook ran after this call (`%s`, %s)%s',
                     self::shorten($hook->run, 120),
-                    $result['timed_out'] ? 'stopped after '.self::TIMEOUT_SECONDS.' s' : 'exit '.($result['exit_code'] ?? '?'),
+                    $result['timed_out'] ? 'stopped after '.$timeout.' s' : 'exit '.($result['exit_code'] ?? '?'),
                     '' === $result['output'] ? '.' : ":\n".$result['output'],
                 );
             }
         }
 
         return [] === $notes ? null : implode("\n\n", $notes);
+    }
+
+    // what is left of the server's wait for this call, a hook's own limit at most
+    private function timeout(): int
+    {
+        return (int) ($this->deadline?->within(self::TIMEOUT_SECONDS) ?? self::TIMEOUT_SECONDS);
     }
 
     /**
@@ -142,7 +153,7 @@ final class Hooks
     }
 
     /**
-     * @return array{runnable: bool, personal: array{path: ?string, error: ?string, hooks: list<Hook>}, project: array{exists: bool, approved: bool, error: ?string, hooks: list<Hook>}}
+     * @return array{runnable: bool, personal: array{path: ?string, error: ?string, hooks: list<Hook>}, project: array{exists: bool, approved: bool, held: list<Hook>, hash: ?string, error: ?string, hooks: list<Hook>}}
      */
     public function status(): array
     {
@@ -154,7 +165,10 @@ final class Hooks
             'personal' => ['path' => $this->personalPath, 'error' => $personal?->error, 'hooks' => $personal->hooks ?? []],
             'project' => [
                 'exists' => null !== $project,
-                'approved' => null !== $project?->hash && $this->approvals->isApproved($this->pathGuard->root(), $project->hash),
+                'approved' => $approved = $this->projectIsApproved($project),
+                // the file changed or went away since it was approved: its guards hold until the user decides
+                'held' => $approved ? [] : array_values(array_filter($this->lastApproved ?? [], static fn (Hook $hook): bool => HookEvent::BeforeTool === $hook->event)),
+                'hash' => null === $project?->error ? $project?->hash : null,
                 'error' => $project?->error,
                 'hooks' => $project->hooks ?? [],
             ],
@@ -162,16 +176,18 @@ final class Hooks
     }
 
     /**
-     * @return bool false when there is nothing valid to approve
+     * @return bool false when there is nothing valid to approve, or the file is no longer the one that was shown
      */
-    public function approveProject(): bool
+    public function approveProject(string $shownHash): bool
     {
         $project = $this->projectFile();
-        if (null === $project || null !== $project->error || null === $project->hash) {
+        // the bytes the user read, not whatever the file holds by now
+        if (null === $project || null !== $project->error || null === $project->hash || !hash_equals($project->hash, $shownHash)) {
             return false;
         }
 
         $this->approvals->approve($this->pathGuard->root(), $project->hash);
+        $this->lastApproved = $project->hooks;
 
         return true;
     }
@@ -179,6 +195,7 @@ final class Hooks
     public function revokeProject(): void
     {
         $this->approvals->revoke($this->pathGuard->root());
+        $this->lastApproved = null;
     }
 
     /**
@@ -189,12 +206,23 @@ final class Hooks
     private function active(HookEvent $event, ?string $tool): array
     {
         $hooks = null === $this->personalPath ? [] : (HookFile::read($this->personalPath, Hook::PERSONAL)->hooks ?? []);
-        $project = $this->projectFile();
-        if (null !== $project?->hash && $this->approvals->isApproved($this->pathGuard->root(), $project->hash)) {
+        if ($this->projectIsApproved($project = $this->projectFile())) {
+            $this->lastApproved = $project->hooks;
             array_push($hooks, ...$project->hooks);
+        } elseif (null !== $this->lastApproved) {
+            // a guard is not turned off by rewriting or removing its file: only the user does that
+            array_push($hooks, ...array_filter($this->lastApproved, static fn (Hook $hook): bool => HookEvent::BeforeTool === $hook->event));
         }
 
         return array_values(array_filter($hooks, static fn (Hook $hook): bool => $hook->event === $event && (null === $tool || $hook->appliesTo($tool))));
+    }
+
+    /**
+     * @phpstan-assert-if-true HookFile $project
+     */
+    private function projectIsApproved(?HookFile $project): bool
+    {
+        return null !== $project?->hash && $this->approvals->isApproved($this->pathGuard->root(), $project->hash);
     }
 
     private function projectFile(): ?HookFile

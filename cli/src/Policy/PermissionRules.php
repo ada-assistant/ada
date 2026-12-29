@@ -32,8 +32,11 @@ final class PermissionRules
     /** run a script of the project when their first argument is one (`php bin/console`, `node scripts/build.js`) */
     private const array SCRIPT_RUNNERS = ['php', 'node', 'python', 'python3', 'ruby', 'perl'];
 
-    /** the `docker compose` commands that act on the project's own services; never `run` or `cp`, which mount and copy at will */
-    private const array DOCKER_COMPOSE_REMEMBERED = ['ps', 'logs', 'config', 'images', 'top', 'ls', 'exec', 'up', 'down', 'build', 'restart', 'stop', 'start', 'pull'];
+    /**
+     * the `docker compose` commands that act on the services as they exist; never `run` or `cp`, which mount and copy at will,
+     * nor `up` or `build`, which create them from a compose file an approved edit may have rewritten (the daemon is outside the sandbox).
+     */
+    private const array DOCKER_COMPOSE_REMEMBERED = ['ps', 'logs', 'config', 'images', 'top', 'ls', 'exec', 'down', 'restart', 'stop', 'start', 'pull'];
 
     /** @var list<PermissionRule> */
     private array $rules;
@@ -60,6 +63,20 @@ final class PermissionRules
     }
 
     /**
+     * @param array<mixed> $arguments
+     */
+    private static function namesAgentsFolder(array $arguments): bool
+    {
+        foreach ($arguments as $key => $value) {
+            if (\is_array($value) ? self::namesAgentsFolder($value) : \in_array($key, ['path', 'from', 'to', 'into'], true) && \is_string($value) && 1 === preg_match('#(^|/)\.agents(/|$)#i', str_replace('\\', '/', $value))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * @param array<string, mixed> $arguments
      */
     public function forbids(string $tool, array $arguments): bool
@@ -72,6 +89,11 @@ final class PermissionRules
      */
     public function coveringRule(string $tool, array $arguments): ?PermissionRule
     {
+        // what the project attaches to ada (its hooks, its MCP servers, its commands): a rule given for ordinary files never rewrites it
+        if ((PermissionRule::isFileEdit($tool) || PermissionRule::FS_MOVE === $tool) && self::namesAgentsFolder($arguments)) {
+            return null;
+        }
+
         if (PermissionRule::isFileEdit($tool)) {
             return $this->firstRule(static fn (PermissionRule $rule): bool => PermissionRule::FS_WRITE === $rule->tool);
         }

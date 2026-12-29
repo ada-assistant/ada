@@ -81,6 +81,17 @@ final class ChatTurnLockMiddlewareTest extends KernelTestCase
         self::assertSame([$this->received(1)->last(ReceivedStamp::class)?->getTransportName()], $copy->last(TransportNamesStamp::class)?->getTransportNames());
     }
 
+    public function testABusyTurnRetriedFromTheFailedQueueIsRoutedAgain(): void
+    {
+        $holder = $this->worker();
+        $holder['lock']->acquire(['chat-turn.conversation.1']);
+
+        $retried = new Envelope(new UserMessage('Hello', 1, 7), [new ReceivedStamp('failed'), new TransportMessageIdStamp('job-1')]);
+        self::assertFalse($this->pass($this->worker(), $retried));
+
+        self::assertNull($this->requeued[0]->last(TransportNamesStamp::class), 'never put back among the failed ones');
+    }
+
     public function testTheDelayDoublesUpToThirtySeconds(): void
     {
         $holder = $this->worker();

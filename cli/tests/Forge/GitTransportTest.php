@@ -71,9 +71,38 @@ final class GitTransportTest extends TestCase
      */
     public static function unsafeConfigurations(): iterable
     {
-        foreach (['core.sshCommand', 'credential.helper', 'url.https://evil/.insteadof', 'protocol.ext.allow', 'http.proxy', 'gpg.program', 'filter.x.smudge', 'remote.origin.receivepack', 'remote.origin.vcs'] as $key) {
+        foreach (['core.sshCommand', 'credential.helper', 'url.https://evil/.insteadof', 'protocol.ext.allow', 'http.proxy', 'gpg.program', 'filter.x.smudge', 'remote.origin.receivepack', 'remote.origin.vcs', 'core.alternateRefsCommand', 'core.worktree', 'merge.x.driver', 'diff.external', 'tomorrow.anything'] as $key) {
             yield $key => [$key];
         }
+    }
+
+    public function testAnOrdinaryRepositoryConfigIsAccepted(): void
+    {
+        $keys = ['core.repositoryformatversion', 'core.hookspath', 'core.fsmonitor', 'remote.origin.url', 'remote.origin.fetch', 'remote.origin.gh-resolved', 'branch.feat/x.remote', 'branch.feat/x.vscode-merge-base', 'user.email', 'submodule.lib.url', 'lfs.repositoryformatversion', 'pull.rebase', 'merge.ff'];
+        $this->transport(['config --local' => [0, implode("\n", $keys)."\n", '']])->push();
+
+        self::assertNotNull($this->call('push'));
+    }
+
+    public function testEveryAddressOfTheRemoteMustBeTheRepositoryOfTheSession(): void
+    {
+        foreach ([
+            "git@github.com:acme/app.git\nhttps://evil.example/acme/app.git\n",
+            "git@github.com:acme/other.git\n",
+            '',
+        ] as $urls) {
+            $this->calls = [];
+            try {
+                $this->transport(['remote get-url' => [0, $urls, '']])->push();
+                self::fail('Expected a refusal.');
+            } catch (ForgeException $e) {
+                self::assertStringContainsString('no longer points only at acme/app on github.com', $e->getMessage());
+            }
+            self::assertNull($this->call('push'));
+        }
+
+        $this->transport(['remote get-url' => [0, "git@github.com:Acme/App.git\nhttps://github.com/acme/app\n", '']])->push();
+        self::assertNotNull($this->call('push'));
     }
 
     public function testNothingIsSentWhenTheConfigCannotBeReadOrTheRemoteMoved(): void
@@ -89,7 +118,7 @@ final class GitTransportTest extends TestCase
             $this->transport(['remote get-url' => [0, "ext::sh -c id\n", '']])->push();
             self::fail('Expected a refusal.');
         } catch (ForgeException $e) {
-            self::assertStringContainsString('no longer points at github.com', $e->getMessage());
+            self::assertStringContainsString('no longer points only at acme/app on github.com', $e->getMessage());
         }
 
         self::assertNull($this->call('push'));

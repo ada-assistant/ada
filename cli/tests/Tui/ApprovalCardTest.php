@@ -159,6 +159,9 @@ final class ApprovalCardTest extends TestCase
         yield 'vscode settings' => ['.vscode/settings.json'];
         yield 'bin script' => ['bin/console'];
         yield 'nested makefile' => ['sub/Makefile'];
+        yield 'compose file' => ['compose.yaml'];
+        yield 'compose override' => ['docker-compose.override.yml'];
+        yield 'dockerfile' => ['docker/php/Dockerfile'];
     }
 
     public function testDoesNotWarnForAnOrdinaryFile(): void
@@ -533,6 +536,8 @@ final class ApprovalCardTest extends TestCase
         self::assertStringNotContainsString("\x1b", $create);
         self::assertStringNotContainsString('lying', $create);
         self::assertStringContainsString('⚠ Merge pull request #7 (squash)', $merge);
+        // the tool acts on a number written as a string: the card names the same one
+        self::assertStringContainsString('⚠ Merge pull request #12 (merge)', $card->render(new PendingApproval(1, 'forge_write', 'Change', '', ['operation' => 'pr_merge', 'number' => '12'])));
         self::assertStringContainsString('git push the current branch to `origin` (never forced)', $push);
         self::assertStringContainsString('outside the sandbox', $push);
         self::assertStringContainsString('and 100 more characters not shown', $long);

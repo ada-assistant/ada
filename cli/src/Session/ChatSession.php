@@ -535,14 +535,17 @@ final class ChatSession implements ChatSessionInterface
      */
     private function postRpcResponse(array $response): void
     {
+        $shortened = false;
         for ($attempt = 1;; ++$attempt) {
             try {
                 $this->sessionClient->postRpcResponse($response);
 
                 return;
             } catch (ApiProblemException $e) {
-                // refused for its size: said in its place, or the model waits out its timeout for nothing
-                if (413 === $e->status && isset($response['result'])) {
+                // refused for its size: said in its place, or the model waits out its timeout for nothing. Once: a
+                // server that refuses the short sentence too would be asked for ever
+                if (413 === $e->status && isset($response['result']) && !$shortened) {
+                    $shortened = true;
                     $response = ['jsonrpc' => '2.0', 'id' => $response['id'] ?? null, 'result' => [
                         'content' => [['type' => 'text', 'text' => 'The result was too large to send back. Ask for less: a narrower path or pattern, fewer lines, a smaller range.']],
                         'isError' => true,

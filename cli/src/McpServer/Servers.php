@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ada\Cli\McpServer;
 
+use Ada\Cli\Mcp\CallDeadline;
 use Ada\Cli\Policy\ApprovedFiles;
 use Ada\Cli\Policy\PathGuard;
 use Ada\Cli\Policy\PathRefusedException;
@@ -50,6 +51,7 @@ final class Servers
         private readonly ?\Closure $launch,
         // consulted while a call waits: the session keeps its heartbeat through it, and Esc gives the call up
         private readonly ?Interruption $interruption = null,
+        private readonly ?CallDeadline $deadline = null,
     ) {
     }
 
@@ -102,7 +104,8 @@ final class Servers
         }
 
         $this->interruption?->consume();
-        $result = $client->request('tools/call', ['name' => $tool, 'arguments' => (object) $arguments], self::CALL_SECONDS, fn (): bool => true === $this->interruption?->poll());
+        // never longer than the server waits for this call: it would run to its end for a worker that gave up on it
+        $result = $client->request('tools/call', ['name' => $tool, 'arguments' => (object) $arguments], $this->deadline?->within(self::CALL_SECONDS) ?? self::CALL_SECONDS, fn (): bool => true === $this->interruption?->poll());
         $text = self::render($result);
         if (true === ($result['isError'] ?? false)) {
             throw ToolCallException::because('' === $text ? 'The tool reported an error without saying more.' : $text);
@@ -137,7 +140,7 @@ final class Servers
     }
 
     /**
-     * @return array{available: bool, servers: list<array{name: string, source: string, command: string, running: bool, error: ?string, tools: int, skipped: int}>, personal: array{path: ?string, error: ?string}, project: array{exists: bool, approved: bool, error: ?string, servers: list<ServerConfig>}}
+     * @return array{available: bool, servers: list<array{name: string, source: string, command: string, running: bool, error: ?string, tools: int, skipped: int}>, personal: array{path: ?string, error: ?string}, project: array{exists: bool, approved: bool, hash: ?string, error: ?string, servers: list<ServerConfig>}}
      */
     public function status(): array
     {
@@ -159,16 +162,18 @@ final class Servers
             'project' => [
                 'exists' => null !== $project,
                 'approved' => null !== $project?->hash && $this->approvals->isApproved($this->pathGuard->root(), $project->hash),
+                'hash' => null === $project?->error ? $project?->hash : null,
                 'error' => $project?->error,
                 'servers' => $project->servers ?? [],
             ],
         ];
     }
 
-    public function approveProject(): bool
+    public function approveProject(string $shownHash): bool
     {
         $project = $this->projectFile();
-        if (null === $project || null !== $project->error || null === $project->hash) {
+        // the bytes the user read, not whatever the file holds by now
+        if (null === $project || null !== $project->error || null === $project->hash || !hash_equals($project->hash, $shownHash)) {
             return false;
         }
 

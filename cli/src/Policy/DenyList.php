@@ -76,6 +76,11 @@ final readonly class DenyList
         $relativeFolded = strtolower($relative);
         $basename = basename($relativeFolded);
 
+        // a file named `.git` points git at a directory of its choice, whose config names programs to run
+        if ('.git' === $basename && !is_dir($resolvedPath)) {
+            return true;
+        }
+
         foreach ($this->patterns() as $pattern) {
             $trimmed = strtolower(rtrim($pattern, '/'));
 
@@ -114,7 +119,12 @@ final readonly class DenyList
 
         return false !== $content
             && 0 === preg_match('~https?://[^/\s@]+@~i', $content)
-            && 0 === preg_match('/^\s*[a-z0-9.-]*(extraheader|password|token|secret)[a-z0-9-]*\s*=/mi', $content);
+            // any other scheme with a password before the host (`socks5://user:pass@proxy`), never the bare `ssh://git@host`
+            && 0 === preg_match('~[a-z][a-z0-9+.-]*://[^/\s@:]+:[^/\s@]+@~i', $content)
+            // `smtpPass` and `imap.pass` as well as `password`
+            && 0 === preg_match('/^\s*[a-z0-9.-]*(extraheader|pass|token|secret)[a-z0-9-]*\s*=/mi', $content)
+            // a helper written as a shell snippet that prints the secret itself
+            && 0 === preg_match('/^\s*helper\s*=.*!.*(password|token|secret)/mi', $content);
     }
 
     /**
@@ -200,6 +210,39 @@ final readonly class DenyList
         }
 
         return $found;
+    }
+
+    /**
+     * Whether moving the directory `$source` to `$target` would take something protected by where it
+     * is (`.git/config`, `.git/hooks/`) to a path no pattern names any more. Null past `$limit` entries.
+     */
+    public function movingUnprotects(string $source, string $target, string $root, int $limit = 200_000): ?bool
+    {
+        $seen = 0;
+        $pending = [$source];
+
+        while ([] !== $pending) {
+            $directory = array_pop($pending);
+            foreach (@scandir($directory) ?: [] as $entry) {
+                if ('.' === $entry || '..' === $entry) {
+                    continue;
+                }
+                if (++$seen > $limit) {
+                    return null;
+                }
+
+                $path = $directory.'/'.$entry;
+                if ($this->matches($path, $root)) {
+                    if (!$this->matches($target.substr($path, \strlen($source)), $root)) {
+                        return true;
+                    }
+                } elseif (is_dir($path) && !is_link($path)) {
+                    $pending[] = $path;
+                }
+            }
+        }
+
+        return false;
     }
 
     // a Keynote presentation is a zip archive named `*.key`; a private key never starts with the zip signature.

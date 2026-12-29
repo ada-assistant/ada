@@ -47,6 +47,35 @@ final class ChatScreenHooksTest extends TestCase
         }
     }
 
+    public function testHooksAreNotApprovedBeforeTheyWereShownAndABrokenPersonalFileIsAnnounced(): void
+    {
+        $this->createWorkspace();
+        $previous = ['XDG_STATE_HOME' => getenv('XDG_STATE_HOME'), 'XDG_CONFIG_HOME' => getenv('XDG_CONFIG_HOME')];
+        putenv('XDG_STATE_HOME='.$this->root.'/.xdg-state');
+        putenv('XDG_CONFIG_HOME='.$this->root.'/.xdg-config');
+        mkdir($this->root.'/.xdg-config/ada', 0o700, true);
+        file_put_contents($this->root.'/.xdg-config/ada/hooks.json', '{"before_tool":[{"run":"guard"}');
+        mkdir($this->root.'/.agents');
+        file_put_contents($this->root.'/.agents/hooks.json', '{"after_tool":[{"run":"make format"}]}');
+
+        try {
+            $h = TuiHarness::boot($this->root)->connect();
+            self::assertStringContainsString('Your hooks', $h->screen());
+            self::assertStringContainsString('are ignored', $h->screen());
+
+            $h->submit('/hooks approve');
+            self::assertStringContainsString('Not approved: read the hooks below', str_replace("\n", ' ', $h->screen()));
+            self::assertStringContainsString('not approved, they do not run', $h->screen());
+
+            $h->submit('/hooks approve');
+            self::assertStringContainsString('approved as shown', $h->screen());
+        } finally {
+            foreach ($previous as $name => $value) {
+                false === $value ? putenv($name) : putenv($name.'='.$value);
+            }
+        }
+    }
+
     public function testAProjectsHooksAreAnnouncedShownThenApproved(): void
     {
         $this->createWorkspace();

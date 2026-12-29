@@ -178,7 +178,7 @@ final class CommandClassifierTest extends TestCase
     {
         foreach ([
             'ls > out.txt', 'ls 2>/dev/nullx', 'echo x >/dev/null; rm a', 'cd -P x', 'git -c core.pager=x log', 'git remote add x y', 'git tag v1',
-            'git stash', 'git grep -O foo', 'sed -n 1,20p -i a.txt', "sed -n '1,5p;w out' a", 'php -r "x"', 'cat *.md', 'grep --include=*.php -e x -f*',
+            'git stash', 'git grep -O foo', 'git grep -nO foo', 'git grep --op=x foo', 'git grep --open=x foo', 'git grep --open-files-in-pager=x foo', 'git diff --ext foo', 'git log --out=x', 'sed -n 1,20p -i a.txt', "sed -n '1,5p;w out' a", 'php -r "x"', 'cat *.md', 'grep --include=*.php -e x -f*',
             'git commit -m "remove sudo from Dockerfile"', 'rm -rf build && ls /',
         ] as $command) {
             yield $command => [$command];

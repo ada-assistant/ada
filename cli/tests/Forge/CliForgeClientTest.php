@@ -35,7 +35,7 @@ final class CliForgeClientTest extends TestCase
         putenv('GH_TOKEN=ghp_test');
         putenv('ADA_TOKEN=ada_test');
         try {
-            $environment = CliForgeClient::environment();
+            $environment = CliForgeClient::environment('github.com');
         } finally {
             putenv('GH_TOKEN');
             putenv('ADA_TOKEN');
@@ -44,6 +44,35 @@ final class CliForgeClientTest extends TestCase
         self::assertSame('ghp_test', $environment['GH_TOKEN']);
         self::assertFalse($environment['ADA_TOKEN']);
         self::assertSame('1', $environment['GH_PROMPT_DISABLED']);
+    }
+
+    public function testATokenOfTheEnvironmentOnlyGoesToTheHostItWasMadeFor(): void
+    {
+        putenv('GH_TOKEN=ghp_test');
+        putenv('GH_ENTERPRISE_TOKEN=ghe_test');
+        putenv('GITLAB_TOKEN=glpat_test');
+        putenv('GITLAB_HOST=https://gitlab.acme.example');
+        putenv('GH_HOST=github.acme.example');
+        try {
+            $public = CliForgeClient::environment('gitlab.com');
+            $own = CliForgeClient::environment('gitlab.acme.example');
+            $foreign = CliForgeClient::environment('gitlab.some-vendor.example');
+            $enterprise = CliForgeClient::environment('github.acme.example');
+            $lookalike = CliForgeClient::environment('github.evil.example');
+        } finally {
+            foreach (['GH_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITLAB_TOKEN', 'GITLAB_HOST', 'GH_HOST'] as $name) {
+                putenv($name);
+            }
+        }
+
+        self::assertSame('glpat_test', $public['GITLAB_TOKEN']);
+        self::assertSame('glpat_test', $own['GITLAB_TOKEN']);
+        self::assertSame('ghe_test', $enterprise['GH_ENTERPRISE_TOKEN']);
+        foreach ([$foreign, $lookalike] as $environment) {
+            foreach (['GH_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITLAB_TOKEN'] as $name) {
+                self::assertEmpty($environment[$name] ?? false, $name);
+            }
+        }
     }
 
     public function testAFailureSaysWhatTheForgeAnsweredAndHowToSignIn(): void

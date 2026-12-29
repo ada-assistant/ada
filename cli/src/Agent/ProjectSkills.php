@@ -33,7 +33,7 @@ final class ProjectSkills
         $skills = [];
         foreach (self::DIRECTORIES as $directory) {
             try {
-                $resolved = $pathGuard->resolve($directory);
+                $resolved = $pathGuard->resolveOwn($directory);
             } catch (PathRefusedException) {
                 continue;
             }
@@ -87,7 +87,7 @@ final class ProjectSkills
     private static function describe(PathGuard $pathGuard, string $path): ?string
     {
         try {
-            $resolved = $pathGuard->resolve($path);
+            $resolved = $pathGuard->resolveOwn($path);
         } catch (PathRefusedException) {
             return null;
         }

@@ -29,6 +29,11 @@ final readonly class ToolGatingRoundProcessor implements RoundProcessorInterface
 
     public function process(Round $round): void
     {
-        $round->filterTools(fn (Tool $tool): bool => $this->registry->isClassAllowed($tool->getReference()->getClass()));
+        $round->filterTools($this->keeps(...));
+    }
+
+    public function keeps(Tool $tool): bool
+    {
+        return $this->registry->isClassAllowed($tool->getReference()->getClass());
     }
 }

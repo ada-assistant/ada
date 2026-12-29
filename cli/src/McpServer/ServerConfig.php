@@ -34,6 +34,9 @@ final readonly class ServerConfig
 
     public function describe(): string
     {
-        return trim($this->command.' '.implode(' ', $this->arguments)).($this->network ? ' (with network)' : '');
+        // what it is started with changes what runs (`NODE_OPTIONS`, `PATH`): shown with the command it is approved with
+        $environment = implode(' ', array_map(static fn (string $name, string $value): string => $name.'='.(mb_strlen($value) > 80 ? mb_substr($value, 0, 80).'…' : $value), array_keys($this->environment), $this->environment));
+
+        return trim($environment.' '.$this->command.' '.implode(' ', $this->arguments)).($this->network ? ' (with network)' : '');
     }
 }

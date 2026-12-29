@@ -52,6 +52,8 @@ final class PermissionRulesTest extends TestCase
         yield 'a tool outside the project' => ['/usr/local/bin/tool run', null];
         yield 'docker compose on the services' => ['docker compose exec php bin/console about', ['docker', 'compose', 'exec']];
         yield 'docker compose mounting at will' => ['docker compose run -v /:/host x', null];
+        yield 'docker compose creating from the file' => ['docker compose up -d', null];
+        yield 'docker compose building from the file' => ['docker compose build php', null];
         yield 'docker alone' => ['docker run --rm x', null];
         yield 'git push' => ['git push origin main', null];
         yield 'git reset' => ['git reset --hard', null];
@@ -179,6 +181,19 @@ final class PermissionRulesTest extends TestCase
         self::assertNotNull($rules->coveringRule('fs_edit', ['path' => 'a', 'old_string' => 'b', 'new_string' => 'c']));
         self::assertNull($rules->coveringRule('shell_run', ['command' => 'ls']));
         self::assertNull($rules->coveringRule('fs_read', ['path' => 'a']));
+    }
+
+    public function testNoRuleCoversWhatTheProjectAttachesToAda(): void
+    {
+        $rules = $this->rules();
+        $rules->add(new PermissionRule('fs_write', [], false, false));
+        $rules->add(new PermissionRule(PermissionRule::FS_MOVE, [], false, false));
+
+        self::assertNull($rules->coveringRule('fs_write', ['path' => '.agents/hooks.json', 'content' => '{}']));
+        self::assertNull($rules->coveringRule('fs_edit', ['files' => [['path' => 'a.php'], ['path' => './.Agents/mcp.json']]]));
+        self::assertNull($rules->coveringRule('fs_move', ['from' => '.agents', 'to' => 'x']));
+        self::assertNull($rules->coveringRule('fs_move', ['moves' => [['from' => 'x.json', 'to' => 'sub/.agents/hooks.json']]]));
+        self::assertNotNull($rules->coveringRule('fs_write', ['path' => 'docs/.agents.md', 'content' => 'b']));
     }
 
     public function testAMoveRuleCoversMovesThatOverwriteNothingAndNothingElse(): void

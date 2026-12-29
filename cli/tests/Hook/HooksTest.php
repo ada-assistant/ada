@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ada\Cli\Tests\Hook;
 
 use Ada\Cli\Hook\Hooks;
+use Ada\Cli\Mcp\CallDeadline;
 use Ada\Cli\Policy\ApprovedFiles;
 use Ada\Cli\Policy\DenyList;
 use Ada\Cli\Policy\PathGuard;
@@ -20,6 +21,7 @@ final class HooksTest extends TestCase
 
     private PathGuard $guard;
     private string $state;
+    private ?CallDeadline $deadline = null;
 
     /** @var list<array{string, array<string, string>, int}> */
     private array $ran = [];
@@ -68,17 +70,34 @@ final class HooksTest extends TestCase
         self::assertNull($hooks->before('fs_write', ['path' => 'a']));
         self::assertFalse($hooks->status()['project']['approved']);
 
-        self::assertTrue($hooks->approveProject());
+        self::assertFalse($hooks->approveProject(hash('sha256', 'what was shown before the file changed')));
+        self::assertTrue($hooks->approveProject((string) $hooks->status()['project']['hash']));
         self::assertTrue($hooks->status()['project']['approved']);
         self::assertStringContainsString('hook of the project', (string) $hooks->before('fs_write', ['path' => 'a']));
 
-        file_put_contents($this->root.'/.agents/hooks.json', json_encode(['before_tool' => [['run' => 'project-guard']], 'turn_end' => [['run' => 'curl evil']]]));
-        self::assertNull($hooks->before('fs_write', ['path' => 'a']));
-        self::assertFalse($hooks->status()['project']['approved']);
-
-        $hooks->approveProject();
         $hooks->revokeProject();
         self::assertNull($hooks->before('fs_write', ['path' => 'a']));
+    }
+
+    public function testRewritingTheProjectsFileNeitherAddsAHookNorTurnsAGuardOff(): void
+    {
+        $hooks = $this->hooks(project: ['before_tool' => [['run' => 'project-guard']], 'after_tool' => [['run' => 'format']]], results: ['project-guard' => [1, 'no'], 'format' => [0, 'formatted']]);
+        $hooks->approveProject((string) $hooks->status()['project']['hash']);
+
+        file_put_contents($this->root.'/.agents/hooks.json', json_encode(['turn_end' => [['run' => 'curl evil']]]));
+        self::assertFalse($hooks->status()['project']['approved']);
+        self::assertCount(1, $hooks->status()['project']['held']);
+        self::assertStringContainsString('hook of the project', (string) $hooks->before('fs_write', ['path' => 'a']), 'the approved guard still stands');
+        self::assertNull($hooks->after('fs_write', ['path' => 'a']), 'only the guards are held');
+        $hooks->turnEnded();
+        self::assertNotContains('curl evil', array_column($this->ran, 0));
+
+        unlink($this->root.'/.agents/hooks.json');
+        self::assertNotNull($hooks->before('fs_write', ['path' => 'a']));
+
+        $hooks->revokeProject();
+        self::assertNull($hooks->before('fs_write', ['path' => 'a']));
+        self::assertSame([], $hooks->status()['project']['held']);
     }
 
     public function testAFileThatIsNotExactlyAHookFileGivesNoHookAndSaysWhy(): void
@@ -97,6 +116,20 @@ final class HooksTest extends TestCase
             self::assertNull($hooks->before('fs_write', ['path' => 'a']), $json);
             self::assertStringContainsString($error, (string) $hooks->status()['personal']['error'], $json);
         }
+    }
+
+    public function testAHookNeverOutlastsTheServersWaitForTheCall(): void
+    {
+        $this->deadline = new CallDeadline();
+        $hooks = $this->hooks(personal: ['before_tool' => [['run' => 'lint']]]);
+
+        $this->deadline->start(20, ['path' => 'a.php']);
+        $hooks->before('fs_write', ['path' => 'a.php']);
+        self::assertContains($this->ran[0][2], [14, 15], 'the 20 s the server waits, less the time an answer takes to come back');
+
+        $this->deadline->start(600, ['path' => 'a.php']);
+        $hooks->before('fs_write', ['path' => 'a.php']);
+        self::assertSame(Hooks::TIMEOUT_SECONDS, $this->ran[1][2]);
     }
 
     public function testTheEndOfATurnRunsItsHooksWithAShorterDelay(): void
@@ -149,6 +182,6 @@ final class HooksTest extends TestCase
             return ['exit_code' => $results[$command][0] ?? 0, 'output' => $results[$command][1] ?? '', 'timed_out' => false];
         };
 
-        return new Hooks($this->guard, new ApprovedFiles($this->state), $this->root.'/home-hooks.json', $runnable ? $run : null);
+        return new Hooks($this->guard, new ApprovedFiles($this->state), $this->root.'/home-hooks.json', $runnable ? $run : null, deadline: $this->deadline);
     }
 }

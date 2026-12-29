@@ -100,6 +100,19 @@ final class WorkspaceContextTest extends TestCase
         self::assertNull(WorkspaceContext::read($this->guard())->full());
     }
 
+    public function testAReadOnlySessionReadsNothingOutsideTheProjectByItself(): void
+    {
+        file_put_contents($this->outside.'/notes.md', 'private notes');
+        file_put_contents($this->root.'/AGENTS.md', "Run make test.\n@../outside/notes.md");
+        symlink($this->outside.'/notes.md', $this->root.'/CLAUDE.md');
+        $guard = new PathGuard(Workspace::openReadOnly($this->root), new DenyList());
+
+        $context = (string) WorkspaceContext::read($guard)->full();
+
+        self::assertStringContainsString('Run make test.', $context);
+        self::assertStringNotContainsString('private notes', $context);
+    }
+
     public function testThePersonalInstructionsComeFirstUnderTheirOwnHeading(): void
     {
         file_put_contents($this->outside.'/personal.md', 'Answer in French.');

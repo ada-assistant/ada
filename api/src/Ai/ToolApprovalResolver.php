@@ -40,9 +40,14 @@ final readonly class ToolApprovalResolver
     ) {
     }
 
-    public function approve(ToolApprovalRequest $request, bool $remember, ?int $ownerId): void
+    /**
+     * @return bool false when the request was decided meanwhile (another tab, the terminal, a button of a messaging app): nothing is done twice
+     */
+    public function approve(ToolApprovalRequest $request, bool $remember, ?int $ownerId): bool
     {
-        $request->setStatus(ApprovalStatus::APPROVED);
+        if (!$this->claim($request, ApprovalStatus::APPROVED)) {
+            return false;
+        }
         // sticky tools are remembered for the whole conversation so the user isn't re-asked each turn
         if ($this->toolMetadataRegistry->isStickyForConversation($request->getToolName())) {
             $remember = true;
@@ -68,15 +73,19 @@ final readonly class ToolApprovalResolver
         if (null !== $conversationId) {
             $this->messageSubmitter->resubmitLastUserMessage($conversationId, $ownerId, $requestId);
         }
+
+        return true;
     }
 
     /**
      * `$resubmit` re-runs the last user message so the model learns the call was declined in the same
      * exchange (the CLI's `-p`, which has nobody to ask again); the web leaves the turn over.
      */
-    public function deny(ToolApprovalRequest $request, ?int $ownerId = null, bool $resubmit = false): void
+    public function deny(ToolApprovalRequest $request, ?int $ownerId = null, bool $resubmit = false): bool
     {
-        $request->setStatus(ApprovalStatus::DENIED);
+        if (!$this->claim($request, ApprovalStatus::DENIED)) {
+            return false;
+        }
         $this->entityManager->flush();
 
         $conversationId = $request->getConversation()?->getId();
@@ -90,7 +99,7 @@ final readonly class ToolApprovalResolver
         $this->resolved($request, false);
 
         if (!$resubmit || null === $conversationId) {
-            return;
+            return true;
         }
 
         $requestId = $request->getId();
@@ -99,6 +108,26 @@ final readonly class ToolApprovalResolver
         }
 
         $this->messageSubmitter->resubmitLastUserMessage($conversationId, $ownerId, $requestId);
+
+        return true;
+    }
+
+    // the check of the callers reads, then acts: two decisions at once would both pass it and resume the turn twice
+    private function claim(ToolApprovalRequest $request, ApprovalStatus $status): bool
+    {
+        $changed = $this->entityManager
+            ->createQuery(\sprintf('UPDATE %s r SET r.status = :status WHERE r.id = :id AND r.status = :pending', ToolApprovalRequest::class))
+            ->execute(['status' => $status, 'id' => $request->getId(), 'pending' => ApprovalStatus::PENDING]);
+
+        if (1 !== $changed) {
+            $this->entityManager->refresh($request);
+
+            return false;
+        }
+
+        $request->setStatus($status);
+
+        return true;
     }
 
     private function resolved(ToolApprovalRequest $request, bool $approved): void

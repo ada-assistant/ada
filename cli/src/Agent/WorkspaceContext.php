@@ -77,7 +77,7 @@ final class WorkspaceContext
 
         foreach (self::FILES as $name) {
             try {
-                $path = $pathGuard->resolve($name);
+                $path = $pathGuard->resolveOwn($name);
             } catch (PathRefusedException) {
                 continue;
             }
@@ -159,7 +159,7 @@ final class WorkspaceContext
 
             $relative = ('' === $directory ? '' : $directory.'/').$match[1];
             try {
-                $path = $pathGuard->resolve($relative);
+                $path = $pathGuard->resolveOwn($relative);
             } catch (PathRefusedException) {
                 continue;
             }

@@ -231,6 +231,8 @@ final readonly class AssistantStreamer
                 if (null !== $beforeFirstRound) {
                     [$prelude, $beforeFirstRound] = [$beforeFirstRound, null];
                     $prelude();
+                    // a call of the turn like the others: an answer left empty after it is asked for once more
+                    ++$toolCallCount;
                 }
                 // clone: vendor input processors mutate the MessageBag in place since ai-agent 0.10,
                 // and this loop can call the agent twice (transport-error retry) with the same $messages

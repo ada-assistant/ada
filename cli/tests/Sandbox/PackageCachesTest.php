@@ -44,6 +44,17 @@ final class PackageCachesTest extends TestCase
         self::assertSame(0o700, fileperms((string) $directory) & 0o777);
     }
 
+    public function testACacheReplacedByALinkIsNotUsed(): void
+    {
+        $this->createWorkspace();
+        mkdir($this->root.'/elsewhere');
+        mkdir($this->root.'/packages');
+        symlink($this->root.'/elsewhere', $this->root.'/packages/abc');
+
+        self::assertNull((new PackageCaches($this->root.'/packages/abc'))->ensure());
+        self::assertNotNull((new PackageCaches($this->root.'/packages/def'))->ensure());
+    }
+
     public function testWithoutACacheNothingChanges(): void
     {
         $this->createWorkspace();
@@ -61,6 +72,8 @@ final class PackageCachesTest extends TestCase
         self::assertContains('CACHE=/Users/me/.cache/ada/packages/abc', $profile);
         // given before the denials, so that it gives nothing of the deny list back
         self::assertLessThan(strpos($profile[2], '(deny file-read* file-write* (regex'), strpos($profile[2], '(allow file-read* file-write* (subpath (param "CACHE")))'));
+
+        self::assertStringContainsString('(deny file-write-unlink (literal (param "CACHE")))', substr($profile[2], (int) strpos($profile[2], '(subpath (param "CACHE"))')));
 
         self::assertStringNotContainsString('CACHE', (new SeatbeltSandbox('/Users/me'))->wrap('x', '/work', '/tmp/t', false, new DenyList())[2]);
         // a read-only session writes nowhere but its temporary directory

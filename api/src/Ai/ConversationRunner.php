@@ -189,19 +189,44 @@ readonly class ConversationRunner
         }
 
         // inside the stream, once its steps are open: the approved call shows like any call of the turn
-        $streamResult = $this->streamer->stream($conversation, $userId, $messages, $streamId, null === $resumed?->approvedCall ? null : fn () => $this->approvedCallRunner->run($resumed, $messages));
+        $approvedResult = null;
+        $streamResult = $this->streamer->stream($conversation, $userId, $messages, $streamId, null === $resumed?->approvedCall ? null : function () use ($resumed, $messages, &$approvedResult): void {
+            $approvedResult = $this->approvedCallRunner->run($resumed, $messages);
+        });
 
         if (null === $streamResult) {
             // error already persisted + published inside the streamer
+            if (null !== $resumed && null !== $approvedResult && $this->entityManager->isOpen()) {
+                $this->approvalResumption->keepResult($resumed, $approvedResult);
+                $this->entityManager->flush();
+            }
+
             return null;
         }
 
         $assistantMessage = $this->persistAssistantResponse($conversation, $streamResult);
+        if (null === $assistantMessage && null !== $resumed && null !== $approvedResult) {
+            $this->approvalResumption->keepResult($resumed, $approvedResult);
+        }
 
         // the answer that goes on holds the whole turn, the waiting one included: one row, not two.
         // A turn that left nothing keeps the waiting row, so that the next attempt finds the same state.
         if (null !== $resumed && null !== $assistantMessage) {
             $assistantMessage->setToolRounds(ToolRounds::encode($streamResult->toolRounds, [...$resumed->sources, ...$streamResult->toolSources]));
+            // what the first half of the turn showed (its calls, a generated image) stays under the answer;
+            // the step of the call that waited is the one that has now run
+            $earlier = $resumed->row->getSteps() ?? [];
+            if (null !== $resumed->approvedCall) {
+                foreach (array_reverse(array_keys($earlier)) as $index) {
+                    if ($earlier[$index]['tool'] === $resumed->approvedCall->getName()) {
+                        unset($earlier[$index]);
+                        break;
+                    }
+                }
+            }
+            if ([] !== $earlier) {
+                $assistantMessage->setSteps([...array_values($earlier), ...($assistantMessage->getSteps() ?? [])]);
+            }
             $this->entityManager->remove($resumed->row);
         }
 

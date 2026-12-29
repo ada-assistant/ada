@@ -95,10 +95,13 @@ final class SeatbeltSandbox implements Sandbox
         return implode("\n", [
             $base,
             // before the denials: nothing of the deny list is given back by it
-            ...($cache ? ['(allow file-read* file-write* (subpath (param "CACHE")))'] : []),
+            // writable inside, never replaced itself: as a link it would open what it points at to the next command
+            ...($cache ? ['(allow file-read* file-write* (subpath (param "CACHE")))', '(deny file-write-unlink (literal (param "CACHE")))'] : []),
             \sprintf('(deny file-read* file-write* (regex %s))', $regexes($rules['softened'])),
             ...$givenBack,
             \sprintf('(deny file-read* file-write* (regex %s))', $regexes($rules['hard'])),
+            // the rules above name paths: renamed, the directory would take its config and hooks out of their reach
+            ...($this->readOnly ? [] : ['(deny file-write-unlink (literal (string-append (param "ROOT") "/.git")))']),
         ]).($network && !$this->readOnly ? "\n(allow network*)" : '');
     }
 
