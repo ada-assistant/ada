@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace App\Tests\Controller\Api;
 
 use App\Ai\Event\ToolApprovalResolved;
+use App\Ai\ToolApprovalResolver;
 use App\Entity\ChatMessage;
 use App\Entity\Conversation;
 use App\Entity\DeviceSession;
@@ -155,6 +156,27 @@ final class CliApprovalControllerTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         self::assertSame([], $this->queuedTurns());
+    }
+
+    public function testADecisionThatLostTheRaceResumesNothing(): void
+    {
+        self::createClient();
+        $user = UserFactory::createOne();
+        [, $device] = $this->createDevice($user);
+        $conversation = $this->conversationFor($user, $device);
+        $this->userMessageFor($conversation, 'run the tests');
+        $request = $this->approvalRequestFor($conversation);
+        $em = self::getContainer()->get(EntityManagerInterface::class);
+        \assert($em instanceof EntityManagerInterface);
+        $resolver = self::getContainer()->get(ToolApprovalResolver::class);
+        \assert($resolver instanceof ToolApprovalResolver);
+
+        // another request decided between this one's check and its act: the entity in memory still says pending
+        $em->getConnection()->executeStatement('UPDATE tool_approval_request SET status = ? WHERE id = ?', [ApprovalStatus::DENIED->value, $request->getId()]);
+
+        self::assertFalse($resolver->approve($request, true, $user->getId()));
+        self::assertSame(ApprovalStatus::DENIED, $request->getStatus());
+        self::assertCount(0, $this->queuedTurns());
     }
 
     public function testAnAlreadyResolvedRequestCannotBeDecidedAgain(): void

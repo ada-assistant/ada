@@ -72,10 +72,11 @@ final class CliApprovalController extends AbstractController
         // the replayed turn runs the tools of the terminal that decided: its registry holds the approval
         $this->deviceGuard->bindToCurrentSession($conversation);
 
-        if ('approve' === $payload->decision) {
-            $this->resolver->approve($request, $payload->remember, $user->getId());
-        } else {
-            $this->resolver->deny($request, $user->getId(), $payload->resubmit);
+        $decided = 'approve' === $payload->decision
+            ? $this->resolver->approve($request, $payload->remember, $user->getId())
+            : $this->resolver->deny($request, $user->getId(), $payload->resubmit);
+        if (!$decided) {
+            throw new ApiProblemException(Response::HTTP_CONFLICT, 'already_resolved');
         }
 
         return $this->json(new ApprovalDecisionResource($request->getStatus()->value));

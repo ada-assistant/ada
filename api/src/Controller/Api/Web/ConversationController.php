@@ -470,10 +470,11 @@ final class ConversationController extends AbstractController
             throw new ApiProblemException(Response::HTTP_CONFLICT, 'already_resolved');
         }
 
-        if ('approve' === $payload->decision) {
-            $resolver->approve($request, $payload->remember, $user->getId());
-        } else {
-            $resolver->deny($request);
+        $decided = 'approve' === $payload->decision
+            ? $resolver->approve($request, $payload->remember, $user->getId())
+            : $resolver->deny($request);
+        if (!$decided) {
+            throw new ApiProblemException(Response::HTTP_CONFLICT, 'already_resolved');
         }
 
         return $this->json(new ApprovalDecisionResource($request->getStatus()->value));
