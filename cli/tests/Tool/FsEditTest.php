@@ -267,6 +267,23 @@ final class FsEditTest extends TestCase
         }
     }
 
+    public function testOneFileUnderTwoSpellingsIsRefusedBeforeAnythingIsWritten(): void
+    {
+        $tool = $this->tool();
+        file_put_contents($this->root.'/a.php', 'one two');
+
+        try {
+            $tool->call(['files' => [
+                ['path' => 'a.php', 'old_string' => 'one', 'new_string' => '1'],
+                ['path' => './a.php', 'old_string' => 'two', 'new_string' => '2'],
+            ]]);
+            self::fail('The call should have been refused.');
+        } catch (ToolCallException $e) {
+            self::assertStringContainsString('listed twice', $e->getMessage());
+            self::assertSame('one two', file_get_contents($this->root.'/a.php'));
+        }
+    }
+
     public function testTheSeveralFilesFormIsBoundedAndNeverMixed(): void
     {
         $edit = ['old_string' => 'a', 'new_string' => 'b'];

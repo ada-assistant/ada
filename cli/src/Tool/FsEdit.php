@@ -334,6 +334,11 @@ final class FsEdit implements LocalToolInterface, UndoableToolInterface
                 throw ToolCallException::because(\sprintf('Refusing to edit a file larger than %d bytes%s.', self::MAX_BYTES, $several ? \sprintf(' ("%s")', $path) : ''));
             }
 
+            // `a.php` and `./a.php`: the second write would silently undo the first
+            if (\in_array($resolved, array_column($plans, 'resolved'), true)) {
+                throw ToolCallException::because(\sprintf('"%s" is listed twice: put all its changes in one item, as "edits".', $path));
+            }
+
             $before = (string) file_get_contents($resolved);
             try {
                 ['content' => $after, 'replacements' => $replacements] = self::applyAll($before, $file['edits']);
