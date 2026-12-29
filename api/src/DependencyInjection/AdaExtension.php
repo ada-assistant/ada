@@ -16,6 +16,7 @@ namespace App\DependencyInjection;
 use App\Ai\AgentFactory;
 use App\Ai\Platform\RoutingPlatform;
 use App\Ai\Round\Attribute\AsRoundProcessor;
+use App\Ai\Toolbox\DelegationInterleavingExecutor;
 use Symfony\Component\DependencyInjection\ChildDefinition;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Extension\Extension;
@@ -46,8 +47,9 @@ final class AdaExtension extends Extension implements PrependExtensionInterface
                     // which prefixes the system message. App\Ai\InputProcessor\UserMemoryInputProcessor
                     // appends the same block at the end instead — see its docblock.
                     'include_sources' => true,
-                    // tools are opt-in since ai-bundle 0.10: without this, an agent gets no toolbox at all
-                    'tools' => true,
+                    // tools are opt-in since ai-bundle 0.10: without this, an agent gets no toolbox at all.
+                    // Its calls run one after the other, except several delegate_task of one round
+                    'tools' => ['enabled' => true, 'execution_strategy' => DelegationInterleavingExecutor::class],
                     // "advanced.max_tool_calls" plus one, read when the agent is built: the spare round is
                     // where App\Ai\Round\FinalRoundRoundProcessor takes the tools from a model that was
                     // asked for its answer and called one anyway

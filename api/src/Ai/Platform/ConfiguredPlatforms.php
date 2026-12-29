@@ -13,7 +13,9 @@ declare(strict_types=1);
 
 namespace App\Ai\Platform;
 
+use App\Ai\Http\DelegationAwareHttpClient;
 use App\Ai\Platform\Dialect\Dialects;
+use App\Ai\Subagent\DelegationSlot;
 use App\Config\InstanceConfigStore;
 use App\Enum\ProviderType;
 use Symfony\AI\Platform\PlatformInterface;
@@ -40,6 +42,9 @@ class ConfiguredPlatforms implements ResetInterface
         #[Autowire(service: 'app.ai.http_client.configured')]
         private readonly HttpClientInterface $nativeHttpClient,
         private readonly EventDispatcherInterface $eventDispatcher,
+        private readonly ?DelegationSlot $delegationSlot = null,
+        #[Autowire('%env(float:ada:ADA_HTTP_TIMEOUT)%')]
+        private readonly float $httpTimeout = 120.0,
     ) {
     }
 
@@ -59,6 +64,10 @@ class ConfiguredPlatforms implements ResetInterface
 
         $dialect = Dialects::of($platform['type']);
         $httpClient = ProviderType::GENERIC === $platform['type'] ? $this->httpClient : $this->nativeHttpClient;
+        if (null !== $this->delegationSlot) {
+            // sub-tasks of one round wait for their completions together
+            $httpClient = new DelegationAwareHttpClient($httpClient, $this->delegationSlot, $this->httpTimeout);
+        }
 
         return $this->platforms[$name] = new DialectPlatform($dialect->platform($platform, $httpClient, $this->eventDispatcher), $dialect);
     }

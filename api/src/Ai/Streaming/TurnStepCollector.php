@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\Ai\Streaming;
 
+use App\Ai\Subagent\DelegationSlot;
 use App\Enum\ArtifactType;
 use App\Enum\MediaKind;
 use Psr\Clock\ClockInterface;
@@ -43,12 +44,16 @@ class TurnStepCollector implements ResetInterface
     /** @var list<Step> */
     private array $steps = [];
 
-    public function __construct(private readonly ClockInterface $clock)
+    /** @var array<int, int> the step of each delegation running beside others, by its slot */
+    private array $delegations = [];
+
+    public function __construct(private readonly ClockInterface $clock, private readonly ?DelegationSlot $slot = null)
     {
     }
 
     public function begin(int $userId, int $conversationId, string $streamId): void
     {
+        $this->delegations = [];
         $this->steps = [];
         $this->userId = $userId;
         $this->conversationId = $conversationId;
@@ -98,6 +103,9 @@ class TurnStepCollector implements ResetInterface
         $parent = $nested ? $this->openStep() : null;
         if (null === $parent) {
             $this->steps[] = $call;
+            if (!$nested && null !== ($slot = $this->slot?->current())) {
+                $this->delegations[$slot] = array_key_last($this->steps);
+            }
         } else {
             $this->steps[$parent]['children'][] = $call;
         }
@@ -227,6 +235,12 @@ class TurnStepCollector implements ResetInterface
 
     private function openStep(): ?int
     {
+        // delegations running side by side: each one's calls go under its own step, not under the last one opened
+        $slot = $this->slot?->current();
+        if (null !== $slot && isset($this->delegations[$slot])) {
+            return null === $this->steps[$this->delegations[$slot]]['ended_at'] ? $this->delegations[$slot] : null;
+        }
+
         $last = array_key_last($this->steps);
 
         return null === $last || null !== $this->steps[$last]['ended_at'] ? null : $last;
@@ -258,6 +272,7 @@ class TurnStepCollector implements ResetInterface
 
     public function reset(): void
     {
+        $this->delegations = [];
         $this->steps = [];
         $this->userId = $this->conversationId = $this->streamId = null;
     }
