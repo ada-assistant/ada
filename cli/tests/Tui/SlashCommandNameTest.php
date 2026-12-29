@@ -36,7 +36,7 @@ final class SlashCommandNameTest extends TestCase
         }
     }
 
-    public function testOnlyLoginAttachResumeAndDiffTakeAnArgument(): void
+    public function testOnlyAFewCommandsTakeAnArgument(): void
     {
         $hints = [];
         foreach (SlashCommandName::cases() as $command) {
@@ -45,7 +45,7 @@ final class SlashCommandNameTest extends TestCase
             }
         }
 
-        self::assertSame(['model' => 'tier', 'login' => 'server', 'attach' => 'path|clear', 'diff' => 'ada|--staged', 'resume' => 'uuid'], $hints);
+        self::assertSame(['model' => 'tier', 'login' => 'server', 'attach' => 'path|clear', 'diff' => 'ada|--staged', 'remember' => 'note', 'resume' => 'uuid'], $hints);
     }
 
     public function testTheHelpShowsTheArgumentHint(): void

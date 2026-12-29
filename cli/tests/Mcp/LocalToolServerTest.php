@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ada\Cli\Tests\Mcp;
 
+use Ada\Cli\Agent\NestedInstructions;
 use Ada\Cli\Mcp\ConversationHandle;
 use Ada\Cli\Mcp\LocalToolServer;
 use Ada\Cli\Mcp\ToolCallHandler;
@@ -11,7 +12,10 @@ use Ada\Cli\Mcp\ToolRegistry;
 use Ada\Cli\Policy\ApprovalLedger;
 use Ada\Cli\Policy\AuditLog;
 use Ada\Cli\Policy\CommandPolicy;
+use Ada\Cli\Policy\DenyList;
 use Ada\Cli\Policy\LocalPolicy;
+use Ada\Cli\Policy\PathGuard;
+use Ada\Cli\Policy\Workspace;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -90,6 +94,36 @@ final class LocalToolServerTest extends TestCase
         self::assertFalse($decoded['result']['isError']);
         self::assertSame('text', $decoded['result']['content'][0]['type']);
         self::assertStringContainsString('"ok":true', $decoded['result']['content'][0]['text']);
+    }
+
+    public function testTheInstructionsOfAFolderTravelAsABlockOfTheirOwnExceptInASubtask(): void
+    {
+        $root = sys_get_temp_dir().'/ada-cli-nested-'.bin2hex(random_bytes(4));
+        mkdir($root.'/pkg', recursive: true);
+        $root = (string) realpath($root);
+        file_put_contents($root.'/pkg/AGENTS.md', 'pkg rules');
+        $call = static fn (array $meta): string => json_encode([
+            'jsonrpc' => '2.0', 'id' => 3, 'method' => 'tools/call',
+            'params' => ['name' => 'fs_read', 'arguments' => ['path' => 'pkg/a.txt'], '_meta' => $meta],
+        ], \JSON_THROW_ON_ERROR);
+
+        try {
+            $server = $this->server([new FakeTool('fs_read', readOnly: true)], new NestedInstructions(new PathGuard(Workspace::open($root), new DenyList())));
+
+            $inSubtask = json_decode((string) $server->handle($call(['ada/subagent' => true])), true)['result']['content'];
+            $first = json_decode((string) $server->handle($call([])), true)['result']['content'];
+            $second = json_decode((string) $server->handle($call([])), true)['result']['content'];
+        } finally {
+            unlink($root.'/pkg/AGENTS.md');
+            rmdir($root.'/pkg');
+            rmdir($root);
+        }
+
+        self::assertCount(1, $inSubtask);
+        self::assertCount(2, $first);
+        self::assertStringContainsString('"ok":true', $first[0]['text']);
+        self::assertStringContainsString('pkg rules', $first[1]['text']);
+        self::assertCount(1, $second);
     }
 
     public function testTheAddressInTheMetaReachesTheHandlerWhichRefusesAnotherConversation(): void
@@ -185,7 +219,7 @@ final class LocalToolServerTest extends TestCase
     /**
      * @param list<\Ada\Cli\Tool\LocalToolInterface> $tools
      */
-    private function server(array $tools): LocalToolServer
+    private function server(array $tools, ?NestedInstructions $instructions = null): LocalToolServer
     {
         $conversation = new ConversationHandle();
         $conversation->set('conv-1');
@@ -196,6 +230,7 @@ final class LocalToolServerTest extends TestCase
             new LocalPolicy(new ApprovalLedger(), new CommandPolicy()),
             new AuditLog($this->auditPath),
             $conversation,
+            instructions: $instructions,
         );
 
         return new LocalToolServer($registry, $handler);

@@ -165,6 +165,8 @@ and leaves when the turn ends; **Esc** stops the turn and hands it back.
 | `/diff [ada] [--staged]` | Shows the uncommitted changes; `ada` keeps only the files `ada` changed. |
 | `/undo` | Reverts the files `ada` changed since your last message. |
 | `/compact` | Folds the older messages into a summary to free room in the context. |
+| `/init` | Asks the assistant to explore the project and write its `AGENTS.md`. |
+| `/remember <note>` | Adds a note to the project's `AGENTS.md`, read at the start of every conversation there. |
 | `/tasks` | Lists the commands running in the background, reads their output or stops them. |
 | `/permissions` | Reviews and revokes what `ada` may do without asking. |
 | `/config` | Opens the [settings](#settings). |
@@ -188,9 +190,24 @@ reach the network.
 | File | What it does |
 |---|---|
 | `AGENTS.md` or `CLAUDE.md` at the project root | The project's instructions, sent when a conversation starts. |
+| `AGENTS.md` or `CLAUDE.md` in a sub-folder | The instructions of that folder. Ada receives them with the first file it reads or changes there. |
 | `~/.config/ada/AGENTS.md` | Your own instructions, for every project. |
+| `.agents/skills/<name>/SKILL.md` (or `.claude/skills/`) | A playbook for one kind of task. Its `description` (front matter) is sent when a conversation starts; Ada reads the file when the task calls for it. |
 | `.agents/commands/<name>.md` | A `/name` command for this project. |
 | `~/.config/ada/commands/<name>.md` | A `/name` command for every project. |
+
+In an instruction file, a line holding only `@docs/conventions.md` is replaced by that file (`.md`,
+`.mdc` or `.txt`, inside the project). `/init` asks Ada to explore the project and write its `AGENTS.md`;
+`/remember <note>` adds a line under its `## Notes` heading, for the conversations to come.
+
+A skill gives Ada know-how, never a new permission: it is a file of the project like any other.
+
+```markdown
+---
+description: "Cut a release: changelog, version, tag"
+---
+1. Run `make changelog`…
+```
 
 A command file is a prompt, with an optional `description` in its front matter; `$ARGUMENTS` stands for
 what follows the command:

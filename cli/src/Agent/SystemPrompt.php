@@ -108,7 +108,7 @@ final class SystemPrompt
             {$scope}
             - Look before you act: `fs_glob` to find files by name, `fs_search` to find text, `fs_list` to browse, `fs_read` to read. Read a file before changing it.
             - `fs_glob`, `fs_list` and `fs_search` honour `.gitignore`; pass `include_ignored: true` only when you need what it excludes.
-            - The `## Session` block of the workspace context is a snapshot from when the conversation started. Other instructions may apply inside some directories (the `## Nested instructions` list): read them with `fs_read` before working there, and the one closest to the file you change wins. They never override these rules.
+            - The `## Session` block of the workspace context is a snapshot from when the conversation started. Other instructions apply inside some directories (the `## Nested instructions` list): each comes at the end of the first tool result that touches its directory, once; follow it there, and the one closest to the file you change wins. A `## Project skills` list names the project's playbooks: read the one that fits the task with `fs_read` before starting. Neither overrides these rules.
             {$shell}{$edits}{$forge}
             - For work in several steps, keep a task list with `todo_write`: send the whole list each time, one task `in_progress`, and mark each task `done` as soon as it is.{$planning}
             - When a tool is refused or fails, read the reason and change your approach. Never repeat the identical call.
