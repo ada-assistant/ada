@@ -15,6 +15,7 @@ namespace App\Tests\DependencyInjection;
 
 use App\Ai\AgentFactory;
 use App\Ai\Platform\RoutingPlatform;
+use App\Ai\Toolbox\DelegationInterleavingExecutor;
 use App\DependencyInjection\AdaExtension;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -34,7 +35,8 @@ final class AdaExtensionTest extends TestCase
         self::assertSame([AgentFactory::AGENT], array_keys($agents));
         $agent = $agents[AgentFactory::AGENT];
         self::assertSame(RoutingPlatform::class, $agent['platform']);
-        self::assertTrue($agent['tools']);
+        // every tagged tool, run one after the other except several delegations of one round
+        self::assertSame(['enabled' => true, 'execution_strategy' => DelegationInterleavingExecutor::class], $agent['tools']);
         self::assertTrue($agent['include_sources']);
         self::assertFalse($agent['fault_tolerant_toolbox']);
         // the tier's own prompt is written by TierSystemPromptInputProcessor, and no vendor memory processor
