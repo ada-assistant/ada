@@ -89,7 +89,7 @@ final class FsMove implements LocalToolInterface, UndoableToolInterface
         $to = (string) ($arguments['to'] ?? '');
         $target = $this->pathGuard->resolve($to);
         if ('' === $from || !is_file($target) || is_link($target)) {
-            return [new UndoEntry(UndoKind::Move, $from, to: $to)];
+            return [new UndoEntry(UndoKind::Move, $from, to: $to, createdDirs: self::missingDirsOf([$target], $this->pathGuard))];
         }
 
         // the file a move overwrites is the one thing a move loses
@@ -273,13 +273,19 @@ final class FsMove implements LocalToolInterface, UndoableToolInterface
      */
     public static function missingDirs(array $plan, PathGuard $pathGuard): array
     {
-        $missing = [];
-        foreach ($plan as $item) {
-            if (null === $item['target']) {
-                continue;
-            }
+        return self::missingDirsOf(array_values(array_filter(array_column($plan, 'target'))), $pathGuard);
+    }
 
-            for ($dir = \dirname($item['target']); !file_exists($dir) && \dirname($dir) !== $dir; $dir = \dirname($dir)) {
+    /**
+     * @param list<string> $targets resolved paths about to be created
+     *
+     * @return list<string> the folders they lack, deepest first, relative to the workspace root where possible
+     */
+    public static function missingDirsOf(array $targets, PathGuard $pathGuard): array
+    {
+        $missing = [];
+        foreach ($targets as $target) {
+            for ($dir = \dirname($target); !file_exists($dir) && \dirname($dir) !== $dir; $dir = \dirname($dir)) {
                 $missing[$dir] = true;
             }
         }
@@ -308,6 +314,12 @@ final class FsMove implements LocalToolInterface, UndoableToolInterface
 
         if ($source === $root || $target === $root) {
             throw ToolCallException::because('Refusing to move the workspace root.');
+        }
+
+        // resolve() followed a final link: moving it would move what it points at
+        $lexical = str_starts_with($from, '/') ? $from : rtrim($this->pathGuard->base(), '/').'/'.$from;
+        if (is_link($lexical)) {
+            throw ToolCallException::because(\sprintf('"%s" is a symlink: it is not moved, nor what it points at.', $from));
         }
 
         // see FsWrite: a symlink swapped in after resolve() must not redirect the move

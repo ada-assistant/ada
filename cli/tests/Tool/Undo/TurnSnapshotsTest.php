@@ -38,6 +38,23 @@ final class TurnSnapshotsTest extends TestCase
         self::assertSame([], $report->skipped);
     }
 
+    public function testTheFoldersAWriteOrAMoveCreatedLeaveWithIt(): void
+    {
+        $this->setUpWorkspace();
+        mkdir($this->root.'/kept');
+        file_put_contents($this->root.'/a.txt', 'a');
+        $this->snapshots->beginGroup();
+
+        $this->apply(new FsWrite($this->guard), ['path' => 'kept/deep/er/new.txt', 'content' => 'hello', 'create_dirs' => true]);
+        $this->apply(new FsMove($this->guard), ['from' => 'a.txt', 'to' => 'moved/to/a.txt', 'create_dirs' => true]);
+        $this->snapshots->undoLastGroup($this->guard);
+
+        self::assertDirectoryDoesNotExist($this->root.'/kept/deep');
+        self::assertDirectoryDoesNotExist($this->root.'/moved');
+        self::assertDirectoryExists($this->root.'/kept');
+        self::assertSame('a', file_get_contents($this->root.'/a.txt'));
+    }
+
     public function testAnOverwriteComesBackWithItsMode(): void
     {
         $this->setUpWorkspace();
