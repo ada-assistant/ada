@@ -38,6 +38,8 @@ use Symfony\AI\Platform\Exception\MaxOutputTokensException;
 use Symfony\AI\Platform\Exception\RateLimitExceededException;
 use Symfony\AI\Platform\FinishReason\FinishReason;
 use Symfony\AI\Platform\Message\MessageBag;
+use Symfony\AI\Platform\Message\MessageInterface;
+use Symfony\AI\Platform\Message\UserMessage;
 use Symfony\AI\Platform\Result\ResultInterface;
 use Symfony\AI\Platform\Result\Stream\Delta\TextDelta;
 use Symfony\AI\Platform\Result\Stream\Delta\ThinkingComplete;
@@ -534,7 +536,8 @@ final readonly class AssistantStreamer
                 }
 
                 // what the turn read goes back with its answer on the next ones
-                $asked = array_last($messages->getMessages());
+                // the user's message, which a turn resumed after an approval does not end on (ApprovalResumption)
+                $asked = array_find(array_reverse($messages->getMessages()), static fn (MessageInterface $message): bool => $message instanceof UserMessage) ?? array_last($messages->getMessages());
                 $toolRounds = null === $asked ? [] : ToolRounds::fromTranscript($transcript, $asked);
 
                 $streamResult = new StreamedAssistantResult($accumulatedText, $promptTokens, $completionTokens, $sources, $reasoningText, $preambles, $finishReason, $cachedTokens, $tier->name, $reasoningMode, $steps, $durationMs, $contextTokens, $toolRounds, array_values(array_map(

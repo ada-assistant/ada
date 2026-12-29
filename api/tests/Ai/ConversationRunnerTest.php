@@ -22,7 +22,9 @@ use App\Ai\ConversationRunner;
 use App\Ai\Debug\PromptFingerprintCollector;
 use App\Ai\Debug\PromptFingerprintStore;
 use App\Ai\Event\ConversationTurnEnded;
+use App\Ai\History\ApprovalResumption;
 use App\Ai\History\ConversationHistoryBuilder;
+use App\Ai\History\ToolRoundReplayPolicy;
 use App\Ai\History\ToolRounds;
 use App\Ai\Multimodal\UserMessageComposer;
 use App\Ai\Streaming\AssistantStreamer;
@@ -48,6 +50,7 @@ use App\Quota\TokenQuotaManager;
 use App\Repository\ChatMessageRepository;
 use App\Repository\ConversationRepository;
 use App\Repository\MessageAttachmentRepository;
+use App\Repository\ToolApprovalRequestRepository;
 use App\Schedule\ScheduledRunScope;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\TestCase;
@@ -269,6 +272,7 @@ final class ConversationRunnerTest extends TestCase
             $runningTurns ?? new RunningTurnStore(new ArrayAdapter()),
             $events ?? new EventDispatcher(),
             $runScope ?? new ScheduledRunScope(),
+            new ApprovalResumption($chatMessageRepo, $this->createStub(ToolApprovalRequestRepository::class), $this->createStub(ToolRoundReplayPolicy::class)),
         );
     }
 

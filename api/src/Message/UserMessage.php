@@ -21,6 +21,8 @@ final readonly class UserMessage
         public ?int $ownerId = null,
         // the user row, so the worker can read its attachments; absent on a message queued before they existed
         public ?int $chatMessageId = null,
+        // the approval whose decision re-runs this turn: it goes on from the call that waited (ApprovalResumption)
+        public ?int $resumedApprovalId = null,
     ) {
     }
 }

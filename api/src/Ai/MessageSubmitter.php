@@ -189,7 +189,7 @@ final readonly class MessageSubmitter
     /**
      * @return bool false when there is no user message to re-dispatch
      */
-    public function resubmitLastUserMessage(int $conversationId, ?int $ownerId): bool
+    public function resubmitLastUserMessage(int $conversationId, ?int $ownerId, ?int $decidedApprovalId = null): bool
     {
         $conversation = $this->conversationRepository->find($conversationId);
         if (null === $conversation) {
@@ -201,7 +201,7 @@ final readonly class MessageSubmitter
             return $this->nothingTo('resubmit', 'no_user_message', $conversationId);
         }
 
-        $this->dispatchTurn('resubmit', $lastUser->getContent() ?? '', $conversationId, $ownerId, $lastUser->getId());
+        $this->dispatchTurn('resubmit', $lastUser->getContent() ?? '', $conversationId, $ownerId, $lastUser->getId(), $decidedApprovalId);
 
         if (null !== $ownerId) {
             $this->streamPublisher->publishTyping($ownerId, $conversationId);
@@ -343,11 +343,11 @@ final readonly class MessageSubmitter
         return true;
     }
 
-    private function dispatchTurn(string $origin, string $content, int $conversationId, ?int $ownerId, ?int $userMessageId): void
+    private function dispatchTurn(string $origin, string $content, int $conversationId, ?int $ownerId, ?int $userMessageId, ?int $resumedApprovalId = null): void
     {
         // already loaded by every caller: the identity map answers
         $transport = $this->turnRouter->transportFor($this->conversationRepository->find($conversationId));
-        $this->messageBus->dispatch(new UserMessage($content, $conversationId, $ownerId, $userMessageId), [new TransportNamesStamp([$transport])]);
+        $this->messageBus->dispatch(new UserMessage($content, $conversationId, $ownerId, $userMessageId, $resumedApprovalId), [new TransportNamesStamp([$transport])]);
 
         $this->logger->info('Chat turn dispatched to the worker.', [
             'origin' => $origin,
