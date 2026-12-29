@@ -35,6 +35,9 @@ final class ForgeDetectorTest extends TestCase
         yield 'a local path' => ['/srv/git/app.git', null];
         yield 'a relative path' => ['../app.git', null];
         yield 'no repository' => ['https://github.com/acme', null];
+        yield 'a path that walks up' => ['https://github.com/../user', null];
+        yield 'a dot segment' => ['git@github.com:acme/./app.git', null];
+        yield 'a segment that reads as an option' => ['https://github.com/acme/-R', null];
         yield 'nothing' => ['', null];
     }
 

@@ -119,7 +119,9 @@ final readonly class ApprovalCard
             return $this->renderArguments($arguments);
         }
 
-        $number = \is_int($arguments['number'] ?? null) ? '#'.$arguments['number'] : '#?';
+        // read the way the tool reads it: a number written as a string is still the one acted on
+        $id = static fn (mixed $value): ?int => \is_int($value) ? $value : (\is_string($value) && ctype_digit($value) ? (int) $value : null);
+        $number = '#'.($id($arguments['number'] ?? null) ?? '?');
         $action = match ($operation) {
             'pr_create' => 'Open a pull request from the current branch'.(true === ($arguments['draft'] ?? false) ? ' (draft)' : ''),
             'pr_update' => 'Edit pull request '.$number.(\is_bool($arguments['draft'] ?? null) ? ($arguments['draft'] ? ' · back to draft' : ' · mark ready for review') : ''),
@@ -127,7 +129,7 @@ final readonly class ApprovalCard
             'pr_merge' => \sprintf('⚠ Merge pull request %s (%s)', $number, \is_string($arguments['method'] ?? null) ? $arguments['method'] : 'merge'),
             'issue_create' => 'Open an issue',
             'issue_comment' => 'Comment on issue '.$number,
-            'ci_rerun' => \sprintf('Rerun CI run %s (%s)', \is_int($arguments['run_id'] ?? null) ? $arguments['run_id'] : '?', false === ($arguments['failed_only'] ?? true) ? 'every job' : 'failed jobs only'),
+            'ci_rerun' => \sprintf('Rerun CI run %s (%s)', $id($arguments['run_id'] ?? null) ?? '?', false === ($arguments['failed_only'] ?? true) ? 'every job' : 'failed jobs only'),
             'push' => \sprintf('git push the current branch to `%s` (never forced)', $this->forge->remote),
             'fetch' => \sprintf('git fetch from `%s`', $this->forge->remote),
             'pull' => \sprintf('git pull the current branch from `%s` (fast-forward only)', $this->forge->remote),

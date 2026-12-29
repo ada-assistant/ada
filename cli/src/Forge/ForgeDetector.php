@@ -66,7 +66,9 @@ final class ForgeDetector
             $host = strtolower($match[1]);
             $path = (string) preg_replace('#\.git$#', '', rtrim($match[2], '/'));
 
-            if (1 === preg_match('#^[a-z0-9.-]+$#', $host) && 1 === preg_match('#^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)+$#', $path)) {
+            if (1 === preg_match('#^[a-z0-9.-]+$#', $host) && 1 === preg_match('#^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)+$#', $path)
+                // `..` would walk the API path of the forge to another owner's, a leading `-` would read as an option
+                && 0 === preg_match('#(^|/)(\.\.?|-[^/]*)(/|$)#', $path)) {
                 return [$host, $path];
             }
         }
