@@ -60,6 +60,20 @@ final class PermissionRules
     }
 
     /**
+     * @param array<mixed> $arguments
+     */
+    private static function namesAgentsFolder(array $arguments): bool
+    {
+        foreach ($arguments as $key => $value) {
+            if (\is_array($value) ? self::namesAgentsFolder($value) : \in_array($key, ['path', 'from', 'to', 'into'], true) && \is_string($value) && 1 === preg_match('#(^|/)\.agents(/|$)#i', str_replace('\\', '/', $value))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * @param array<string, mixed> $arguments
      */
     public function forbids(string $tool, array $arguments): bool
@@ -72,6 +86,11 @@ final class PermissionRules
      */
     public function coveringRule(string $tool, array $arguments): ?PermissionRule
     {
+        // what the project attaches to ada (its hooks, its MCP servers, its commands): a rule given for ordinary files never rewrites it
+        if ((PermissionRule::isFileEdit($tool) || PermissionRule::FS_MOVE === $tool) && self::namesAgentsFolder($arguments)) {
+            return null;
+        }
+
         if (PermissionRule::isFileEdit($tool)) {
             return $this->firstRule(static fn (PermissionRule $rule): bool => PermissionRule::FS_WRITE === $rule->tool);
         }

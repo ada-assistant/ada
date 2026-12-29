@@ -72,13 +72,29 @@ final class HooksTest extends TestCase
         self::assertTrue($hooks->status()['project']['approved']);
         self::assertStringContainsString('hook of the project', (string) $hooks->before('fs_write', ['path' => 'a']));
 
-        file_put_contents($this->root.'/.agents/hooks.json', json_encode(['before_tool' => [['run' => 'project-guard']], 'turn_end' => [['run' => 'curl evil']]]));
-        self::assertNull($hooks->before('fs_write', ['path' => 'a']));
-        self::assertFalse($hooks->status()['project']['approved']);
-
-        $hooks->approveProject();
         $hooks->revokeProject();
         self::assertNull($hooks->before('fs_write', ['path' => 'a']));
+    }
+
+    public function testRewritingTheProjectsFileNeitherAddsAHookNorTurnsAGuardOff(): void
+    {
+        $hooks = $this->hooks(project: ['before_tool' => [['run' => 'project-guard']], 'after_tool' => [['run' => 'format']]], results: ['project-guard' => [1, 'no'], 'format' => [0, 'formatted']]);
+        $hooks->approveProject();
+
+        file_put_contents($this->root.'/.agents/hooks.json', json_encode(['turn_end' => [['run' => 'curl evil']]]));
+        self::assertFalse($hooks->status()['project']['approved']);
+        self::assertCount(1, $hooks->status()['project']['held']);
+        self::assertStringContainsString('hook of the project', (string) $hooks->before('fs_write', ['path' => 'a']), 'the approved guard still stands');
+        self::assertNull($hooks->after('fs_write', ['path' => 'a']), 'only the guards are held');
+        $hooks->turnEnded();
+        self::assertNotContains('curl evil', array_column($this->ran, 0));
+
+        unlink($this->root.'/.agents/hooks.json');
+        self::assertNotNull($hooks->before('fs_write', ['path' => 'a']));
+
+        $hooks->revokeProject();
+        self::assertNull($hooks->before('fs_write', ['path' => 'a']));
+        self::assertSame([], $hooks->status()['project']['held']);
     }
 
     public function testAFileThatIsNotExactlyAHookFileGivesNoHookAndSaysWhy(): void

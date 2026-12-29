@@ -1085,6 +1085,10 @@ final class ChatScreen
             default => \sprintf("This project — %s:\n%s", $project['approved'] ? 'approved, `/hooks revoke` turns them off' : '**not approved, they do not run**; read them, then `/hooks approve`', $list($project['hooks'])),
         };
 
+        if ([] !== $project['held']) {
+            $lines[] = "⚠ The project's file changed since you approved it. Its guards as you approved them still apply, until `/hooks approve` or `/hooks revoke`:\n".$list($project['held']);
+        }
+
         $this->transcript->addSystem(implode("\n\n", $lines));
     }
 

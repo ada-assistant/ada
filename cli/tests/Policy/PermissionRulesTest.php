@@ -181,6 +181,19 @@ final class PermissionRulesTest extends TestCase
         self::assertNull($rules->coveringRule('fs_read', ['path' => 'a']));
     }
 
+    public function testNoRuleCoversWhatTheProjectAttachesToAda(): void
+    {
+        $rules = $this->rules();
+        $rules->add(new PermissionRule('fs_write', [], false, false));
+        $rules->add(new PermissionRule(PermissionRule::FS_MOVE, [], false, false));
+
+        self::assertNull($rules->coveringRule('fs_write', ['path' => '.agents/hooks.json', 'content' => '{}']));
+        self::assertNull($rules->coveringRule('fs_edit', ['files' => [['path' => 'a.php'], ['path' => './.Agents/mcp.json']]]));
+        self::assertNull($rules->coveringRule('fs_move', ['from' => '.agents', 'to' => 'x']));
+        self::assertNull($rules->coveringRule('fs_move', ['moves' => [['from' => 'x.json', 'to' => 'sub/.agents/hooks.json']]]));
+        self::assertNotNull($rules->coveringRule('fs_write', ['path' => 'docs/.agents.md', 'content' => 'b']));
+    }
+
     public function testAMoveRuleCoversMovesThatOverwriteNothingAndNothingElse(): void
     {
         $rules = $this->rules();

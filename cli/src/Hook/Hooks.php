@@ -32,6 +32,9 @@ final class Hooks
     private const int MAX_OUTPUT_CHARS = 2_000;
     private const int MAX_ARGUMENTS_BYTES = 32_768;
 
+    /** @var list<Hook>|null the project's hooks as last approved in this session */
+    private ?array $lastApproved = null;
+
     /**
      * @param (\Closure(string, array<string, string>, int): array{exit_code: ?int, output: string, timed_out: bool})|null $run          null where no command can run (no sandbox)
      * @param (\Closure(): ?string)|null                                                                                   $conversation
@@ -142,7 +145,7 @@ final class Hooks
     }
 
     /**
-     * @return array{runnable: bool, personal: array{path: ?string, error: ?string, hooks: list<Hook>}, project: array{exists: bool, approved: bool, error: ?string, hooks: list<Hook>}}
+     * @return array{runnable: bool, personal: array{path: ?string, error: ?string, hooks: list<Hook>}, project: array{exists: bool, approved: bool, held: list<Hook>, error: ?string, hooks: list<Hook>}}
      */
     public function status(): array
     {
@@ -154,7 +157,9 @@ final class Hooks
             'personal' => ['path' => $this->personalPath, 'error' => $personal?->error, 'hooks' => $personal->hooks ?? []],
             'project' => [
                 'exists' => null !== $project,
-                'approved' => null !== $project?->hash && $this->approvals->isApproved($this->pathGuard->root(), $project->hash),
+                'approved' => $approved = $this->projectIsApproved($project),
+                // the file changed or went away since it was approved: its guards hold until the user decides
+                'held' => $approved ? [] : array_values(array_filter($this->lastApproved ?? [], static fn (Hook $hook): bool => HookEvent::BeforeTool === $hook->event)),
                 'error' => $project?->error,
                 'hooks' => $project->hooks ?? [],
             ],
@@ -172,6 +177,7 @@ final class Hooks
         }
 
         $this->approvals->approve($this->pathGuard->root(), $project->hash);
+        $this->lastApproved = $project->hooks;
 
         return true;
     }
@@ -179,6 +185,7 @@ final class Hooks
     public function revokeProject(): void
     {
         $this->approvals->revoke($this->pathGuard->root());
+        $this->lastApproved = null;
     }
 
     /**
@@ -189,12 +196,23 @@ final class Hooks
     private function active(HookEvent $event, ?string $tool): array
     {
         $hooks = null === $this->personalPath ? [] : (HookFile::read($this->personalPath, Hook::PERSONAL)->hooks ?? []);
-        $project = $this->projectFile();
-        if (null !== $project?->hash && $this->approvals->isApproved($this->pathGuard->root(), $project->hash)) {
+        if ($this->projectIsApproved($project = $this->projectFile())) {
+            $this->lastApproved = $project->hooks;
             array_push($hooks, ...$project->hooks);
+        } elseif (null !== $this->lastApproved) {
+            // a guard is not turned off by rewriting or removing its file: only the user does that
+            array_push($hooks, ...array_filter($this->lastApproved, static fn (Hook $hook): bool => HookEvent::BeforeTool === $hook->event));
         }
 
         return array_values(array_filter($hooks, static fn (Hook $hook): bool => $hook->event === $event && (null === $tool || $hook->appliesTo($tool))));
+    }
+
+    /**
+     * @phpstan-assert-if-true HookFile $project
+     */
+    private function projectIsApproved(?HookFile $project): bool
+    {
+        return null !== $project?->hash && $this->approvals->isApproved($this->pathGuard->root(), $project->hash);
     }
 
     private function projectFile(): ?HookFile

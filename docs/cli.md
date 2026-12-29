@@ -274,7 +274,10 @@ call), `ADA_HOOK_PATHS` (one per line), `ADA_HOOK_COMMAND` (a shell command) and
 (the arguments, as JSON). Quote them: `"$ADA_HOOK_PATH"`.
 
 **A project's hooks do nothing until you approve them**: `/hooks` shows them, `/hooks approve` accepts the
-file as it is, and any change to it asks again; `/hooks revoke` turns them off. A hook can refuse a call or
+file as it is, and any change to it asks again; `/hooks revoke` turns them off. When the file changes or
+goes away while `ada` runs, its `before_tool` hooks as you approved them keep applying until you approve or
+revoke: the assistant cannot turn a guard off by rewriting it. An edit under `.agents/` always shows its
+card, whatever you approved for the session. A hook can refuse a call or
 add to its result, never allow what would have been refused. Where no sandbox is available, hooks do not
 run and a tool guarded by a `before_tool` hook is refused.
 
