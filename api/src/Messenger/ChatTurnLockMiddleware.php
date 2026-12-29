@@ -105,9 +105,10 @@ final readonly class ChatTurnLockMiddleware implements MiddlewareInterface
         ]);
 
         $stamps = [new DelayStamp($delay * 1000), new ChatTurnBusyStamp($attempt + 1)];
-        // back in the queue it came from: a terminal turn must not hop into the common one
+        // back in the queue it came from: a terminal turn must not hop into the common one. A turn retried from
+        // `failed` is routed again instead, or it would wait there for somebody to retry it once more
         $received = $envelope->last(ReceivedStamp::class);
-        if (null !== $received) {
+        if (null !== $received && \in_array($received->getTransportName(), [ChatTurnRouter::COMMON, ChatTurnRouter::TERMINAL], true)) {
             $stamps[] = new TransportNamesStamp([$received->getTransportName()]);
         }
 
