@@ -60,6 +60,7 @@ use Ada\Cli\Tool\FsWrite;
 use Ada\Cli\Tool\PlanPropose;
 use Ada\Cli\Tool\Shell\BackgroundTasks;
 use Ada\Cli\Tool\Shell\Interruption;
+use Ada\Cli\Tool\Shell\KeptOutputs;
 use Ada\Cli\Tool\Shell\ProcessGroup;
 use Ada\Cli\Tool\ShellKill;
 use Ada\Cli\Tool\ShellOutput;
@@ -172,12 +173,14 @@ final class ChatSessionFactory
             }
             // without a sandbox the shell is not announced at all: `--no-sandbox` is the explicit opt-out
             if (null !== $sandbox) {
-                $shell = new ShellRun($pathGuard, $sandbox, $processGroup, $tasks, $interruption, $caches);
+                // kept only where shell_output is there to read them
+                $kept = $readAnywhere || $readOnly ? null : new KeptOutputs($conversationHandle);
+                $shell = new ShellRun($pathGuard, $sandbox, $processGroup, $tasks, $interruption, $caches, $kept);
                 if (!$readAnywhere) {
                     $tools[] = $shell;
                     $tools[] = new ShellKill($tasks);
                     if (!$readOnly) {
-                        $tools[] = new ShellOutput($tasks);
+                        $tools[] = new ShellOutput($tasks, $kept);
                     }
                 }
                 // nothing would keep an unasked `cat ~/.ssh/id_rsa` from a secret without the sandbox: every command asks

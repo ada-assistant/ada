@@ -11,6 +11,7 @@ use Ada\Cli\Sandbox\Sandbox;
 use Ada\Cli\Sandbox\SandboxException;
 use Ada\Cli\Tool\Shell\BackgroundTasks;
 use Ada\Cli\Tool\Shell\Interruption;
+use Ada\Cli\Tool\Shell\KeptOutputs;
 use Ada\Cli\Tool\Shell\ProcessGroup;
 use Symfony\Component\Process\Exception\ProcessTimedOutException;
 use Symfony\Component\Process\Process;
@@ -53,7 +54,7 @@ final class ShellRun implements StreamingToolInterface
 
     private readonly ProcessGroup $group;
 
-    public function __construct(private readonly PathGuard $pathGuard, private readonly Sandbox $sandbox, ?ProcessGroup $group = null, private readonly ?BackgroundTasks $tasks = null, private readonly ?Interruption $interruption = null, private readonly ?PackageCaches $caches = null)
+    public function __construct(private readonly PathGuard $pathGuard, private readonly Sandbox $sandbox, ?ProcessGroup $group = null, private readonly ?BackgroundTasks $tasks = null, private readonly ?Interruption $interruption = null, private readonly ?PackageCaches $caches = null, private readonly ?KeptOutputs $kept = null)
     {
         $this->group = $group ?? ProcessGroup::detect();
     }
@@ -273,6 +274,9 @@ final class ShellRun implements StreamingToolInterface
         $stdout = self::read($files['stdout'], 0, self::MAX_BUFFERED_CHARS);
         $stderr = self::read($files['stderr'], 0, self::MAX_BUFFERED_CHARS);
 
+        $truncated = \strlen($stdout) > self::MAX_OUTPUT_CHARS || \strlen($stderr) > self::MAX_OUTPUT_CHARS;
+        $outputId = $truncated ? $this->kept?->keep($stdout, $stderr) : null;
+
         return ToolOutput::encode([
             'command' => $command,
             'cwd' => $cwdArgument,
@@ -281,7 +285,8 @@ final class ShellRun implements StreamingToolInterface
             ...($interrupted ? ['interrupted' => 'stopped by the user before it finished'] : []),
             'stdout' => self::truncate($stdout),
             'stderr' => self::truncate($stderr),
-            'truncated' => \strlen($stdout) > self::MAX_OUTPUT_CHARS || \strlen($stderr) > self::MAX_OUTPUT_CHARS,
+            'truncated' => $truncated,
+            ...(null === $outputId ? [] : ['output_id' => $outputId, 'full_output' => 'kept: read it with shell_output and this output_id, by lines or with "search". Do not run the command again for it.']),
         ]);
     }
 
