@@ -94,6 +94,26 @@ final class DenyListTest extends TestCase
         self::assertTrue($denyList->matches('/root/DB.SECRET', '/root'));
     }
 
+    public function testAFileNamedLikeTheGitDirectoryIsDenied(): void
+    {
+        $root = sys_get_temp_dir().'/ada-denylist-'.bin2hex(random_bytes(4));
+        mkdir($root.'/sub', 0o700, true);
+        mkdir($root.'/.git');
+        file_put_contents($root.'/sub/.git', 'gitdir: ../elsewhere');
+
+        try {
+            $denyList = new DenyList();
+            self::assertTrue($denyList->matches($root.'/sub/.git', $root));
+            self::assertTrue($denyList->matches($root.'/other/.git', $root), 'not there yet: it cannot be written either');
+            self::assertFalse($denyList->matches($root.'/.git', $root));
+        } finally {
+            unlink($root.'/sub/.git');
+            rmdir($root.'/sub');
+            rmdir($root.'/.git');
+            rmdir($root);
+        }
+    }
+
     public function testAllowsAnOrdinaryFile(): void
     {
         $denyList = new DenyList();

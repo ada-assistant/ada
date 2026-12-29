@@ -76,6 +76,11 @@ final readonly class DenyList
         $relativeFolded = strtolower($relative);
         $basename = basename($relativeFolded);
 
+        // a file named `.git` points git at a directory of its choice, whose config names programs to run
+        if ('.git' === $basename && !is_dir($resolvedPath)) {
+            return true;
+        }
+
         foreach ($this->patterns() as $pattern) {
             $trimmed = strtolower(rtrim($pattern, '/'));
 
