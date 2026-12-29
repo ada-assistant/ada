@@ -229,7 +229,8 @@ ada -p -c "and the tests?"
 ```
 
 `ada -p` runs one turn and prints the answer on stdout. The message is the argument, the piped input,
-or both. No local tool is offered unless a flag allows it:
+or both. When the message is given as an argument, an input left open with nothing in it (a CI runner's)
+is waited for two seconds, then ignored. No local tool is offered unless a flag allows it:
 
 | Flag | What it allows |
 |---|---|

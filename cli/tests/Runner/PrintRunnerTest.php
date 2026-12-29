@@ -37,6 +37,7 @@ final class PrintRunnerTest extends TestCase
     private BufferedOutput $stderr;
     private FrozenClock $clock;
     private ?string $stdin = null;
+    private ?bool $stdinOptional = null;
     private ?\Closure $beforeWorkspace = null;
 
     /** @var list<array{0: bool, 1: bool}> the withTools / insecure flags each session was built with */
@@ -197,6 +198,7 @@ final class PrintRunnerTest extends TestCase
         $this->runPrint(new RunOptions(prompt: 'summarize', print: true));
 
         self::assertSame([["summarize\n\ndiff --git a b", null]], $this->session->calls('startConversation'));
+        self::assertTrue($this->stdinOptional);
     }
 
     public function testThePipedInputAloneIsAMessage(): void
@@ -207,6 +209,8 @@ final class PrintRunnerTest extends TestCase
         $this->runPrint(new RunOptions(print: true));
 
         self::assertSame([['just piped', null]], $this->session->calls('startConversation'));
+        // with no argument the input is the message: waited for as long as it takes
+        self::assertFalse($this->stdinOptional);
     }
 
     public function testNoMessageIsAUsageError(): void
@@ -754,7 +758,11 @@ final class PrintRunnerTest extends TestCase
 
                 return new ChatSessionBundle($this->session, $runtime->workspace, $runtime->pathGuard, $runtime->registry, $runtime->permissions);
             },
-            fn (): ?string => $this->stdin,
+            function (bool $optional): ?string {
+                $this->stdinOptional = $optional;
+
+                return $this->stdin;
+            },
             $this->clock,
             fn (float $seconds) => $this->clock->advance($seconds),
         );
