@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ada\Cli\Session;
 
 use Ada\Cli\Agent\AgentDefinition;
+use Ada\Cli\Agent\NestedInstructions;
 use Ada\Cli\Agent\WorkspaceContext;
 use Ada\Cli\Api\SessionClient;
 use Ada\Cli\Api\SseSubscriber;
@@ -206,7 +207,7 @@ final class ChatSessionFactory
 
         $toolCallObserver = new ToolCallObserver();
         $snapshots = new TurnSnapshots($trash);
-        $toolCallHandler = new ToolCallHandler($registry, $localPolicy, $auditLog, $conversationHandle, $toolCallObserver, $snapshots, $sessionId);
+        $toolCallHandler = new ToolCallHandler($registry, $localPolicy, $auditLog, $conversationHandle, $toolCallObserver, $snapshots, $sessionId, new NestedInstructions($pathGuard));
         $localToolServer = new LocalToolServer($registry, $toolCallHandler);
 
         // `!command` in the chat goes through the same sandboxed shell as the model's, announced or not

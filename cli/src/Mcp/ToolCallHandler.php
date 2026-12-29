@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ada\Cli\Mcp;
 
+use Ada\Cli\Agent\NestedInstructions;
 use Ada\Cli\Policy\ApprovalLedger;
 use Ada\Cli\Policy\AuditDecision;
 use Ada\Cli\Policy\AuditLog;
@@ -35,6 +36,7 @@ final readonly class ToolCallHandler
         private ?TurnSnapshots $snapshots = null,
         // this process's own id (X-Ada-Session): a call that names another is not for us
         private ?string $sessionId = null,
+        private ?NestedInstructions $instructions = null,
     ) {
     }
 
@@ -85,8 +87,10 @@ final readonly class ToolCallHandler
                 ? $tool->callStreaming($arguments, fn (array $lines) => $this->observer->notify(new ToolCallReport($toolName, $target, ToolCallPhase::Progress, output: $lines, inSubtask: $inSubtask)))
                 : $tool->call($arguments);
             $this->snapshots?->commit();
+            // a sub-task's context is thrown away: the instructions wait for the agent that keeps them
+            $note = $inSubtask ? null : $this->instructions?->for($conversationUuid, $arguments);
 
-            return $this->finish($conversationUuid, $toolName, $arguments, $argumentsHash, $target, $startedAt, AuditDecision::Executed, new ToolCallResult($output, isError: false), $inSubtask);
+            return $this->finish($conversationUuid, $toolName, $arguments, $argumentsHash, $target, $startedAt, AuditDecision::Executed, new ToolCallResult($output, isError: false, note: $note), $inSubtask);
         } catch (PathRefusedException|ToolCallException $e) {
             $this->snapshots?->discard();
 
