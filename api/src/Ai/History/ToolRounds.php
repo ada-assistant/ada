@@ -36,6 +36,11 @@ final class ToolRounds
     private const string REPLAYED_KEY = 'ada_replayed';
     private const string SOURCES_KEY = 'ada_replayed_sources';
 
+    public static function markReplayed(MessageInterface $message): void
+    {
+        $message->getMetadata()->add(self::REPLAYED_KEY, true);
+    }
+
     public static function isReplayed(MessageInterface $message): bool
     {
         return true === $message->getMetadata()->get(self::REPLAYED_KEY);
