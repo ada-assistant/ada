@@ -20,6 +20,8 @@ use Ada\Cli\Auth\Credentials;
 use Ada\Cli\Auth\CredentialStore;
 use Ada\Cli\Config\SettingsStore;
 use Ada\Cli\Diagnostics\Doctor;
+use Ada\Cli\Hook\Hook;
+use Ada\Cli\Hook\Hooks;
 use Ada\Cli\Http\SessionRevokedException;
 use Ada\Cli\Http\UpgradeRequiredException;
 use Ada\Cli\Mcp\ToolCallPhase;
@@ -222,6 +224,7 @@ final class ChatScreen
             ->register(SlashCommandName::Status, $this->showStatus(...))
             ->register(SlashCommandName::Permissions, $this->approvals->showPermissions(...))
             ->register(SlashCommandName::Tasks, $this->tasks->show(...))
+            ->register(SlashCommandName::Hooks, $this->handleHooksCommand(...))
             ->register(SlashCommandName::Attach, $this->handleAttachCommand(...))
             ->register(SlashCommandName::Diff, $this->changes->diff(...))
             ->register(SlashCommandName::Undo, $this->changes->undo(...))
@@ -431,6 +434,8 @@ final class ChatScreen
         $this->token = $credentials->token;
         $this->deviceSlug = $info->deviceSlug;
         $this->resetConversationState();
+        // the reset wiped what boot() said: a warning about the sandbox must outlive the connection
+        $this->announceSandbox();
         $this->renderStatus();
 
         if (null !== $this->pendingResumeUuid) {
@@ -526,6 +531,11 @@ final class ChatScreen
 
     private function announceSandbox(): void
     {
+        $hooks = $this->runtime->hooks?->status();
+        if (null !== $hooks && $hooks['project']['exists'] && !$hooks['project']['approved']) {
+            $this->transcript->addSystem('_This project comes with hooks (`'.Hooks::PROJECT_FILE.'`) that you have not approved: they do not run. `/hooks` shows them._');
+        }
+
         if (null !== $error = $this->runtime->permissions->loadError()) {
             $this->transcript->addSystem('_⚠ '.TerminalText::sanitize($error).'_');
         }
@@ -1017,6 +1027,53 @@ final class ChatScreen
      * `/name args` of a saved command: the transcript shows what was typed and the prompt the model
      * will read, since a project's file is not the user's own words.
      */
+    private function handleHooksCommand(string $argument): void
+    {
+        $hooks = $this->runtime->hooks;
+        if (null === $hooks) {
+            $this->transcript->addError('✗ Hooks are not available in this session.');
+
+            return;
+        }
+
+        if ('approve' === $argument) {
+            $this->transcript->addSystem($hooks->approveProject()
+                ? '_The hooks of `'.Hooks::PROJECT_FILE.'` are approved as they are now. A change to the file asks again._'
+                : '_Nothing to approve: `'.Hooks::PROJECT_FILE.'` is missing or not valid._');
+        } elseif ('revoke' === $argument) {
+            $hooks->revokeProject();
+            $this->transcript->addSystem('_The project\'s hooks no longer run._');
+        } elseif ('' !== $argument) {
+            $this->transcript->addError('✗ Usage: /hooks, /hooks approve or /hooks revoke.');
+
+            return;
+        }
+
+        $status = $hooks->status();
+        $list = static fn (array $list): string => implode("\n", array_map(static fn (Hook $hook): string => \sprintf(
+            '- `%s`%s: `%s`',
+            $hook->event->value,
+            [] === $hook->tools ? '' : ' ('.TerminalText::sanitize(implode(', ', $hook->tools)).')',
+            str_replace('`', "'", TerminalText::sanitize($hook->run)),
+        ), $list));
+
+        $lines = ['**Hooks**'.($status['runnable'] ? '' : ' — _no OS sandbox here: none can run, and a tool guarded by a `before_tool` hook is refused_')];
+        $personal = $status['personal'];
+        $lines[] = match (true) {
+            null !== $personal['error'] => \sprintf('Yours (`%s`): ⚠ ignored, %s.', (string) $personal['path'], $personal['error']),
+            [] === $personal['hooks'] => \sprintf('Yours (`%s`): none.', (string) $personal['path']),
+            default => "Yours:\n".$list($personal['hooks']),
+        };
+        $project = $status['project'];
+        $lines[] = match (true) {
+            !$project['exists'] => 'This project (`'.Hooks::PROJECT_FILE.'`): none.',
+            null !== $project['error'] => 'This project: ⚠ ignored, '.$project['error'].'.',
+            default => \sprintf("This project — %s:\n%s", $project['approved'] ? 'approved, `/hooks revoke` turns them off' : '**not approved, they do not run**; read them, then `/hooks approve`', $list($project['hooks'])),
+        };
+
+        $this->transcript->addSystem(implode("\n\n", $lines));
+    }
+
     private function handleInitCommand(string $argument): void
     {
         $this->sendTurn('/init'.('' === $argument ? '' : ' '.$argument), self::INIT_PROMPT.('' === $argument ? '' : "\n\nThe user adds: ".$argument));
@@ -1990,6 +2047,11 @@ final class ChatScreen
         if (!$this->prompts->isActive()) {
             $this->statusBar->stopActivity();
             $this->renderStatus();
+            try {
+                $this->runtime->hooks?->turnEnded();
+            } catch (\Throwable) {
+                // a hook never changes how a turn ends
+            }
             // a turn that failed keeps the message: it may be the answer to what went wrong
             $this->turnFailed ? $this->unqueue() : $this->sendQueued();
         }
