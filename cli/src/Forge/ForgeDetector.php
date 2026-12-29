@@ -42,7 +42,7 @@ final class ForgeDetector
             }
         }
 
-        $type = self::typeOf($host, $binaries, $knowsHost ?? self::askTheCli(...));
+        $type = self::typeOf($host, $binaries, $knowsHost);
         if (null === $type || !isset($binaries[$type->value])) {
             return null;
         }
@@ -90,10 +90,10 @@ final class ForgeDetector
     }
 
     /**
-     * @param array<string, string>             $binaries
-     * @param \Closure(ForgeType, string): bool $knowsHost
+     * @param array<string, string>                    $binaries
+     * @param (\Closure(ForgeType, string): bool)|null $knowsHost
      */
-    private static function typeOf(string $host, array $binaries, \Closure $knowsHost): ?ForgeType
+    private static function typeOf(string $host, array $binaries, ?\Closure $knowsHost): ?ForgeType
     {
         if (str_contains($host, 'github')) {
             return ForgeType::GitHub;
@@ -103,8 +103,13 @@ final class ForgeDetector
         }
 
         // a self-hosted instance under a name of its own: the CLI signed in to it tells which it is
-        foreach (ForgeType::cases() as $type) {
-            if (isset($binaries[$type->value]) && $knowsHost($type, $host)) {
+        $installed = array_values(array_filter(ForgeType::cases(), static fn (ForgeType $type): bool => isset($binaries[$type->value])));
+        if (null === $knowsHost) {
+            return self::askTheClis($installed, $host);
+        }
+
+        foreach ($installed as $type) {
+            if ($knowsHost($type, $host)) {
                 return $type;
             }
         }
@@ -112,21 +117,42 @@ final class ForgeDetector
         return null;
     }
 
-    private static function askTheCli(ForgeType $type, string $host): bool
+    /**
+     * Asked together: one CLI that hangs costs its timeout once, not once per forge.
+     *
+     * @param list<ForgeType> $types
+     */
+    private static function askTheClis(array $types, string $host): ?ForgeType
     {
-        // both print the stored token on success: only its presence is read, the output is dropped
-        $argv = match ($type) {
-            ForgeType::GitHub => ['gh', 'auth', 'token', '--hostname', $host],
-            ForgeType::GitLab => ['glab', 'config', 'get', 'token', '--host', $host],
-        };
+        $asked = [];
+        foreach ($types as $type) {
+            // both print the stored token on success: only its presence is read, the output is dropped
+            $argv = match ($type) {
+                ForgeType::GitHub => ['gh', 'auth', 'token', '--hostname', $host],
+                ForgeType::GitLab => ['glab', 'config', 'get', 'token', '--host', $host],
+            };
 
-        $process = new Process($argv, sys_get_temp_dir(), EnvironmentFilter::forProcess(), null, self::TIMEOUT_SECONDS);
-        try {
-            $process->run();
-        } catch (\Throwable) {
-            return false;
+            $process = new Process($argv, sys_get_temp_dir(), EnvironmentFilter::forProcess(), null, self::TIMEOUT_SECONDS);
+            try {
+                $process->start();
+                $asked[] = [$type, $process];
+            } catch (\Throwable) {
+            }
         }
 
-        return $process->isSuccessful() && '' !== trim($process->getOutput());
+        $known = null;
+        foreach ($asked as [$type, $process]) {
+            try {
+                $process->wait();
+            } catch (\Throwable) {
+                continue;
+            }
+
+            if (null === $known && $process->isSuccessful() && '' !== trim($process->getOutput())) {
+                $known = $type;
+            }
+        }
+
+        return $known;
     }
 }
