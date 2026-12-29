@@ -131,6 +131,10 @@ final class ChatScreen
     private ?Credentials $unreachable = null;
     private ?string $deviceSlug = null;
     private ?string $pendingResumeUuid = null;
+
+    // the project's hooks and servers files as `/hooks` and `/mcp` last listed them: an approval covers those bytes
+    private ?string $shownHooksHash = null;
+    private ?string $shownServersHash = null;
     private bool $pendingContinue = false;
     private const float CONFIRM_WINDOW_SECONDS = 0.8;
     private const string INIT_PROMPT = <<<'TXT'
@@ -1051,9 +1055,11 @@ final class ChatScreen
         }
 
         if ('approve' === $argument) {
-            $this->transcript->addSystem($hooks->approveProject()
-                ? '_The hooks of `'.Hooks::PROJECT_FILE.'` are approved as they are now. A change to the file asks again._'
-                : '_Nothing to approve: `'.Hooks::PROJECT_FILE.'` is missing or not valid._');
+            $this->transcript->addSystem(match (true) {
+                null === $hooks->status()['project']['hash'] => '_Nothing to approve: `'.Hooks::PROJECT_FILE.'` is missing or not valid._',
+                $hooks->approveProject((string) $this->shownHooksHash) => '_The hooks of `'.Hooks::PROJECT_FILE.'` are approved as shown. A change to the file asks again._',
+                default => '_Not approved: read the hooks below as the file holds them now, then `/hooks approve`._',
+            });
         } elseif ('revoke' === $argument) {
             $hooks->revokeProject();
             $this->transcript->addSystem('_The project\'s hooks no longer run._');
@@ -1085,6 +1091,7 @@ final class ChatScreen
             default => \sprintf("This project — %s:\n%s", $project['approved'] ? 'approved, `/hooks revoke` turns them off' : '**not approved, they do not run**; read them, then `/hooks approve`', $list($project['hooks'])),
         };
 
+        $this->shownHooksHash = $project['hash'];
         if ([] !== $project['held']) {
             $lines[] = "⚠ The project's file changed since you approved it. Its guards as you approved them still apply, until `/hooks approve` or `/hooks revoke`:\n".$list($project['held']);
         }
@@ -1102,9 +1109,11 @@ final class ChatScreen
         }
 
         if ('approve' === $argument) {
-            $this->transcript->addSystem($servers->approveProject()
-                ? '_The servers of `'.Servers::PROJECT_FILE.'` are approved as the file is now. They start with ada: quit and come back to use them._'
-                : '_Nothing to approve: `'.Servers::PROJECT_FILE.'` is missing or not valid._');
+            $this->transcript->addSystem(match (true) {
+                null === $servers->status()['project']['hash'] => '_Nothing to approve: `'.Servers::PROJECT_FILE.'` is missing or not valid._',
+                $servers->approveProject((string) $this->shownServersHash) => '_The servers of `'.Servers::PROJECT_FILE.'` are approved as shown. They start with ada: quit and come back to use them._',
+                default => '_Not approved: read the servers below as the file holds them now, then `/mcp approve`._',
+            });
         } elseif ('revoke' === $argument) {
             $servers->revokeProject();
             $this->transcript->addSystem('_The project\'s servers will not be started any more. Those already running stop with ada._');
@@ -1138,6 +1147,7 @@ final class ChatScreen
         }
 
         $project = $status['project'];
+        $this->shownServersHash = $project['hash'];
         if ($project['exists']) {
             $lines[] = match (true) {
                 null !== $project['error'] => '⚠ `'.Servers::PROJECT_FILE.'` is ignored: '.$project['error'].'.',

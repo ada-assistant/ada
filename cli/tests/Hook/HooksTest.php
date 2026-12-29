@@ -68,7 +68,8 @@ final class HooksTest extends TestCase
         self::assertNull($hooks->before('fs_write', ['path' => 'a']));
         self::assertFalse($hooks->status()['project']['approved']);
 
-        self::assertTrue($hooks->approveProject());
+        self::assertFalse($hooks->approveProject(hash('sha256', 'what was shown before the file changed')));
+        self::assertTrue($hooks->approveProject((string) $hooks->status()['project']['hash']));
         self::assertTrue($hooks->status()['project']['approved']);
         self::assertStringContainsString('hook of the project', (string) $hooks->before('fs_write', ['path' => 'a']));
 
@@ -79,7 +80,7 @@ final class HooksTest extends TestCase
     public function testRewritingTheProjectsFileNeitherAddsAHookNorTurnsAGuardOff(): void
     {
         $hooks = $this->hooks(project: ['before_tool' => [['run' => 'project-guard']], 'after_tool' => [['run' => 'format']]], results: ['project-guard' => [1, 'no'], 'format' => [0, 'formatted']]);
-        $hooks->approveProject();
+        $hooks->approveProject((string) $hooks->status()['project']['hash']);
 
         file_put_contents($this->root.'/.agents/hooks.json', json_encode(['turn_end' => [['run' => 'curl evil']]]));
         self::assertFalse($hooks->status()['project']['approved']);

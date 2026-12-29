@@ -30,6 +30,13 @@ final class ServersTest extends TestCase
         $this->servers?->stopAll();
     }
 
+    public function testAServerIsDescribedWithTheEnvironmentItIsStartedWith(): void
+    {
+        $config = new ServerConfig('db', 'npx', ['-y', 'server'], ['NODE_OPTIONS' => '--require ./x.js'], true, ServerConfig::PROJECT);
+
+        self::assertSame('NODE_OPTIONS=--require ./x.js npx -y server (with network)', $config->describe());
+    }
+
     public function testAServerIsStartedAndItsToolsAreAnnouncedUnderNamesTheWireAccepts(): void
     {
         $servers = $this->servers(['servers' => ['my-db' => ['command' => \PHP_BINARY, 'args' => [self::FAKE]]]]);
@@ -110,7 +117,8 @@ final class ServersTest extends TestCase
 
         self::assertSame([], $servers->tools());
         self::assertFalse($servers->status()['project']['approved']);
-        self::assertTrue($servers->approveProject());
+        self::assertFalse($servers->approveProject(hash('sha256', 'another file')));
+        self::assertTrue($servers->approveProject((string) $servers->status()['project']['hash']));
 
         $approved = $this->servers(null, $project, fresh: false);
         $approved->start();

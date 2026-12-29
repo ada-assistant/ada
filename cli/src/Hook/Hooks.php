@@ -145,7 +145,7 @@ final class Hooks
     }
 
     /**
-     * @return array{runnable: bool, personal: array{path: ?string, error: ?string, hooks: list<Hook>}, project: array{exists: bool, approved: bool, held: list<Hook>, error: ?string, hooks: list<Hook>}}
+     * @return array{runnable: bool, personal: array{path: ?string, error: ?string, hooks: list<Hook>}, project: array{exists: bool, approved: bool, held: list<Hook>, hash: ?string, error: ?string, hooks: list<Hook>}}
      */
     public function status(): array
     {
@@ -160,6 +160,7 @@ final class Hooks
                 'approved' => $approved = $this->projectIsApproved($project),
                 // the file changed or went away since it was approved: its guards hold until the user decides
                 'held' => $approved ? [] : array_values(array_filter($this->lastApproved ?? [], static fn (Hook $hook): bool => HookEvent::BeforeTool === $hook->event)),
+                'hash' => null === $project?->error ? $project?->hash : null,
                 'error' => $project?->error,
                 'hooks' => $project->hooks ?? [],
             ],
@@ -167,12 +168,13 @@ final class Hooks
     }
 
     /**
-     * @return bool false when there is nothing valid to approve
+     * @return bool false when there is nothing valid to approve, or the file is no longer the one that was shown
      */
-    public function approveProject(): bool
+    public function approveProject(string $shownHash): bool
     {
         $project = $this->projectFile();
-        if (null === $project || null !== $project->error || null === $project->hash) {
+        // the bytes the user read, not whatever the file holds by now
+        if (null === $project || null !== $project->error || null === $project->hash || !hash_equals($project->hash, $shownHash)) {
             return false;
         }
 

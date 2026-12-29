@@ -137,7 +137,7 @@ final class Servers
     }
 
     /**
-     * @return array{available: bool, servers: list<array{name: string, source: string, command: string, running: bool, error: ?string, tools: int, skipped: int}>, personal: array{path: ?string, error: ?string}, project: array{exists: bool, approved: bool, error: ?string, servers: list<ServerConfig>}}
+     * @return array{available: bool, servers: list<array{name: string, source: string, command: string, running: bool, error: ?string, tools: int, skipped: int}>, personal: array{path: ?string, error: ?string}, project: array{exists: bool, approved: bool, hash: ?string, error: ?string, servers: list<ServerConfig>}}
      */
     public function status(): array
     {
@@ -159,16 +159,18 @@ final class Servers
             'project' => [
                 'exists' => null !== $project,
                 'approved' => null !== $project?->hash && $this->approvals->isApproved($this->pathGuard->root(), $project->hash),
+                'hash' => null === $project?->error ? $project?->hash : null,
                 'error' => $project?->error,
                 'servers' => $project->servers ?? [],
             ],
         ];
     }
 
-    public function approveProject(): bool
+    public function approveProject(string $shownHash): bool
     {
         $project = $this->projectFile();
-        if (null === $project || null !== $project->error || null === $project->hash) {
+        // the bytes the user read, not whatever the file holds by now
+        if (null === $project || null !== $project->error || null === $project->hash || !hash_equals($project->hash, $shownHash)) {
             return false;
         }
 
