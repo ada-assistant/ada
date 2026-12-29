@@ -61,6 +61,7 @@ final readonly class IntegrationPresenter
             $connector->getUrlHost(),
             $mode->value,
             $connector->getPrivacy()->value,
+            $connector->isAllowTerminal(),
             !$mode->usesOAuth() ? 'none' : ($connector->isConnected() ? 'connected' : 'disconnected'),
             array_keys($connector->getHeaders()),
             $connector->getOauthClientMode()?->value,

@@ -4224,6 +4224,14 @@ The link works once, for {minutes} minutes.</target>
                 <source>connector.privacy_public_help</source>
                 <target>Every model can use this connector, including those of a public provider.</target>
             </trans-unit>
+            <trans-unit id="connector.terminal">
+                <source>connector.terminal</source>
+                <target>Terminal</target>
+            </trans-unit>
+            <trans-unit id="connector.terminal_help">
+                <source>connector.terminal_help</source>
+                <target>Let the ada command line use this connector. Off, a terminal never sees it.</target>
+            </trans-unit>
             <trans-unit id="connector.tools_read">
                 <source>connector.tools_read</source>
                 <target>Tools</target>
@@ -6599,6 +6607,10 @@ The link works once, for {minutes} minutes.</target>
             <trans-unit id="audit.context.allow_public_tiers">
                 <source>audit.context.allow_public_tiers</source>
                 <target>Public models allowed</target>
+            </trans-unit>
+            <trans-unit id="audit.context.allow_terminal">
+                <source>audit.context.allow_terminal</source>
+                <target>Available in the terminal</target>
             </trans-unit>
             <trans-unit id="audit.context.tool">
                 <source>audit.context.tool</source>

@@ -334,6 +334,62 @@ final class McpConnectorApiTest extends WebTestCase
         self::assertSame('allow', $data['write_default']);
     }
 
+    public function testOpeningAConnectorToTheTerminalNeedsARecentSignIn(): void
+    {
+        $client = self::createClient();
+        $client->disableReboot();
+        $user = UserFactory::createOne();
+        $client->loginUser($user);
+        $connector = McpConnectorFactory::createOne(['owner' => $user]);
+
+        $problem = $this->api($client, 'PATCH', '/api/web/connectors/'.$connector->getId().'/settings', ['allow_terminal' => true]);
+
+        self::assertResponseStatusCodeSame(403);
+        self::assertSame('reauth_required', $problem['code']);
+        self::assertFalse($connector->isAllowTerminal());
+    }
+
+    public function testAConnectorIsOpenedToTheTerminalAfterAnInteractiveLogin(): void
+    {
+        $client = self::createClient();
+        $client->disableReboot();
+        $user = UserFactory::createOne(['email' => 'owner@example.com']);
+        $this->api($client, 'POST', '/api/web/login', ['username' => 'owner@example.com', 'password' => 'password']);
+        $connector = McpConnectorFactory::createOne(['owner' => $user]);
+        self::assertFalse($this->api($client, 'GET', '/api/web/connectors/'.$connector->getId())['connector']['allow_terminal']);
+
+        $data = $this->api($client, 'PATCH', '/api/web/connectors/'.$connector->getId().'/settings', ['allow_terminal' => true]);
+
+        self::assertResponseIsSuccessful();
+        self::assertTrue($data['allow_terminal']);
+    }
+
+    public function testClosingAConnectorToTheTerminalNeedsNoRecentSignIn(): void
+    {
+        $client = self::createClient();
+        $user = UserFactory::createOne();
+        $client->loginUser($user);
+        $connector = McpConnectorFactory::createOne(['owner' => $user]);
+        $connector->setAllowTerminal(true);
+        save($connector);
+
+        $data = $this->api($client, 'PATCH', '/api/web/connectors/'.$connector->getId().'/settings', ['allow_terminal' => false]);
+
+        self::assertResponseIsSuccessful();
+        self::assertFalse($data['allow_terminal']);
+    }
+
+    public function testTheTerminalSettingOfAnotherAccountsConnectorIsRefused(): void
+    {
+        $client = self::createClient();
+        $client->loginUser(UserFactory::createOne());
+        $connector = McpConnectorFactory::createOne(['owner' => UserFactory::createOne()]);
+
+        $this->api($client, 'PATCH', '/api/web/connectors/'.$connector->getId().'/settings', ['allow_terminal' => false]);
+
+        self::assertResponseStatusCodeSame(403);
+    }
+
     /**
      * @param array<string, mixed> $body
      */

@@ -75,6 +75,10 @@ class McpConnector implements OwnedInterface, RemoteToolSourceInterface
     #[ORM\Column(enumType: PrivacyLevel::class, options: ['default' => 'private'])]
     private PrivacyLevel $privacy = PrivacyLevel::PRIVATE;
 
+    // a terminal reads files nobody vetted: it gets the account's connectors only where the owner said so
+    #[ORM\Column(options: ['default' => false])]
+    private bool $allowTerminal = false;
+
     #[ORM\Column(enumType: McpOAuthClientMode::class, nullable: true)]
     private ?McpOAuthClientMode $oauthClientMode = null;
 
@@ -218,6 +222,18 @@ class McpConnector implements OwnedInterface, RemoteToolSourceInterface
     public function setPrivacy(PrivacyLevel $privacy): static
     {
         $this->privacy = $privacy;
+
+        return $this;
+    }
+
+    public function isAllowTerminal(): bool
+    {
+        return $this->allowTerminal;
+    }
+
+    public function setAllowTerminal(bool $allowTerminal): static
+    {
+        $this->allowTerminal = $allowTerminal;
 
         return $this;
     }

@@ -34,6 +34,8 @@ final readonly class McpConnectorResource
         #[SerializedName('auth_mode')]
         public string $authMode,
         public string $privacy,
+        #[SerializedName('allow_terminal')]
+        public bool $allowTerminal,
         public string $connection,
         #[SerializedName('header_names')]
         public array $headerNames,

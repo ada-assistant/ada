@@ -115,6 +115,7 @@ enum AuditAction: string
             self::DATA_EXPORTED => ['kind'],
             self::CHANNEL_LINKED, self::CHANNEL_UNLINKED => ['channel'],
             self::DEVICE_TRUST_CHANGED => ['trust', 'allow_public_tiers'],
+            self::CONNECTOR_UPDATED => ['allow_terminal'],
             self::TOOL_APPROVED, self::TOOL_DENIED => ['tool', 'conversation_id', 'remember'],
             self::ADMIN_USER_CREATED, self::ADMIN_ROLE_CHANGED => ['admin'],
             self::ADMIN_USER_UPDATED => ['fields', 'input_quota', 'output_quota'],

@@ -238,7 +238,8 @@ class McpCatalog implements ResetInterface
 
     /**
      * The owner's MCP connectors the model may use in this conversation: confidentiality first (a
-     * PRIVATE connector never reaches a PUBLIC tier, the same rule as a fact), and what the owner
+     * PRIVATE connector never reaches a PUBLIC tier, the same rule as a fact), a terminal only gets
+     * the ones opened to it, and what the owner
      * blocked or left to approve is dealt with per tool by entries().
      *
      * @return list<McpConnector>
@@ -251,10 +252,12 @@ class McpCatalog implements ResetInterface
         }
 
         $level = $this->privacyPolicy->effectiveLevel();
+        $terminal = $conversation->isCli();
 
         return array_values(array_filter(
             $this->connectors->findUsableByOwner($owner),
-            static fn (McpConnector $connector): bool => $level->canRead($connector->getPrivacy()),
+            static fn (McpConnector $connector): bool => $level->canRead($connector->getPrivacy())
+                && (!$terminal || $connector->isAllowTerminal()),
         ));
     }
 
