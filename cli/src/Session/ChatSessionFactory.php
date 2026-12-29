@@ -18,6 +18,7 @@ use Ada\Cli\Forge\ForgeDetector;
 use Ada\Cli\Forge\GitTransport;
 use Ada\Cli\Hook\Hooks;
 use Ada\Cli\Http\ApiClient;
+use Ada\Cli\Mcp\CallDeadline;
 use Ada\Cli\Mcp\ConversationHandle;
 use Ada\Cli\Mcp\LocalToolServer;
 use Ada\Cli\Mcp\PendingPlan;
@@ -214,10 +215,12 @@ final class ChatSessionFactory
         // that an approved edit rewrote, a server is somebody else's program
         $confined = null !== $sandbox && !$sandbox instanceof NoSandbox ? $sandbox : SandboxFactory::detect(readOnly: $readAnywhere);
 
+        $deadline = new CallDeadline();
+
         // started before the tools are announced: the tool block of a conversation never moves afterwards
         $servers = null;
         if ($withTools && $interactive && !$readOnly && !$readAnywhere) {
-            $servers = new Servers($pathGuard, ApprovedFiles::forMcpServers(), Servers::personalPath(), null === $confined ? null : (new ServerLauncher($pathGuard, $confined, $processGroup, PackageCaches::forWorkspace($workspace->root)))(...), $interruption);
+            $servers = new Servers($pathGuard, ApprovedFiles::forMcpServers(), Servers::personalPath(), null === $confined ? null : (new ServerLauncher($pathGuard, $confined, $processGroup, PackageCaches::forWorkspace($workspace->root)))(...), $interruption, $deadline);
             $servers->start();
             array_push($tools, ...$servers->tools());
         }
@@ -227,8 +230,8 @@ final class ChatSessionFactory
         $toolCallObserver = new ToolCallObserver();
         $snapshots = new TurnSnapshots($trash);
         $hookShell = null === $confined ? null : new ShellRun($pathGuard, $confined, $processGroup, interruption: $interruption, caches: $caches);
-        $hooks = new Hooks($pathGuard, ApprovedFiles::forHooks(), Hooks::personalPath(), null === $hookShell ? null : $hookShell->runHook(...), $auditLog, $conversationHandle->uuid(...), $sessionId);
-        $toolCallHandler = new ToolCallHandler($registry, $localPolicy, $auditLog, $conversationHandle, $toolCallObserver, $snapshots, $sessionId, new NestedInstructions($pathGuard), $hooks);
+        $hooks = new Hooks($pathGuard, ApprovedFiles::forHooks(), Hooks::personalPath(), null === $hookShell ? null : $hookShell->runHook(...), $auditLog, $conversationHandle->uuid(...), $sessionId, $deadline);
+        $toolCallHandler = new ToolCallHandler($registry, $localPolicy, $auditLog, $conversationHandle, $toolCallObserver, $snapshots, $sessionId, new NestedInstructions($pathGuard), $hooks, $deadline);
         $localToolServer = new LocalToolServer($registry, $toolCallHandler);
 
         // `!command` in the chat goes through the same sandboxed shell as the model's, announced or not

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ada\Cli\Tests\Hook;
 
 use Ada\Cli\Hook\Hooks;
+use Ada\Cli\Mcp\CallDeadline;
 use Ada\Cli\Policy\ApprovedFiles;
 use Ada\Cli\Policy\DenyList;
 use Ada\Cli\Policy\PathGuard;
@@ -20,6 +21,7 @@ final class HooksTest extends TestCase
 
     private PathGuard $guard;
     private string $state;
+    private ?CallDeadline $deadline = null;
 
     /** @var list<array{string, array<string, string>, int}> */
     private array $ran = [];
@@ -116,6 +118,20 @@ final class HooksTest extends TestCase
         }
     }
 
+    public function testAHookNeverOutlastsTheServersWaitForTheCall(): void
+    {
+        $this->deadline = new CallDeadline();
+        $hooks = $this->hooks(personal: ['before_tool' => [['run' => 'lint']]]);
+
+        $this->deadline->start(20, ['path' => 'a.php']);
+        $hooks->before('fs_write', ['path' => 'a.php']);
+        self::assertContains($this->ran[0][2], [14, 15], 'the 20 s the server waits, less the time an answer takes to come back');
+
+        $this->deadline->start(600, ['path' => 'a.php']);
+        $hooks->before('fs_write', ['path' => 'a.php']);
+        self::assertSame(Hooks::TIMEOUT_SECONDS, $this->ran[1][2]);
+    }
+
     public function testTheEndOfATurnRunsItsHooksWithAShorterDelay(): void
     {
         $hooks = $this->hooks(personal: ['turn_end' => [['run' => 'notify']]], results: ['notify' => [0, '']]);
@@ -166,6 +182,6 @@ final class HooksTest extends TestCase
             return ['exit_code' => $results[$command][0] ?? 0, 'output' => $results[$command][1] ?? '', 'timed_out' => false];
         };
 
-        return new Hooks($this->guard, new ApprovedFiles($this->state), $this->root.'/home-hooks.json', $runnable ? $run : null);
+        return new Hooks($this->guard, new ApprovedFiles($this->state), $this->root.'/home-hooks.json', $runnable ? $run : null, deadline: $this->deadline);
     }
 }

@@ -360,7 +360,7 @@ final class ReverseTransportTest extends TestCase
             return 'id';
         });
 
-        $transport = new ReverseTransport($device, $rpcCalls, new DeviceRpcPublisher($hub), new ChatCancellation(new ArrayAdapter()), conversationId: 1, turnBudgetRemaining: 60.0, pollIntervalSeconds: 0.02, session: $session, conversationUuid: 'conv-uuid');
+        $transport = new ReverseTransport($device, $rpcCalls, new DeviceRpcPublisher($hub), new ChatCancellation(new ArrayAdapter()), conversationId: 1, turnBudgetRemaining: 60.0, pollIntervalSeconds: 0.02, session: $session, conversationUuid: 'conv-uuid', callTimeout: 60);
         $client = Client::builder()->setInitTimeout(5)->setRequestTimeout(5)->setMaxRetries(0)->setProtocolVersion(ProtocolVersion::V2025_11_25)->build();
         $client->connect($transport);
         $client->callTool('search', ['q' => 'ping']);
@@ -375,6 +375,7 @@ final class ReverseTransportTest extends TestCase
         self::assertCount(1, $calls);
         self::assertSame((string) $session->getPublicId(), $calls[0]['params']['_meta']['ada/session']);
         self::assertSame('conv-uuid', $calls[0]['params']['_meta']['ada/conversation']);
+        self::assertSame(60, $calls[0]['params']['_meta']['ada/timeout']);
         $initialize = array_values(array_filter($stored, static fn (array $r): bool => 'initialize' === ($r['method'] ?? null)));
         self::assertArrayNotHasKey('ada/session', $initialize[0]['params']['_meta'] ?? []);
     }

@@ -39,18 +39,20 @@ final readonly class ToolCallHandler
         private ?string $sessionId = null,
         private ?NestedInstructions $instructions = null,
         private ?Hooks $hooks = null,
+        private CallDeadline $deadline = new CallDeadline(),
     ) {
     }
 
     /**
-     * $forSession and $forConversation come from the call's `_meta` (absent from an older server): the
+     * $forSession, $forConversation and $serverTimeout come from the call's `_meta` (absent from an older server): the
      * server's routing is not trusted, so a call addressed to another process or conversation is refused
      * before anything runs.
      *
      * @param array<string, mixed> $arguments
      */
-    public function handle(string $toolName, array $arguments, ?string $forSession = null, ?string $forConversation = null, bool $inSubtask = false): ToolCallResult
+    public function handle(string $toolName, array $arguments, ?string $forSession = null, ?string $forConversation = null, bool $inSubtask = false, ?int $serverTimeout = null): ToolCallResult
     {
+        $this->deadline->start($serverTimeout, $arguments);
         $ownConversation = $this->conversation->uuid();
         if ((null !== $forSession && null !== $this->sessionId && $forSession !== $this->sessionId)
             || (null !== $forConversation && null !== $ownConversation && $forConversation !== $ownConversation)) {

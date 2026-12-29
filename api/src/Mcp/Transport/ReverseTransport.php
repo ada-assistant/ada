@@ -87,6 +87,9 @@ final class ReverseTransport extends BaseTransport
         // the connection is shared with the turn that delegated: the scope says, per call, who is asking
         private readonly ?SubagentScope $subagentScope = null,
         ?LoggerInterface $logger = null,
+        // how long a call without a timeout of its own is waited for: told to the CLI, which fits its hooks and
+        // the tools of its own MCP servers inside it instead of answering a call the worker gave up on
+        private readonly ?int $callTimeout = null,
     ) {
         parent::__construct($logger);
     }
@@ -121,6 +124,13 @@ final class ReverseTransport extends BaseTransport
         if (true === $this->subagentScope?->isActive() && 'tools/call' === ($decoded['method'] ?? null)) {
             $meta = \is_array($decoded['params']['_meta'] ?? null) ? $decoded['params']['_meta'] : [];
             $meta['ada/subagent'] = true;
+            $decoded['params']['_meta'] = $meta;
+            $changed = true;
+        }
+
+        if (null !== $this->callTimeout && 'tools/call' === ($decoded['method'] ?? null)) {
+            $meta = \is_array($decoded['params']['_meta'] ?? null) ? $decoded['params']['_meta'] : [];
+            $meta['ada/timeout'] = $this->callTimeout;
             $decoded['params']['_meta'] = $meta;
             $changed = true;
         }

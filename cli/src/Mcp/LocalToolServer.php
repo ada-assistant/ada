@@ -112,7 +112,7 @@ final readonly class LocalToolServer
         $meta = \is_array($params['_meta'] ?? null) ? $params['_meta'] : [];
         $forSession = \is_string($meta['ada/session'] ?? null) ? $meta['ada/session'] : null;
         $forConversation = \is_string($meta['ada/conversation'] ?? null) ? $meta['ada/conversation'] : null;
-        $result = $this->toolCallHandler->handle($params['name'], $arguments, $forSession, $forConversation, true === ($meta['ada/subagent'] ?? null));
+        $result = $this->toolCallHandler->handle($params['name'], $arguments, $forSession, $forConversation, true === ($meta['ada/subagent'] ?? null), \is_int($meta['ada/timeout'] ?? null) ? $meta['ada/timeout'] : null);
 
         \assert(null !== $id);
 

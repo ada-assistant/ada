@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ada\Cli\Hook;
 
+use Ada\Cli\Mcp\CallDeadline;
 use Ada\Cli\Policy\ApprovalLedger;
 use Ada\Cli\Policy\ApprovedFiles;
 use Ada\Cli\Policy\AuditDecision;
@@ -47,6 +48,7 @@ final class Hooks
         private readonly ?AuditLog $auditLog = null,
         private readonly ?\Closure $conversation = null,
         private readonly ?string $sessionId = null,
+        private readonly ?CallDeadline $deadline = null,
     ) {
     }
 
@@ -67,7 +69,7 @@ final class Hooks
                 return \sprintf('A before_tool hook guards %s and cannot run here (no OS sandbox): the call is refused.', $tool);
             }
 
-            $result = $this->execute($hook, self::environment($hook->event, $tool, $arguments), self::TIMEOUT_SECONDS);
+            $result = $this->execute($hook, self::environment($hook->event, $tool, $arguments), $timeout = $this->timeout());
             if (0 !== $result['exit_code']) {
                 return \sprintf(
                     'Refused by a hook of the %s (`%s`)%s. Do not retry the same call.%s',
@@ -95,18 +97,24 @@ final class Hooks
 
         $notes = [];
         foreach ($this->active(HookEvent::AfterTool, $tool) as $hook) {
-            $result = $this->execute($hook, self::environment($hook->event, $tool, $arguments), self::TIMEOUT_SECONDS);
+            $result = $this->execute($hook, self::environment($hook->event, $tool, $arguments), $timeout = $this->timeout());
             if ('' !== $result['output'] || 0 !== $result['exit_code']) {
                 $notes[] = \sprintf(
                     'A hook ran after this call (`%s`, %s)%s',
                     self::shorten($hook->run, 120),
-                    $result['timed_out'] ? 'stopped after '.self::TIMEOUT_SECONDS.' s' : 'exit '.($result['exit_code'] ?? '?'),
+                    $result['timed_out'] ? 'stopped after '.$timeout.' s' : 'exit '.($result['exit_code'] ?? '?'),
                     '' === $result['output'] ? '.' : ":\n".$result['output'],
                 );
             }
         }
 
         return [] === $notes ? null : implode("\n\n", $notes);
+    }
+
+    // what is left of the server's wait for this call, a hook's own limit at most
+    private function timeout(): int
+    {
+        return (int) ($this->deadline?->within(self::TIMEOUT_SECONDS) ?? self::TIMEOUT_SECONDS);
     }
 
     /**

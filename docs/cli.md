@@ -268,7 +268,8 @@ yours; a project may ship its own in `.agents/hooks.json`.
 
 `tools` names the tools a hook applies to; without it, all of them. A hook runs like a command of the
 assistant: in the sandbox (even with `--no-sandbox`), without network, from the project folder, 30 seconds
-at most. It reads the
+at most, and never past the time the server waits for the call (`advanced.device.call_timeout`, 60 seconds
+by default; a tool of a local MCP server is held to the same limit). It reads the
 call from variables, never from its command line: `ADA_HOOK_TOOL`, `ADA_HOOK_PATH` (the first path of the
 call), `ADA_HOOK_PATHS` (one per line), `ADA_HOOK_COMMAND` (a shell command) and `ADA_HOOK_ARGUMENTS`
 (the arguments, as JSON). Quote them: `"$ADA_HOOK_PATH"`.
