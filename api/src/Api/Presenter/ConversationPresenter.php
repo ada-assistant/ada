@@ -139,7 +139,7 @@ final readonly class ConversationPresenter
         $id = $conversation->getId();
         $running = null === $id ? null : $this->runningTurns->get($id);
 
-        return null === $running ? null : new RunningTurnResource($running['stream_id'], $this->messagePresenter->steps($running['steps']));
+        return null === $running ? null : new RunningTurnResource($running['stream_id'], $this->messagePresenter->steps($running['steps']), $running['resumes'] ?? null);
     }
 
     private function scheduledTaskLink(Conversation $conversation, User $viewer): ?ScheduledTaskLinkResource

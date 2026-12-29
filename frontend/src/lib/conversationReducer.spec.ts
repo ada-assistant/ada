@@ -194,6 +194,74 @@ describe('conversation reducer', () => {
     })
   })
 
+  describe('a turn that goes on after an approval', () => {
+    const step = (tool: string) => ({ tool, label: `L ${tool}`, icon: 'lucide:globe', detail: null, started_at: '2026-12-01T10:00:00+00:00', ended_at: '2026-12-01T10:00:01+00:00', ok: true })
+    const waiting = () =>
+      apply(
+        start(),
+        { type: 'user_message', message_id: 1, content: 'schedule it' },
+        { type: 'assistant_start', stream_id: 'a', content: '', steps: [step('reasoning'), step('schedule_create')] },
+        { type: 'assistant_final', stream_id: 'a', content: 'I need your approval.' },
+        { type: 'turn_complete' },
+      )
+
+    it('goes on in the bubble that waited instead of opening a second one', () => {
+      const before = waiting()
+      let state = apply(before, { type: 'assistant_resumed', stream_id: 'b', message_id: 2, steps: [step('reasoning')] })
+      expect(state.messages).toHaveLength(2)
+      expect(state.messages[1]).toMatchObject({ key: before.messages[1].key, streamId: 'b', streaming: true, content: '', showActions: false })
+      expect(state).toMatchObject({ busy: true, typing: false })
+
+      state = apply(
+        state,
+        { type: 'assistant_start', stream_id: 'b', content: '' },
+        { type: 'assistant_steps', stream_id: 'b', steps: [step('reasoning'), step('schedule_create'), step('reasoning')] },
+        { type: 'assistant_final', stream_id: 'b', content: 'Scheduled.' },
+        { type: 'turn_complete' },
+      )
+      expect(state.messages.map((m) => [m.role, m.content])).toEqual([['user', 'schedule it'], ['assistant', 'Scheduled.']])
+      expect(state.messages[1].steps.map((s) => s.tool)).toEqual(['reasoning', 'schedule_create', 'reasoning'])
+    })
+
+    it('finds the bubble by its id once the conversation was loaded', () => {
+      const loaded = hydrate({
+        id: CID,
+        uuid: 'u',
+        awaiting_reply: false,
+        pending_approvals: [],
+        messages: [
+          { id: 1, role: 'user', content: 'q', error: false, sources: [], steps: [] },
+          { id: 2, role: 'assistant', content: 'I need your approval.', error: false, sources: [], steps: [step('schedule_create')] },
+        ],
+      } as never)
+      const state = apply(loaded, { type: 'assistant_resumed', stream_id: 'b', message_id: 2, steps: [] }, { type: 'assistant_final', stream_id: 'b', content: 'Scheduled.' })
+      expect(state.messages.map((m) => [m.key, m.content])).toEqual([['m1', 'q'], ['m2', 'Scheduled.']])
+    })
+
+    it('is ignored when replayed, and when no bubble waits', () => {
+      const resumed = apply(waiting(), { type: 'assistant_resumed', stream_id: 'b', message_id: 2 }, { type: 'assistant_update', stream_id: 'b', content: 'Sched' })
+      expect(apply(resumed, { type: 'assistant_resumed', stream_id: 'b', message_id: 2 })).toEqual(resumed)
+
+      const asked = apply(start(), { type: 'user_message', message_id: 1, content: 'q' })
+      expect(apply(asked, { type: 'assistant_resumed', stream_id: 'b', message_id: 2 })).toEqual(asked)
+    })
+
+    it('shows one bubble when the conversation is read while it goes on', () => {
+      const state = hydrate({
+        id: CID,
+        uuid: 'u',
+        awaiting_reply: true,
+        pending_approvals: [],
+        messages: [
+          { id: 1, role: 'user', content: 'q', error: false, sources: [], steps: [] },
+          { id: 2, role: 'assistant', content: 'I need your approval.', error: false, sources: [], steps: [step('schedule_create')] },
+        ],
+        running_turn: { stream_id: `${CID}-2`, steps: [step('reasoning')], resumes_message_id: 2 },
+      } as never)
+      expect(state.messages.map((m) => m.key)).toEqual(['m1', `s${CID}-2`])
+    })
+  })
+
   it('hydrates a conversation that is still awaiting its reply', () => {
     const state = hydrate({ id: CID, uuid: 'u', awaiting_reply: true, pending_approvals: [{ id: 4, tool_name: 't', tool_label: 'T', sticky: false }], messages: [] } as never)
     expect(state).toMatchObject({ busy: true, typing: true })

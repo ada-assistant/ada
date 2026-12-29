@@ -3088,6 +3088,8 @@ export interface components {
         RunningTurnResource: {
             stream_id: string;
             steps: components["schemas"]["StepResource"][];
+            /** @default null */
+            resumes_message_id: number | null;
         };
         ConversationSourceTaskResource: {
             task_id: number;

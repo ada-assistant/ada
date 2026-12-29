@@ -100,6 +100,8 @@ export type ConversationEvent =
     })
   | (Base & { type: 'assistant_steps'; stream_id: string; steps: Step[] })
   | (Base & { type: 'assistant_removed'; stream_id: string })
+  /** A turn that waited for an approval goes on: the bubble of `message_id` becomes this stream's. */
+  | (Base & { type: 'assistant_resumed'; stream_id: string; message_id: number; steps?: Step[] | null })
   | (Base & { type: 'error'; message: string; stream_id?: string | null; show_actions?: boolean; tier_name?: string | null })
   | (Base & ({ type: 'approval_request' } & Approval))
   | (Base & { type: 'approval_removed'; id: number })
@@ -129,6 +131,7 @@ const KNOWN = new Set([
   'assistant_final',
   'assistant_steps',
   'assistant_removed',
+  'assistant_resumed',
   'error',
   'approval_request',
   'approval_removed',

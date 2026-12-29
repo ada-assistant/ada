@@ -132,12 +132,14 @@ final readonly class AssistantStreamer
     }
 
     /**
+     * @param list<Step> $earlierSteps what the turn showed before it stopped on an approval: its steps go on from them
+     *
      * @return StreamedAssistantResult|null the result on success (text may be empty when the
      *                                      agent only executed tools);
      *                                      null if an error occurred (the error has already been
      *                                      persisted and published — the caller must return)
      */
-    public function stream(Conversation $conversation, int $userId, MessageBag $messages, string $streamId, ?\Closure $beforeFirstRound = null): ?StreamedAssistantResult
+    public function stream(Conversation $conversation, int $userId, MessageBag $messages, string $streamId, ?\Closure $beforeFirstRound = null, array $earlierSteps = []): ?StreamedAssistantResult
     {
         $conversationId = $conversation->getId();
         \assert(null !== $conversationId);
@@ -170,7 +172,7 @@ final readonly class AssistantStreamer
             $accumulatedText = '';
             $reasoningText = '';
             // a replayed attempt starts its list over, like the rest of the turn's state
-            $this->steps->begin($userId, $conversationId, $streamId);
+            $this->steps->begin($userId, $conversationId, $streamId, $earlierSteps);
             $this->citations->reset();
             $this->citations->carry(ToolRounds::replayedSources($messages));
             // text emitted before a tool call ("let me check the weather…") is narration, not

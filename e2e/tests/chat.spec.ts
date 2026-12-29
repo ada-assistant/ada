@@ -113,6 +113,8 @@ test('a tool that changes something waits for an approval, then runs', async ({ 
   await page.getByRole('button', { name: 'Allow', exact: true }).click()
 
   await expect(main(page)).toContainText('The task is scheduled.', { timeout: 45_000 })
+  // the bubble that waited went on: its sentence gave way to the answer, no second bubble under it
+  await expect(main(page)).not.toContainText('I need your approval before I schedule this.')
   await page.goto('/scheduled-tasks')
   await expect(page.getByRole('link', { name: 'Scripted task' }).first()).toBeVisible()
 })

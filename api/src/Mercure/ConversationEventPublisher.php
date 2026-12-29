@@ -143,6 +143,21 @@ class ConversationEventPublisher implements ResetInterface
         ]);
     }
 
+    /**
+     * A turn that waited for an approval goes on: the bubble of the answer it left becomes this stream's.
+     *
+     * @param list<array{tool: string, detail: string|null, started_at: string, ended_at: string|null, ok: bool|null, media?: list<array{id: string, kind: string, filename?: string, size?: int}>}> $steps what that answer showed, the call that waited left out
+     */
+    public function resumeAssistantStream(int $userId, int $conversationId, string $streamId, int $messageId, array $steps): void
+    {
+        $this->publish($userId, $conversationId, [
+            'type' => 'assistant_resumed',
+            'stream_id' => $streamId,
+            'message_id' => $messageId,
+            'steps' => $this->stepsPayload($steps, $conversationId),
+        ]);
+    }
+
     public function removeAssistantStream(int $userId, int $conversationId, string $streamId): void
     {
         $this->publish($userId, $conversationId, ['type' => 'assistant_removed', 'stream_id' => $streamId]);

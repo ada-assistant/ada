@@ -138,7 +138,8 @@ export function hydrate(detail: Detail): ConversationState {
     ...emptyState(),
     conversationId: detail.id ?? null,
     uuid: detail.uuid,
-    messages: [...detail.messages.map(fromResource), ...(running ? [runningBubble(running)] : [])],
+    // the answer a resumed turn goes on from is the running bubble itself, which already holds its steps
+    messages: [...detail.messages.filter((m) => !running?.resumes_message_id || m.id !== running.resumes_message_id).map(fromResource), ...(running ? [runningBubble(running)] : [])],
     approvals: detail.pending_approvals.map((a) => ({
       id: a.id as number,
       tool_name: a.tool_name,
@@ -187,6 +188,15 @@ const withSteps = (steps: Step[] | null | undefined): Partial<ChatMessage> => (s
 function duplicatesPersisted(state: ConversationState, content: string): boolean {
   const last = state.messages[state.messages.length - 1]
   return !!last && last.role === 'assistant' && last.streamId === null && !last.error && last.content === content && content !== ''
+}
+
+// the answer a turn left while it waited for an approval: by its id once loaded, else the one that ends the conversation
+function waitingBubble(state: ConversationState, messageId: number): number {
+  const byId = state.messages.findIndex((m) => m.id === messageId && m.role === 'assistant')
+  if (byId !== -1) return byId
+  const last = state.messages.length - 1
+  const m = state.messages[last]
+  return m && m.role === 'assistant' && m.id === null && !m.error && !m.streaming ? last : -1
 }
 
 /** Pure: (state, event) → state. Events of another conversation are ignored. */
@@ -277,6 +287,13 @@ export function reduce(state: ConversationState, event: ConversationEvent): Conv
           ...withSteps(event.steps),
         }),
       }
+    }
+    case 'assistant_resumed': {
+      if (state.finished.includes(event.stream_id) || state.messages.some((m) => m.streamId === event.stream_id)) return state
+      const waiting = waitingBubble(state, event.message_id)
+      if (waiting === -1) return state
+      const resumed: Partial<ChatMessage> = { id: null, streamId: event.stream_id, streaming: true, showActions: false, content: '', tool: null, sources: [], startedAt: Date.now(), ...withSteps(event.steps) }
+      return { ...state, busy: true, typing: false, messages: state.messages.map((m, i) => (i === waiting ? { ...m, ...resumed } : m)) }
     }
     case 'assistant_removed':
       return { ...state, messages: state.messages.filter((m) => m.streamId !== event.stream_id) }

@@ -24,6 +24,9 @@ final readonly class RunningTurnResource
         #[SerializedName('stream_id')]
         public string $streamId,
         public array $steps,
+        // the message this turn goes on from after an approval: the running bubble stands for it
+        #[SerializedName('resumes_message_id')]
+        public ?int $resumesMessageId = null,
     ) {
     }
 }

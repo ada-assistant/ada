@@ -9102,6 +9102,11 @@
                         "items": {
                             "$ref": "#/components/schemas/StepResource"
                         }
+                    },
+                    "resumes_message_id": {
+                        "type": "integer",
+                        "nullable": true,
+                        "default": null
                     }
                 },
                 "type": "object"

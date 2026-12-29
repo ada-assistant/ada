@@ -17,6 +17,7 @@ use App\Ai\Event\ConversationTurnEnded;
 use App\Ai\History\ApprovalResumption;
 use App\Ai\History\ApprovedCallRunner;
 use App\Ai\History\ConversationHistoryBuilder;
+use App\Ai\History\ResumedTurn;
 use App\Ai\History\ToolRounds;
 use App\Ai\Multimodal\UserMessageComposer;
 use App\Ai\Streaming\AssistantStreamer;
@@ -156,6 +157,24 @@ readonly class ConversationRunner
         return $this->messageComposer->compose($row, $this->attachmentRepository->findByMessages([$row])[$row->getId() ?? 0] ?? [], $vision);
     }
 
+    /**
+     * @return list<array{tool: string, detail: string|null, started_at: string, ended_at: string|null, ok: bool|null, sources?: list<array{type: string, id: int}>, media?: list<array{id: string, kind: string, filename?: string, size?: int}>}> the steps of the answer that waited; the step of an approved call is left out, it is the one that now runs
+     */
+    private static function earlierSteps(ResumedTurn $resumed): array
+    {
+        $earlier = $resumed->row->getSteps() ?? [];
+        if (null !== $resumed->approvedCall) {
+            foreach (array_reverse(array_keys($earlier)) as $index) {
+                if ($earlier[$index]['tool'] === $resumed->approvedCall->getName()) {
+                    unset($earlier[$index]);
+                    break;
+                }
+            }
+        }
+
+        return array_values($earlier);
+    }
+
     private function runTurn(UserMessage $message, ?User $owner, Conversation $conversation, int $conversationId, int $userId, ?User $convOwner): ?int
     {
         // includes errors: the DOM stream id must be unique per turn
@@ -188,11 +207,19 @@ readonly class ConversationRunner
             return null;
         }
 
+        // what the first half of the turn showed (its calls, a generated image) stays under the answer:
+        // the bubble that waited goes on as this stream's, instead of a second one opening under it
+        $earlierSteps = null === $resumed ? [] : self::earlierSteps($resumed);
+        if (null !== $resumed && null !== ($waitingId = $resumed->row->getId())) {
+            $this->runningTurns->save($conversationId, $streamId, $earlierSteps, $waitingId);
+            $this->streamPublisher->resumeAssistantStream($userId, $conversationId, $streamId, $waitingId, $earlierSteps);
+        }
+
         // inside the stream, once its steps are open: the approved call shows like any call of the turn
         $approvedResult = null;
         $streamResult = $this->streamer->stream($conversation, $userId, $messages, $streamId, null === $resumed?->approvedCall ? null : function () use ($resumed, $messages, &$approvedResult): void {
             $approvedResult = $this->approvedCallRunner->run($resumed, $messages);
-        });
+        }, $earlierSteps);
 
         if (null === $streamResult) {
             // error already persisted + published inside the streamer
@@ -213,20 +240,6 @@ readonly class ConversationRunner
         // A turn that left nothing keeps the waiting row, so that the next attempt finds the same state.
         if (null !== $resumed && null !== $assistantMessage) {
             $assistantMessage->setToolRounds(ToolRounds::encode($streamResult->toolRounds, [...$resumed->sources, ...$streamResult->toolSources]));
-            // what the first half of the turn showed (its calls, a generated image) stays under the answer;
-            // the step of the call that waited is the one that has now run
-            $earlier = $resumed->row->getSteps() ?? [];
-            if (null !== $resumed->approvedCall) {
-                foreach (array_reverse(array_keys($earlier)) as $index) {
-                    if ($earlier[$index]['tool'] === $resumed->approvedCall->getName()) {
-                        unset($earlier[$index]);
-                        break;
-                    }
-                }
-            }
-            if ([] !== $earlier) {
-                $assistantMessage->setSteps([...array_values($earlier), ...($assistantMessage->getSteps() ?? [])]);
-            }
             $this->entityManager->remove($resumed->row);
         }
 

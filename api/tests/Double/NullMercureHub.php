@@ -21,7 +21,7 @@ use Symfony\Component\Mercure\ProtocolVersion;
 use Symfony\Component\Mercure\Update;
 
 /**
- * Test double for the Mercure hub: discards all published updates.
+ * Test double for the Mercure hub: sends nothing, and keeps what was published for a test to read.
  *
  * Registered in config/services.yaml under when@test: as the default hub
  * so that controllers that publish Mercure updates (rename, delete, …)
@@ -30,6 +30,9 @@ use Symfony\Component\Mercure\Update;
 final class NullMercureHub implements HubInterface
 {
     private readonly TokenProviderInterface $tokenProvider;
+
+    /** @var list<array<string, mixed>> */
+    private array $events = [];
 
     public function __construct()
     {
@@ -68,7 +71,19 @@ final class NullMercureHub implements HubInterface
 
     public function publish(Update $update): string
     {
-        // No-op: discard the update silently in the test environment.
+        $decoded = json_decode($update->getData(), true);
+        if (\is_array($decoded)) {
+            $this->events[] = $decoded;
+        }
+
         return 'null-id';
+    }
+
+    /**
+     * @return list<array<string, mixed>> the JSON events published so far, of the given type
+     */
+    public function events(string $type): array
+    {
+        return array_values(array_filter($this->events, static fn (array $event): bool => $type === ($event['type'] ?? null)));
     }
 }
