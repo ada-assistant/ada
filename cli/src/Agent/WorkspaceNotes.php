@@ -13,12 +13,13 @@ final readonly class WorkspaceNotes
         public ?string $personal = null,
         public ?string $project = null,
         public ?string $nested = null,
+        public ?string $skills = null,
     ) {
     }
 
     public function full(): ?string
     {
-        return self::join([$this->personal, $this->project, $this->nested]);
+        return self::join([$this->personal, $this->project, $this->nested, $this->skills]);
     }
 
     /**

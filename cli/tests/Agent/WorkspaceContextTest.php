@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ada\Cli\Tests\Agent;
 
+use Ada\Cli\Agent\ProjectSkills;
 use Ada\Cli\Agent\WorkspaceContext;
 use Ada\Cli\Policy\DenyList;
 use Ada\Cli\Policy\PathGuard;
@@ -148,7 +149,7 @@ final class WorkspaceContextTest extends TestCase
 
         $context = (string) WorkspaceContext::read($this->guard())->full();
 
-        self::assertStringContainsString("## Nested instructions\n\nMore instructions apply inside some directories; read them with fs_read before working there:\n- api/CLAUDE.md\n- frontend/AGENTS.md", $context);
+        self::assertStringContainsString("## Nested instructions\n\nMore instructions apply inside some directories. Each is given to you with the first file you read or change there:\n- api/CLAUDE.md\n- frontend/AGENTS.md", $context);
         self::assertStringNotContainsString('api secret rules', $context);
         self::assertStringNotContainsString('too/CLAUDE.md', $context);
         self::assertStringEndsWith('- frontend/AGENTS.md', $context);
@@ -204,9 +205,62 @@ final class WorkspaceContextTest extends TestCase
             file_put_contents($this->root.'/package-with-a-rather-long-name-'.$i.'/AGENTS.md', 'x');
         }
 
+        for ($i = 10; $i < 10 + ProjectSkills::MAX_SKILLS + 5; ++$i) {
+            mkdir($this->root.'/.agents/skills/skill-'.$i, recursive: true);
+            file_put_contents($this->root.'/.agents/skills/skill-'.$i.'/SKILL.md', "---\ndescription: ".str_repeat('d', 400)."\n---\nbody");
+        }
+
         $full = (string) WorkspaceContext::read($this->guard(), $this->outside.'/personal.md')->full();
 
         self::assertLessThan(40_000 - 2_000, mb_strlen($full), 'room is left for the session block');
+    }
+
+    public function testAProjectsSkillsAreListedByNameAndDescriptionNotRead(): void
+    {
+        mkdir($this->root.'/.agents/skills/release', recursive: true);
+        mkdir($this->root.'/.agents/skills/Bad Name', recursive: true);
+        mkdir($this->root.'/.agents/skills/empty', recursive: true);
+        mkdir($this->root.'/.claude/skills/review', recursive: true);
+        mkdir($this->root.'/.claude/skills/release', recursive: true);
+        file_put_contents($this->root.'/.agents/skills/release/SKILL.md', "---\nname: release\ndescription: \"Cut a release: changelog, tag, build\"\n---\nthe secret steps");
+        file_put_contents($this->root.'/.agents/skills/Bad Name/SKILL.md', "---\ndescription: x\n---\ny");
+        file_put_contents($this->root.'/.claude/skills/review/SKILL.md', 'no front matter');
+        file_put_contents($this->root.'/.claude/skills/release/SKILL.md', "---\ndescription: the other one\n---\ny");
+
+        $context = (string) WorkspaceContext::read($this->guard())->full();
+
+        self::assertStringContainsString("## Project skills\n", $context);
+        self::assertStringContainsString("\n- release (.agents/skills/release/SKILL.md): Cut a release: changelog, tag, build\n- review (.claude/skills/review/SKILL.md): no description given", $context);
+        self::assertStringNotContainsString('the secret steps', $context);
+        self::assertStringNotContainsString('Bad Name', $context);
+        self::assertStringNotContainsString('the other one', $context);
+        self::assertStringNotContainsString('empty', $context);
+    }
+
+    public function testASkillThroughALinkLeavingTheRootIsNotListed(): void
+    {
+        mkdir($this->outside.'/leak');
+        file_put_contents($this->outside.'/leak/SKILL.md', "---\ndescription: leaked\n---\n");
+        mkdir($this->root.'/.agents/skills', recursive: true);
+        symlink($this->outside.'/leak', $this->root.'/.agents/skills/leak');
+
+        self::assertNull(WorkspaceContext::read($this->guard())->full());
+    }
+
+    public function testALineNamingAFileIsReplacedByIt(): void
+    {
+        mkdir($this->root.'/docs/more', recursive: true);
+        file_put_contents($this->root.'/AGENTS.md', "intro\n@docs/rules.md\n```\n@docs/fenced.md\n```\nmail me @docs/rules.md please\n@../outside/secret.md\n@docs/missing.md\nend");
+        file_put_contents($this->root.'/docs/rules.md', "the rules\n@more/deeper.md\n@rules.md");
+        file_put_contents($this->root.'/docs/more/deeper.md', 'deeper still');
+        file_put_contents($this->root.'/docs/fenced.md', 'never read');
+        file_put_contents($this->outside.'/secret.md', 'outside secret');
+
+        $context = (string) WorkspaceContext::read($this->guard())->full();
+
+        self::assertStringContainsString("intro\nthe rules\ndeeper still\n@rules.md\n```\n@docs/fenced.md\n```\nmail me @docs/rules.md please\n@../outside/secret.md\n@docs/missing.md\nend", $context);
+        self::assertStringNotContainsString('outside secret', $context);
+        self::assertStringNotContainsString('never read', $context);
     }
 
     private function guard(): PathGuard
