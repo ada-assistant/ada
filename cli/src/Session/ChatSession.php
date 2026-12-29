@@ -541,6 +541,16 @@ final class ChatSession implements ChatSessionInterface
 
                 return;
             } catch (ApiProblemException $e) {
+                // refused for its size: said in its place, or the model waits out its timeout for nothing
+                if (413 === $e->status && isset($response['result'])) {
+                    $response = ['jsonrpc' => '2.0', 'id' => $response['id'] ?? null, 'result' => [
+                        'content' => [['type' => 'text', 'text' => 'The result was too large to send back. Ask for less: a narrower path or pattern, fewer lines, a smaller range.']],
+                        'isError' => true,
+                    ]];
+
+                    continue;
+                }
+
                 if (429 !== $e->status || $attempt >= self::RPC_RESPONSE_ATTEMPTS) {
                     throw $e;
                 }
