@@ -12,6 +12,7 @@ shoot([
   { name: 'admin-user-new', path: '/admin/users/new' },
   { name: 'admin-platforms', path: '/admin/platforms' },
   { name: 'admin-models', path: '/admin/models' },
+  { name: 'admin-model-edit', path: '/admin/models', ready: (page) => page.getByRole('button', { name: 'Edit' }).first().click() },
   { name: 'admin-tiers', path: '/admin/tiers' },
   { name: 'admin-web-search', path: '/admin/web-search' },
   { name: 'admin-sso', path: '/admin/sso' },

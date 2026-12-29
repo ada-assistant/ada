@@ -1,5 +1,5 @@
 <script setup lang="ts" generic="D extends Record<string, unknown>">
-import { computed, ref, type Ref } from 'vue'
+import { computed, nextTick, ref, type Ref } from 'vue'
 import Banner from '@/components/ui/Banner.vue'
 import Button from '@/components/ui/Button.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
@@ -15,7 +15,7 @@ import { useTrans } from '@/composables/useTrans'
 import { asObject, useAdminConfigStore, type ConfigObject, type ConfigSection } from '@/stores/adminConfig'
 import { useToastStore } from '@/stores/toasts'
 
-// a section made of named entries (providers, models, tiers, SSO providers): a list, and one entry edited in place.
+// a section made of named entries (providers, models, tiers, SSO providers): a list, or in its place the one entry edited.
 // The name is the key the rest of the configuration refers to, so it is chosen once and never renamed.
 // (a slot prop cannot be called `name`: on <slot> that is the name of the slot itself)
 const props = defineProps<{
@@ -44,16 +44,27 @@ const editing = ref<string | null>(null)
 const name = ref('')
 const draft = ref<D | null>(null) as Ref<D | null>
 
-function open(target: string, entry: ConfigObject = {}): void {
+const card = ref<InstanceType<typeof FormSection> | null>(null)
+const element = () => card.value?.$el as HTMLElement | undefined
+
+async function open(target: string, entry: ConfigObject = {}): Promise<void> {
   form.reset()
   editing.value = target
   name.value = target
   draft.value = props.toDraft(entry, target === '' ? null : target)
+  await nextTick()
+  // the form stands where the list was, however far down the list had been scrolled
+  element()?.scrollIntoView?.({ block: 'start' })
+  element()?.querySelector<HTMLElement>('input, select, textarea')?.focus({ preventScroll: true })
 }
 
-function close(): void {
+// back to the list, on the button that leads to what was just being edited
+async function close(saved: string | null = editing.value): Promise<void> {
   editing.value = null
   draft.value = null
+  await nextTick()
+  const from = saved ? element()?.querySelector<HTMLElement>(`[data-edit="${CSS.escape(saved)}"]`) : null
+  ;(from ?? element()?.querySelector<HTMLElement>('[data-add]'))?.focus()
 }
 
 async function write(next: ConfigObject, flash: string): Promise<boolean> {
@@ -76,16 +87,15 @@ async function save(): Promise<void> {
     form.formError = t('admin.config.name_taken')
     return
   }
-  if (await write({ ...store.section(props.section), [key]: entry }, t('admin.config.flash.saved'))) close()
+  if (await write({ ...store.section(props.section), [key]: entry }, t('admin.config.flash.saved'))) await close(key)
 }
 
 async function remove(target: string): Promise<void> {
   if (!(await confirm(t('admin.config.delete_confirm', { name: target })))) return
   const next = { ...store.section(props.section) }
   delete next[target]
-  // a refusal (the entry is still referenced) is shown on the open form, or as a toast when none is
-  if (!(await write(next, t('admin.config.flash.deleted'))) && editing.value === null && form.formError) toasts.error(form.formError)
-  else if (editing.value === target) close()
+  // a refusal: the entry is still referenced
+  if (!(await write(next, t('admin.config.flash.deleted'))) && form.formError) toasts.error(form.formError)
 }
 
 async function move(index: number, by: number): Promise<void> {
@@ -98,48 +108,36 @@ async function move(index: number, by: number): Promise<void> {
 </script>
 
 <template>
-  <FormSection :description="description">
+  <FormSection v-if="editing === null" ref="card" :description="description">
     <template #aside>
-      <Button v-if="editing === null" @click="open('')"><Icon name="lucide:plus" class="max-sm:hidden" />{{ addLabel }}</Button>
+      <Button data-add @click="open('')"><Icon name="lucide:plus" class="max-sm:hidden" />{{ addLabel }}</Button>
     </template>
 
-    <EmptyState v-if="entries.length === 0 && editing === null" :title="emptyLabel" />
-    <ItemList v-else-if="entries.length > 0">
-      <template v-for="({ name: entryName, entry }, index) in entries" :key="entryName">
-        <ItemRow :icon="icon" :title="entryName" :meta="summary(entry, entryName)">
-          <template #actions>
-            <slot name="row-actions" :entry-name="entryName" :entry="entry" />
-            <template v-if="sortable">
-              <Button variant="ghost" size="icon" :aria-label="t('admin.config.move_up')" :disabled="index === 0 || form.submitting" @click="move(index, -1)"><Icon name="lucide:arrow-up" class="h-4 w-4" /></Button>
-              <Button variant="ghost" size="icon" :aria-label="t('admin.config.move_down')" :disabled="index === entries.length - 1 || form.submitting" @click="move(index, 1)"><Icon name="lucide:arrow-down" class="h-4 w-4" /></Button>
-            </template>
-            <Button variant="ghost" size="icon" :aria-label="t('common.edit')" :aria-expanded="editing === entryName" @click="editing === entryName ? close() : open(entryName, entry)"><Icon name="lucide:pencil" class="h-4 w-4" /></Button>
-            <Button variant="ghost" size="icon" :aria-label="t('common.delete')" @click="remove(entryName)"><Icon name="lucide:trash-2" class="h-4 w-4" /></Button>
+    <EmptyState v-if="entries.length === 0" :title="emptyLabel" />
+    <ItemList v-else>
+      <ItemRow v-for="({ name: entryName, entry }, index) in entries" :key="entryName" :icon="icon" :title="entryName" :meta="summary(entry, entryName)">
+        <template #actions>
+          <slot name="row-actions" :entry-name="entryName" :entry="entry" />
+          <template v-if="sortable">
+            <Button variant="ghost" size="icon" :aria-label="t('admin.config.move_up')" :disabled="index === 0 || form.submitting" @click="move(index, -1)"><Icon name="lucide:arrow-up" class="h-4 w-4" /></Button>
+            <Button variant="ghost" size="icon" :aria-label="t('admin.config.move_down')" :disabled="index === entries.length - 1 || form.submitting" @click="move(index, 1)"><Icon name="lucide:arrow-down" class="h-4 w-4" /></Button>
           </template>
-        </ItemRow>
-        <li v-if="editing === entryName && draft" class="px-4 py-3">
-          <form class="grid gap-4" :data-testid="`entry-form-${entryName}`" @submit.prevent="save">
-            <Banner v-if="form.formError" tone="danger" icon="lucide:triangle-alert">{{ form.formError }}</Banner>
-            <slot name="form" :draft="draft" :entry-name="entryName" :is-new="false" />
-            <div class="flex justify-end gap-2">
-              <Button type="button" variant="ghost" @click="close">{{ t('common.cancel') }}</Button>
-              <Button type="submit" :disabled="form.submitting">{{ t('common.save') }}</Button>
-            </div>
-          </form>
-        </li>
-      </template>
+          <Button variant="ghost" size="icon" :data-edit="entryName" :aria-label="t('common.edit')" @click="open(entryName, entry)"><Icon name="lucide:pencil" class="h-4 w-4" /></Button>
+          <Button variant="ghost" size="icon" :aria-label="t('common.delete')" @click="remove(entryName)"><Icon name="lucide:trash-2" class="h-4 w-4" /></Button>
+        </template>
+      </ItemRow>
     </ItemList>
+  </FormSection>
 
-    <form v-if="editing === '' && draft" class="grid gap-4 rounded-lg bg-fill p-4" data-testid="entry-form-new" @submit.prevent="save">
-      <Banner v-if="form.formError" tone="danger" icon="lucide:triangle-alert">{{ form.formError }}</Banner>
-      <Field :label="t('admin.config.name')" :for="`${section}-name`" required :help="t('admin.config.name_help')">
-        <Input :id="`${section}-name`" v-model="name" required pattern="[a-z0-9][a-z0-9\-]*" maxlength="60" autocomplete="off" autocapitalize="none" spellcheck="false" />
-      </Field>
-      <slot name="form" :draft="draft" :entry-name="name" :is-new="true" />
-      <div class="flex justify-end gap-2">
-        <Button type="button" variant="ghost" @click="close">{{ t('common.cancel') }}</Button>
-        <Button type="submit" :disabled="form.submitting">{{ t('common.save') }}</Button>
-      </div>
-    </form>
+  <FormSection v-else-if="draft" ref="card" as="form" :title="editing || addLabel" :data-testid="`entry-form-${editing || 'new'}`" @submit.prevent="save">
+    <Banner v-if="form.formError" tone="danger" icon="lucide:triangle-alert">{{ form.formError }}</Banner>
+    <Field v-if="editing === ''" :label="t('admin.config.name')" :for="`${section}-name`" required :help="t('admin.config.name_help')">
+      <Input :id="`${section}-name`" v-model="name" required pattern="[a-z0-9][a-z0-9\-]*" maxlength="60" autocomplete="off" autocapitalize="none" spellcheck="false" />
+    </Field>
+    <slot name="form" :draft="draft" :entry-name="editing || name" :is-new="editing === ''" />
+    <template #footer>
+      <Button type="button" variant="ghost" @click="close()">{{ t('common.cancel') }}</Button>
+      <Button type="submit" :disabled="form.submitting">{{ t('common.save') }}</Button>
+    </template>
   </FormSection>
 </template>

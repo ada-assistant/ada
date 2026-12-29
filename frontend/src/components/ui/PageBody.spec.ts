@@ -8,6 +8,7 @@ describe('PageBody', () => {
   it('maps the design widths onto the existing scale', () => {
     expect(width('wide')).toContain('max-w-5xl')
     expect(width('narrow')).toContain('max-w-2xl')
+    expect(width('split')).toContain('max-w-6xl')
   })
 
   it('keeps the legacy sizes and its default', () => {

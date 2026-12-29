@@ -52,7 +52,7 @@ function stubFetch(): void {
 
 // the real administration routes, under a stand-in home
 async function setup(path: string) {
-  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('1200px'), addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('1280px'), addEventListener: vi.fn(), removeEventListener: vi.fn() }))
   const admin = routes.filter((r) => r.path.startsWith('/admin'))
   const router = createRouter({ history: createMemoryHistory(), routes: [...admin, { path: '/', name: 'new', component: { template: '<i />' } }] })
   await router.push(path)

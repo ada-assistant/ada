@@ -2,8 +2,10 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import { confirmState } from '@/composables/useConfirm'
 import { routes } from '@/router'
 import { useAuthStore } from '@/stores/auth'
+import { useToastStore } from '@/stores/toasts'
 import { useTiersStore } from '@/stores/tiers'
 
 const report = (tiers: unknown[] = [{ name: 'fast' }]) => ({ error: null, tiers, memory_model: 'mistral-small-latest', warnings: [], known_channels: ['telegram', 'slack'], known_tools: ['image_generate', 'notify_user', 'web_fetch'] })
@@ -66,7 +68,7 @@ function stubFetch(): void {
 }
 
 async function setup(section: string) {
-  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('1200px'), addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('1280px'), addEventListener: vi.fn(), removeEventListener: vi.fn() }))
   const admin = routes.filter((r) => r.path.startsWith('/admin'))
   const router = createRouter({ history: createMemoryHistory(), routes: [...admin, { path: '/', name: 'new', component: { template: '<i />' } }] })
   await router.push(`/admin/${section}`)
@@ -245,6 +247,40 @@ describe('administration: configuration', () => {
     await flushPromises()
 
     expect(calls.filter((c) => c.method === 'GET' && c.path === '/api/web/admin/config')).toHaveLength(reads + 1)
+  })
+
+  it('puts the form where the list was, and hands the focus back on the way out', async () => {
+    const { wrapper } = await setup('platforms')
+    await press(wrapper, 'common.edit')
+    expect(wrapper.find('[data-add]').exists()).toBe(false)
+    expect(wrapper.findAll('button[aria-label="common.delete"]')).toHaveLength(0)
+    expect(document.activeElement).toBe(wrapper.find('#type-mistral').element)
+
+    await wrapper.findAll('button').find((b) => b.text() === 'common.cancel')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="entry-form-mistral"]').exists()).toBe(false)
+    expect(document.activeElement).toBe(wrapper.find('[data-edit="mistral"]').element)
+
+    await press(wrapper, 'common.edit')
+    await wrapper.find('[data-testid="entry-form-mistral"]').trigger('submit')
+    await flushPromises()
+    expect(document.activeElement).toBe(wrapper.find('[data-edit="mistral"]').element)
+
+    await wrapper.find('[data-add]').trigger('click')
+    await wrapper.findAll('button').find((b) => b.text() === 'common.cancel')!.trigger('click')
+    await flushPromises()
+    expect(document.activeElement).toBe(wrapper.find('[data-add]').element)
+  })
+
+  it('says why an entry could not be removed', async () => {
+    saveStatus = 422
+    const { wrapper } = await setup('platforms')
+    await press(wrapper, 'common.delete')
+    await flushPromises()
+    confirmState.resolve?.(true)
+    await flushPromises()
+
+    expect(useToastStore().items.map((item) => item.message)).toContain('model "small" references unknown platform "mistral".')
   })
 
   it('tests a saved provider by its name', async () => {
