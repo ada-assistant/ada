@@ -137,7 +137,7 @@ final readonly class AssistantStreamer
      *                                      null if an error occurred (the error has already been
      *                                      persisted and published — the caller must return)
      */
-    public function stream(Conversation $conversation, int $userId, MessageBag $messages, string $streamId): ?StreamedAssistantResult
+    public function stream(Conversation $conversation, int $userId, MessageBag $messages, string $streamId, ?\Closure $beforeFirstRound = null): ?StreamedAssistantResult
     {
         $conversationId = $conversation->getId();
         \assert(null !== $conversationId);
@@ -227,6 +227,11 @@ final readonly class AssistantStreamer
                 // we persist ourselves: the vendor Runner republishes every round's deltas, but
                 // not through a channel Ada can hook incremental Mercure publishing onto
                 $agent = $this->agentFactory->agentFor($tier);
+                // once: what it did (a call the user approved, run in the model's place) is in $messages for a replayed attempt
+                if (null !== $beforeFirstRound) {
+                    [$prelude, $beforeFirstRound] = [$beforeFirstRound, null];
+                    $prelude();
+                }
                 // clone: vendor input processors mutate the MessageBag in place since ai-agent 0.10,
                 // and this loop can call the agent twice (transport-error retry) with the same $messages
                 // kept: the Runner appends every round to it, so afterwards it is the whole transcript

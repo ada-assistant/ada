@@ -15,6 +15,7 @@ namespace App\Ai;
 
 use App\Ai\Event\ConversationTurnEnded;
 use App\Ai\History\ApprovalResumption;
+use App\Ai\History\ApprovedCallRunner;
 use App\Ai\History\ConversationHistoryBuilder;
 use App\Ai\History\ToolRounds;
 use App\Ai\Multimodal\UserMessageComposer;
@@ -74,6 +75,7 @@ readonly class ConversationRunner
         private EventDispatcherInterface $eventDispatcher,
         private ScheduledRunScope $runScope,
         private ApprovalResumption $approvalResumption,
+        private ApprovedCallRunner $approvedCallRunner,
     ) {
     }
 
@@ -186,7 +188,8 @@ readonly class ConversationRunner
             return null;
         }
 
-        $streamResult = $this->streamer->stream($conversation, $userId, $messages, $streamId);
+        // inside the stream, once its steps are open: the approved call shows like any call of the turn
+        $streamResult = $this->streamer->stream($conversation, $userId, $messages, $streamId, null === $resumed?->approvedCall ? null : fn () => $this->approvedCallRunner->run($resumed, $messages));
 
         if (null === $streamResult) {
             // error already persisted + published inside the streamer

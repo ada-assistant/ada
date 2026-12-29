@@ -19,13 +19,15 @@ use App\Enum\ApprovalStatus;
 use App\EventListener\ToolCallApprovalListener;
 use App\Repository\ChatMessageRepository;
 use App\Repository\ToolApprovalRequestRepository;
+use Symfony\AI\Platform\Message\ToolCallMessage;
 
 /**
  * A turn that stopped on an approval goes on from where it stopped. The decision used to re-run
  * the user's message after everything the turn had left (its calls, its "I am waiting" sentence):
  * the model read its own request twice and often did the work over. Here the interrupted turn is
  * put back as it was, its waiting sentence dropped and the answer of the call that waited replaced
- * by the decision: the model's next move is the call itself, or to go on without it.
+ * by the decision: the approved call is run in its place (ApprovedCallRunner) and the model reads its
+ * result, or goes on without it when it was declined.
  *
  * Null whenever that cannot be done exactly — nothing kept of the turn (it wrote no text), rounds
  * that may not be replayed (another provider, a native OpenAI model, private data on a public
@@ -33,6 +35,7 @@ use App\Repository\ToolApprovalRequestRepository;
  */
 final readonly class ApprovalResumption
 {
+    // only read by the model if the call could not be run in its place (ApprovedCallRunner)
     private const string APPROVED = 'The user approved this action. Call it again now, with exactly the same arguments: it will run.';
     private const string DECLINED = 'The user declined this action. Do not call it again: go on without it, or say what could not be done.';
     private const string NOT_RUN = 'This action was not run: another one was waiting for the user. Call it again now if it is still needed.';
@@ -58,14 +61,27 @@ final readonly class ApprovalResumption
         }
 
         $row = $responses[0];
-        $rounds = self::withDecision(ToolRounds::decode($row->getToolRounds()), $approval);
+        $callId = null;
+        $rounds = self::withDecision(ToolRounds::decode($row->getToolRounds()), $approval, $callId);
         if (null === $rounds) {
             return null;
         }
 
         $sources = ToolRounds::decodeSources($row->getToolRounds());
+        $messages = ToolRounds::toMessages($rounds, $sources);
+        if (ApprovalStatus::APPROVED !== $approval->getStatus()) {
+            return new ResumedTurn($row, $messages, $sources);
+        }
 
-        return new ResumedTurn($row, ToolRounds::toMessages($rounds, $sources), $sources);
+        // the last result standing for the approved call: the one ApprovedCallRunner replaces
+        $waiting = null;
+        foreach ($messages as $message) {
+            if ($message instanceof ToolCallMessage && $message->getToolCall()->getId() === $callId) {
+                $waiting = $message;
+            }
+        }
+
+        return new ResumedTurn($row, $messages, $sources, $waiting?->getToolCall(), $waiting);
     }
 
     /**
@@ -73,7 +89,7 @@ final readonly class ApprovalResumption
      *
      * @return list<array{calls: list<array{id: string, name: string, arguments: array<string, mixed>, signature?: string}>, results: list<array{id: string, content: string}>}>|null null when the last round does not hold the call that waited
      */
-    private static function withDecision(array $rounds, ToolApprovalRequest $approval): ?array
+    private static function withDecision(array $rounds, ToolApprovalRequest $approval, ?string &$callId): ?array
     {
         $last = array_key_last($rounds);
         if (null === $last) {
@@ -88,8 +104,9 @@ final readonly class ApprovalResumption
             }
 
             foreach ($rounds[$last]['results'] as $index => $result) {
-                if ($result['id'] === $call['id']) {
+                if ($result['id'] === $call['id'] && !$found) {
                     $rounds[$last]['results'][$index]['content'] = $decision;
+                    $callId = $call['id'];
                     $found = true;
                 }
             }

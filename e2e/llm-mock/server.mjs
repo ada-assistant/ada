@@ -56,8 +56,8 @@ function script(body) {
   if (system.includes('draft of a scheduled task')) return { text: JSON.stringify(TASK_DRAFT) }
 
   // the second round of a turn: the tool answered, the model concludes
-  // a turn that goes on after an approval ends on the decision: the call is made again, as a model would
-  if (last?.role === 'tool' && !textOf(last).startsWith('The user approved this action')) {
+  // after an approval the server runs the call itself: the model reads its result here, it never calls again
+  if (last?.role === 'tool') {
     const result = textOf(last)
     // the tool did not run yet: the turn stops here until the user has answered
     if (result.startsWith('Awaiting user confirmation')) return { text: 'I need your approval before I schedule this.' }
