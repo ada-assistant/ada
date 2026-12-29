@@ -8,6 +8,7 @@ use Ada\Cli\Mcp\ConversationHandle;
 use Ada\Cli\Policy\DenyList;
 use Ada\Cli\Policy\PathGuard;
 use Ada\Cli\Policy\Workspace;
+use Ada\Cli\Sandbox\PackageCaches;
 use Ada\Cli\Sandbox\Sandbox;
 use Ada\Cli\Sandbox\SandboxFactory;
 use Ada\Cli\Tests\Tool\ProcessGroupTest;
@@ -130,6 +131,32 @@ final class SandboxIntegrationTest extends TestCase
         self::assertSame(0, $status['exit_code'], $status['stderr']);
         self::assertStringContainsString('first', $status['stdout']);
         self::assertStringNotContainsString("x\n", (string) file_get_contents($this->root.'/.git/config'));
+    }
+
+    public function testTheGitDirectoryIsNotRenamedToReachWhatItsPathProtects(): void
+    {
+        $this->initRepository();
+
+        $this->shell('mv .git g && echo x >> g/config && echo x > g/hooks/pre-commit; mv g .git');
+        $commit = $this->shell('echo b > b.txt && git add b.txt && git -c user.name=t -c user.email=t@example.com commit -q -m second && git log --oneline');
+
+        self::assertDirectoryDoesNotExist($this->root.'/g');
+        self::assertStringNotContainsString("x\n", (string) file_get_contents($this->root.'/.git/config'));
+        self::assertFileDoesNotExist($this->root.'/.git/hooks/pre-commit');
+        self::assertStringContainsString('second', $commit['stdout'], $commit['stderr']);
+    }
+
+    public function testThePackageCacheIsWritableButNeverReplacedByALink(): void
+    {
+        $caches = new PackageCaches($this->outside.'/packages/abc');
+        $tool = new ShellRun(new PathGuard(Workspace::open($this->root), new DenyList()), $this->sandbox, caches: $caches);
+        $cache = (string) $caches->ensure();
+
+        $result = json_decode($tool->call(['command' => 'echo ok > "$npm_config_cache.txt" && cat "$npm_config_cache.txt"; d=$(dirname "$npm_config_cache"); rmdir "$d" && ln -s "$HOME" "$d"']), true, flags: \JSON_THROW_ON_ERROR);
+
+        self::assertSame("ok\n", $result['stdout']);
+        self::assertFalse(is_link($cache));
+        self::assertSame($cache, $caches->ensure());
     }
 
     public function testAGitConfigHoldingACredentialIsNotShown(): void

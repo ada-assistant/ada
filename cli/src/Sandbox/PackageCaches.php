@@ -48,7 +48,14 @@ final readonly class PackageCaches
             return null;
         }
 
-        return realpath($this->directory) ?: null;
+        // a command it served may have swapped it for a link: what it points at would be opened to the next one
+        $parent = realpath(\dirname($this->directory));
+        $real = realpath($this->directory);
+        if (is_link($this->directory) || false === $parent || $real !== $parent.'/'.basename($this->directory)) {
+            return null;
+        }
+
+        return \function_exists('posix_geteuid') && fileowner($real) !== posix_geteuid() ? null : $real;
     }
 
     /**
