@@ -657,11 +657,37 @@ final class ConversationApiTest extends WebTestCase
         self::assertTrue($detail['read_only']);
         self::assertSame('cli', $detail['surface']);
 
-        foreach ([['POST', '/messages', ['message' => 'x']], ['POST', '/regenerate', []], ['PUT', '/messages/1', ['content' => 'x']]] as [$method, $path, $body]) {
+        foreach ([['POST', '/messages', ['message' => 'x']], ['POST', '/regenerate', []], ['PUT', '/messages/1', ['content' => 'x']], ['POST', '/stop', []]] as [$method, $path, $body]) {
             $data = $this->api($this->client, $method, $base.$path, $body);
             self::assertResponseStatusCodeSame(409, $method.' '.$path);
             self::assertSame('read_only', $data['code']);
         }
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('decisions')]
+    public function testAnApprovalOfATerminalIsNeverDecidedFromTheWeb(string $decision): void
+    {
+        $user = UserFactory::createOne();
+        $this->client->loginUser($user);
+        $conversation = ConversationFactory::createOne(['owner' => $user, 'surface' => ConversationSurface::CLI]);
+        ChatMessageFactory::createOne(['conversation' => $conversation, 'content' => 'do it']);
+        $approval = ToolApprovalRequestFactory::createOne(['conversation' => $conversation]);
+
+        $data = $this->api($this->client, 'POST', \sprintf('/api/web/conversations/%s/approvals/%d', $conversation->getUuid(), $approval->getId()), ['decision' => $decision, 'remember' => true]);
+
+        self::assertResponseStatusCodeSame(409);
+        self::assertSame('read_only', $data['code']);
+        self::assertSame(ApprovalStatus::PENDING, $this->entityManager()->find(ToolApprovalRequest::class, $approval->getId())?->getStatus());
+        self::assertSame([], $this->queuedTurns());
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function decisions(): iterable
+    {
+        yield 'approve' => ['approve'];
+        yield 'deny' => ['deny'];
     }
 
     public function testEditReplacesTheLastUserMessage(): void

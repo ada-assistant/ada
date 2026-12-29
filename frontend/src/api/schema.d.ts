@@ -5807,6 +5807,15 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description `read_only`: a terminal conversation is stopped from its terminal */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
         };
     };
     post_api_web_conversations_regenerate: {
@@ -5896,7 +5905,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApprovalDecisionResource"];
                 };
             };
-            /** @description `read_only` or `already_resolved` */
+            /** @description `read_only` (a terminal conversation: its approvals are decided in the terminal) or `already_resolved` */
             409: {
                 headers: {
                     [name: string]: unknown;

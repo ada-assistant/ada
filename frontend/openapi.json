@@ -2723,6 +2723,16 @@
                 "responses": {
                     "204": {
                         "description": "The running turn is asked to stop"
+                    },
+                    "409": {
+                        "description": "`read_only`: a terminal conversation is stopped from its terminal",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -2844,7 +2854,7 @@
                         }
                     },
                     "409": {
-                        "description": "`read_only` or `already_resolved`",
+                        "description": "`read_only` (a terminal conversation: its approvals are decided in the terminal) or `already_resolved`",
                         "content": {
                             "application/json": {
                                 "schema": {

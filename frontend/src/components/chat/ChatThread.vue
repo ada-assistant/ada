@@ -217,6 +217,7 @@ defineExpose({ focus: () => composer.value?.focus() })
             :exchanges="exchanges"
             :read-only="readOnly"
             :scheduled="scheduled"
+            :terminal="detail?.surface === 'cli'"
             :schedulable="schedulable"
             :last-user-message-id="store.lastUserMessageId"
             :has-more="store.hasMoreMessages"

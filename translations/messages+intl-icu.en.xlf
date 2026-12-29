@@ -397,6 +397,10 @@
                 <source>tool_approval.deny</source>
                 <target>Deny</target>
             </trans-unit>
+            <trans-unit id="tool_approval.terminal_only">
+                <source>tool_approval.terminal_only</source>
+                <target>To be decided in the terminal that asked.</target>
+            </trans-unit>
             <!-- One greeting per time-of-day slot; `named` picks the variant used when the user has no first name -->
             <trans-unit id="chat.greeting.morning">
                 <source>chat.greeting.morning</source>

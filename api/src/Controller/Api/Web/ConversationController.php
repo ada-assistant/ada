@@ -292,9 +292,11 @@ final class ConversationController extends AbstractController
 
     #[Route('/{uuid}/stop', name: 'stop', requirements: ['uuid' => Requirement::UUID], methods: ['POST'])]
     #[OA\Response(response: 204, description: 'The running turn is asked to stop')]
+    #[OA\Response(response: 409, description: '`read_only`: a terminal conversation is stopped from its terminal', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
     public function stop(#[MapEntity(mapping: ['uuid' => 'uuid'])] Conversation $conversation, ChatCancellation $cancellation): void
     {
         $this->denyAccessUnlessGranted('OWNER', $conversation);
+        self::refuseATerminal($conversation);
 
         $cancellation->request($this->idOf($conversation));
     }
@@ -451,7 +453,7 @@ final class ConversationController extends AbstractController
 
     #[Route('/{uuid}/approvals/{id}', name: 'approval', requirements: ['uuid' => Requirement::UUID, 'id' => Requirement::DIGITS], methods: ['POST'])]
     #[OA\Response(response: 200, description: 'The decision is recorded', content: new OA\JsonContent(ref: new Model(type: ApprovalDecisionResource::class)))]
-    #[OA\Response(response: 409, description: '`read_only` or `already_resolved`', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
+    #[OA\Response(response: 409, description: '`read_only` (a terminal conversation: its approvals are decided in the terminal) or `already_resolved`', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
     public function approval(
         #[MapEntity(mapping: ['uuid' => 'uuid'])] Conversation $conversation,
         int $id,
@@ -461,6 +463,7 @@ final class ConversationController extends AbstractController
         ToolApprovalResolver $resolver,
     ): Response {
         $this->denyAccessUnlessGranted('OWNER', $conversation);
+        self::refuseATerminal($conversation);
 
         $request = $approvalRepository->find($id);
         if (null === $request || $request->getConversation() !== $conversation) {
@@ -478,6 +481,14 @@ final class ConversationController extends AbstractController
         }
 
         return $this->json(new ApprovalDecisionResource($request->getStatus()->value));
+    }
+
+    // what runs on a machine is decided on that machine: a browser session never drives a terminal's turn
+    private static function refuseATerminal(Conversation $conversation): void
+    {
+        if ($conversation->isCli()) {
+            throw new ApiProblemException(Response::HTTP_CONFLICT, 'read_only');
+        }
     }
 
     private function ownedProject(?int $projectId, User $user): ?Project

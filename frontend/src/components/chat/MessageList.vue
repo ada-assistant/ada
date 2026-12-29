@@ -18,6 +18,8 @@ const props = defineProps<{
   exchanges: Exchange[]
   readOnly: boolean
   scheduled: boolean
+  // a conversation from the terminal: what waits for an approval is shown, never decided here
+  terminal?: boolean
   // an ordinary web conversation: a message of it can be drafted into a scheduled task
   schedulable?: boolean
   lastUserMessageId: number | null
@@ -236,14 +238,14 @@ defineExpose({ toBottom, scrollToExchange })
             </template>
             <template v-if="index === exchanges.length - 1">
               <TypingIndicator v-if="state.typing" />
-              <ToolApproval v-for="approval in pendingApprovals" :key="approval.id" :approval="approval" @decide="(decision, remember) => emit('decide', approval.id, decision, remember)" />
+              <ToolApproval v-for="approval in pendingApprovals" :key="approval.id" :approval="approval" :terminal="terminal" @decide="(decision, remember) => emit('decide', approval.id, decision, remember)" />
               <ConnectorAuthCard v-for="auth in state.connectorAuths" :key="auth.connector_id" :auth="auth" />
             </template>
           </section>
           <!-- a turn that has produced no message at all yet still shows its typing state -->
           <template v-if="exchanges.length === 0">
             <TypingIndicator v-if="state.typing" />
-            <ToolApproval v-for="approval in pendingApprovals" :key="approval.id" :approval="approval" @decide="(decision, remember) => emit('decide', approval.id, decision, remember)" />
+            <ToolApproval v-for="approval in pendingApprovals" :key="approval.id" :approval="approval" :terminal="terminal" @decide="(decision, remember) => emit('decide', approval.id, decision, remember)" />
           </template>
         </div>
       </div>
