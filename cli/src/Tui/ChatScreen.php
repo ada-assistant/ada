@@ -543,8 +543,16 @@ final class ChatScreen
             $this->transcript->addSystem('_This project comes with hooks (`'.Hooks::PROJECT_FILE.'`) that you have not approved: they do not run. `/hooks` shows them._');
         }
 
+        // a guard switched off by a typing mistake must not go unnoticed
+        if (null !== $hooks && null !== $hooks['personal']['error']) {
+            $this->transcript->addSystem(\sprintf('_⚠ Your hooks (`%s`) are ignored: %s. `/hooks` says more._', (string) $hooks['personal']['path'], TerminalText::sanitize($hooks['personal']['error'])));
+        }
+
         $servers = $this->runtime->servers?->status();
         if (null !== $servers) {
+            if (null !== $servers['personal']['error']) {
+                $this->transcript->addSystem(\sprintf('_⚠ Your MCP servers (`%s`) are ignored: %s._', (string) $servers['personal']['path'], TerminalText::sanitize($servers['personal']['error'])));
+            }
             if ($servers['project']['exists'] && !$servers['project']['approved']) {
                 $this->transcript->addSystem('_This project declares MCP servers (`'.Servers::PROJECT_FILE.'`) that you have not approved: they are not started. `/mcp` shows them._');
             }
