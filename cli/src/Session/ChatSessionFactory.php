@@ -16,7 +16,6 @@ use Ada\Cli\Forge\CliForgeClient;
 use Ada\Cli\Forge\Forge;
 use Ada\Cli\Forge\ForgeDetector;
 use Ada\Cli\Forge\GitTransport;
-use Ada\Cli\Hook\HookApprovals;
 use Ada\Cli\Hook\Hooks;
 use Ada\Cli\Http\ApiClient;
 use Ada\Cli\Mcp\ConversationHandle;
@@ -28,6 +27,7 @@ use Ada\Cli\Mcp\ToolCallHandler;
 use Ada\Cli\Mcp\ToolCallObserver;
 use Ada\Cli\Mcp\ToolRegistry;
 use Ada\Cli\Policy\ApprovalLedger;
+use Ada\Cli\Policy\ApprovedFiles;
 use Ada\Cli\Policy\AuditLog;
 use Ada\Cli\Policy\CommandClassifier;
 use Ada\Cli\Policy\CommandPolicy;
@@ -216,7 +216,7 @@ final class ChatSessionFactory
         // approved edit rewrote, and would otherwise run it with the user's full privileges, unasked
         $hookSandbox = null !== $sandbox && !$sandbox instanceof NoSandbox ? $sandbox : SandboxFactory::detect(readOnly: $readAnywhere);
         $hookShell = null === $hookSandbox ? null : new ShellRun($pathGuard, $hookSandbox, $processGroup, interruption: $interruption, caches: $caches);
-        $hooks = new Hooks($pathGuard, HookApprovals::default(), Hooks::personalPath(), null === $hookShell ? null : $hookShell->runHook(...), $auditLog, $conversationHandle->uuid(...), $sessionId);
+        $hooks = new Hooks($pathGuard, ApprovedFiles::forHooks(), Hooks::personalPath(), null === $hookShell ? null : $hookShell->runHook(...), $auditLog, $conversationHandle->uuid(...), $sessionId);
         $toolCallHandler = new ToolCallHandler($registry, $localPolicy, $auditLog, $conversationHandle, $toolCallObserver, $snapshots, $sessionId, new NestedInstructions($pathGuard), $hooks);
         $localToolServer = new LocalToolServer($registry, $toolCallHandler);
 

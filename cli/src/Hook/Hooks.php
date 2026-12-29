@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ada\Cli\Hook;
 
 use Ada\Cli\Policy\ApprovalLedger;
+use Ada\Cli\Policy\ApprovedFiles;
 use Ada\Cli\Policy\AuditDecision;
 use Ada\Cli\Policy\AuditLog;
 use Ada\Cli\Policy\PathGuard;
@@ -37,7 +38,7 @@ final class Hooks
      */
     public function __construct(
         private readonly PathGuard $pathGuard,
-        private readonly HookApprovals $approvals,
+        private readonly ApprovedFiles $approvals,
         private readonly ?string $personalPath,
         private readonly ?\Closure $run,
         private readonly ?AuditLog $auditLog = null,

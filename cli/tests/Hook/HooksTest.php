@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Ada\Cli\Tests\Hook;
 
-use Ada\Cli\Hook\HookApprovals;
 use Ada\Cli\Hook\Hooks;
+use Ada\Cli\Policy\ApprovedFiles;
 use Ada\Cli\Policy\DenyList;
 use Ada\Cli\Policy\PathGuard;
 use Ada\Cli\Policy\Workspace;
@@ -149,6 +149,6 @@ final class HooksTest extends TestCase
             return ['exit_code' => $results[$command][0] ?? 0, 'output' => $results[$command][1] ?? '', 'timed_out' => false];
         };
 
-        return new Hooks($this->guard, new HookApprovals($this->state), $this->root.'/home-hooks.json', $runnable ? $run : null);
+        return new Hooks($this->guard, new ApprovedFiles($this->state), $this->root.'/home-hooks.json', $runnable ? $run : null);
     }
 }
