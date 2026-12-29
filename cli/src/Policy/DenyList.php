@@ -119,7 +119,12 @@ final readonly class DenyList
 
         return false !== $content
             && 0 === preg_match('~https?://[^/\s@]+@~i', $content)
-            && 0 === preg_match('/^\s*[a-z0-9.-]*(extraheader|password|token|secret)[a-z0-9-]*\s*=/mi', $content);
+            // any other scheme with a password before the host (`socks5://user:pass@proxy`), never the bare `ssh://git@host`
+            && 0 === preg_match('~[a-z][a-z0-9+.-]*://[^/\s@:]+:[^/\s@]+@~i', $content)
+            // `smtpPass` and `imap.pass` as well as `password`
+            && 0 === preg_match('/^\s*[a-z0-9.-]*(extraheader|pass|token|secret)[a-z0-9-]*\s*=/mi', $content)
+            // a helper written as a shell snippet that prints the secret itself
+            && 0 === preg_match('/^\s*helper\s*=.*!.*(password|token|secret)/mi', $content);
     }
 
     /**

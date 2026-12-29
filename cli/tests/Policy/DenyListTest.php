@@ -360,6 +360,12 @@ final class DenyListTest extends TestCase
                 "[remote \"origin\"]\n\turl = https://me:ghp_abc@github.com/me/repo.git\n" => false,
                 "[remote \"origin\"]\n\turl = https://oauth2@gitlab.com/me/repo.git\n" => false,
                 "[http \"https://example.com/\"]\n\textraheader = AUTHORIZATION: basic abc\n" => false,
+                "[sendemail]\n\tsmtpPass = hunter2\n" => false,
+                "[imap]\n\tpass = hunter2\n" => false,
+                "[http]\n\tproxy = socks5://me:hunter2@proxy.example:1080\n" => false,
+                "[credential]\n\thelper = \"!f() { echo password=ghp_abc; }; f\"\n" => false,
+                "[credential]\n\thelper = !/opt/homebrew/bin/gh auth git-credential\n" => true,
+                "[remote \"origin\"]\n\turl = ssh://git@example.com:2222/acme/app.git\n" => true,
             ] as $content => $plain) {
                 file_put_contents($file, $content);
                 self::assertSame($plain, DenyList::holdsNoCredential($file), $content);
