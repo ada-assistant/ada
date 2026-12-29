@@ -51,6 +51,9 @@ final readonly class SubagentToolFilterRoundProcessor implements RoundProcessorI
         private LoggerInterface $logger,
         #[Autowire('%env(int:ada:ADA_SUBAGENT_MAX_TOOL_CALLS)%')]
         private int $maxToolCalls = 10,
+        // a terminal's sub-task reads its way through a project (advanced.device.subtask_tool_calls)
+        #[Autowire('%env(int:ada:ADA_DEVICE_SUBTASK_TOOL_CALLS)%')]
+        private int $deviceMaxToolCalls = 30,
     ) {
     }
 
@@ -62,7 +65,9 @@ final readonly class SubagentToolFilterRoundProcessor implements RoundProcessorI
 
         // the parent's own cancellation poll is frozen for the whole blocking delegation, so this
         // is what keeps the Stop button alive — at sub-agent round granularity
-        $conversationId = $this->conversationContext->get()?->getId();
+        $conversation = $this->conversationContext->get();
+        $conversationId = $conversation?->getId();
+        $maxToolCalls = true === $conversation?->isCli() ? $this->deviceMaxToolCalls : $this->maxToolCalls;
         if (null !== $conversationId && $this->cancellation->isRequested($conversationId)) {
             throw new SubagentCancelledException('The delegated sub-task was stopped by the user.');
         }
@@ -77,11 +82,11 @@ final readonly class SubagentToolFilterRoundProcessor implements RoundProcessorI
         $iteration = $this->scope->nextIteration();
         $timeExhausted = $this->scope->isTimeExhausted();
 
-        if ($iteration > $this->maxToolCalls || $timeExhausted) {
+        if ($iteration > $maxToolCalls || $timeExhausted) {
             $this->logger->info('Delegated sub-task reached its budget; asking for a final answer.', [
                 'conversation' => $conversationId,
                 'reason' => $timeExhausted ? 'deadline' : 'tool_calls',
-                'max_tool_calls' => $this->maxToolCalls,
+                'max_tool_calls' => $maxToolCalls,
                 'elapsed_seconds' => round($this->scope->elapsedSeconds(), 1),
             ]);
 

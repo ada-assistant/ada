@@ -20,6 +20,7 @@ use App\Ai\Streaming\ChatCancellation;
 use App\Ai\Subagent\SubagentCancelledException;
 use App\Ai\Subagent\SubagentScope;
 use App\Entity\Conversation;
+use App\Enum\ConversationSurface;
 use App\Enum\PolicyDecision;
 use App\Enum\ToolDisclosure;
 use App\Tool\Support\ToolMetadata;
@@ -126,6 +127,24 @@ final class SubagentToolFilterRoundProcessorTest extends TestCase
         self::assertArrayNotHasKey('tools', $round->getOptions());
     }
 
+    public function testASubTaskOfATerminalHasItsOwnLargerBudget(): void
+    {
+        $scope = new SubagentScope();
+        $scope->enter();
+        $processor = $this->makeProcessor($scope, maxToolCalls: 2, terminal: true, deviceMaxToolCalls: 4);
+
+        foreach ([1, 2, 3, 4] as $iteration) {
+            $round = new Round('gpt', new MessageBag(), ['tools' => [$this->tool('web_fetch')]]);
+            $processor->process($round);
+            self::assertArrayHasKey('tools', $round->getOptions(), \sprintf('iteration %d', $iteration));
+        }
+
+        $round = new Round('gpt', new MessageBag(), ['tools' => [$this->tool('web_fetch')]]);
+        $processor->process($round);
+
+        self::assertArrayNotHasKey('tools', $round->getOptions());
+    }
+
     public function testTheIterationBudgetRestartsOnTheNextDelegation(): void
     {
         $scope = new SubagentScope();
@@ -211,9 +230,12 @@ final class SubagentToolFilterRoundProcessorTest extends TestCase
         $processor->process($round);
     }
 
-    private function makeProcessor(SubagentScope $scope, int $maxToolCalls = 5, ?ChatCancellation $cancellation = null): SubagentToolFilterRoundProcessor
+    private function makeProcessor(SubagentScope $scope, int $maxToolCalls = 5, ?ChatCancellation $cancellation = null, bool $terminal = false, int $deviceMaxToolCalls = 30): SubagentToolFilterRoundProcessor
     {
         $conversation = new Conversation();
+        if ($terminal) {
+            $conversation->setSurface(ConversationSurface::CLI);
+        }
         (new \ReflectionProperty(Conversation::class, 'id'))->setValue($conversation, self::CONVERSATION_ID);
 
         $context = new ConversationContext();
@@ -225,6 +247,7 @@ final class SubagentToolFilterRoundProcessorTest extends TestCase
             $cancellation ?? new ChatCancellation(new ArrayAdapter()),
             new NullLogger(),
             $maxToolCalls,
+            $deviceMaxToolCalls,
         );
     }
 

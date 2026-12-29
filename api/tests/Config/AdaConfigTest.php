@@ -1575,12 +1575,15 @@ final class AdaConfigTest extends TestCase
         self::assertSame('60', $env['ADA_DEVICE_MAX_TOOL_CALLS']);
     }
 
-    // one compiled agent serves the chat and the terminal: its own limit is the wider of the two
+    // one compiled agent serves the chat, the terminal and their sub-tasks: its own limit is the widest
     public function testTheAgentsOwnLimitIsTheWidestOfTheSurfaces(): void
     {
         self::assertSame('60', $this->config('{}')->toEnvVars()['ADA_RUNNER_MAX_TOOL_CALLS']);
         self::assertSame('80', $this->config('{"advanced": {"max_tool_calls": 80}}')->toEnvVars()['ADA_RUNNER_MAX_TOOL_CALLS']);
-        self::assertSame('7', $this->config('{"advanced": {"max_tool_calls": 3, "device": {"max_tool_calls": 7}}}')->toEnvVars()['ADA_RUNNER_MAX_TOOL_CALLS']);
+        self::assertSame('7', $this->config('{"advanced": {"max_tool_calls": 3, "device": {"max_tool_calls": 7, "subtask_tool_calls": 5}}}')->toEnvVars()['ADA_RUNNER_MAX_TOOL_CALLS']);
+        // a sub-task runs on the same agent: its budget must fit too
+        self::assertSame('90', $this->config('{"advanced": {"device": {"subtask_tool_calls": 90}}}')->toEnvVars()['ADA_RUNNER_MAX_TOOL_CALLS']);
+        self::assertSame('30', $this->config('{}')->toEnvVars()['ADA_DEVICE_SUBTASK_TOOL_CALLS']);
     }
 
     public function testToEnvVarsReadsTheDeviceKeysFromAdvanced(): void
