@@ -282,7 +282,8 @@ class E2eFixtures extends Fixture implements FixtureGroupInterface
         $this->message($manager, $failed, 'assistant', 'The provider did not answer. Try again in a moment.', '-4 hours', ['error' => true]);
 
         $cli = $this->conversation($manager, $user, 'Refactor the parser', '-5 hours', [['user', 'Split the tokenizer out of Parser.php.'], ['assistant', 'Done: `Tokenizer.php` holds the scanning, `Parser.php` keeps the grammar.']], self::CONVERSATION_CLI);
-        $cli->setSurface(ConversationSurface::CLI);
+        // shared with the web app from its terminal: one that is not would be in no page
+        $cli->setSurface(ConversationSurface::CLI)->setWebVisible(true);
 
         $this->conversation($manager, $user, 'Old tax questions', '-40 days', [['user', 'Which receipts should I keep?'], ['assistant', 'Keep them for three years.']])->setArchivedAt($this->ago('-30 days'));
 

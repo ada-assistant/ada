@@ -30,8 +30,10 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * The realtime protocol of a conversation, shared by the CLI TUI and the web SPA, on the topic
- * `user/{userId}/conversation/{conversationId}/events`, for every conversation. Every payload
- * carries `conversation_id`, since the SSE `data` does not say which topic it came from.
+ * `user/{userId}/conversation/{conversationId}/events`. A terminal conversation is published on
+ * `user/{userId}/terminal/{conversationId}/events` instead, which the browser's subscription does
+ * not cover, and on the first one too only while its owner shares it with the web app. Every
+ * payload carries `conversation_id`, since the SSE `data` does not say which topic it came from.
  *
  * One `type` per method.
  *
@@ -273,7 +275,7 @@ class ConversationEventPublisher implements ResetInterface
     {
         try {
             $this->hub->publish(new Update(
-                'user/'.$userId.'/conversation/'.$conversationId.'/events',
+                $this->topics($userId, $conversationId),
                 json_encode(['conversation_id' => $conversationId] + $payload, \JSON_THROW_ON_ERROR),
                 true,
             ));
@@ -283,6 +285,27 @@ class ConversationEventPublisher implements ResetInterface
 
             throw $e;
         }
+    }
+
+    public static function terminalTopic(int $userId, int $conversationId): string
+    {
+        return 'user/'.$userId.'/terminal/'.$conversationId.'/events';
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function topics(int $userId, int $conversationId): array
+    {
+        $web = 'user/'.$userId.'/conversation/'.$conversationId.'/events';
+        $conversation = $this->conversation($conversationId);
+        if (true !== $conversation?->isCli()) {
+            return [$web];
+        }
+
+        $terminal = self::terminalTopic($userId, $conversationId);
+
+        return $conversation->isHiddenFromWeb() ? [$terminal] : [$terminal, $web];
     }
 
     // a conversation held in a messaging app follows its answer there too

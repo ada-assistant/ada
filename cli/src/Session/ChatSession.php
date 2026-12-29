@@ -63,6 +63,7 @@ final class ChatSession implements ChatSessionInterface
     private bool $closed = false;
     private int $pendingApprovals = 0;
     private ?PendingCall $compacting = null;
+    private bool $sharedWithWeb = false;
 
     // the topics/jwt the last successful subscribe() call used — kept purely so pump() can
     // re-subscribe after a clean stream close, since SseSubscriber::subscribe() takes no "reuse
@@ -205,6 +206,16 @@ final class ChatSession implements ChatSessionInterface
     public function stopStreaming(): void
     {
         $this->sessionClient->stopConversation($this->requireConversation()->uuid);
+    }
+
+    public function shareWithWeb(bool $visible): bool
+    {
+        return $this->sharedWithWeb = $this->sessionClient->setWebVisibility($this->requireConversation()->uuid, $visible);
+    }
+
+    public function isSharedWithWeb(): bool
+    {
+        return $this->sharedWithWeb;
     }
 
     public function compact(): void
@@ -379,6 +390,7 @@ final class ChatSession implements ChatSessionInterface
         }
 
         $this->conversation = $conversation;
+        $this->sharedWithWeb = $conversation->webVisible;
         $this->conversationHandle->set($conversation->uuid, $conversation->isPublic());
         $this->subscribe($conversation->mercureTopics, $conversation->mercureJwt);
 

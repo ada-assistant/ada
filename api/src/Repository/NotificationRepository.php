@@ -86,6 +86,7 @@ class NotificationRepository extends ServiceEntityRepository
             ->select('COUNT(c.id)')
             ->from(Conversation::class, 'c')
             ->andWhere('c.owner = :owner')
+            ->andWhere(ConversationRepository::ON_WEB)
             ->andWhere('(c.temporary = false AND c.archivedAt IS NULL AND c.lastReadAt IS NOT NULL AND c.lastActivityAt > c.lastReadAt) OR c.id IN ('.$notified->getDQL().')')
             ->setParameter('owner', $owner)
             ->getQuery()

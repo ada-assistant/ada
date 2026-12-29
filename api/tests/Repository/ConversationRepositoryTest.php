@@ -18,8 +18,11 @@ use App\Entity\Conversation;
 use App\Enum\ConversationSurface;
 use App\Factory\ChatMessageFactory;
 use App\Factory\ConversationFactory;
+use App\Factory\ProjectFactory;
 use App\Factory\UserFactory;
 use App\Repository\ConversationRepository;
+use App\Repository\NotificationRepository;
+use App\Repository\ProjectRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
@@ -144,6 +147,56 @@ final class ConversationRepositoryTest extends KernelTestCase
         self::assertSame([], $this->repository->searchByOwner($user, type: null));
         self::assertSame([], $this->repository->searchByOwner($user, 'roadmap', type: null));
         self::assertSame(0, $this->repository->countUnreadByOwner($user));
+    }
+
+    public function testATerminalConversationIsInNoListAndHasNoBadgeUntilItsOwnerSharesIt(): void
+    {
+        $user = UserFactory::createOne();
+        $project = ProjectFactory::createOne(['owner' => $user]);
+        $terminal = ConversationFactory::createOne(['owner' => $user, 'surface' => ConversationSurface::CLI, 'title' => 'Parser', 'project' => $project]);
+        $terminal->markRead();
+        $terminal->markActivity(new \DateTimeImmutable('+1 minute'));
+        $this->entityManager->flush();
+        $uuid = (string) $terminal->getUuid();
+        $projects = self::getContainer()->get(ProjectRepository::class);
+
+        self::assertSame([], $this->repository->searchByOwner($user, type: null));
+        self::assertSame([], $this->repository->searchByOwner($user, 'parser', type: null));
+        self::assertSame(0, $this->repository->countByOwner($user, '', false));
+        self::assertSame(0, $this->repository->countUnreadByOwner($user));
+        self::assertSame([], $this->repository->findByOwnerAndUuids($user, [$uuid]));
+        self::assertSame([], $this->repository->findByProject($project));
+        self::assertNull($this->repository->findLastActivityAt($project));
+        self::assertSame(0, $projects->findByOwnerWithActivity($user)[0]['conversationCount']);
+        self::assertSame(0, self::getContainer()->get(NotificationRepository::class)->countAttentionByOwner($user));
+
+        $terminal->setWebVisible(true);
+        $this->entityManager->flush();
+
+        self::assertCount(1, $this->repository->searchByOwner($user, 'parser', type: null));
+        self::assertSame(1, $this->repository->countUnreadByOwner($user));
+        self::assertCount(1, $this->repository->findByOwnerAndUuids($user, [$uuid]));
+        self::assertCount(1, $this->repository->findByProject($project));
+        self::assertSame(1, $projects->findByOwnerWithActivity($user)[0]['conversationCount']);
+        self::assertSame(1, self::getContainer()->get(NotificationRepository::class)->countAttentionByOwner($user));
+    }
+
+    public function testFindsTheTerminalConversationsPastTheThresholdSharedOrNot(): void
+    {
+        $user = UserFactory::createOne();
+        $old = ConversationFactory::createOne(['owner' => $user, 'surface' => ConversationSurface::CLI]);
+        $old->markActivity(new \DateTimeImmutable('-31 days'));
+        $shared = ConversationFactory::createOne(['owner' => $user, 'surface' => ConversationSurface::CLI, 'webVisible' => true]);
+        $shared->markActivity(new \DateTimeImmutable('-40 days'));
+        $recent = ConversationFactory::createOne(['owner' => $user, 'surface' => ConversationSurface::CLI]);
+        $recent->markActivity(new \DateTimeImmutable('-29 days'));
+        $web = ConversationFactory::createOne(['owner' => $user]);
+        $web->markActivity(new \DateTimeImmutable('-90 days'));
+        $this->entityManager->flush();
+
+        $found = $this->repository->findExpiredTerminal(new \DateTimeImmutable('-30 days'), 10);
+
+        self::assertSame([$old->getId(), $shared->getId()], array_map(static fn (Conversation $c): ?int => $c->getId(), $found));
     }
 
     public function testFindsOnlyTheTemporaryConversationsPastTheThreshold(): void

@@ -59,6 +59,11 @@ class Conversation implements OwnedInterface
     #[ORM\Column(enumType: ConversationSurface::class, options: ['default' => 'web'])]
     private ConversationSurface $surface = ConversationSurface::WEB;
 
+    // a terminal conversation is the terminal's: the web app lists and reads it only once its owner
+    // shared it from there (`/share`), and stops the day they take that back
+    #[ORM\Column(options: ['default' => false])]
+    private bool $webVisible = false;
+
     // the messaging app a DIRECT or SHARED conversation is held in (a key of "channels"), fixed at creation
     #[ORM\Column(length: 32, nullable: true)]
     private ?string $channel = null;
@@ -564,6 +569,24 @@ class Conversation implements OwnedInterface
     public function isCli(): bool
     {
         return ConversationSurface::CLI === $this->surface;
+    }
+
+    public function isWebVisible(): bool
+    {
+        return $this->webVisible;
+    }
+
+    public function setWebVisible(bool $webVisible): static
+    {
+        $this->webVisible = $webVisible;
+
+        return $this;
+    }
+
+    // what the browser must neither list, read nor hear of (ConversationRepository::ON_WEB says it in DQL)
+    public function isHiddenFromWeb(): bool
+    {
+        return $this->isCli() && !$this->webVisible;
     }
 
     public function getChannel(): ?string

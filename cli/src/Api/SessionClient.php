@@ -146,6 +146,16 @@ final readonly class SessionClient
     }
 
     /**
+     * Shares the conversation with the web app, or takes it back; answers what the server now holds.
+     */
+    public function setWebVisibility(string $uuid, bool $visible): bool
+    {
+        $data = $this->client->post(\sprintf('/api/cli/conversations/%s/web-visibility', $uuid), ['visible' => $visible]);
+
+        return (bool) ($data['web_visible'] ?? $visible);
+    }
+
+    /**
      * Folds the older messages into the conversation's summary; the answer, `{folded: N}`, comes with
      * PendingCall::poll(). The server makes one memory-model call, hence the room to answer.
      */

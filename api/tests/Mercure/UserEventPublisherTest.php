@@ -16,6 +16,7 @@ namespace App\Tests\Mercure;
 use App\Entity\Conversation;
 use App\Entity\Project;
 use App\Entity\User;
+use App\Enum\ConversationSurface;
 use App\Mercure\UserEventPublisher;
 use App\Repository\ConversationRepository;
 use App\Repository\NotificationRepository;
@@ -115,6 +116,27 @@ final class UserEventPublisherTest extends TestCase
         $publisher = new UserEventPublisher($hub, $this->createStub(ConversationRepository::class), $this->createStub(NotificationRepository::class));
         $publisher->conversationUpdated($conversation);
         $publisher->conversationActivity($conversation, true);
+    }
+
+    public function testTheBrowserHearsNothingOfATerminalConversationThatWasNotShared(): void
+    {
+        $hub = $this->createMock(HubInterface::class);
+        $hub->expects(self::never())->method('publish');
+        $conversation = $this->conversation()->setSurface(ConversationSurface::CLI);
+
+        $publisher = new UserEventPublisher($hub, $this->createStub(ConversationRepository::class), $this->createStub(NotificationRepository::class));
+        $publisher->conversationUpdated($conversation);
+        $publisher->conversationActivity($conversation, true);
+        $publisher->conversationTurn($conversation, true);
+    }
+
+    public function testASharedTerminalConversationReachesTheSidebar(): void
+    {
+        $conversation = $this->conversation()->setSurface(ConversationSurface::CLI)->setWebVisible(true);
+
+        [, $payload] = $this->publish(static fn (UserEventPublisher $p) => $p->conversationTurn($conversation, true));
+
+        self::assertSame('conversation_turn', $payload['type']);
     }
 
     /**

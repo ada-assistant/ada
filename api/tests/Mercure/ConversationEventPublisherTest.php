@@ -18,6 +18,7 @@ use App\Entity\ToolApprovalRequest;
 use App\Entity\User;
 use App\Entity\UserDevice;
 use App\Enum\ApprovalStatus;
+use App\Enum\ConversationSurface;
 use App\Mercure\ConversationEventPublisher;
 use App\Repository\ConversationRepository;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -47,6 +48,38 @@ final class ConversationEventPublisherTest extends TestCase
 
         self::assertNotNull($data);
         self::assertSame(['conversation_id' => 42, 'type' => 'turn_complete'], json_decode($data, true, flags: \JSON_THROW_ON_ERROR));
+    }
+
+    /**
+     * @param list<string> $expected
+     */
+    #[DataProvider('topicsBySurface')]
+    public function testATerminalConversationIsPublishedWhereTheBrowserDoesNotListenUnlessShared(ConversationSurface $surface, bool $webVisible, array $expected): void
+    {
+        $topics = null;
+        $hub = $this->createStub(HubInterface::class);
+        $hub->method('publish')->willReturnCallback(static function (Update $update) use (&$topics): string {
+            $topics = $update->getTopics();
+            self::assertTrue($update->isPrivate());
+
+            return '';
+        });
+        $conversation = $this->conversationWithoutDevice()->setSurface($surface)->setWebVisible($webVisible);
+
+        $this->publisherFor($conversation, $hub)->publishTurnComplete(7, 42);
+
+        self::assertSame($expected, $topics);
+    }
+
+    /**
+     * @return iterable<string, array{ConversationSurface, bool, list<string>}>
+     */
+    public static function topicsBySurface(): iterable
+    {
+        yield 'a web conversation' => [ConversationSurface::WEB, false, ['user/7/conversation/42/events']];
+        yield 'a terminal conversation' => [ConversationSurface::CLI, false, ['user/7/terminal/42/events']];
+        yield 'a terminal conversation shared with the web app' => [ConversationSurface::CLI, true, ['user/7/terminal/42/events', 'user/7/conversation/42/events']];
+        yield 'a messaging thread' => [ConversationSurface::DIRECT, false, ['user/7/conversation/42/events']];
     }
 
     public function testUserMessageCarriesItsCreationDate(): void

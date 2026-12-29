@@ -6066,6 +6066,10 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
                 <source>admin.advanced.help.context_budget_tokens</source>
                 <target>Ce qu’une requête peut peser, et ce que mesure la jauge de contexte : une conversation est résumée dès qu’elle en occupe 60 %. Au plus deux tiers de la fenêtre du modèle ; plus bas, les tours coûtent moins et la conversation est résumée plus tôt. Chaque modèle peut avoir le sien. 0 désactive la protection.</target>
             </trans-unit>
+            <trans-unit id="admin.advanced.help.device.conversation_retention_days">
+                <source>admin.advanced.help.device.conversation_retention_days</source>
+                <target>Comptés depuis sa dernière activité. Au-delà, la conversation est supprimée du serveur, qu’elle soit partagée avec l’application web ou non.</target>
+            </trans-unit>
             <trans-unit id="admin.advanced.field.context_keep_tool_results">
                 <source>admin.advanced.field.context_keep_tool_results</source>
                 <target>Résultats d’outils récents jamais raccourcis</target>
@@ -6249,6 +6253,10 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
             <trans-unit id="admin.advanced.field.device.subtask_tool_calls">
                 <source>admin.advanced.field.device.subtask_tool_calls</source>
                 <target>Tours d’outils par sous-tâche du terminal</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.device.conversation_retention_days">
+                <source>admin.advanced.field.device.conversation_retention_days</source>
+                <target>Jours de conservation d’une conversation de terminal</target>
             </trans-unit>
             <trans-unit id="admin.advanced.field.backup.keep">
                 <source>admin.advanced.field.backup.keep</source>

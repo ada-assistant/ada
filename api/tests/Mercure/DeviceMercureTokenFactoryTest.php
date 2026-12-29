@@ -47,7 +47,7 @@ final class DeviceMercureTokenFactoryTest extends TestCase
 
         self::assertSame([
             \sprintf('user/7/device/%s/session/%s', $device->getPublicId(), $mine->getPublicId()),
-            'user/7/conversation/12/events',
+            'user/7/terminal/12/events',
         ], $topics);
         self::assertNotContains($factory->deviceTopic($device), $topics);
         self::assertNotContains($factory->deviceTopic($device, $other), $topics);

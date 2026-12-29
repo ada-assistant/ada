@@ -113,7 +113,7 @@ final class ConversationApiTest extends WebTestCase
             ->setPlatform('darwin-arm64')
             ->setTokenHash(hash('sha256', 'ada_x'));
         $this->entityManager()->persist($device);
-        $fromCli = ConversationFactory::createOne(['owner' => $user, 'device' => $device, 'surface' => ConversationSurface::CLI]);
+        $fromCli = ConversationFactory::createOne(['owner' => $user, 'device' => $device, 'surface' => ConversationSurface::CLI, 'webVisible' => true]);
         $fromWeb = ConversationFactory::createOne(['owner' => $user]);
         foreach ([$fromCli, $fromWeb] as $conversation) {
             $conversation->markActivity(new \DateTimeImmutable('-1 minute'));
@@ -648,7 +648,7 @@ final class ConversationApiTest extends WebTestCase
     {
         $user = UserFactory::createOne();
         $this->client->loginUser($user);
-        $conversation = ConversationFactory::createOne(['owner' => $user, 'surface' => ConversationSurface::CLI]);
+        $conversation = ConversationFactory::createOne(['owner' => $user, 'surface' => ConversationSurface::CLI, 'webVisible' => true]);
         ChatMessageFactory::new()->user()->create(['conversation' => $conversation]);
         ChatMessageFactory::new()->assistant()->create(['conversation' => $conversation]);
         $base = '/api/web/conversations/'.$conversation->getUuid();
@@ -664,12 +664,51 @@ final class ConversationApiTest extends WebTestCase
         }
     }
 
+    public function testATerminalConversationItsOwnerDidNotShareDoesNotExistForTheWeb(): void
+    {
+        $user = UserFactory::createOne();
+        $this->client->loginUser($user);
+        $conversation = ConversationFactory::createOne(['owner' => $user, 'surface' => ConversationSurface::CLI, 'title' => 'Parser']);
+        $conversation->markActivity(new \DateTimeImmutable('-1 minute'));
+        $message = ChatMessageFactory::new()->user()->create(['conversation' => $conversation, 'content' => 'secret parser code']);
+        $approval = ToolApprovalRequestFactory::createOne(['conversation' => $conversation]);
+        $this->entityManager()->flush();
+        $base = '/api/web/conversations/'.$conversation->getUuid();
+
+        $routes = [
+            ['GET', $base, []],
+            ['GET', $base.'/messages', []],
+            ['POST', $base.'/messages', ['message' => 'x']],
+            ['PUT', $base.'/messages/'.$message->getId(), ['content' => 'x']],
+            ['POST', $base.'/regenerate', []],
+            ['POST', $base.'/stop', []],
+            ['POST', $base.'/read', []],
+            ['PATCH', $base, ['title' => 'Mine now']],
+            ['DELETE', $base, []],
+            ['POST', $base.'/approvals/'.$approval->getId(), ['decision' => 'approve']],
+            // the path as the router reads it, not as it was typed
+            ['GET', '/api/%77eb/conversations/'.$conversation->getUuid(), []],
+        ];
+        foreach ($routes as [$method, $path, $body]) {
+            $this->api($this->client, $method, $path, $body);
+            self::assertResponseStatusCodeSame(404, $method.' '.$path);
+        }
+
+        $listing = $this->api($this->client, 'GET', '/api/web/conversations');
+        self::assertSame([], $listing['recents']);
+        self::assertSame(0, $this->api($this->client, 'GET', '/api/web/conversations/all?q=parser')['total']);
+        self::assertStringNotContainsString((string) $conversation->getUuid(), (string) json_encode($this->api($this->client, 'GET', '/api/web/search/palette?q=parser')));
+        $stored = $this->entityManager()->find(Conversation::class, $conversation->getId());
+        self::assertSame('Parser', $stored?->getTitle());
+        self::assertSame(ApprovalStatus::PENDING, $this->entityManager()->find(ToolApprovalRequest::class, $approval->getId())?->getStatus());
+    }
+
     #[\PHPUnit\Framework\Attributes\DataProvider('decisions')]
     public function testAnApprovalOfATerminalIsNeverDecidedFromTheWeb(string $decision): void
     {
         $user = UserFactory::createOne();
         $this->client->loginUser($user);
-        $conversation = ConversationFactory::createOne(['owner' => $user, 'surface' => ConversationSurface::CLI]);
+        $conversation = ConversationFactory::createOne(['owner' => $user, 'surface' => ConversationSurface::CLI, 'webVisible' => true]);
         ChatMessageFactory::createOne(['conversation' => $conversation, 'content' => 'do it']);
         $approval = ToolApprovalRequestFactory::createOne(['conversation' => $conversation]);
 

@@ -67,6 +67,8 @@ final class AdaConfig
             'max_tool_calls' => ['ADA_DEVICE_MAX_TOOL_CALLS', '60', 'whole', 1],
             // a sub-task of a terminal explores a code base: three times what a sub-task of a scheduled run needs
             'subtask_tool_calls' => ['ADA_DEVICE_SUBTASK_TOOL_CALLS', '30', 'whole', 1],
+            // days without activity after which a terminal conversation is deleted, shared with the web app or not
+            'conversation_retention_days' => ['ADA_DEVICE_CONVERSATION_RETENTION_DAYS', '30', 'whole', 1],
         ],
         'attachments' => [
             'max_file_size_mb' => ['ADA_ATTACHMENT_MAX_FILE_MB', '10', 'whole', 1],

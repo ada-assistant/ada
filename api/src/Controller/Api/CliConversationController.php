@@ -27,6 +27,7 @@ use App\Api\Resource\Cli\CliConversationResource;
 use App\Api\Resource\Cli\CliConversationStartedResource;
 use App\Api\Resource\Cli\CliConversationSummaryResource;
 use App\Api\Resource\Cli\CliMercureResource;
+use App\Api\Resource\Cli\CliWebVisibilityResource;
 use App\Api\Resource\ProblemResource;
 use App\Attachment\AttachmentException;
 use App\Attachment\AttachmentRequestHandler;
@@ -34,13 +35,16 @@ use App\Cli\CurrentDevice;
 use App\Cli\DeviceConversationGuard;
 use App\Dto\CliMessageRequest;
 use App\Dto\CliStartRequest;
+use App\Dto\CliWebVisibilityRequest;
 use App\Entity\Conversation;
 use App\Entity\User;
 use App\Enum\TierSurface;
 use App\Memory\WorkingMemoryRefresher;
 use App\Mercure\DeviceMercureTokenFactory;
+use App\Mercure\UserEventPublisher;
 use App\Repository\ChatMessageRepository;
 use App\Repository\ConversationRepository;
+use Doctrine\ORM\EntityManagerInterface;
 use Nelmio\ApiDocBundle\Attribute\Model;
 use OpenApi\Attributes as OA;
 use Symfony\AI\Platform\Message\Role;
@@ -61,8 +65,8 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 /**
  * The CLI's own chat API — opens/continues a device-linked conversation, reusing
  * App\Ai\MessageSubmitter exactly as the web conversation API does. A conversation
- * created here is an ordinary Conversation, visible in the web sidebar too;
- * only the linked device may act on it from this API.
+ * created here is the terminal's: the web app neither lists nor reads it until its owner
+ * shares it from here (`POST …/web-visibility`), and only the linked device may act on it.
  */
 #[Route('/api/cli/conversations', name: 'api_cli_conversations_')]
 final class CliConversationController extends AbstractController
@@ -214,6 +218,7 @@ final class CliConversationController extends AbstractController
             $conversation->getContextTokens(),
             $this->deviceGuard->isOpenElsewhere($conversation),
             $conversation->getWorkspaceKey(),
+            $conversation->isWebVisible(),
         ));
     }
 
@@ -250,6 +255,33 @@ final class CliConversationController extends AbstractController
         $this->cancellation->request($conversationId);
     }
 
+    // the one way a terminal conversation reaches the web app, and the way back: the owner's own gesture, here
+    #[Route('/{uuid}/web-visibility', name: 'web_visibility', requirements: ['uuid' => Requirement::UUID], methods: ['POST'])]
+    #[OA\Response(response: 426, description: '`upgrade_required`: the CLI is older than ADA_CLI_MIN_VERSION', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
+    #[OA\Response(response: 200, description: 'Whether the web app now lists and reads this conversation', content: new OA\JsonContent(ref: new Model(type: CliWebVisibilityResource::class)))]
+    #[OA\Response(response: 403, description: 'The conversation is not linked to this device', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
+    public function webVisibility(
+        #[MapEntity(mapping: ['uuid' => 'uuid'])] Conversation $conversation,
+        #[MapRequestPayload] CliWebVisibilityRequest $payload,
+        EntityManagerInterface $entityManager,
+        UserEventPublisher $userEventPublisher,
+    ): JsonResponse {
+        $this->deviceGuard->requireOwn($conversation);
+
+        $owner = $conversation->getOwner();
+        $conversationId = $conversation->getId();
+        \assert($owner instanceof User && null !== $conversationId);
+
+        if ($payload->visible !== $conversation->isWebVisible()) {
+            $conversation->setWebVisible($payload->visible);
+            $entityManager->flush();
+            // an open browser learns it at once, in both directions
+            $payload->visible ? $userEventPublisher->conversationUpdated($conversation) : $userEventPublisher->conversationRemoved($conversationId, $owner);
+        }
+
+        return $this->json(new CliWebVisibilityResource($conversation->isWebVisible()));
+    }
+
     private function summary(Conversation $conversation): CliConversationSummaryResource
     {
         $id = $conversation->getId();
@@ -264,6 +296,7 @@ final class CliConversationController extends AbstractController
             $conversation->getLastActivityAt()?->format(\DATE_ATOM),
             $conversation->getCreatedAt()?->format(\DATE_ATOM),
             $conversation->getWorkspaceKey(),
+            $conversation->isWebVisible(),
         );
     }
 }

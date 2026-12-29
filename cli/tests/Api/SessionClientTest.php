@@ -152,6 +152,9 @@ final class SessionClientTest extends TestCase
 
         self::assertTrue(\Ada\Cli\Api\Dto\ConversationSnapshot::fromShowResponse($base + ['open_elsewhere' => true])->openElsewhere);
         self::assertFalse(\Ada\Cli\Api\Dto\ConversationSnapshot::fromShowResponse($base)->openElsewhere);
+        // an older server does not say: a terminal conversation is then not shared
+        self::assertTrue(\Ada\Cli\Api\Dto\ConversationSnapshot::fromShowResponse($base + ['web_visible' => true])->webVisible);
+        self::assertFalse(\Ada\Cli\Api\Dto\ConversationSnapshot::fromShowResponse($base)->webVisible);
     }
 
     public function testStartConversationSendsTheAgentDefinitionAndOmitsNullFields(): void
@@ -307,6 +310,21 @@ final class SessionClientTest extends TestCase
         self::assertCount(2, $tiers);
         self::assertTrue($tiers[0]->isPublic());
         self::assertFalse($tiers[1]->isPublic());
+    }
+
+    public function testSharingWithTheWebAppPostsTheChoiceAndReadsBackWhatTheServerHolds(): void
+    {
+        $captured = null;
+        $httpClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$captured): MockResponse {
+            $captured = [$method, $url, $options['body']];
+
+            return new MockResponse('{"web_visible":true}');
+        });
+
+        $shared = (new SessionClient(new ApiClient('https://ada.example.org', 'token', $httpClient)))->setWebVisibility('u-1', true);
+
+        self::assertTrue($shared);
+        self::assertSame(['POST', 'https://ada.example.org/api/cli/conversations/u-1/web-visibility', '{"visible":true}'], $captured);
     }
 
     public function testStartCompactPostsToTheConversationsCompactRoute(): void

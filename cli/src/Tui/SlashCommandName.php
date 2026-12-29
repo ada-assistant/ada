@@ -26,6 +26,8 @@ enum SlashCommandName: string
     case Diff = 'diff';
     case Undo = 'undo';
     case Compact = 'compact';
+    case Share = 'share';
+    case Unshare = 'unshare';
     case Plan = 'plan';
     case Init = 'init';
     case Remember = 'remember';
@@ -55,6 +57,8 @@ enum SlashCommandName: string
             self::Init => 'explore the project and write its AGENTS.md (build and test commands, conventions)',
             self::Remember => 'add a note to the project\'s AGENTS.md, read at the start of every conversation here',
             self::Compact => 'fold the older messages into a summary to free room in the context',
+            self::Share => 'let the web app list and read this conversation (read-only there)',
+            self::Unshare => 'take this conversation back from the web app',
             self::Doctor => 'check that this machine can run ada',
             self::Help => 'show this message',
             self::New => 'start a new conversation',

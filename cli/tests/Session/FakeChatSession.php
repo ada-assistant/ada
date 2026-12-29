@@ -34,6 +34,7 @@ final class FakeChatSession implements ChatSessionInterface
 
     /** @var list<ConversationSummary> */
     public array $conversations = [];
+    public bool $sharedWithWeb = false;
 
     /** @var list<Tier> */
     public array $tiers = [];
@@ -228,6 +229,18 @@ final class FakeChatSession implements ChatSessionInterface
     public function stopStreaming(): void
     {
         $this->record(__FUNCTION__);
+    }
+
+    public function shareWithWeb(bool $visible): bool
+    {
+        $this->record(__FUNCTION__, $visible);
+
+        return $this->sharedWithWeb = $visible;
+    }
+
+    public function isSharedWithWeb(): bool
+    {
+        return $this->sharedWithWeb;
     }
 
     public function compact(): void

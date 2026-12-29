@@ -75,7 +75,7 @@ class ProjectRepository extends ServiceEntityRepository
     {
         $qb = $this->createQueryBuilder('p')
             // the same CHAT-only scope ConversationRepository::findByProject() applies
-            ->leftJoin('p.conversations', 'c', Join::WITH, 'c.type = :type')
+            ->leftJoin('p.conversations', 'c', Join::WITH, 'c.type = :type AND '.ConversationRepository::ON_WEB)
             ->addSelect('COUNT(c.id) AS conversationCount', 'MAX(c.lastActivityAt) AS lastActivityAt')
             ->andWhere('p.owner = :owner')
             ->groupBy('p.id')

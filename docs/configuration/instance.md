@@ -497,3 +497,4 @@ Machines connected with the [`ada` CLI](../cli.md).
 | `online_grace` | `45` | Seconds without a sign of life before a machine is treated as offline. |
 | `max_tool_calls` | `60` | Tool rounds one turn of a terminal may make: reading, editing and checking a change takes many more than a chat answer. |
 | `subtask_tool_calls` | `30` | Tool rounds one sub-task of a terminal gets, instead of `subagent.max_tool_calls`: it explores a project, which takes more than the reads of a scheduled task. |
+| `conversation_retention_days` | `30` | Days without activity after which a terminal conversation is deleted from the server, whether or not its owner shared it with the web app (`/share`). |

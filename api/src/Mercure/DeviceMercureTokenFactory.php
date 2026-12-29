@@ -44,7 +44,8 @@ final readonly class DeviceMercureTokenFactory
     {
         return $this->mint([
             $this->deviceTopic($device, $session),
-            \sprintf('user/%d/conversation/%d/events', $this->userId($device), $conversationId),
+            // a terminal's own topic: the browser's subscription covers `…/conversation/…` only
+            ConversationEventPublisher::terminalTopic($this->userId($device), $conversationId),
         ]);
     }
 

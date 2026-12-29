@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace App\Tests\Controller\Api\Web;
 
 use App\Entity\Conversation;
+use App\Enum\ConversationSurface;
 use App\Factory\ChatMessageFactory;
 use App\Factory\ConversationFactory;
 use App\Factory\ProjectFactory;
@@ -153,6 +154,23 @@ final class ConversationBulkApiTest extends WebTestCase
         self::assertSame([], $data['done']);
         self::assertSame([(string) $temporary->getUuid()], $data['skipped']);
         self::assertFalse($this->reload($temporary)->isArchived());
+    }
+
+    public function testATerminalConversationThatWasNotSharedIsSkippedByABulkAction(): void
+    {
+        $user = UserFactory::createOne();
+        $this->client->loginUser($user);
+        $terminal = ConversationFactory::createOne(['owner' => $user, 'surface' => ConversationSurface::CLI]);
+        $terminal->markActivity(new \DateTimeImmutable());
+        $this->em()->flush();
+
+        $listing = $this->api($this->client, 'GET', '/api/web/conversations/all');
+        $data = $this->api($this->client, 'POST', '/api/web/conversations/bulk', ['action' => 'delete', 'uuids' => [(string) $terminal->getUuid()]]);
+
+        self::assertSame(0, $listing['total']);
+        self::assertSame([], $data['done']);
+        self::assertSame([(string) $terminal->getUuid()], $data['skipped']);
+        self::assertNotNull($this->em()->find(Conversation::class, $terminal->getId()));
     }
 
     public function testBulkMoveFilesChatsInAProjectAndLeavesScheduledChannelsAlone(): void

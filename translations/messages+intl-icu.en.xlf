@@ -6068,6 +6068,10 @@ The link works once, for {minutes} minutes.</target>
                 <source>admin.advanced.help.context_budget_tokens</source>
                 <target>What one request may weigh, and what the context gauge counts against: a conversation is summarized once it takes 60% of it. At most two thirds of the window of the model; lower means cheaper turns and a shorter memory of the conversation. Each model can have its own. 0 turns the guard off.</target>
             </trans-unit>
+            <trans-unit id="admin.advanced.help.device.conversation_retention_days">
+                <source>admin.advanced.help.device.conversation_retention_days</source>
+                <target>Counted from its last activity. Past that, the conversation is deleted from the server, shared with the web app or not.</target>
+            </trans-unit>
             <trans-unit id="admin.advanced.field.context_keep_tool_results">
                 <source>admin.advanced.field.context_keep_tool_results</source>
                 <target>Recent tool results never shortened</target>
@@ -6251,6 +6255,10 @@ The link works once, for {minutes} minutes.</target>
             <trans-unit id="admin.advanced.field.device.subtask_tool_calls">
                 <source>admin.advanced.field.device.subtask_tool_calls</source>
                 <target>Tool rounds per sub-task of a terminal</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.device.conversation_retention_days">
+                <source>admin.advanced.field.device.conversation_retention_days</source>
+                <target>Days a terminal conversation is kept</target>
             </trans-unit>
             <trans-unit id="admin.advanced.field.backup.keep">
                 <source>admin.advanced.field.backup.keep</source>
