@@ -267,6 +267,18 @@ final class FsEditTest extends TestCase
         }
     }
 
+    public function testAFileOfMixedLineEndingsIsEditedWhereItsLinesAreAsGiven(): void
+    {
+        $tool = $this->tool();
+        file_put_contents($this->root.'/mixed.txt', "one\r\ntwo\r\nthree\nfour\n");
+
+        $tool->call(['path' => 'mixed.txt', 'old_string' => "three\nfour", 'new_string' => "3\n4"]);
+        self::assertSame("one\r\ntwo\r\n3\n4\n", file_get_contents($this->root.'/mixed.txt'));
+
+        $tool->call(['path' => 'mixed.txt', 'old_string' => "one\ntwo", 'new_string' => "1\n2"]);
+        self::assertSame("1\r\n2\r\n3\n4\n", file_get_contents($this->root.'/mixed.txt'));
+    }
+
     public function testOneFileUnderTwoSpellingsIsRefusedBeforeAnythingIsWritten(): void
     {
         $tool = $this->tool();

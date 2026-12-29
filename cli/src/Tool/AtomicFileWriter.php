@@ -32,13 +32,15 @@ final class AtomicFileWriter
         }
 
         $temporary = \dirname($resolved).'/.'.basename($resolved).'.ada-tmp-'.bin2hex(random_bytes(4));
-        if (false === file_put_contents($temporary, $content)) {
+        // created for the user alone: the new content of a private file is not readable by others until its mode is set
+        if (!@touch($temporary) || !@chmod($temporary, 0o600) || false === @file_put_contents($temporary, $content)) {
+            @unlink($temporary);
+
             throw ToolCallException::because(\sprintf('Could not write "%s".', $displayPath));
         }
 
-        if (null !== $mode) {
-            chmod($temporary, $mode);
-        }
+        // a new file gets what the user's umask gives any file
+        chmod($temporary, $mode ?? 0o666 & ~umask());
 
         if (!rename($temporary, $resolved)) {
             @unlink($temporary);
