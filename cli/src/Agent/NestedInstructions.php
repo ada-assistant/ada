@@ -94,7 +94,7 @@ final class NestedInstructions
                 foreach (WorkspaceContext::FILES as $name) {
                     $relative = substr($directory, \strlen($base) + 1).'/'.$name;
                     try {
-                        $file = $this->pathGuard->resolve($relative);
+                        $file = $this->pathGuard->resolveOwn($relative);
                     } catch (PathRefusedException) {
                         continue;
                     }

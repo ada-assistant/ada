@@ -65,6 +65,25 @@ final class NestedInstructionsTest extends TestCase
         }
     }
 
+    public function testAReadOnlySessionFollowsNoLinkOutOfTheProject(): void
+    {
+        $this->createWorkspace();
+        $outside = \dirname($this->root).'/ada-nested-outside-'.bin2hex(random_bytes(4));
+        mkdir($outside);
+        file_put_contents($outside.'/AGENTS.md', 'outside rules');
+        mkdir($this->root.'/linked');
+        symlink($outside.'/AGENTS.md', $this->root.'/linked/AGENTS.md');
+        file_put_contents($this->root.'/linked/a.txt', 'a');
+        $instructions = new NestedInstructions(new PathGuard(Workspace::openReadOnly($this->root), new DenyList()));
+
+        try {
+            self::assertNull($instructions->for('c1', ['path' => 'linked/a.txt']));
+        } finally {
+            unlink($outside.'/AGENTS.md');
+            rmdir($outside);
+        }
+    }
+
     public function testALongFileIsCut(): void
     {
         $instructions = $this->instructions();
