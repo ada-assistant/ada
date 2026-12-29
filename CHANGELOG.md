@@ -14,8 +14,14 @@ The server, the web interface and the `ada` command-line client are released tog
 - **Dictation**: with a transcription model (a model whose `modalities.input` is `["audio"]`, a local Whisper included), the message box gets a microphone. The recording is transcribed by that model only, never stored, and the text is put in the message for you to read before sending.
 - **Read aloud**: with an audio model declared as a voice (`advanced.voice.read_aloud`), an answer can be listened to. See [Dictation and reading aloud](docs/configuration/instance.md#dictation-and-reading-aloud). A reverse proxy that sets its own `Permissions-Policy` must allow `microphone=(self)`.
 
+### Changed
+
+- **The terminal is closed off from the web app by default.** A conversation of the `ada` command line is no longer listed, readable or followed live in the web app until `/share` is typed in it (`/unshare` takes it back); the conversations that exist become hidden. The connectors of an account are no longer offered to a terminal until one is opened to it from its page. An approval a terminal waits for, and stopping its turn, are decided in the terminal only. See [What the web app sees](docs/cli.md#what-the-web-app-sees) and the [upgrade notes](UPGRADE.md).
+- A terminal conversation is deleted 30 days after its last activity (`advanced.device.conversation_retention_days`).
+
 ### Fixed
 
+- The web app no longer shows a tool call as approved when the server refused to record the decision.
 - A connector tool that takes no argument no longer makes Mistral refuse every message of the conversation that uses it, and the scheduled-tasks skill no longer does either.
 - **Retry** and **Try another model** stay under an assistant error for as long as it answers the last message, also after the page is reloaded or a retry fails again.
 - The **Memories** page shows a theme's note being rewritten as soon as a fact is changed, then the new note without a reload.

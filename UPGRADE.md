@@ -6,6 +6,20 @@ the section of every version you skip, oldest first. A release without a section
 
 The changes themselves are in the [changelog](CHANGELOG.md).
 
+## Upgrade to 0.7
+
+From 0.6.x. Nothing to run, three things to know before the update:
+
+- **Terminal conversations leave the web app.** Every conversation of the `ada` command line becomes invisible
+  there. Its owner brings one back by reopening it in the terminal (`/resume`) and typing `/share`.
+- **Terminal conversations older than 30 days are deleted** the night after the update, then every night. To keep
+  them longer, set `advanced.device.conversation_retention_days` in **Administration → Advanced** right after the
+  update. A terminal conversation whose machine was unlinked can no longer be reached and goes the same way.
+- **Connectors are closed to the terminal.** Whoever used one from `ada` opens it again from the connector's page
+  (**Terminal**).
+
+An `ada` left running during the update no longer receives its answers: quit and start it again (`ada -c`).
+
 ## Upgrade to 0.6
 
 From 0.5.x. **`config.json` is no longer read**: after the update the assistant answers nobody until the file is
