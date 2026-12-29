@@ -194,6 +194,18 @@ final class PermissionRulesTest extends TestCase
         self::assertSame('all moves that overwrite nothing', (new PermissionRule(PermissionRule::FS_MOVE, [], false, false))->describe());
     }
 
+    public function testAServerToolRuleCoversThatOneToolForTheSessionOnly(): void
+    {
+        $rules = $this->rules();
+        $rules->add(new PermissionRule('x_db_query', [], false, false));
+
+        self::assertNotNull($rules->coveringRule('x_db_query', ['sql' => 'select 1']));
+        self::assertNull($rules->coveringRule('x_db_execute', ['sql' => 'drop table a']));
+        self::assertNull($rules->coveringRule('shell_run', ['command' => 'x_db_query']));
+        self::assertSame('all calls of `x_db_query`', (new PermissionRule('x_db_query', [], false, false))->describe());
+        self::assertNull(PermissionRule::fromArray(['tool' => 'x_db_query', 'prefix' => ['x'], 'network' => false]), 'never loaded from the disk');
+    }
+
     public function testAMoveRuleIsNeverLoadedFromTheDisk(): void
     {
         self::assertNull(PermissionRule::fromArray(['tool' => 'fs_move', 'prefix' => ['x'], 'network' => false]));

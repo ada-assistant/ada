@@ -63,6 +63,8 @@ final class ApprovalPrompt implements PromptInterface
 
         if (PermissionRule::isFileEdit($this->approval->toolName)) {
             $items[] = ['value' => ApprovalChoice::Session->value, 'label' => 'Approve all file edits', 'description' => 'Until you quit ada'];
+        } elseif (PermissionRule::isServerTool($this->approval->toolName)) {
+            $items[] = ['value' => ApprovalChoice::Session->value, 'label' => 'Approve all its calls', 'description' => 'This tool, whatever its arguments, until you quit ada'];
         } elseif (PermissionRule::FS_MOVE === $this->approval->toolName && true !== ($this->approval->arguments['overwrite'] ?? false)) {
             $items[] = ['value' => ApprovalChoice::Session->value, 'label' => 'Approve all moves', 'description' => 'Those that overwrite nothing, until you quit ada'];
         } elseif ('shell_run' === $this->approval->toolName && null !== $this->rememberablePrefix) {

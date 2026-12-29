@@ -26,6 +26,8 @@ use Ada\Cli\Http\SessionRevokedException;
 use Ada\Cli\Http\UpgradeRequiredException;
 use Ada\Cli\Mcp\ToolCallPhase;
 use Ada\Cli\Mcp\ToolCallReport;
+use Ada\Cli\McpServer\ServerConfig;
+use Ada\Cli\McpServer\Servers;
 use Ada\Cli\Policy\PathRefusedException;
 use Ada\Cli\Session\ChatSessionInterface;
 use Ada\Cli\Session\ToolRuntime;
@@ -225,6 +227,7 @@ final class ChatScreen
             ->register(SlashCommandName::Permissions, $this->approvals->showPermissions(...))
             ->register(SlashCommandName::Tasks, $this->tasks->show(...))
             ->register(SlashCommandName::Hooks, $this->handleHooksCommand(...))
+            ->register(SlashCommandName::Mcp, $this->handleMcpCommand(...))
             ->register(SlashCommandName::Attach, $this->handleAttachCommand(...))
             ->register(SlashCommandName::Diff, $this->changes->diff(...))
             ->register(SlashCommandName::Undo, $this->changes->undo(...))
@@ -534,6 +537,17 @@ final class ChatScreen
         $hooks = $this->runtime->hooks?->status();
         if (null !== $hooks && $hooks['project']['exists'] && !$hooks['project']['approved']) {
             $this->transcript->addSystem('_This project comes with hooks (`'.Hooks::PROJECT_FILE.'`) that you have not approved: they do not run. `/hooks` shows them._');
+        }
+
+        $servers = $this->runtime->servers?->status();
+        if (null !== $servers) {
+            if ($servers['project']['exists'] && !$servers['project']['approved']) {
+                $this->transcript->addSystem('_This project declares MCP servers (`'.Servers::PROJECT_FILE.'`) that you have not approved: they are not started. `/mcp` shows them._');
+            }
+            $failed = array_filter($servers['servers'], static fn (array $server): bool => null !== $server['error']);
+            if ([] !== $failed) {
+                $this->transcript->addSystem(\sprintf('_⚠ %d MCP server%s did not start: `/mcp` says why._', \count($failed), 1 === \count($failed) ? '' : 's'));
+            }
         }
 
         if (null !== $error = $this->runtime->permissions->loadError()) {
@@ -1072,6 +1086,66 @@ final class ChatScreen
         };
 
         $this->transcript->addSystem(implode("\n\n", $lines));
+    }
+
+    private function handleMcpCommand(string $argument): void
+    {
+        $servers = $this->runtime->servers;
+        if (null === $servers) {
+            $this->transcript->addError('✗ Local MCP servers are not offered in this session (read-only).');
+
+            return;
+        }
+
+        if ('approve' === $argument) {
+            $this->transcript->addSystem($servers->approveProject()
+                ? '_The servers of `'.Servers::PROJECT_FILE.'` are approved as the file is now. They start with ada: quit and come back to use them._'
+                : '_Nothing to approve: `'.Servers::PROJECT_FILE.'` is missing or not valid._');
+        } elseif ('revoke' === $argument) {
+            $servers->revokeProject();
+            $this->transcript->addSystem('_The project\'s servers will not be started any more. Those already running stop with ada._');
+        } elseif (str_starts_with($argument, 'restart ')) {
+            $name = trim(substr($argument, 8));
+            $error = $servers->restart($name);
+            $this->transcript->addSystem(null === $error ? '_Started again._' : '_✗ '.TerminalText::sanitize($error).'_');
+        } elseif ('' !== $argument) {
+            $this->transcript->addError('✗ Usage: /mcp, /mcp approve, /mcp revoke or /mcp restart <name>.');
+
+            return;
+        }
+
+        $status = $servers->status();
+        $lines = ['**Local MCP servers**'.($status['available'] ? '' : ' — _no OS sandbox here: none is started_')];
+        foreach ($status['servers'] as $server) {
+            $lines[] = \sprintf(
+                '- `%s` (%s) — %s%s — `%s`',
+                $server['name'],
+                ServerConfig::PROJECT === $server['source'] ? 'project' : 'yours',
+                null !== $server['error'] ? '✗ '.TerminalText::sanitize($server['error']) : ($server['running'] ? 'running' : 'stopped'),
+                null !== $server['error'] ? '' : \sprintf(', %d tool%s%s', $server['tools'], 1 === $server['tools'] ? '' : 's', $server['skipped'] > 0 ? \sprintf(' (%d left out)', $server['skipped']) : ''),
+                str_replace('`', "'", TerminalText::sanitize($server['command'])),
+            );
+        }
+        if ([] === $status['servers']) {
+            $lines[] = \sprintf('None is loaded. Declare yours in `%s`.', (string) $status['personal']['path']);
+        }
+        if (null !== $status['personal']['error']) {
+            $lines[] = \sprintf('⚠ `%s` is ignored: %s.', (string) $status['personal']['path'], $status['personal']['error']);
+        }
+
+        $project = $status['project'];
+        if ($project['exists']) {
+            $lines[] = match (true) {
+                null !== $project['error'] => '⚠ `'.Servers::PROJECT_FILE.'` is ignored: '.$project['error'].'.',
+                $project['approved'] => 'The project\'s file is approved; `/mcp revoke` withdraws it.',
+                default => "**The project's servers are not approved and not started.** Read what they run, then `/mcp approve`:\n".implode("\n", array_map(
+                    static fn (ServerConfig $config): string => \sprintf('- `%s`: `%s`', $config->name, str_replace('`', "'", TerminalText::sanitize($config->describe()))),
+                    $project['servers'],
+                )),
+            };
+        }
+
+        $this->transcript->addSystem(implode("\n", $lines));
     }
 
     private function handleInitCommand(string $argument): void

@@ -45,7 +45,7 @@ final class SlashCommandNameTest extends TestCase
             }
         }
 
-        self::assertSame(['model' => 'tier', 'login' => 'server', 'hooks' => 'approve|revoke', 'attach' => 'path|clear', 'diff' => 'ada|--staged', 'remember' => 'note', 'resume' => 'uuid'], $hints);
+        self::assertSame(['model' => 'tier', 'login' => 'server', 'hooks' => 'approve|revoke', 'mcp' => 'approve|revoke|restart <name>', 'attach' => 'path|clear', 'diff' => 'ada|--staged', 'remember' => 'note', 'resume' => 'uuid'], $hints);
     }
 
     public function testTheHelpShowsTheArgumentHint(): void

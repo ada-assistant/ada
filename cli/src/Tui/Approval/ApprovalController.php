@@ -114,6 +114,8 @@ final class ApprovalController
             $rule = new PermissionRule(PermissionRule::FS_WRITE, [], false, persistent: false);
         } elseif (PermissionRule::FS_MOVE === $approval->toolName) {
             $rule = true === ($approval->arguments['overwrite'] ?? false) ? null : new PermissionRule(PermissionRule::FS_MOVE, [], false, persistent: false);
+        } elseif (PermissionRule::isServerTool($approval->toolName)) {
+            $rule = new PermissionRule($approval->toolName, [], false, persistent: false);
         } else {
             $prefix = $permissions->suggestPrefix((string) ($approval->arguments['command'] ?? ''));
             $rule = null === $prefix ? null : new PermissionRule(PermissionRule::SHELL_RUN, $prefix, true === ($approval->arguments['network'] ?? false), persistent: ApprovalChoice::Always === $choice);
