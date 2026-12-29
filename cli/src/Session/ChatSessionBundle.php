@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ada\Cli\Session;
 
+use Ada\Cli\Hook\Hooks;
 use Ada\Cli\Mcp\ToolRegistry;
 use Ada\Cli\Policy\PathGuard;
 use Ada\Cli\Policy\PermissionRules;
@@ -24,6 +25,7 @@ final readonly class ChatSessionBundle
         public ToolRegistry $registry,
         public PermissionRules $permissions,
         public ?Interruption $interruption = null,
+        public ?Hooks $hooks = null,
     ) {
     }
 }

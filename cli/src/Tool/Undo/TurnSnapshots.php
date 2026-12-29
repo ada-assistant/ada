@@ -48,6 +48,26 @@ final class TurnSnapshots
         $this->staged = $entries;
     }
 
+    /**
+     * A hook may have rewritten what a tool just wrote (a formatter): the state `/undo` expects to
+     * find is the one on disk once the call is over.
+     *
+     * @param \Closure(string): ?string $read the current content of a path as the call named it, null when it cannot be read
+     */
+    public function refreshStaged(\Closure $read): void
+    {
+        foreach ($this->staged as $i => $entry) {
+            if (UndoKind::Write !== $entry->kind || null === $entry->after) {
+                continue;
+            }
+
+            $current = $read($entry->display);
+            if (null !== $current && $current !== $entry->after) {
+                $this->staged[$i] = new UndoEntry($entry->kind, $entry->display, $entry->before, $current, $entry->mode, createdDirs: $entry->createdDirs);
+            }
+        }
+    }
+
     public function commit(): void
     {
         if (null !== $this->current) {

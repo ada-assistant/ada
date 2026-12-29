@@ -7,6 +7,7 @@ namespace Ada\Cli\Session;
 use Ada\Cli\Agent\AgentDefinition;
 use Ada\Cli\Config\Settings;
 use Ada\Cli\Forge\Forge;
+use Ada\Cli\Hook\Hooks;
 use Ada\Cli\Mcp\ConversationHandle;
 use Ada\Cli\Mcp\LocalToolServer;
 use Ada\Cli\Mcp\PendingPlan;
@@ -65,6 +66,8 @@ final readonly class ToolRuntime
         public ?Forge $forge = null,
         // consulted by a command running in the foreground: the heartbeat and a pressed Esc go through it
         public Interruption $interruption = new Interruption(),
+        // null in a runtime built by hand (tests): nothing is attached to the tools then
+        public ?Hooks $hooks = null,
     ) {
     }
 }

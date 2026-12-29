@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ada\Cli\Mcp;
 
 use Ada\Cli\Agent\NestedInstructions;
+use Ada\Cli\Hook\Hooks;
 use Ada\Cli\Policy\ApprovalLedger;
 use Ada\Cli\Policy\AuditDecision;
 use Ada\Cli\Policy\AuditLog;
@@ -37,6 +38,7 @@ final readonly class ToolCallHandler
         // this process's own id (X-Ada-Session): a call that names another is not for us
         private ?string $sessionId = null,
         private ?NestedInstructions $instructions = null,
+        private ?Hooks $hooks = null,
     ) {
     }
 
@@ -75,6 +77,12 @@ final readonly class ToolCallHandler
             return $this->finish($conversationUuid, $toolName, $arguments, $argumentsHash, $target, $startedAt, AuditDecision::RefusedPolicy, new ToolCallResult('not available inside a delegated sub-task: report back, the main agent decides', isError: true), true);
         }
 
+        // before the approval is spent: a hook that objects must not cost the user a second prompt
+        $objection = $this->hooks?->before($toolName, $arguments);
+        if (null !== $objection) {
+            return $this->finish($conversationUuid, $toolName, $arguments, $argumentsHash, $target, $startedAt, AuditDecision::RefusedPolicy, new ToolCallResult($objection, isError: true), $inSubtask);
+        }
+
         $refusal = $this->localPolicy->authorize($conversationUuid, $toolName, $tool->readOnly(), $arguments, $this->conversation->isPublic());
         if (null !== $refusal) {
             return $this->finish($conversationUuid, $toolName, $arguments, $argumentsHash, $target, $startedAt, $refusal->decision, new ToolCallResult($refusal->message, isError: true), $inSubtask);
@@ -86,9 +94,18 @@ final readonly class ToolCallHandler
             $output = $tool instanceof StreamingToolInterface
                 ? $tool->callStreaming($arguments, fn (array $lines) => $this->observer->notify(new ToolCallReport($toolName, $target, ToolCallPhase::Progress, output: $lines, inSubtask: $inSubtask)))
                 : $tool->call($arguments);
+            $hookNote = null;
+            if (null !== $this->hooks) {
+                $rewrites = $this->hooks->mayChangeFilesAfter($toolName);
+                $hookNote = $this->hooks->after($toolName, $arguments);
+                if ($rewrites) {
+                    $this->snapshots?->refreshStaged($this->hooks->contentOf(...));
+                }
+            }
             $this->snapshots?->commit();
             // a sub-task's context is thrown away: the instructions wait for the agent that keeps them
-            $note = $inSubtask ? null : $this->instructions?->for($conversationUuid, $arguments);
+            $instructions = $inSubtask ? null : $this->instructions?->for($conversationUuid, $arguments);
+            $note = implode("\n\n", array_filter([$hookNote, $instructions], static fn (?string $part): bool => null !== $part)) ?: null;
 
             return $this->finish($conversationUuid, $toolName, $arguments, $argumentsHash, $target, $startedAt, AuditDecision::Executed, new ToolCallResult($output, isError: false, note: $note), $inSubtask);
         } catch (PathRefusedException|ToolCallException $e) {

@@ -139,6 +139,33 @@ final class ShellRun implements StreamingToolInterface
         }
     }
 
+    /**
+     * A hook's command: run like any other, in the sandbox and without network, from the working
+     * directory, with `$environment` added to what a command sees.
+     *
+     * @param array<string, string> $environment
+     *
+     * @return array{exit_code: ?int, output: string, timed_out: bool}
+     */
+    public function runHook(string $command, array $environment, int $timeout): array
+    {
+        $tmp = $this->createTemporaryDirectory();
+        $capture = $this->createTemporaryDirectory();
+        try {
+            $result = json_decode($this->run($command, '.', $this->pathGuard->base(), $tmp, $capture, clamp($timeout, 1, self::MAX_TIMEOUT_SECONDS), false, static function (array $lines): void {
+            }, $environment), true);
+        } finally {
+            self::removeDirectory($tmp);
+            self::removeDirectory($capture);
+        }
+
+        return [
+            'exit_code' => \is_int($result['exit_code'] ?? null) ? $result['exit_code'] : null,
+            'output' => trim(($result['stdout'] ?? '')."\n".($result['stderr'] ?? '')),
+            'timed_out' => true === ($result['timed_out'] ?? false) || isset($result['interrupted']),
+        ];
+    }
+
     public static function removeDirectory(string $directory): void
     {
         if (!is_dir($directory) || is_link($directory)) {
@@ -189,14 +216,16 @@ final class ShellRun implements StreamingToolInterface
     }
 
     /**
-     * @return array<string, string>
+     * @param array<string, string> $extra a hook's own variables
+     *
+     * @return array<string, string|false>
      */
-    private function environment(string $tmp): array
+    private function environment(string $tmp, array $extra = []): array
     {
         $cache = $this->cacheDirectory();
 
         // the user's own cache settings would point back into the hidden home directory
-        return ['TMPDIR' => $tmp] + self::GIT_HARDENING + (null === $cache ? [] : PackageCaches::environment($cache)) + EnvironmentFilter::forProcess();
+        return ['TMPDIR' => $tmp] + self::GIT_HARDENING + $extra + (null === $cache ? [] : PackageCaches::environment($cache)) + EnvironmentFilter::forProcess();
     }
 
     private function startInBackground(string $command, string $cwdArgument, string $cwd, bool $network): string
@@ -219,13 +248,14 @@ final class ShellRun implements StreamingToolInterface
 
     /**
      * @param \Closure(list<string>): void $onOutput
+     * @param array<string, string>|null   $hook     a hook's variables; its output is not kept
      */
-    private function run(string $command, string $cwdArgument, string $cwd, string $tmp, string $capture, int $timeout, bool $network, \Closure $onOutput): string
+    private function run(string $command, string $cwdArgument, string $cwd, string $tmp, string $capture, int $timeout, bool $network, \Closure $onOutput, ?array $hook = null): string
     {
         $files = ['stdout' => $capture.'/stdout', 'stderr' => $capture.'/stderr'];
         // the redirection is set up outside the sandbox, which then inherits two open descriptors
         $argv = $this->group->wrap(['/bin/sh', '-c', 'exec "$@" >"$0/stdout" 2>"$0/stderr"', $capture, ...$this->wrap($command, $tmp, $network)]);
-        $process = new Process($argv, $cwd, $this->environment($tmp), null, (float) $timeout);
+        $process = new Process($argv, $cwd, $this->environment($tmp, $hook ?? []), null, (float) $timeout);
         $process->disableOutput();
         $process->start();
         $pgid = $process->getPid();
@@ -275,7 +305,7 @@ final class ShellRun implements StreamingToolInterface
         $stderr = self::read($files['stderr'], 0, self::MAX_BUFFERED_CHARS);
 
         $truncated = \strlen($stdout) > self::MAX_OUTPUT_CHARS || \strlen($stderr) > self::MAX_OUTPUT_CHARS;
-        $outputId = $truncated ? $this->kept?->keep($stdout, $stderr) : null;
+        $outputId = $truncated && null === $hook ? $this->kept?->keep($stdout, $stderr) : null;
 
         return ToolOutput::encode([
             'command' => $command,

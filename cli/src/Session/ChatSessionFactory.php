@@ -16,6 +16,8 @@ use Ada\Cli\Forge\CliForgeClient;
 use Ada\Cli\Forge\Forge;
 use Ada\Cli\Forge\ForgeDetector;
 use Ada\Cli\Forge\GitTransport;
+use Ada\Cli\Hook\HookApprovals;
+use Ada\Cli\Hook\Hooks;
 use Ada\Cli\Http\ApiClient;
 use Ada\Cli\Mcp\ConversationHandle;
 use Ada\Cli\Mcp\LocalToolServer;
@@ -210,7 +212,12 @@ final class ChatSessionFactory
 
         $toolCallObserver = new ToolCallObserver();
         $snapshots = new TurnSnapshots($trash);
-        $toolCallHandler = new ToolCallHandler($registry, $localPolicy, $auditLog, $conversationHandle, $toolCallObserver, $snapshots, $sessionId, new NestedInstructions($pathGuard));
+        // a hook always runs confined, `--no-sandbox` or not: it may call a script of the workspace that an
+        // approved edit rewrote, and would otherwise run it with the user's full privileges, unasked
+        $hookSandbox = null !== $sandbox && !$sandbox instanceof NoSandbox ? $sandbox : SandboxFactory::detect(readOnly: $readAnywhere);
+        $hookShell = null === $hookSandbox ? null : new ShellRun($pathGuard, $hookSandbox, $processGroup, interruption: $interruption, caches: $caches);
+        $hooks = new Hooks($pathGuard, HookApprovals::default(), Hooks::personalPath(), null === $hookShell ? null : $hookShell->runHook(...), $auditLog, $conversationHandle->uuid(...), $sessionId);
+        $toolCallHandler = new ToolCallHandler($registry, $localPolicy, $auditLog, $conversationHandle, $toolCallObserver, $snapshots, $sessionId, new NestedInstructions($pathGuard), $hooks);
         $localToolServer = new LocalToolServer($registry, $toolCallHandler);
 
         // `!command` in the chat goes through the same sandboxed shell as the model's, announced or not
@@ -222,7 +229,7 @@ final class ChatSessionFactory
             null === $registry->find('shell_run') && null === $registry->find('shell_read') => null,
             null === $registry->find('shell_read') => 'unconfined',
             default => 'sandboxed',
-        }), $settings, $toolCallObserver, new PermissionRules($workspace->base, $permissionStore ?? PermissionStore::default(), new CommandClassifier($commandPolicy)), $snapshots, $auditLog, $pendingQuestion, $sandbox, $trash, $sessionId, $passthrough, null !== $sandbox && $withTools ? $tasks : null, $todoList, $planMode, $pendingPlan, $forge, $interruption);
+        }), $settings, $toolCallObserver, new PermissionRules($workspace->base, $permissionStore ?? PermissionStore::default(), new CommandClassifier($commandPolicy)), $snapshots, $auditLog, $pendingQuestion, $sandbox, $trash, $sessionId, $passthrough, null !== $sandbox && $withTools ? $tasks : null, $todoList, $planMode, $pendingPlan, $forge, $interruption, $hooks);
     }
 
     public static function connect(ToolRuntime $runtime, Credentials $credentials, bool $insecure = false): ChatSessionBundle
@@ -252,6 +259,6 @@ final class ChatSessionFactory
         // a command that runs for minutes must not make the device look gone
         $runtime->interruption->whileWaiting($session->keepAlive(...));
 
-        return new ChatSessionBundle($session, $runtime->workspace, $runtime->pathGuard, $runtime->registry, $runtime->permissions, $runtime->interruption);
+        return new ChatSessionBundle($session, $runtime->workspace, $runtime->pathGuard, $runtime->registry, $runtime->permissions, $runtime->interruption, $runtime->hooks);
     }
 }
