@@ -26,18 +26,19 @@ final class ContextGaugeTest extends TestCase
             return $tier;
         });
 
-        self::assertNull($gauge->ceiling());
+        $ceilingOn = static function (?string $name) use ($gauge, &$tier): ?int {
+            $tier = $name;
+
+            return $gauge->ceiling();
+        };
+
+        self::assertNull($ceilingOn(null));
 
         $gauge->set(1_000);
-        self::assertSame(20_000, $gauge->ceiling());
-
-        $tier = 'expert';
-        self::assertSame(150_000, $gauge->ceiling());
-
+        self::assertSame(20_000, $ceilingOn(null));
+        self::assertSame(150_000, $ceilingOn('expert'));
         // a tier with no budget of its own, or one the list does not name: the instance's
-        $tier = 'plain';
-        self::assertSame(60_000, $gauge->ceiling());
-        $tier = 'gone';
-        self::assertSame(60_000, $gauge->ceiling());
+        self::assertSame(60_000, $ceilingOn('plain'));
+        self::assertSame(60_000, $ceilingOn('gone'));
     }
 }
