@@ -165,6 +165,7 @@ and leaves when the turn ends; **Esc** stops the turn and hands it back.
 | `/diff [ada] [--staged]` | Shows the uncommitted changes; `ada` keeps only the files `ada` changed. |
 | `/undo` | Reverts the files `ada` changed since your last message. |
 | `/hooks [approve\|revoke]` | Lists the hooks; approves or turns off the project's. |
+| `/mcp [approve\|revoke\|restart <name>]` | Lists the local MCP servers; approves the project's, or starts one again. |
 | `/compact` | Folds the older messages into a summary to free room in the context. |
 | `/init` | Asks the assistant to explore the project and write its `AGENTS.md`. |
 | `/remember <note>` | Adds a note to the project's `AGENTS.md`, read at the start of every conversation there. |
@@ -219,6 +220,32 @@ description: Review the diff and propose a commit message
 ---
 Read the uncommitted changes, then propose a commit message. Focus: $ARGUMENTS
 ```
+
+### Local MCP servers
+
+The connectors of your account live on the server. A tool that only exists on your machine (a
+development database, an internal tool speaking MCP over its standard input and output) is declared in
+`~/.config/ada/mcp.json`, or by a project in `.agents/mcp.json`:
+
+```json
+{
+  "servers": {
+    "db": { "command": "npx", "args": ["-y", "some-mcp-server"], "env": { "DSN": "postgres://localhost/dev" }, "network": true }
+  }
+}
+```
+
+- Each server is started with `ada`, **in the sandbox**: it writes only in the project, does not see your
+  home directory, and reaches the network only with `"network": true`. A server that needs more than that
+  (Docker, a browser) will not work here.
+- Its tools are offered to the assistant as `x_<server>_<tool>`, 40 at most. **Every call asks you**; "Approve
+  all its calls" remembers one tool until you quit.
+- **A project's servers are not started until you approve the file**: `/mcp` shows what they run,
+  `/mcp approve` accepts the file as it is (they start the next time `ada` does), and any change to it asks
+  again. `/mcp restart <name>` starts a server again.
+- `env` is given as written; no variable of yours is expanded into it. Only programs are supported, not a
+  server reached at an address: declare that one as a connector of your account.
+- Not offered with `-p` or in a read-only session.
 
 ### Hooks
 

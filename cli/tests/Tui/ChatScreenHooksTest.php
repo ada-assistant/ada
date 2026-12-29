@@ -21,6 +21,32 @@ final class ChatScreenHooksTest extends TestCase
         self::assertStringContainsString('--no-sandbox: an approved shell command runs with your full privileges', str_replace("\n", ' ', $h->screen()));
     }
 
+    public function testAProjectsMcpServersAreAnnouncedShownThenApproved(): void
+    {
+        $this->createWorkspace();
+        $previous = getenv('XDG_STATE_HOME');
+        putenv('XDG_STATE_HOME='.$this->root.'/.xdg-state');
+        mkdir($this->root.'/.agents');
+        file_put_contents($this->root.'/.agents/mcp.json', '{"servers":{"db":{"command":"npx","args":["some-db-server"],"network":true}}}');
+
+        try {
+            $h = TuiHarness::boot($this->root, withTools: true, readOnly: false)->connect();
+            self::assertStringContainsString('declares MCP servers', $h->screen());
+
+            $h->submit('/mcp');
+            self::assertStringContainsString('npx some-db-server (with network)', $h->screen());
+            self::assertStringContainsString('not approved and not started', $h->screen());
+
+            $h->submit('/mcp approve');
+            self::assertStringContainsString('quit and come back', $h->screen());
+
+            $h->submit('/mcp restart nope');
+            self::assertStringContainsString('No server of that name', $h->screen());
+        } finally {
+            false === $previous ? putenv('XDG_STATE_HOME') : putenv('XDG_STATE_HOME='.$previous);
+        }
+    }
+
     public function testAProjectsHooksAreAnnouncedShownThenApproved(): void
     {
         $this->createWorkspace();

@@ -2,23 +2,29 @@
 
 declare(strict_types=1);
 
-namespace Ada\Cli\Hook;
+namespace Ada\Cli\Policy;
 
 use Ada\Cli\Support\XdgPaths;
 
 /**
- * Which project hook files the user approved, by workspace and by the exact bytes approved: a file
- * that changed since (a pull, an edit by the model) is no longer approved.
+ * Which file of a project the user approved (its hooks, its MCP servers: one store each), by
+ * workspace and by the exact bytes approved: a file that changed since (a pull, an edit by the model)
+ * is no longer approved.
  */
-final class HookApprovals
+final class ApprovedFiles
 {
     public function __construct(private readonly ?string $path)
     {
     }
 
-    public static function default(): self
+    public static function forHooks(): self
     {
         return new self(XdgPaths::stateDir().'/hooks.json');
+    }
+
+    public static function forMcpServers(): self
+    {
+        return new self(XdgPaths::stateDir().'/mcp.json');
     }
 
     public function isApproved(string $workspaceRoot, string $hash): bool

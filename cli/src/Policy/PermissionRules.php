@@ -81,6 +81,10 @@ final class PermissionRules
             return true === ($arguments['overwrite'] ?? false) ? null : $this->firstRule(static fn (PermissionRule $rule): bool => PermissionRule::FS_MOVE === $rule->tool);
         }
 
+        if (PermissionRule::isServerTool($tool)) {
+            return $this->firstRule(static fn (PermissionRule $rule): bool => $rule->tool === $tool);
+        }
+
         // a task outlives the turn: whatever a rule remembered about the command, this is approved on its own
         if (PermissionRule::SHELL_RUN !== $tool || true === ($arguments['background'] ?? false) || $this->forbids($tool, $arguments)) {
             return null;

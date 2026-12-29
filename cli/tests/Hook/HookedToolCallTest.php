@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Ada\Cli\Tests\Hook;
 
-use Ada\Cli\Hook\HookApprovals;
 use Ada\Cli\Hook\Hooks;
 use Ada\Cli\Mcp\ConversationHandle;
 use Ada\Cli\Mcp\ToolCallHandler;
 use Ada\Cli\Mcp\ToolRegistry;
 use Ada\Cli\Policy\ApprovalLedger;
+use Ada\Cli\Policy\ApprovedFiles;
 use Ada\Cli\Policy\AuditLog;
 use Ada\Cli\Policy\CommandPolicy;
 use Ada\Cli\Policy\DenyList;
@@ -93,7 +93,7 @@ final class HookedToolCallTest extends TestCase
             new AuditLog($state.'/audit.jsonl'),
             $conversation,
             snapshots: $this->snapshots,
-            hooks: new Hooks($this->guard, new HookApprovals($state.'/approved.json'), $state.'/hooks-personal.json', $run),
+            hooks: new Hooks($this->guard, new ApprovedFiles($state.'/approved.json'), $state.'/hooks-personal.json', $run),
         );
     }
 }

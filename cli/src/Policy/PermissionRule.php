@@ -33,8 +33,18 @@ final readonly class PermissionRule
         return self::FS_WRITE === $tool || 'fs_edit' === $tool;
     }
 
+    /** a tool of a local MCP server: its rule covers every call of that one tool, for the session */
+    public static function isServerTool(string $tool): bool
+    {
+        return str_starts_with($tool, 'x_');
+    }
+
     public function describe(): string
     {
+        if (self::isServerTool($this->tool)) {
+            return \sprintf('all calls of `%s`', $this->tool);
+        }
+
         if (self::FS_WRITE === $this->tool) {
             return 'all file edits';
         }

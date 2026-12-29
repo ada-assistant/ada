@@ -21,6 +21,7 @@ enum SlashCommandName: string
     case Permissions = 'permissions';
     case Tasks = 'tasks';
     case Hooks = 'hooks';
+    case Mcp = 'mcp';
     case Attach = 'attach';
     case Diff = 'diff';
     case Undo = 'undo';
@@ -45,6 +46,7 @@ enum SlashCommandName: string
             self::Status => 'show the connection, the tier and the workspace',
             self::Permissions => 'review and revoke what ada may do without asking',
             self::Hooks => 'list the commands attached to the tools and to the end of a turn; `approve` or `revoke` the project\'s',
+            self::Mcp => 'list the local MCP servers and their tools; `approve` or `revoke` the project\'s, `restart <name>` one',
             self::Tasks => 'list the commands running in the background, read their output or stop them',
             self::Attach => 'send a file (image, PDF, document, text) with your next message; `/attach clear` drops the waiting files',
             self::Diff => 'show the uncommitted changes (`ada`: only the files ada changed, `--staged`: the index)',
@@ -71,6 +73,7 @@ enum SlashCommandName: string
             self::Attach => 'path|clear',
             self::Diff => 'ada|--staged',
             self::Hooks => 'approve|revoke',
+            self::Mcp => 'approve|revoke|restart <name>',
             self::Login => 'server',
             self::Model => 'tier',
             self::Remember => 'note',

@@ -16,7 +16,6 @@ use Ada\Cli\Forge\CliForgeClient;
 use Ada\Cli\Forge\Forge;
 use Ada\Cli\Forge\ForgeDetector;
 use Ada\Cli\Forge\GitTransport;
-use Ada\Cli\Hook\HookApprovals;
 use Ada\Cli\Hook\Hooks;
 use Ada\Cli\Http\ApiClient;
 use Ada\Cli\Mcp\ConversationHandle;
@@ -27,7 +26,10 @@ use Ada\Cli\Mcp\TodoList;
 use Ada\Cli\Mcp\ToolCallHandler;
 use Ada\Cli\Mcp\ToolCallObserver;
 use Ada\Cli\Mcp\ToolRegistry;
+use Ada\Cli\McpServer\ServerLauncher;
+use Ada\Cli\McpServer\Servers;
 use Ada\Cli\Policy\ApprovalLedger;
+use Ada\Cli\Policy\ApprovedFiles;
 use Ada\Cli\Policy\AuditLog;
 use Ada\Cli\Policy\CommandClassifier;
 use Ada\Cli\Policy\CommandPolicy;
@@ -208,15 +210,24 @@ final class ChatSessionFactory
             }
         }
 
+        // hooks and MCP servers always run confined, `--no-sandbox` or not: a hook may call a script of the workspace
+        // that an approved edit rewrote, a server is somebody else's program
+        $confined = null !== $sandbox && !$sandbox instanceof NoSandbox ? $sandbox : SandboxFactory::detect(readOnly: $readAnywhere);
+
+        // started before the tools are announced: the tool block of a conversation never moves afterwards
+        $servers = null;
+        if ($withTools && $interactive && !$readOnly && !$readAnywhere) {
+            $servers = new Servers($pathGuard, ApprovedFiles::forMcpServers(), Servers::personalPath(), null === $confined ? null : (new ServerLauncher($pathGuard, $confined, $processGroup, PackageCaches::forWorkspace($workspace->root)))(...), $interruption);
+            $servers->start();
+            array_push($tools, ...$servers->tools());
+        }
+
         $registry = new ToolRegistry($tools, readOnlyMode: $readOnly || $readAnywhere);
 
         $toolCallObserver = new ToolCallObserver();
         $snapshots = new TurnSnapshots($trash);
-        // a hook always runs confined, `--no-sandbox` or not: it may call a script of the workspace that an
-        // approved edit rewrote, and would otherwise run it with the user's full privileges, unasked
-        $hookSandbox = null !== $sandbox && !$sandbox instanceof NoSandbox ? $sandbox : SandboxFactory::detect(readOnly: $readAnywhere);
-        $hookShell = null === $hookSandbox ? null : new ShellRun($pathGuard, $hookSandbox, $processGroup, interruption: $interruption, caches: $caches);
-        $hooks = new Hooks($pathGuard, HookApprovals::default(), Hooks::personalPath(), null === $hookShell ? null : $hookShell->runHook(...), $auditLog, $conversationHandle->uuid(...), $sessionId);
+        $hookShell = null === $confined ? null : new ShellRun($pathGuard, $confined, $processGroup, interruption: $interruption, caches: $caches);
+        $hooks = new Hooks($pathGuard, ApprovedFiles::forHooks(), Hooks::personalPath(), null === $hookShell ? null : $hookShell->runHook(...), $auditLog, $conversationHandle->uuid(...), $sessionId);
         $toolCallHandler = new ToolCallHandler($registry, $localPolicy, $auditLog, $conversationHandle, $toolCallObserver, $snapshots, $sessionId, new NestedInstructions($pathGuard), $hooks);
         $localToolServer = new LocalToolServer($registry, $toolCallHandler);
 
@@ -229,7 +240,7 @@ final class ChatSessionFactory
             null === $registry->find('shell_run') && null === $registry->find('shell_read') => null,
             null === $registry->find('shell_read') => 'unconfined',
             default => 'sandboxed',
-        }), $settings, $toolCallObserver, new PermissionRules($workspace->base, $permissionStore ?? PermissionStore::default(), new CommandClassifier($commandPolicy)), $snapshots, $auditLog, $pendingQuestion, $sandbox, $trash, $sessionId, $passthrough, null !== $sandbox && $withTools ? $tasks : null, $todoList, $planMode, $pendingPlan, $forge, $interruption, $hooks);
+        }), $settings, $toolCallObserver, new PermissionRules($workspace->base, $permissionStore ?? PermissionStore::default(), new CommandClassifier($commandPolicy)), $snapshots, $auditLog, $pendingQuestion, $sandbox, $trash, $sessionId, $passthrough, null !== $sandbox && $withTools ? $tasks : null, $todoList, $planMode, $pendingPlan, $forge, $interruption, $hooks, $servers);
     }
 
     public static function connect(ToolRuntime $runtime, Credentials $credentials, bool $insecure = false): ChatSessionBundle

@@ -15,6 +15,7 @@ use Ada\Cli\Mcp\PendingQuestion;
 use Ada\Cli\Mcp\TodoList;
 use Ada\Cli\Mcp\ToolCallObserver;
 use Ada\Cli\Mcp\ToolRegistry;
+use Ada\Cli\McpServer\Servers;
 use Ada\Cli\Policy\ApprovalLedger;
 use Ada\Cli\Policy\AuditLog;
 use Ada\Cli\Policy\PathGuard;
@@ -68,6 +69,8 @@ final readonly class ToolRuntime
         public Interruption $interruption = new Interruption(),
         // null in a runtime built by hand (tests): nothing is attached to the tools then
         public ?Hooks $hooks = null,
+        // the local MCP servers; null where their tools are not offered (`-p`, a read-only session)
+        public ?Servers $servers = null,
     ) {
     }
 }
