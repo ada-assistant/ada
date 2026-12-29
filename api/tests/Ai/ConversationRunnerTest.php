@@ -23,6 +23,7 @@ use App\Ai\Debug\PromptFingerprintCollector;
 use App\Ai\Debug\PromptFingerprintStore;
 use App\Ai\Event\ConversationTurnEnded;
 use App\Ai\History\ApprovalResumption;
+use App\Ai\History\ApprovedCallRunner;
 use App\Ai\History\ConversationHistoryBuilder;
 use App\Ai\History\ToolRoundReplayPolicy;
 use App\Ai\History\ToolRounds;
@@ -63,6 +64,7 @@ use Symfony\AI\Agent\Execution\Execution;
 use Symfony\AI\Agent\Execution\Update\Progress;
 use Symfony\AI\Agent\Execution\Update\Result as UpdateResult;
 use Symfony\AI\Agent\MockAgent;
+use Symfony\AI\Agent\Toolbox\ToolboxInterface;
 use Symfony\AI\Platform\FinishReason\FinishReason;
 use Symfony\AI\Platform\FinishReason\FinishReasonCase;
 use Symfony\AI\Platform\Message\Message;
@@ -273,6 +275,7 @@ final class ConversationRunnerTest extends TestCase
             $events ?? new EventDispatcher(),
             $runScope ?? new ScheduledRunScope(),
             new ApprovalResumption($chatMessageRepo, $this->createStub(ToolApprovalRequestRepository::class), $this->createStub(ToolRoundReplayPolicy::class)),
+            new ApprovedCallRunner($this->createStub(ToolboxInterface::class)),
         );
     }
 
