@@ -492,6 +492,29 @@ final class McpCatalogTest extends TestCase
         self::assertCount(2, $this->catalog($context, null, [$this->connector()])->tools());
     }
 
+    public function testATerminalGetsNoConnectorTheOwnerDidNotOpenToIt(): void
+    {
+        $context = new ConversationContext();
+        $context->set((new Conversation())->setOwner(new User())->setSurface(ConversationSurface::CLI));
+        $catalog = $this->catalog($context, null, [$this->connector()]);
+
+        self::assertSame([], $catalog->tools());
+        self::assertSame([], $catalog->skills());
+        self::assertNull($catalog->resolve('mcp_cookbook_search'));
+    }
+
+    public function testATerminalGetsTheConnectorsOpenedToIt(): void
+    {
+        $context = new ConversationContext();
+        $context->set((new Conversation())->setOwner(new User())->setSurface(ConversationSurface::CLI));
+        $opened = $this->connector()->setAllowTerminal(true);
+        $closed = $this->connector()->setSlug('tracker');
+
+        $catalog = $this->catalog($context, null, [$opened, $closed]);
+
+        self::assertSame(['mcp_cookbook_add', 'mcp_cookbook_search'], array_map(static fn ($t) => $t->getName(), $catalog->tools()));
+    }
+
     public function testConnectorAndDeviceToolsAreOfferedTogether(): void
     {
         $device = $this->device();

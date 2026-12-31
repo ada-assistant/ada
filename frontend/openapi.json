@@ -2723,6 +2723,16 @@
                 "responses": {
                     "204": {
                         "description": "The running turn is asked to stop"
+                    },
+                    "409": {
+                        "description": "`read_only`: a terminal conversation is stopped from its terminal",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -2844,7 +2854,7 @@
                         }
                     },
                     "409": {
-                        "description": "`read_only` or `already_resolved`",
+                        "description": "`read_only` (a terminal conversation: its approvals are decided in the terminal) or `already_resolved`",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -3587,6 +3597,54 @@
                     },
                     "403": {
                         "description": "`reauth_required`: asking less often before a tool runs needs a login less than 15 minutes old",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/web/connectors/{id}/settings": {
+            "patch": {
+                "operationId": "patch_api_web_connectors_settings",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "\\d+"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/McpConnectorSettingsRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The connector with its new settings",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/McpConnectorResource"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "`reauth_required`: opening a connector to the terminal needs a login less than 15 minutes old",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -6516,6 +6574,17 @@
                             "ask_user",
                             "deny"
                         ]
+                    }
+                },
+                "type": "object"
+            },
+            "McpConnectorSettingsRequest": {
+                "required": [
+                    "allow_terminal"
+                ],
+                "properties": {
+                    "allow_terminal": {
+                        "type": "boolean"
                     }
                 },
                 "type": "object"
@@ -9608,6 +9677,7 @@
                     "slug",
                     "auth_mode",
                     "privacy",
+                    "allow_terminal",
                     "connection",
                     "header_names",
                     "sync",
@@ -9633,6 +9703,9 @@
                     },
                     "privacy": {
                         "type": "string"
+                    },
+                    "allow_terminal": {
+                        "type": "boolean"
                     },
                     "connection": {
                         "type": "string"

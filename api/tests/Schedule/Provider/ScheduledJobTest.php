@@ -38,6 +38,6 @@ final class ScheduledJobTest extends TestCase
             }
         }
 
-        self::assertSame(16, $sent);
+        self::assertSame(17, $sent);
     }
 }

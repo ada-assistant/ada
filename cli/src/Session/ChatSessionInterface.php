@@ -77,6 +77,14 @@ interface ChatSessionInterface
     public function stopStreaming(): void;
 
     /**
+     * Lets the web app list and read the open conversation, or takes that back. A terminal
+     * conversation is the terminal's until then.
+     */
+    public function shareWithWeb(bool $visible): bool;
+
+    public function isSharedWithWeb(): bool;
+
+    /**
      * Folds the older messages of the open conversation into its summary. Never blocks: the outcome
      * comes through pump() as `cli.compacted {folded}` or `cli.compact_failed {message}`.
      */

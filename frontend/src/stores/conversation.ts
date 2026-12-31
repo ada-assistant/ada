@@ -152,8 +152,8 @@ export const useConversationStore = defineStore('conversation', () => {
     try {
       await call(api.POST('/api/web/conversations/{uuid}/approvals/{id}', { params: { path: { uuid: uuid.value, id: String(id) } }, body: { decision, remember, resubmit: false } }))
     } catch (e) {
-      // already decided (another tab, the CLI): the card is stale either way
-      if (!(e instanceof ApiError) || e.status !== 409) throw e
+      // already decided (another tab, a messaging app): the card is stale either way; any other refusal decided nothing
+      if (!(e instanceof ApiError) || e.code !== 'already_resolved') throw e
     }
     const afterKey = state.value.messages[state.value.messages.length - 1]?.key ?? null
     state.value = { ...state.value, approvals: state.value.approvals.map((a) => (a.id === id ? { ...a, decision, afterKey } : a)) }

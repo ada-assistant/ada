@@ -35,6 +35,7 @@ final readonly class StatusReport
         public ?int $contextBudget = null,
         public string $version = Version::TAG,
         public ?string $availableUpdate = null,
+        public bool $sharedWithWeb = false,
     ) {
     }
 
@@ -65,6 +66,9 @@ final readonly class StatusReport
             $lines[] = '- conversation: '.(null === $this->conversation
                 ? 'none yet'
                 : \sprintf('%s (%s)', $this->conversation->title ?? 'untitled', $this->conversation->uuid));
+            if (null !== $this->conversation) {
+                $lines[] = '- web app: '.($this->sharedWithWeb ? 'reads this conversation (`/unshare` takes it back)' : 'does not see this conversation (`/share` shows it there)');
+            }
             $lines[] = '- turn: '.($this->turnInFlight ? 'running' : 'idle');
             if (null !== $this->contextUsed) {
                 $lines[] = '- context: '.Display::tokens($this->contextUsed).(null !== $this->contextBudget && $this->contextBudget > 0 ? ' / '.Display::tokens($this->contextBudget) : '').' tokens (last request)';

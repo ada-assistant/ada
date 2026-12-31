@@ -18,6 +18,7 @@ import RowListSkeleton from '@/components/ui/skeleton/RowListSkeleton.vue'
 import Skeleton from '@/components/ui/Skeleton.vue'
 import SkeletonText from '@/components/ui/SkeletonText.vue'
 import StatList from '@/components/ui/StatList.vue'
+import SwitchField from '@/components/ui/SwitchField.vue'
 import { guarded, useRequest } from '@/composables/useRequest'
 import { useConnectorActions } from '@/composables/useConnectorActions'
 import { useTrans } from '@/composables/useTrans'
@@ -99,6 +100,21 @@ function change(change: Change): void {
           }),
         ),
       )
+    })
+    if (!ok) data.value = current
+  }
+  queue = queue.then(run, run)
+}
+
+function setTerminal(allowed: boolean): void {
+  const run = async (): Promise<void> => {
+    const current = data.value
+    if (!current) return
+    data.value = { ...current, connector: { ...current.connector, allow_terminal: allowed } }
+    // lending the account's connector to a terminal needs a recent sign-in
+    const ok = await guarded(async () => {
+      const connector = await withReauth(() => call(api.PATCH('/api/web/connectors/{id}/settings', { params: { path: { id: id.value } }, body: { allow_terminal: allowed } })))
+      if (data.value) data.value = { ...data.value, connector }
     })
     if (!ok) data.value = current
   }
@@ -187,6 +203,12 @@ function change(change: Change): void {
         <PanelSection :label="t('connector.privacy')">
           <PrivacyBadge :level="privacyLevel" />
           <p class="mt-1 text-caption text-ink-secondary">{{ t(connector.privacy === 'public' ? 'connector.privacy_public_help' : 'connector.privacy_private_help') }}</p>
+        </PanelSection>
+        <PanelSection :label="t('connector.terminal')">
+          <div class="flex items-start justify-between gap-3">
+            <label for="connector-terminal" class="text-caption text-ink-secondary">{{ t('connector.terminal_help') }}</label>
+            <SwitchField id="connector-terminal" :model-value="connector.allow_terminal" @update:model-value="setTerminal" />
+          </div>
         </PanelSection>
         <StatList
           :items="[

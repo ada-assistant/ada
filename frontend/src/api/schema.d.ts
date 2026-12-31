@@ -1155,6 +1155,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/web/connectors/{id}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["patch_api_web_connectors_settings"];
+        trace?: never;
+    };
     "/api/web/connectors/{id}/authorize": {
         parameters: {
             query?: never;
@@ -2381,6 +2397,9 @@ export interface components {
              */
             write_default: "allow" | "ask_user" | "deny" | null;
         };
+        McpConnectorSettingsRequest: {
+            allow_terminal: boolean;
+        };
         McpAuthorizeRequest: {
             /** @default null */
             return_to: string | null;
@@ -3216,6 +3235,7 @@ export interface components {
             url_host?: string | null;
             auth_mode: string;
             privacy: string;
+            allow_terminal: boolean;
             connection: string;
             header_names: string[];
             oauth_client_mode?: string | null;
@@ -5787,6 +5807,15 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description `read_only`: a terminal conversation is stopped from its terminal */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
         };
     };
     post_api_web_conversations_regenerate: {
@@ -5876,7 +5905,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApprovalDecisionResource"];
                 };
             };
-            /** @description `read_only` or `already_resolved` */
+            /** @description `read_only` (a terminal conversation: its approvals are decided in the terminal) or `already_resolved` */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -6516,6 +6545,41 @@ export interface operations {
                 };
             };
             /** @description `reauth_required`: asking less often before a tool runs needs a login less than 15 minutes old */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResource"];
+                };
+            };
+        };
+    };
+    patch_api_web_connectors_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["McpConnectorSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description The connector with its new settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpConnectorResource"];
+                };
+            };
+            /** @description `reauth_required`: opening a connector to the terminal needs a login less than 15 minutes old */
             403: {
                 headers: {
                     [name: string]: unknown;

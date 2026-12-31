@@ -397,6 +397,10 @@
                 <source>tool_approval.deny</source>
                 <target>Refuser</target>
             </trans-unit>
+            <trans-unit id="tool_approval.terminal_only">
+                <source>tool_approval.terminal_only</source>
+                <target>À décider dans le terminal qui l’a demandé.</target>
+            </trans-unit>
             <!-- One greeting per time-of-day slot; `named` picks the variant used when the user has no first name -->
             <trans-unit id="chat.greeting.morning">
                 <source>chat.greeting.morning</source>
@@ -4222,6 +4226,14 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
                 <source>connector.privacy_public_help</source>
                 <target>Tous les modèles peuvent utiliser ce connecteur, y compris ceux d’un fournisseur public.</target>
             </trans-unit>
+            <trans-unit id="connector.terminal">
+                <source>connector.terminal</source>
+                <target>Terminal</target>
+            </trans-unit>
+            <trans-unit id="connector.terminal_help">
+                <source>connector.terminal_help</source>
+                <target>Autoriser la ligne de commande ada à utiliser ce connecteur. Désactivé, un terminal ne le voit jamais.</target>
+            </trans-unit>
             <trans-unit id="connector.tools_read">
                 <source>connector.tools_read</source>
                 <target>Outils</target>
@@ -6054,6 +6066,10 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
                 <source>admin.advanced.help.context_budget_tokens</source>
                 <target>Ce qu’une requête peut peser, et ce que mesure la jauge de contexte : une conversation est résumée dès qu’elle en occupe 60 %. Au plus deux tiers de la fenêtre du modèle ; plus bas, les tours coûtent moins et la conversation est résumée plus tôt. Chaque modèle peut avoir le sien. 0 désactive la protection.</target>
             </trans-unit>
+            <trans-unit id="admin.advanced.help.device.conversation_retention_days">
+                <source>admin.advanced.help.device.conversation_retention_days</source>
+                <target>Comptés depuis sa dernière activité. Au-delà, la conversation est supprimée du serveur, qu’elle soit partagée avec l’application web ou non.</target>
+            </trans-unit>
             <trans-unit id="admin.advanced.field.context_keep_tool_results">
                 <source>admin.advanced.field.context_keep_tool_results</source>
                 <target>Résultats d’outils récents jamais raccourcis</target>
@@ -6237,6 +6253,10 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
             <trans-unit id="admin.advanced.field.device.subtask_tool_calls">
                 <source>admin.advanced.field.device.subtask_tool_calls</source>
                 <target>Tours d’outils par sous-tâche du terminal</target>
+            </trans-unit>
+            <trans-unit id="admin.advanced.field.device.conversation_retention_days">
+                <source>admin.advanced.field.device.conversation_retention_days</source>
+                <target>Jours de conservation d’une conversation de terminal</target>
             </trans-unit>
             <trans-unit id="admin.advanced.field.backup.keep">
                 <source>admin.advanced.field.backup.keep</source>
@@ -6597,6 +6617,10 @@ Le lien fonctionne une fois, pendant {minutes} minutes.</target>
             <trans-unit id="audit.context.allow_public_tiers">
                 <source>audit.context.allow_public_tiers</source>
                 <target>Modèles publics autorisés</target>
+            </trans-unit>
+            <trans-unit id="audit.context.allow_terminal">
+                <source>audit.context.allow_terminal</source>
+                <target>Disponible dans le terminal</target>
             </trans-unit>
             <trans-unit id="audit.context.tool">
                 <source>audit.context.tool</source>

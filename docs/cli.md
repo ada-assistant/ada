@@ -167,6 +167,7 @@ and leaves when the turn ends; **Esc** stops the turn and hands it back.
 | `/hooks [approve\|revoke]` | Lists the hooks; approves or turns off the project's. |
 | `/mcp [approve\|revoke\|restart <name>]` | Lists the local MCP servers; approves the project's, or starts one again. |
 | `/compact` | Folds the older messages into a summary to free room in the context. |
+| `/share`, `/unshare` | Lets the web app list and read this conversation, or takes it back. See [What the web app sees](#what-the-web-app-sees). |
 | `/init` | Asks the assistant to explore the project and write its `AGENTS.md`. |
 | `/remember <note>` | Adds a note to the project's `AGENTS.md`, read at the start of every conversation there. |
 | `/tasks` | Lists the commands running in the background, reads their output or stops them. |
@@ -221,9 +222,26 @@ description: Review the diff and propose a commit message
 Read the uncommitted changes, then propose a commit message. Focus: $ARGUMENTS
 ```
 
+### What the web app sees
+
+A terminal is closed off from the rest of your account, in both directions, until you say otherwise:
+
+- **A conversation of the terminal is the terminal's.** The web app does not list it, cannot open it by its
+  address and receives nothing of it while it runs. `/share` shows it there, read-only; `/unshare` takes it
+  back. `/status` and `/resume` say which ones are shared.
+- **What the terminal waits for is decided in the terminal.** A shared conversation shows a pending approval
+  in the web app, without any button: neither an approval nor a stop is accepted from a browser.
+- **The connectors of your account stay out of the terminal.** Open one from its page in the web app
+  (**Terminal**, off by default, asked with a recent sign-in): a project you work on may hold text written to
+  steer the assistant, and a connector acts with your account.
+- **Memory, instructions and past conversations of the web app are never read by the terminal.**
+- A terminal conversation is deleted from the server 30 days after its last activity, shared or not
+  ([`advanced.device.conversation_retention_days`](configuration/instance.md#advanceddevice)).
+
 ### Local MCP servers
 
-The connectors of your account live on the server. A tool that only exists on your machine (a
+The connectors of your account live on the server, and reach the terminal only once
+[opened to it](#what-the-web-app-sees). A tool that only exists on your machine (a
 development database, an internal tool speaking MCP over its standard input and output) is declared in
 `~/.config/ada/mcp.json`, or by a project in `.agents/mcp.json`:
 

@@ -412,7 +412,7 @@ final class CliConversationControllerTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         $data = json_decode((string) $client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
-        self::assertSame(['uuid', 'id', 'title', 'model', 'reasoning', 'privacy', 'messages', 'pending_approvals', 'awaiting_reply', 'mercure', 'context_tokens', 'open_elsewhere', 'workspace'], array_keys($data));
+        self::assertSame(['uuid', 'id', 'title', 'model', 'reasoning', 'privacy', 'messages', 'pending_approvals', 'awaiting_reply', 'mercure', 'context_tokens', 'open_elsewhere', 'workspace', 'web_visible'], array_keys($data));
         self::assertSame((string) $conversation->getUuid(), $data['uuid']);
         self::assertNull($data['context_tokens']);
         self::assertSame(['jwt', 'topics'], array_keys($data['mercure']));
@@ -442,7 +442,7 @@ final class CliConversationControllerTest extends WebTestCase
         $data = json_decode((string) $client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
         self::assertSame(['conversations'], array_keys($data));
         self::assertSame([(string) $newer->getUuid(), (string) $older->getUuid()], array_column($data['conversations'], 'uuid'));
-        self::assertSame(['uuid', 'id', 'title', 'title_pending', 'model', 'last_activity_at', 'created_at', 'workspace'], array_keys($data['conversations'][0]));
+        self::assertSame(['uuid', 'id', 'title', 'title_pending', 'model', 'last_activity_at', 'created_at', 'workspace', 'web_visible'], array_keys($data['conversations'][0]));
     }
 
     public function testListKeepsToOneFolderWhenAsked(): void
@@ -621,6 +621,54 @@ final class CliConversationControllerTest extends WebTestCase
         ]);
 
         self::assertResponseStatusCodeSame(204);
+    }
+
+    public function testAConversationReachesTheWebAppOnlyWhileItsTerminalSharesIt(): void
+    {
+        $client = self::createClient();
+        $user = UserFactory::createOne();
+        [$token, $device] = $this->createDevice($user);
+        $conversation = $this->conversationFor($user, $device)->setSurface(ConversationSurface::CLI);
+        $this->flush();
+        $uri = \sprintf('/api/cli/conversations/%s', $conversation->getUuid());
+        $terminal = ['HTTP_AUTHORIZATION' => 'Bearer '.$token, 'CONTENT_TYPE' => 'application/json'];
+        $json = static fn (): array => json_decode((string) $client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        $webStatus = static function () use ($client, $user, $conversation): int {
+            $client->loginUser($user);
+            $client->request('GET', '/api/web/conversations/'.$conversation->getUuid());
+
+            return $client->getResponse()->getStatusCode();
+        };
+
+        $client->request('GET', $uri, server: $terminal);
+        self::assertFalse($json()['web_visible']);
+        self::assertSame(404, $webStatus());
+
+        $client->request('POST', $uri.'/web-visibility', server: $terminal, content: '{"visible":true}');
+        self::assertResponseIsSuccessful();
+        self::assertSame(['web_visible' => true], $json());
+        self::assertSame(200, $webStatus());
+        $client->request('GET', '/api/cli/conversations', server: $terminal);
+        self::assertTrue($json()['conversations'][0]['web_visible']);
+
+        $client->request('POST', $uri.'/web-visibility', server: $terminal, content: '{"visible":false}');
+        self::assertSame(['web_visible' => false], $json());
+        self::assertSame(404, $webStatus());
+    }
+
+    public function testAnotherDeviceCannotShareAConversation(): void
+    {
+        $client = self::createClient();
+        $user = UserFactory::createOne();
+        [, $ownerDevice] = $this->createDevice($user);
+        $conversation = $this->conversationFor($user, $ownerDevice)->setSurface(ConversationSurface::CLI);
+        $this->flush();
+        [$otherToken] = $this->createDevice($user);
+
+        $client->request('POST', \sprintf('/api/cli/conversations/%s/web-visibility', $conversation->getUuid()), server: ['HTTP_AUTHORIZATION' => 'Bearer '.$otherToken, 'CONTENT_TYPE' => 'application/json'], content: '{"visible":true}');
+
+        self::assertResponseStatusCodeSame(403);
+        self::assertFalse($this->find((int) $conversation->getId())->isWebVisible());
     }
 
     /**

@@ -25,6 +25,7 @@ use App\Message\PurgeOldUsageRecords;
 use App\Message\PurgeSpeechCache;
 use App\Message\PurgeStaleHeartbeats;
 use App\Message\PurgeTemporaryConversations;
+use App\Message\PurgeTerminalConversations;
 use App\Message\RefreshMemoryTheme;
 use App\Message\RunBackup;
 use App\Message\RunDailyMemoryMaintenance;
@@ -58,6 +59,7 @@ final class FailedMessagePolicy
         PurgeSpeechCache::class,
         PurgeStaleHeartbeats::class,
         PurgeTemporaryConversations::class,
+        PurgeTerminalConversations::class,
     ];
 
     public static function isReplayable(object $message): bool

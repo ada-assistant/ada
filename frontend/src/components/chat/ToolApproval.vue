@@ -5,7 +5,8 @@ import Icon from '@/components/ui/Icon.vue'
 import { useTrans } from '@/composables/useTrans'
 import type { Approval } from '@/lib/events'
 
-const props = defineProps<{ approval: Approval }>()
+// terminal: the call runs on the owner's machine, and is decided there
+const props = defineProps<{ approval: Approval; terminal?: boolean }>()
 const emit = defineEmits<{ decide: [decision: 'approve' | 'deny', remember: boolean] }>()
 const { t } = useTrans()
 const busy = ref(false)
@@ -85,7 +86,8 @@ function decide(decision: 'approve' | 'deny', remember = false): void {
       </Button>
     </div>
 
-    <div class="flex flex-col gap-2 px-5 pt-4 pb-[18px] sm:flex-row sm:flex-wrap sm:justify-end">
+    <p v-if="terminal" class="flex items-center gap-2 px-5 pt-4 pb-[18px] text-meta text-ink-secondary"><Icon name="lucide:terminal" class="h-3.5 w-3.5 shrink-0" />{{ t('tool_approval.terminal_only') }}</p>
+    <div v-else class="flex flex-col gap-2 px-5 pt-4 pb-[18px] sm:flex-row sm:flex-wrap sm:justify-end">
       <Button class="w-full sm:w-auto" data-haptic="success" :disabled="busy" @click="decide('approve')">{{ t('tool_approval.approve') }}</Button>
       <Button variant="tinted" class="w-full sm:w-auto" data-haptic="success" :disabled="busy" @click="decide('approve', true)">{{ t('tool_approval.remember') }}</Button>
       <Button variant="secondary" class="w-full sm:w-auto" data-haptic="warning" :disabled="busy" @click="decide('deny')">{{ t('tool_approval.deny') }}</Button>

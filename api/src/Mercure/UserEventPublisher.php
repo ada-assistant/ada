@@ -39,8 +39,9 @@ readonly class UserEventPublisher
     public function conversationUpdated(Conversation $conversation): void
     {
         $owner = $conversation->getOwner();
-        // the sidebar would reload on an id it does not know, and a temporary conversation is not in it
-        if (!$owner instanceof User || $conversation->isTemporary()) {
+        // the sidebar would reload on an id it does not know: a temporary conversation is not in it, nor a
+        // terminal's that was not shared, of which the browser hears nothing
+        if (!$owner instanceof User || $conversation->isTemporary() || $conversation->isHiddenFromWeb()) {
             return;
         }
 
@@ -58,8 +59,9 @@ readonly class UserEventPublisher
     public function conversationActivity(Conversation $conversation, bool $unread): void
     {
         $owner = $conversation->getOwner();
-        // the sidebar would reload on an id it does not know, and a temporary conversation is not in it
-        if (!$owner instanceof User || $conversation->isTemporary()) {
+        // the sidebar would reload on an id it does not know: a temporary conversation is not in it, nor a
+        // terminal's that was not shared, of which the browser hears nothing
+        if (!$owner instanceof User || $conversation->isTemporary() || $conversation->isHiddenFromWeb()) {
             return;
         }
 
@@ -78,7 +80,7 @@ readonly class UserEventPublisher
     public function conversationTurn(Conversation $conversation, bool $running): void
     {
         $owner = $conversation->getOwner();
-        if (!$owner instanceof User) {
+        if (!$owner instanceof User || $conversation->isHiddenFromWeb()) {
             return;
         }
 

@@ -32,6 +32,8 @@ final readonly class ConversationSnapshot
         public bool $openElsewhere = false,
         // the hash of the folder it was started in, null when the server does not say
         public ?string $workspace = null,
+        // whether the web app lists and reads it: only once its owner shared it from a terminal
+        public bool $webVisible = false,
     ) {
     }
 
@@ -83,6 +85,7 @@ final readonly class ConversationSnapshot
             isset($data['context_tokens']) ? (int) $data['context_tokens'] : null,
             (bool) ($data['open_elsewhere'] ?? false),
             isset($data['workspace']) ? (string) $data['workspace'] : null,
+            (bool) ($data['web_visible'] ?? false),
         );
     }
 

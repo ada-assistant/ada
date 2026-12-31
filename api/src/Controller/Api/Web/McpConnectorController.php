@@ -27,6 +27,7 @@ use App\Audit\AuditLogger;
 use App\Audit\AuditTarget;
 use App\Dto\Web\McpAuthorizeRequest;
 use App\Dto\Web\McpConnectorRequest;
+use App\Dto\Web\McpConnectorSettingsRequest;
 use App\Dto\Web\McpPermissionsRequest;
 use App\Dto\Web\McpProbeRequest;
 use App\Entity\McpConnector;
@@ -219,6 +220,27 @@ final class McpConnectorController extends AbstractController
         $this->record(AuditAction::CONNECTOR_PERMISSIONS_CHANGED, $connector);
 
         return $this->json($this->presenter->mcpConnectorDetail($connector));
+    }
+
+    #[Route('/{id}/settings', name: 'settings', requirements: ['id' => '\d+'], methods: ['PATCH'])]
+    #[IsGranted('OWNER', 'connector')]
+    #[OA\Response(response: 200, description: 'The connector with its new settings', content: new OA\JsonContent(ref: new Model(type: McpConnectorResource::class)))]
+    #[OA\Response(response: 403, description: '`reauth_required`: opening a connector to the terminal needs a login less than 15 minutes old', content: new OA\JsonContent(ref: new Model(type: ProblemResource::class)))]
+    public function settings(McpConnector $connector, #[MapRequestPayload] McpConnectorSettingsRequest $payload): JsonResponse
+    {
+        $changed = $payload->allowTerminal !== $connector->isAllowTerminal();
+        // what a terminal reads may steer the model: lending it the account's tokens is worth a fresh login
+        if ($changed && $payload->allowTerminal) {
+            $this->freshAuthentication->require();
+        }
+
+        $connector->setAllowTerminal($payload->allowTerminal);
+        $this->em->flush();
+        if ($changed) {
+            $this->audit->record(AuditAction::CONNECTOR_UPDATED, $connector->getOwner(), target: new AuditTarget('connector', $connector->getId(), $connector->getLabel()), context: ['allow_terminal' => $payload->allowTerminal]);
+        }
+
+        return $this->json($this->presenter->mcpConnector($connector));
     }
 
     // a tool with no choice of its own is judged against the strictest one

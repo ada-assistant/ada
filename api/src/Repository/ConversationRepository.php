@@ -39,6 +39,9 @@ class ConversationRepository extends ServiceEntityRepository
     // the owner's own chats; a terminal session is about code and a shared thread is other people talking
     private const array REMEMBERED_SURFACES = [ConversationSurface::WEB, ConversationSurface::DIRECT];
 
+    // Conversation::isHiddenFromWeb() for a query on the alias `c`: every listing and count of the web app carries it
+    public const string ON_WEB = "(c.surface <> 'cli' OR c.webVisible = true)";
+
     public function __construct(ManagerRegistry $registry)
     {
         parent::__construct($registry, Conversation::class);
@@ -130,6 +133,7 @@ class ConversationRepository extends ServiceEntityRepository
             ->andWhere('c.owner = :user')
             // a temporary conversation is only ever reached by its address
             ->andWhere('c.temporary = false')
+            ->andWhere(self::ON_WEB)
             ->setParameter('user', $user);
 
         if (null !== $type) {
@@ -220,6 +224,7 @@ class ConversationRepository extends ServiceEntityRepository
             ->andWhere('c.project = :project')
             ->andWhere('c.type = :type')
             ->andWhere('c.archivedAt IS NULL')
+            ->andWhere(self::ON_WEB)
             ->setParameter('project', $project)
             ->setParameter('type', ConversationType::CHAT)
             ->orderBy('c.createdAt', \SortDirection::Descending)
@@ -238,6 +243,7 @@ class ConversationRepository extends ServiceEntityRepository
             ->select('MAX(c.lastActivityAt)')
             ->andWhere('c.project = :project')
             ->andWhere('c.type = :type')
+            ->andWhere(self::ON_WEB)
             ->setParameter('project', $project)
             ->setParameter('type', ConversationType::CHAT)
             ->getQuery()
@@ -402,6 +408,7 @@ class ConversationRepository extends ServiceEntityRepository
             ->select('COUNT(c.id)')
             ->andWhere('c.owner = :owner')
             ->andWhere('c.temporary = false')
+            ->andWhere(self::ON_WEB)
             ->andWhere('c.lastReadAt IS NOT NULL')
             ->andWhere('c.lastActivityAt > c.lastReadAt')
             ->andWhere('c.archivedAt IS NULL')
@@ -418,6 +425,24 @@ class ConversationRepository extends ServiceEntityRepository
         return $this->createQueryBuilder('c')
             ->andWhere('c.temporary = true')
             ->andWhere('c.lastActivityAt < :threshold')
+            ->setParameter('threshold', $threshold)
+            ->orderBy('c.id', \SortDirection::Ascending)
+            ->setMaxResults($limit)
+            ->getQuery()
+            ->getResult();
+    }
+
+    /**
+     * The terminal conversations nothing happened in since $threshold, shared with the web app or not.
+     *
+     * @return list<Conversation>
+     */
+    public function findExpiredTerminal(\DateTimeImmutable $threshold, int $limit): array
+    {
+        return $this->createQueryBuilder('c')
+            ->andWhere('c.surface = :surface')
+            ->andWhere('c.lastActivityAt < :threshold')
+            ->setParameter('surface', ConversationSurface::CLI)
             ->setParameter('threshold', $threshold)
             ->orderBy('c.id', \SortDirection::Ascending)
             ->setMaxResults($limit)
@@ -559,6 +584,7 @@ class ConversationRepository extends ServiceEntityRepository
             ->andWhere('c.owner = :owner')
             // in no list, so never part of a selection
             ->andWhere('c.temporary = false')
+            ->andWhere(self::ON_WEB)
             ->setParameter('owner', $owner);
 
         // one typed parameter each: how a uuid is stored (native or binary) is the platform's, and an

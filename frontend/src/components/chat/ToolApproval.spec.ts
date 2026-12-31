@@ -18,6 +18,13 @@ describe('ToolApproval', () => {
     expect(w.findAll('button').every((b) => b.attributes('disabled') !== undefined)).toBe(true)
   })
 
+  it('shows what a terminal waits for without any way to decide it', () => {
+    const w = mount(ToolApproval, { props: { approval, terminal: true }, global: { stubs: { Icon: true } } })
+    expect(w.text()).toContain('Run a command')
+    expect(w.text()).toContain('tool_approval.terminal_only')
+    expect(w.findAll('button')).toHaveLength(0)
+  })
+
   it('approves and remembers in one click', async () => {
     const w = render()
     await button(w, 'tool_approval.remember').trigger('click')

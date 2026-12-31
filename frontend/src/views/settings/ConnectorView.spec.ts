@@ -21,6 +21,7 @@ const detail = (over: Record<string, unknown> = {}, connection = 'connected') =>
     url_host: 'cookbook.example.test',
     auth_mode: 'oauth_now',
     privacy: 'private',
+    allow_terminal: false,
     connection,
     header_names: ['X-Api-Key'],
     sync: { status: 'ok', checked_at: new Date(Date.now() - 3600_000).toISOString(), error: null, item_count: 3 },
@@ -103,6 +104,28 @@ describe('ConnectorView', () => {
     expect(sent).toEqual([{ method: 'PUT', path: '/api/web/connectors/3/permissions', body: { tools: { add_meal: 'deny' }, read_only_default: null, write_default: null } }])
     const radios = wrapper.findAll('section')[1].findAll('[role="radio"]')
     expect(radios.map((r) => r.attributes('aria-checked'))).toEqual(['false', 'false', 'true'])
+  })
+
+  it('opens the connector to the terminal with its switch, off by default', async () => {
+    const opened = { ...detail().connector, allow_terminal: true }
+    const { wrapper, sent } = await setup('/settings/connectors/3', detail(), (request) => (request.method === 'PATCH' ? json(opened, request.url) : null))
+    const toggle = wrapper.find<HTMLInputElement>('#connector-terminal')
+    expect(toggle.element.checked).toBe(false)
+
+    await toggle.setValue(true)
+    await flushPromises()
+
+    expect(sent).toEqual([{ method: 'PATCH', path: '/api/web/connectors/3/settings', body: { allow_terminal: true } }])
+    expect(wrapper.find<HTMLInputElement>('#connector-terminal').element.checked).toBe(true)
+  })
+
+  it('leaves the connector closed to the terminal when the server refuses', async () => {
+    const { wrapper } = await setup('/settings/connectors/3', detail(), (request) => (request.method === 'PATCH' ? json({ detail: 'Nope' }, request.url, 500) : null))
+
+    await wrapper.find('#connector-terminal').setValue(true)
+    await flushPromises()
+
+    expect(wrapper.find<HTMLInputElement>('#connector-terminal').element.checked).toBe(false)
   })
 
   it('applies a group choice to every tool of the group and to its default', async () => {

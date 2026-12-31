@@ -236,6 +236,8 @@ final class ChatScreen
             ->register(SlashCommandName::Diff, $this->changes->diff(...))
             ->register(SlashCommandName::Undo, $this->changes->undo(...))
             ->register(SlashCommandName::Compact, $this->handleCompactCommand(...))
+            ->register(SlashCommandName::Share, $this->handleShareCommand(...))
+            ->register(SlashCommandName::Unshare, $this->handleUnshareCommand(...))
             ->register(SlashCommandName::Plan, $this->togglePlanMode(...))
             ->register(SlashCommandName::Init, $this->handleInitCommand(...))
             ->register(SlashCommandName::Remember, $this->handleRememberCommand(...))
@@ -1553,6 +1555,7 @@ final class ChatScreen
             $this->gauge->used(),
             $this->gauge->ceiling(),
             availableUpdate: $this->availableUpdate,
+            sharedWithWeb: $this->session?->isSharedWithWeb() ?? false,
         ))->toMarkdown());
     }
 
@@ -1628,6 +1631,45 @@ final class ChatScreen
 
         $this->resetConversationState();
         $this->loadConversation($conversation);
+    }
+
+    /**
+     * `/share` and `/unshare`: a terminal conversation is in no page of the web app until its owner
+     * says so here, and leaves it the same way.
+     */
+    private function handleShareCommand(): void
+    {
+        $this->shareWithWeb(true);
+    }
+
+    private function handleUnshareCommand(): void
+    {
+        $this->shareWithWeb(false);
+    }
+
+    private function shareWithWeb(bool $visible): void
+    {
+        if (null === $this->session || !$this->conversationStarted) {
+            $this->transcript->addSystem('_No conversation to share yet._');
+
+            return;
+        }
+
+        try {
+            $shared = $this->session->shareWithWeb($visible);
+        } catch (SessionRevokedException $e) {
+            $this->handleSessionRevoked($e);
+
+            return;
+        } catch (\Throwable $e) {
+            $this->transcript->addError(\sprintf('✗ Could not %s this conversation: %s', $visible ? 'share' : 'take back', TerminalText::sanitize($e->getMessage())));
+
+            return;
+        }
+
+        $this->transcript->addSystem($shared
+            ? '_Shared: the web app now lists this conversation and reads it, without writing to it. `/unshare` takes it back._'
+            : '_Not shared: the web app neither lists nor reads this conversation._');
     }
 
     /**
@@ -1744,6 +1786,7 @@ final class ChatScreen
                     null === $conversation->model ? null : TerminalText::sanitize($conversation->model),
                     Display::ago($conversation->lastActivityAt, $now),
                     null !== $conversation->workspace && null !== $here && $conversation->workspace !== $here ? 'another folder' : null,
+                    $conversation->webVisible ? 'shared with the web app' : null,
                 ])),
             ],
             $conversations,

@@ -1,10 +1,17 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { api } from '@/api/client'
+import { ApiError, api } from '@/api/client'
 import { useConversationStore } from './conversation'
 
 vi.mock('@/api/client', () => ({
-  ApiError: class extends Error {},
+  ApiError: class extends Error {
+    constructor(
+      readonly status: number,
+      readonly code: string | null,
+    ) {
+      super(String(code))
+    }
+  },
   api: { GET: vi.fn(), POST: vi.fn() },
   call: (request: Promise<unknown>) => request,
 }))
@@ -138,5 +145,38 @@ describe('conversation store: what changed elsewhere', () => {
 
     listeners.forEach((listener) => listener({ type: 'conversation_updated', id: 6, uuid: 'u6', title: 'Another', favorite: false }))
     expect(store.detail).toMatchObject({ title: 'New', favorite: true })
+  })
+})
+
+describe('conversation store: deciding an approval', () => {
+  const refusal = (code: string) => new (ApiError as unknown as new (status: number, code: string) => Error)(409, code)
+  const pending = (store: ReturnType<typeof useConversationStore>) => {
+    open(store)
+    store.state = { ...store.state, approvals: [{ id: 7, tool_name: 'web_fetch', tool_label: 'Fetch', arguments_summary: '' }] } as never
+  }
+
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    post.mockReset()
+  })
+
+  it('shows the verdict of an approval somebody else already decided', async () => {
+    const store = useConversationStore()
+    pending(store)
+    post.mockRejectedValue(refusal('already_resolved'))
+
+    await store.decide(7, 'approve')
+
+    expect(store.state.approvals[0].decision).toBe('approve')
+  })
+
+  it('shows no verdict when the server refused to decide', async () => {
+    const store = useConversationStore()
+    pending(store)
+    post.mockRejectedValue(refusal('read_only'))
+
+    await expect(store.decide(7, 'approve')).rejects.toThrow()
+
+    expect(store.state.approvals[0].decision).toBeUndefined()
   })
 })

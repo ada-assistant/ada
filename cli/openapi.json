@@ -459,6 +459,64 @@
                 }
             }
         },
+        "/api/cli/conversations/{uuid}/web-visibility": {
+            "post": {
+                "operationId": "post_api_cli_conversations_web_visibility",
+                "parameters": [
+                    {
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "[0-9a-f]{8}-[0-9a-f]{4}-[13-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CliWebVisibilityRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "426": {
+                        "description": "`upgrade_required`: the CLI is older than ADA_CLI_MIN_VERSION",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    },
+                    "200": {
+                        "description": "Whether the web app now lists and reads this conversation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CliWebVisibilityResource"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The conversation is not linked to this device",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResource"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/cli/session": {
             "post": {
                 "summary": "The CLI's own `tools/list` result, announced directly \u2014 no network round-trip is made to\nfetch it (see App\\Mcp\\McpSnapshotBuilder). Renews the appareil's Mercure JWT too, so the CLI\ncan call this again on a long-running TUI session before its previous token expires.",
@@ -1006,6 +1064,17 @@
                 },
                 "type": "object"
             },
+            "CliWebVisibilityRequest": {
+                "required": [
+                    "visible"
+                ],
+                "properties": {
+                    "visible": {
+                        "type": "boolean"
+                    }
+                },
+                "type": "object"
+            },
             "CliSessionAnnounceRequest": {
                 "required": [
                     "tools",
@@ -1188,6 +1257,10 @@
                         "type": "string",
                         "nullable": true,
                         "default": null
+                    },
+                    "web_visible": {
+                        "type": "boolean",
+                        "default": false
                     }
                 },
                 "type": "object"
@@ -1638,6 +1711,10 @@
                         "type": "string",
                         "nullable": true,
                         "default": null
+                    },
+                    "web_visible": {
+                        "type": "boolean",
+                        "default": false
                     }
                 },
                 "type": "object"
@@ -1649,6 +1726,17 @@
                 "properties": {
                     "folded": {
                         "type": "integer"
+                    }
+                },
+                "type": "object"
+            },
+            "CliWebVisibilityResource": {
+                "required": [
+                    "web_visible"
+                ],
+                "properties": {
+                    "web_visible": {
+                        "type": "boolean"
                     }
                 },
                 "type": "object"

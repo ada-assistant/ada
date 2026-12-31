@@ -41,6 +41,9 @@ final readonly class CliConversationResource
         public bool $openElsewhere = false,
         // the hash of the folder it was started in, null for one older than this field
         public ?string $workspace = null,
+        // whether its owner shared it with the web app (`/share`); a terminal conversation is not, until then
+        #[SerializedName('web_visible')]
+        public bool $webVisible = false,
     ) {
     }
 }
